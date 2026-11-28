@@ -6147,16 +6147,6 @@ a.my-storesuite-button.storesuite-add-downloadable-file {
   border-color: var(--storesuite-primary-bg);
   color: #fff;
 }
-@media (max-width: 600px) {
-  .storesuite-sticky-actions {
-    padding: 0 12px;
-    top: 12px;
-  }
-  .storesuite-sticky-actions-inner {
-    padding: 12px 14px;
-  }
-}
-
 /* ---------------------------------------------------------------
  * SweetAlert2 — modern flat theme
  * --------------------------------------------------------------- */
@@ -8564,6 +8554,7 @@ ul.storesuite-notifications-list {
 }
 .storesuite-seo-preview-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
@@ -8587,6 +8578,7 @@ ul.storesuite-notifications-list {
 }
 .storesuite-seo-mode-switch {
   position: relative;
+  flex-shrink: 0;
   width: 34px;
   height: 18px;
   padding: 0;
@@ -8709,18 +8701,20 @@ ul.storesuite-notifications-list {
 }
 .storesuite-seo-field-header {
   display: flex;
-  align-items: flex-end;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 6px;
+  gap: 8px 12px;
+  margin-bottom: 8px;
 }
-.storesuite-seo-field-header label {
+.storesuite-form-group .storesuite-seo-field-header > label {
   margin-bottom: 0;
 }
 .storesuite-seo-field-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
 .storesuite-seo-field-actions .storesuite-ai-generate {
   margin: 0;
@@ -8786,13 +8780,15 @@ ul.storesuite-notifications-list {
 }
 .storesuite-seo-variable-menu li {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 2px 12px;
   padding: 7px 10px;
   border-radius: 6px;
   font-size: 13px;
   color: var(--storesuite-text-color);
+  overflow-wrap: anywhere;
   cursor: pointer;
 }
 .storesuite-seo-variable-menu li.is-recommended .storesuite-seo-variable-label {
