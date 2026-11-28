@@ -25,6 +25,8 @@ use WP_Term;
  */
 class YoastSeoTermIntegration {
 
+	use YoastSeoValueRules;
+
 	/**
 	 * Prefix of the form field names this integration owns.
 	 */
@@ -413,6 +415,7 @@ class YoastSeoTermIntegration {
 			return;
 		}
 
+		$stored = $this->get_term_values( $term_id, $taxonomy );
 		$values = array();
 
 		foreach ( $this->get_fields() as $field_key => $field ) {
@@ -428,26 +431,40 @@ class YoastSeoTermIntegration {
 				continue;
 			}
 
-			$value = sanitize_text_field( wp_unslash( $_POST[ $name ] ) );
+			// Choice, URL and image values are not plain text. The text rule would
+			// eat an encoded octet in a canonical and is not how those types are checked.
+			$raw = wp_unslash( $_POST[ $name ] );
 
 			if ( 'image' === $field['type'] ) {
-				$values = array_merge( $values, $this->get_image_values( $field['key'], $field['url_key'], $value ) );
+				$values = array_merge(
+					$values,
+					$this->get_image_values(
+						$field['key'],
+						$field['url_key'],
+						$raw,
+						$stored,
+						$this->posted_yoast_image_marker( self::FIELD_PREFIX, $field_key )
+					)
+				);
 				continue;
 			}
 
-			if ( 'choice' === $field['type'] && ! in_array( $value, $field['choices'], true ) ) {
-				continue;
-			}
-
-			if ( 'url' === $field['type'] ) {
-				$value = esc_url_raw( $value, array( 'http', 'https' ) );
+			if ( 'choice' === $field['type'] ) {
+				if ( ! in_array( $raw, $field['choices'], true ) ) {
+					continue;
+				}
+				$value = $raw;
+			} elseif ( 'url' === $field['type'] ) {
+				$value = $this->sanitize_yoast_url( $raw );
+			} else {
+				$value = $this->sanitize_yoast_text_field( $raw );
 			}
 
 			$values[ $field['key'] ] = $value;
 		}
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 
-		$this->set_term_values( $term_id, $taxonomy, array_merge( $this->get_term_values( $term_id, $taxonomy ), $values ) );
+		$this->set_term_values( $term_id, $taxonomy, array_merge( $stored, $values ) );
 	}
 
 	/**
@@ -494,17 +511,31 @@ class YoastSeoTermIntegration {
 	 *
 	 * Only the ID comes from the browser. It must be a real image attachment,
 	 * and the URL Yoast outputs is looked up here, so an arbitrary external URL
-	 * can never be injected into the share image. An empty ID clears both
-	 * values; an invalid one changes nothing.
+	 * can never be injected into the share image. An empty ID clears an image
+	 * stored as an attachment. A URL with no attachment stays in the payload,
+	 * because Yoast rebuilds the term entry from the values it is given and a
+	 * blank URL would wipe it, unless the keep-or-remove marker says `remove`.
 	 *
 	 * @param string $id_key  Yoast key holding the attachment ID.
 	 * @param string $url_key Yoast key holding the image URL.
 	 * @param string $value   Posted attachment ID.
+	 * @param array  $stored  Stored Yoast values for this term.
+	 * @param string $marker  `remove` when the manager pressed Remove.
 	 *
 	 * @return array<string, string> Values keyed by Yoast key.
 	 */
-	protected function get_image_values( string $id_key, string $url_key, string $value ): array {
+	protected function get_image_values( string $id_key, string $url_key, string $value, array $stored = array(), string $marker = '' ): array {
 		if ( '' === $value || '0' === $value ) {
+			$stored_id  = isset( $stored[ $id_key ] ) ? (string) $stored[ $id_key ] : '';
+			$stored_url = isset( $stored[ $url_key ] ) ? (string) $stored[ $url_key ] : '';
+
+			if ( ( '' === $stored_id || '0' === $stored_id ) && '' !== $stored_url && 'remove' !== $marker ) {
+				return array(
+					$id_key  => '',
+					$url_key => $stored_url,
+				);
+			}
+
 			return array(
 				$id_key  => '',
 				$url_key => '',

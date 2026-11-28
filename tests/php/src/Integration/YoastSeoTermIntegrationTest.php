@@ -532,6 +532,35 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 	}
 
 	/**
+	 * Term text keeps snippet variables the way Yoast does, and the canonical keeps encoded octets.
+	 *
+	 * @return void
+	 */
+	public function test_term_text_and_canonical_follow_the_yoast_rules() {
+		$integration = $this->make_integration( true, array( '__has_advanced_capability' => true ) );
+
+		$this->post_form(
+			array(
+				'storesuite_yoast_term_focuskw'         => '%%category%% sale',
+				'storesuite_yoast_term_title'           => '%%date%% <b>term</b>',
+				'storesuite_yoast_term_metadesc'        => 'Shop %%term_title%% today',
+				'storesuite_yoast_term_opengraph-title' => '%%cf__sku%%',
+				'storesuite_yoast_term_bctitle'         => 'Crumb %%sep%% <script>alert(1)</script>end',
+				'storesuite_yoast_term_canonical'       => 'https://example.org/caf%C3%A9/',
+			)
+		);
+		$this->save_term( $integration, $this->category_id, 'product_cat' );
+
+		$values = $this->last_written( $integration );
+		$this->assertSame( '%%category%% sale', $values['wpseo_focuskw'] );
+		$this->assertSame( '%%date%% term', $values['wpseo_title'] );
+		$this->assertSame( 'Shop %%term_title%% today', $values['wpseo_desc'] );
+		$this->assertSame( '%%cf__sku%%', $values['wpseo_opengraph-title'] );
+		$this->assertSame( 'Crumb %%sep%% end', $values['wpseo_bctitle'] );
+		$this->assertSame( 'https://example.org/caf%c3%a9/', $values['wpseo_canonical'] );
+	}
+
+	/**
 	 * Values this integration does not manage (Yoast's own analysis scores)
 	 * are sent back unchanged: Yoast's `set_values()` starts from defaults, so
 	 * anything missing from the payload would be wiped.
@@ -924,6 +953,61 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 		$values = $this->last_written( $integration );
 		$this->assertSame( '', $values['wpseo_opengraph-image-id'] );
 		$this->assertSame( '', $values['wpseo_opengraph-image'] );
+	}
+
+	/**
+	 * A URL-only term image stays in the payload Yoast rebuilds from, until Remove.
+	 *
+	 * An attachment the manager can see still clears on an empty ID. Category and
+	 * brand share that payload.
+	 *
+	 * @return void
+	 */
+	public function test_term_url_only_image_stays_in_the_payload_until_remove() {
+		$terms = array(
+			'product_cat'   => $this->category_id,
+			'product_brand' => self::factory()->term->create( array( 'taxonomy' => 'product_brand' ) ),
+		);
+
+		foreach ( $terms as $taxonomy => $term_id ) {
+			$integration = $this->make_integration();
+			$integration->stored[ $taxonomy . ':' . $term_id ] = array(
+				'wpseo_opengraph-image'  => 'https://cdn.example/og.jpg',
+				'wpseo_twitter-image-id' => '12',
+				'wpseo_twitter-image'    => 'https://cdn.example/x.jpg',
+			);
+
+			$this->post_form(
+				array(
+					'storesuite_yoast_term_opengraph-image-id'     => '',
+					'storesuite_yoast_term_opengraph-image-marker' => 'keep',
+					'storesuite_yoast_term_opengraph-image'        => 'https://attacker.example/og.gif',
+					'storesuite_yoast_term_twitter-image-id'       => '',
+				),
+				$taxonomy
+			);
+			$this->save_term( $integration, $term_id, $taxonomy );
+
+			$values = $this->last_written( $integration );
+			$this->assertSame( '', $values['wpseo_opengraph-image-id'], $taxonomy );
+			$this->assertSame( 'https://cdn.example/og.jpg', $values['wpseo_opengraph-image'], $taxonomy );
+			$this->assertSame( '', $values['wpseo_twitter-image-id'], $taxonomy );
+			$this->assertSame( '', $values['wpseo_twitter-image'], $taxonomy );
+
+			$integration->written = array();
+			$integration->stored[ $taxonomy . ':' . $term_id ]['wpseo_opengraph-image'] = 'https://cdn.example/og.jpg';
+			unset( $integration->stored[ $taxonomy . ':' . $term_id ]['wpseo_opengraph-image-id'] );
+			$this->post_form(
+				array(
+					'storesuite_yoast_term_opengraph-image-id'     => '',
+					'storesuite_yoast_term_opengraph-image-marker' => 'remove',
+				),
+				$taxonomy
+			);
+			$this->save_term( $integration, $term_id, $taxonomy );
+			$values = $this->last_written( $integration );
+			$this->assertSame( '', $values['wpseo_opengraph-image'], $taxonomy );
+		}
 	}
 
 	/**

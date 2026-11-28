@@ -192,6 +192,29 @@ trait YoastSeoValueRules {
 		return in_array( strtolower( (string) $parts['scheme'] ), array( 'http', 'https' ), true );
 	}
 
+	/**
+	 * The keep-or-remove marker posted beside an image field.
+	 *
+	 * Only `remove` is meaningful. The marker is not a URL and is never stored.
+	 *
+	 * @param string $field_prefix Form prefix, including its trailing underscore.
+	 * @param string $id_key       Image field key, e.g. `opengraph-image-id`.
+	 *
+	 * @return string `remove` or an empty string.
+	 */
+	protected function posted_yoast_image_marker( string $field_prefix, string $id_key ): string {
+		$replaced = preg_replace( '/-id$/', '-marker', $id_key );
+		$name     = $field_prefix . ( is_string( $replaced ) ? $replaced : $id_key );
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- The product controller, or verify_term_form_nonce(), already checked the form nonce.
+		if ( ! isset( $_POST[ $name ] ) || ! is_string( $_POST[ $name ] ) ) {
+			return '';
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- The product controller, or verify_term_form_nonce(), already checked the form nonce.
+		return 'remove' === sanitize_key( wp_unslash( $_POST[ $name ] ) ) ? 'remove' : '';
+	}
+
 	protected function sanitize_yoast_encoded_text_field( $value ) {
 		if ( is_array( $value ) ) {
 			return array_map( array( $this, 'sanitize_yoast_encoded_text_field' ), $value );

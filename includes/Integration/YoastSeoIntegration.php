@@ -399,7 +399,7 @@ class YoastSeoIntegration {
 			$raw = wp_unslash( $_POST[ $name ] );
 
 			if ( 'image' === $field['type'] ) {
-				$this->save_image( $key, $field['url_key'], $raw, $product_id, $this->posted_image_marker( $key ) );
+				$this->save_image( $key, $field['url_key'], $raw, $product_id, $this->posted_yoast_image_marker( self::FIELD_PREFIX, $key ) );
 				continue;
 			}
 
@@ -458,27 +458,6 @@ class YoastSeoIntegration {
 
 		$this->set_meta( $id_key, (string) $image_id, $product_id );
 		$this->set_meta( $url_key, $url, $product_id );
-	}
-
-	/**
-	 * The keep-or-remove marker posted beside an image field.
-	 *
-	 * Only `remove` is meaningful. The marker is not a URL and is not stored.
-	 *
-	 * @param string $id_key Image field key, e.g. `opengraph-image-id`.
-	 *
-	 * @return string `remove` or an empty string.
-	 */
-	protected function posted_image_marker( string $id_key ): string {
-		$name = self::FIELD_PREFIX . preg_replace( '/-id$/', '-marker', $id_key );
-
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified by ProductController before the save actions fire.
-		if ( ! isset( $_POST[ $name ] ) || ! is_string( $_POST[ $name ] ) ) {
-			return '';
-		}
-
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified by ProductController before the save actions fire.
-		return 'remove' === sanitize_key( wp_unslash( $_POST[ $name ] ) ) ? 'remove' : '';
 	}
 
 	/**
