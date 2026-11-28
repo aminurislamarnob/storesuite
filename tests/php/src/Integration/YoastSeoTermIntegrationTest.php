@@ -1528,8 +1528,8 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 		$this->assertSame( 'storesuite_ai_instruction_yoast_title', $fields['yoast_term_title']['instruction_setting'] );
 		$this->assertSame( 'storesuite_ai_instruction_yoast_description', $fields['yoast_term_metadesc']['instruction_setting'] );
 		$this->assertSame( 'storesuite_ai_instruction_yoast_description', $fields['yoast_term_opengraph-description']['instruction_setting'], 'All descriptions share one instruction.' );
-		$this->assertSame( 'text', $fields['yoast_term_title']['output'] );
-		$this->assertSame( 'textarea', $fields['yoast_term_metadesc']['output'] );
+		$this->assertSame( 'seo', $fields['yoast_term_title']['output'] );
+		$this->assertSame( 'seo', $fields['yoast_term_metadesc']['output'] );
 
 		// With the product Yoast fields registered alongside, the settings page
 		// still shows a single Yoast SEO block: one toggle, two instructions.

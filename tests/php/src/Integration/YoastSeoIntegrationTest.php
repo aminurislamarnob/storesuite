@@ -1241,8 +1241,8 @@ class YoastSeoIntegrationTest extends StoreSuiteTestCase {
 		$this->make_integration();
 		$fields = ProductAI::get_fields();
 
-		$this->assertSame( 'text', $fields['yoast_title']['output'] );
-		$this->assertSame( 'textarea', $fields['yoast_metadesc']['output'] );
+		$this->assertSame( 'seo', $fields['yoast_title']['output'] );
+		$this->assertSame( 'seo', $fields['yoast_metadesc']['output'] );
 		$this->assertSame( 'storesuite_ai_field_yoast_seo', $fields['yoast_title']['enabled_setting'] );
 		$this->assertSame( 'storesuite_ai_instruction_yoast_title', $fields['yoast_title']['instruction_setting'] );
 		$this->assertSame( 'storesuite_ai_instruction_yoast_description', $fields['yoast_metadesc']['instruction_setting'] );

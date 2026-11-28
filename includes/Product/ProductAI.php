@@ -69,7 +69,7 @@ class ProductAI {
 	 * Each definition holds what the generic machinery needs:
 	 *
 	 * - `label`               Modal title shown for a suggestion.
-	 * - `output`              How the result is sanitized: `text`, `textarea` or `html`.
+	 * - `output`              How the result is sanitized: `text`, `textarea`, `html` or `seo`.
 	 * - `instruction`         Default system instruction.
 	 * - `instruction_setting` Settings key holding a merchant's custom instruction (optional).
 	 * - `enabled_setting`     Settings key switching the field off when set to "no" (optional).
@@ -689,9 +689,68 @@ class ProductAI {
 			case 'textarea':
 				return sanitize_textarea_field( $result );
 
+			case 'seo':
+				return $this->sanitize_seo_output( $result );
+
 			case 'text':
 			default:
 				return sanitize_text_field( trim( $result, " \t\n\r\0\x0B\"'" ) );
 		}
+	}
+
+	/**
+	 * Plain text for an SEO suggestion.
+	 *
+	 * HTML, one wrapping quote pair, one leading "Label:" prefix and every
+	 * `%%...%%` token are removed, then whitespace is collapsed. WordPress's
+	 * text sanitizer is not used: it would turn `%%category%%` into `%tegory%%`.
+	 * A label can sit outside the quotes, so the quote pair is removed again
+	 * after the prefix.
+	 *
+	 * @param string $result Raw model output, already trimmed.
+	 * @return string
+	 */
+	private function sanitize_seo_output( $result ) {
+		$result = $this->strip_one_wrapping_quote_pair( wp_strip_all_tags( $result ) );
+
+		$stripped = preg_replace( '/^[^:\r\n]{1,80}:\s*/', '', $result, 1 );
+		if ( is_string( $stripped ) ) {
+			$result = $stripped;
+		}
+
+		$result = $this->strip_one_wrapping_quote_pair( $result );
+
+		$stripped = preg_replace( '/%%[^%]+%%/', '', $result );
+		if ( is_string( $stripped ) ) {
+			$result = $stripped;
+		}
+
+		$collapsed = preg_replace( '/\s+/', ' ', $result );
+
+		return trim( is_string( $collapsed ) ? $collapsed : $result );
+	}
+
+	/**
+	 * Remove one pair of matching quotes that wrap the whole string.
+	 *
+	 * @param string $value Suggestion text.
+	 * @return string
+	 */
+	private function strip_one_wrapping_quote_pair( $value ) {
+		$value  = trim( $value );
+		$length = strlen( $value );
+
+		if ( $length < 2 ) {
+			return $value;
+		}
+
+		$first = $value[0];
+		$last  = $value[ $length - 1 ];
+
+		if ( ( '"' === $first || "'" === $first ) && $first === $last ) {
+			return trim( substr( $value, 1, -1 ) );
+		}
+
+		return $value;
 	}
 }

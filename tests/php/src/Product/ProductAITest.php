@@ -7,6 +7,8 @@
 
 namespace PluginizeLab\StoreSuite\Test\Product;
 
+use PluginizeLab\StoreSuite\Integration\YoastSeoIntegration;
+use PluginizeLab\StoreSuite\Integration\YoastSeoTermIntegration;
 use PluginizeLab\StoreSuite\Product\ProductAI;
 use PluginizeLab\StoreSuite\Test\StoreSuiteAjaxTestCase;
 use WP_Error;
@@ -169,6 +171,141 @@ class ProductAITest extends StoreSuiteAjaxTestCase {
 		$this->reply = "<p>Great <em>mug</em>.</p>\nSecond line.";
 		$response    = $this->generate( 'short_description', array( 'product_title' => 'Mug' ) );
 		$this->assertSame( "Great mug.\nSecond line.", $response['data']['content'] );
+	}
+
+	/**
+	 * SEO suggestions lose HTML, one label, wrapping quotes and snippet tokens.
+	 *
+	 * A product title still goes through WordPress's text sanitizer, which keeps
+	 * a broken percent sequence from `%%category%%`.
+	 *
+	 * @return void
+	 */
+	public function test_seo_generation_drops_markup_labels_and_snippet_variables() {
+		$this->register_yoast_ai_fields();
+
+		$this->reply = 'SEO title: "<b>Best %%category%% %%cf__sku%% mug</b><script>alert(1)</script>"';
+		$fields      = array(
+			'yoast_title',
+			'yoast_metadesc',
+			'yoast_opengraph-title',
+			'yoast_opengraph-description',
+			'yoast_twitter-title',
+			'yoast_twitter-description',
+			'yoast_term_title',
+			'yoast_term_metadesc',
+			'yoast_term_opengraph-title',
+			'yoast_term_opengraph-description',
+			'yoast_term_twitter-title',
+			'yoast_term_twitter-description',
+		);
+
+		foreach ( $fields as $field ) {
+			$response = $this->generate( $field, array( 'product_title' => 'Mug' ) );
+
+			$this->assertTrue( $response['success'], $field );
+			$this->assertSame( 'Best mug', $response['data']['content'], $field );
+		}
+
+		$this->reply = '"Sip %%category%%"';
+		$response    = $this->generate( 'title', array( 'product_title' => 'Mug' ) );
+
+		$this->assertSame( 'Sip %tegory%%', $response['data']['content'] );
+
+		remove_all_filters( 'storesuite_ai_text_fields' );
+		remove_all_filters( 'storesuite_ai_settings_group_labels' );
+	}
+
+	/**
+	 * Register product and term SEO fields without Yoast being installed.
+	 *
+	 * @return void
+	 */
+	private function register_yoast_ai_fields(): void {
+		$options = array(
+			'opengraph' => true,
+			'twitter'   => true,
+		);
+
+		new class( $options ) extends YoastSeoIntegration {
+			/**
+			 * Fake Yoast options.
+			 *
+			 * @var array
+			 */
+			private $options;
+
+			/**
+			 * Constructor.
+			 *
+			 * @param array $options Fake Yoast options.
+			 */
+			public function __construct( array $options ) {
+				$this->options = $options;
+				parent::__construct();
+			}
+
+			/**
+			 * Report Yoast as active.
+			 *
+			 * @return bool
+			 */
+			protected function is_yoast_active(): bool {
+				return true;
+			}
+
+			/**
+			 * Read a faked Yoast option.
+			 *
+			 * @param string $key      Option name.
+			 * @param mixed  $fallback Value when the option is unknown.
+			 *
+			 * @return mixed
+			 */
+			protected function get_yoast_option( string $key, $fallback = null ) {
+				return array_key_exists( $key, $this->options ) ? $this->options[ $key ] : $fallback;
+			}
+		};
+
+		new class( $options ) extends YoastSeoTermIntegration {
+			/**
+			 * Fake Yoast options.
+			 *
+			 * @var array
+			 */
+			private $options;
+
+			/**
+			 * Constructor.
+			 *
+			 * @param array $options Fake Yoast options.
+			 */
+			public function __construct( array $options ) {
+				$this->options = $options;
+				parent::__construct();
+			}
+
+			/**
+			 * Report Yoast as active.
+			 *
+			 * @return bool
+			 */
+			protected function is_yoast_active(): bool {
+				return true;
+			}
+
+			/**
+			 * Read a faked Yoast option.
+			 *
+			 * @param string $key      Option name.
+			 * @param mixed  $fallback Value when the option is unknown.
+			 *
+			 * @return mixed
+			 */
+			protected function get_yoast_option( string $key, $fallback = null ) {
+				return array_key_exists( $key, $this->options ) ? $this->options[ $key ] : $fallback;
+			}
+		};
 	}
 
 	/**

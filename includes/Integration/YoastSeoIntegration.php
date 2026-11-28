@@ -759,7 +759,7 @@ class YoastSeoIntegration {
 				'instruction_label'   => $is_title
 					? __( 'SEO title system instruction', 'storesuite' )
 					: __( 'SEO description system instruction', 'storesuite' ),
-				'output'              => $is_title ? 'text' : 'textarea',
+				'output'              => 'seo',
 				'instruction'         => $instructions[ $spec['kind'] ],
 				'instruction_setting' => $is_title ? self::AI_TITLE_INSTRUCTION_SETTING : self::AI_DESCRIPTION_INSTRUCTION_SETTING,
 				'enabled_setting'     => self::AI_ENABLED_SETTING,
