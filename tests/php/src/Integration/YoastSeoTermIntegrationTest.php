@@ -1011,6 +1011,28 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 	}
 
 	/**
+	 * A URL-only term image is shown when it is http(s), and the card posts keep until Remove.
+	 *
+	 * Other schemes are not rendered.
+	 *
+	 * @return void
+	 */
+	public function test_term_url_only_image_preview_is_http_only_and_posts_keep() {
+		$integration = $this->make_integration();
+		$integration->stored[ 'product_cat:' . $this->category_id ] = array(
+			'wpseo_opengraph-image' => 'https://cdn.example/og.jpg?q=1&v=2',
+			'wpseo_twitter-image'   => 'ftp://example.org/secret.jpg',
+		);
+
+		$html = $this->render_card( $integration );
+
+		$this->assertStringContainsString( 'https://cdn.example/og.jpg?q=1&#038;v=2', $html );
+		$this->assertStringContainsString( 'name="storesuite_yoast_term_opengraph-image-marker" value="keep"', $html );
+		$this->assertStringNotContainsString( 'ftp://example.org/secret.jpg', $html );
+		$this->assertStringContainsString( 'name="storesuite_yoast_term_twitter-image-marker" value=""', $html );
+	}
+
+	/**
 	 * Render the card for the category under test and return the HTML.
 	 *
 	 * @param YoastSeoTermIntegration $integration Integration double.

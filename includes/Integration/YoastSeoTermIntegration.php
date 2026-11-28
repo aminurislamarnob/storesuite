@@ -168,8 +168,15 @@ class YoastSeoTermIntegration {
 		$image_previews = array();
 
 		foreach ( array_keys( $this->get_social_networks() ) as $network ) {
-			$image_id                   = absint( $values[ $network . '-image-id' ] ?? 0 );
-			$image_previews[ $network ] = $image_id ? (string) wp_get_attachment_image_url( $image_id, 'medium' ) : '';
+			$image_id = absint( $values[ $network . '-image-id' ] ?? 0 );
+			$preview  = $image_id ? (string) wp_get_attachment_image_url( $image_id, 'medium' ) : '';
+
+			if ( '' === $preview ) {
+				$stored_url = (string) ( $stored[ 'wpseo_' . $network . '-image' ] ?? '' );
+				$preview    = $this->is_displayable_image_url( $stored_url ) ? $stored_url : '';
+			}
+
+			$image_previews[ $network ] = $preview;
 		}
 
 		$taxonomy_object = get_taxonomy( $taxonomy );
