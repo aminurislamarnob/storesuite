@@ -8735,6 +8735,12 @@ ul.storesuite-notifications-list {
   color: #dc2626;
   font-weight: 600;
 }
+[data-theme="dark"] .storesuite-ai-modal-counter {
+  color: var(--storesuite-text-color);
+}
+[data-theme="dark"] .storesuite-ai-modal-counter[data-state="over"] {
+  color: #fca5a5;
+}
 .storesuite-seo-field-header .storesuite-seo-insert-variable {
   padding: 4px 10px;
   font-size: 12px;
@@ -8806,13 +8812,4 @@ ul.storesuite-notifications-list {
 .storesuite-seo-variable-menu .storesuite-seo-variable-empty {
   cursor: default;
   color: var(--storesuite-text-color-light);
-}
-
-@media (max-width: 575px) {
-  .storesuite-seo-preview-header {
-    flex-wrap: wrap;
-  }
-  .storesuite-seo-variable-menu li code {
-    display: none;
-  }
 }

@@ -679,6 +679,14 @@
 	.storesuite-notifications-list .storesuite-notification-item {
 		padding: 14px 16px;
 	}
+
+	.storesuite-seo-preview-header {
+		flex-wrap: wrap;
+	}
+
+	.storesuite-seo-variable-menu li code {
+		display: none;
+	}
 }
 
 /* Tablet + landscape phones ≥768px: compact toolbar, horizontally scrollable list table */
