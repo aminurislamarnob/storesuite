@@ -20,6 +20,9 @@ type Kind = {
 	editForm: string;
 	name: string;
 	slug: string;
+	taxonomy: string;
+	termId: string;
+	editNonce: string;
 };
 
 const category: Kind = {
@@ -30,6 +33,9 @@ const category: Kind = {
 	editForm: 'form#storesuite-edit-category',
 	name: '#product_category_name',
 	slug: '#product_category_slug',
+	taxonomy: 'product_cat',
+	termId: 'category_id',
+	editNonce: 'storesuite_edit_product_category_nonce',
 };
 const tag: Kind = {
 	label: 'tag',
@@ -39,6 +45,9 @@ const tag: Kind = {
 	editForm: 'form#storesuite-edit-tag',
 	name: '#name',
 	slug: '#slug',
+	taxonomy: 'product_tag',
+	termId: 'tag_id',
+	editNonce: 'storesuite_edit_product_tag_nonce',
 };
 const brand: Kind = {
 	label: 'brand',
@@ -48,6 +57,9 @@ const brand: Kind = {
 	editForm: 'form#storesuite-edit-brand',
 	name: '#product_brand_name',
 	slug: '#product_brand_slug',
+	taxonomy: 'product_brand',
+	termId: 'brand_id',
+	editNonce: 'storesuite_edit_product_brand_nonce',
 };
 
 async function openAddForm( page: Page, kind: Kind ) {
@@ -170,16 +182,58 @@ test.describe( 'term SEO (Yoast) as a shop manager', () => {
 	} );
 
 	for ( const kind of [ tag, brand ] ) {
-		test( `a ${ kind.label }’s SEO title reaches its archive page`, async ( { page } ) => {
+		test( `a ${ kind.label }’s SEO title and meta description reach its archive page`, async ( { page } ) => {
 			const name = `E2E SEO ${ kind.label } ${ Date.now() }`;
+			const description = `An e2e ${ kind.label } described for search engines.`;
 			await createTerm( page, kind, name );
 
 			await openEditForm( page, kind, name );
 			await page.locator( '#storesuite_yoast_term_title' ).fill( `%%term_title%% %%sep%% E2E ${ kind.label } title` );
+			await page.locator( '#storesuite_yoast_term_metadesc' ).fill( description );
 			await submitAndExpectSuccess( page, kind.editForm );
 
 			const html = await fetchArchiveHtml( page );
 			expect( html ).toMatch( new RegExp( `<title>${ name } .{1,3} E2E ${ kind.label } title</title>` ) );
+			expect( html ).toContain( `content="${ description }"` );
+		} );
+	}
+
+	for ( const kind of [ category, tag, brand ] ) {
+		test( `a URL-only share image stays in the ${ kind.label } archive head until Remove`, async ( { page } ) => {
+			const name = `E2E SEO ${ kind.label } Image ${ Date.now() }`;
+			const imageUrl = 'https://cdn.example/e2e-og.jpg';
+			await createTerm( page, kind, name );
+
+			await openEditForm( page, kind, name );
+			const seeded = await page.request.post( '/wp-admin/admin-ajax.php', {
+				form: {
+					action: 'storesuite_e2e_seed_url_image',
+					taxonomy: kind.taxonomy,
+					term_id: await page.locator( `input[name="${ kind.termId }"]` ).inputValue(),
+					nonce: await page.locator( `#${ kind.editNonce }` ).inputValue(),
+				},
+			} );
+			expect( seeded.ok(), await seeded.text() ).toBeTruthy();
+
+			await page.reload();
+			await openTab( page, 'social' );
+			await expect( page.locator( 'input[name="storesuite_yoast_term_opengraph-image-marker"]' ) ).toHaveValue( 'keep' );
+
+			await openTab( page, 'seo' );
+			await page.locator( '#storesuite_yoast_term_title' ).fill( `Kept ${ kind.label } image` );
+			await submitAndExpectSuccess( page, kind.editForm );
+
+			await openEditForm( page, kind, name );
+			let html = await fetchArchiveHtml( page );
+			expect( html ).toContain( imageUrl );
+
+			await openTab( page, 'social' );
+			await card( page ).locator( '.storesuite-seo-image' ).first().locator( '.storesuite-seo-image-remove' ).click();
+			await submitAndExpectSuccess( page, kind.editForm );
+
+			await openEditForm( page, kind, name );
+			html = await fetchArchiveHtml( page );
+			expect( html ).not.toContain( imageUrl );
 		} );
 	}
 

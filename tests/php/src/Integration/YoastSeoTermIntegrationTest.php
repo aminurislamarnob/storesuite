@@ -787,9 +787,9 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 	}
 
 	/**
-	 * The canonical URL is cleaned server-side: trimmed, kept verbatim for
-	 * http(s), and emptied for any other scheme so a script or FTP URL can
-	 * never become the canonical.
+	 * The canonical URL is cleaned server-side and kept for http(s). Any other
+	 * scheme is emptied so a script or FTP URL can never become the canonical.
+	 * Yoast does not trim, so a leading space clears the stored canonical.
 	 *
 	 * @return void
 	 */
@@ -798,7 +798,7 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 
 		$this->post_form( array( 'storesuite_yoast_term_canonical' => '  https://example.org/c/?a=1&b=2  ' ) );
 		$this->save_term( $integration, $this->category_id, 'product_cat' );
-		$this->assertSame( 'https://example.org/c/?a=1&b=2', $this->last_written( $integration )['wpseo_canonical'] );
+		$this->assertSame( '', $this->last_written( $integration )['wpseo_canonical'] );
 
 		foreach ( array( 'javascript:alert(1)', 'ftp://example.org/file' ) as $bad_url ) {
 			$this->post_form( array( 'storesuite_yoast_term_canonical' => $bad_url ) );

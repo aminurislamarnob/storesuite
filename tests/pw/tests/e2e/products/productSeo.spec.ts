@@ -218,6 +218,8 @@ test.describe( 'product SEO (Yoast) as an administrator', () => {
 
 		const html = await fetchProductHtml( page );
 		expect( html ).toMatch( /<meta name=['"]robots['"] content=['"]noindex/ );
+		// Yoast lowercases a percent-encoded octet in the public canonical.
+		expect( html ).toMatch( /<link\b(?=[^>]*\brel=['"]canonical['"])(?=[^>]*\bhref=['"]https:\/\/example\.org\/caf%c3%a9\/['"])[^>]*>/ );
 	} );
 } );
 

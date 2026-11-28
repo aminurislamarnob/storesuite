@@ -701,11 +701,13 @@ class ProductAI {
 	/**
 	 * Plain text for an SEO suggestion.
 	 *
-	 * HTML, one wrapping quote pair, one leading "Label:" prefix and every
-	 * `%%...%%` token are removed, then whitespace is collapsed. WordPress's
-	 * text sanitizer is not used: it would turn `%%category%%` into `%tegory%%`.
-	 * A label can sit outside the quotes, so the quote pair is removed again
-	 * after the prefix.
+	 * HTML is removed, then one wrapping quote pair, then one leading "Label:"
+	 * prefix. A further quote pair is removed only when that label strip changed
+	 * the string, so `Label: "text"` loses the quotes that were inside the label
+	 * while a second pair around the whole suggestion stays (`"'Best mug'"`
+	 * becomes `"Best mug"`). Every `%%...%%` token is removed and whitespace is
+	 * collapsed. WordPress's text sanitizer is not used: it would turn
+	 * `%%category%%` into `%tegory%%`.
 	 *
 	 * @param string $result Raw model output, already trimmed.
 	 * @return string
@@ -713,12 +715,15 @@ class ProductAI {
 	private function sanitize_seo_output( $result ) {
 		$result = $this->strip_one_wrapping_quote_pair( wp_strip_all_tags( $result ) );
 
-		$stripped = preg_replace( '/^[^:\r\n]{1,80}:\s*/', '', $result, 1 );
+		$before_label = $result;
+		$stripped     = preg_replace( '/^[^:\r\n]{1,80}:\s*/', '', $result, 1 );
 		if ( is_string( $stripped ) ) {
 			$result = $stripped;
 		}
 
-		$result = $this->strip_one_wrapping_quote_pair( $result );
+		if ( $result !== $before_label ) {
+			$result = $this->strip_one_wrapping_quote_pair( $result );
+		}
 
 		$stripped = preg_replace( '/%%[^%]+%%/', '', $result );
 		if ( is_string( $stripped ) ) {
@@ -733,12 +738,28 @@ class ProductAI {
 	/**
 	 * Remove one pair of matching quotes that wrap the whole string.
 	 *
+	 * When a second, different pair also wraps the string, the inner pair is
+	 * the one removed and the outer pair stays.
+	 *
 	 * @param string $value Suggestion text.
 	 * @return string
 	 */
 	private function strip_one_wrapping_quote_pair( $value ) {
 		$value  = trim( $value );
 		$length = strlen( $value );
+
+		if ( $length >= 4 ) {
+			$outer_first = $value[0];
+			$inner_first = $value[1];
+			$inner_last  = $value[ $length - 2 ];
+			$outer_last  = $value[ $length - 1 ];
+			$outer_wraps = ( '"' === $outer_first || "'" === $outer_first ) && $outer_first === $outer_last;
+			$inner_wraps = ( '"' === $inner_first || "'" === $inner_first ) && $inner_first === $inner_last;
+
+			if ( $outer_wraps && $inner_wraps && $outer_first !== $inner_first ) {
+				return trim( $outer_first . substr( $value, 2, $length - 4 ) . $outer_last );
+			}
+		}
 
 		if ( $length < 2 ) {
 			return $value;

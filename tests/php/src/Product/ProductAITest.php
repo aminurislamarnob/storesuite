@@ -174,10 +174,11 @@ class ProductAITest extends StoreSuiteAjaxTestCase {
 	}
 
 	/**
-	 * SEO suggestions lose HTML, one label, wrapping quotes and snippet tokens.
+	 * SEO suggestions lose HTML, one label, one wrapping quote pair and snippet tokens.
 	 *
-	 * A product title still goes through WordPress's text sanitizer, which keeps
-	 * a broken percent sequence from `%%category%%`.
+	 * A second quote pair around the whole suggestion stays. A product title still
+	 * goes through WordPress's text sanitizer, which keeps a broken percent
+	 * sequence from `%%category%%`.
 	 *
 	 * @return void
 	 */
@@ -206,6 +207,12 @@ class ProductAITest extends StoreSuiteAjaxTestCase {
 			$this->assertTrue( $response['success'], $field );
 			$this->assertSame( 'Best mug', $response['data']['content'], $field );
 		}
+
+		$this->reply = '"\'Best mug\'"';
+		$response    = $this->generate( 'yoast_title', array( 'product_title' => 'Mug' ) );
+
+		$this->assertTrue( $response['success'] );
+		$this->assertSame( '"Best mug"', $response['data']['content'] );
 
 		$this->reply = '"Sip %%category%%"';
 		$response    = $this->generate( 'title', array( 'product_title' => 'Mug' ) );

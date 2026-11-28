@@ -72,16 +72,14 @@ trait YoastSeoValueRules {
 	 * `http` and `https` survive. Anything else, including an empty value,
 	 * returns an empty string so the stored canonical is cleared.
 	 *
-	 * Surrounding whitespace is ignored. Yoast's own function does not trim, but
-	 * a field submitted with padding must not wipe a valid URL.
+	 * Yoast does not trim. A leading space makes `wp_parse_url()` miss the
+	 * scheme and host, so the result is empty and the stored canonical is cleared.
 	 *
 	 * @param string $value Posted URL.
 	 *
 	 * @return string
 	 */
 	protected function sanitize_yoast_url( string $value ): string {
-		$value = trim( $value );
-
 		if ( '' === $value ) {
 			return '';
 		}
@@ -164,16 +162,6 @@ trait YoastSeoValueRules {
 	}
 
 	/**
-	 * Decode, sanitize and re-encode a string or list of strings.
-	 *
-	 * Uses WordPress's `sanitize_text_field()`, as Yoast's URL helper does,
-	 * rather than the snippet-variable text rule.
-	 *
-	 * @param array|string $value Value to sanitize and encode.
-	 *
-	 * @return array|string
-	 */
-	/**
 	 * Whether a stored share-image URL may be shown in the card.
 	 *
 	 * Only http and https are rendered. The URL is escaped again at output.
@@ -215,6 +203,16 @@ trait YoastSeoValueRules {
 		return 'remove' === sanitize_key( wp_unslash( $_POST[ $name ] ) ) ? 'remove' : '';
 	}
 
+	/**
+	 * Decode, sanitize and re-encode a string or list of strings.
+	 *
+	 * Uses WordPress's `sanitize_text_field()`, as Yoast's URL helper does,
+	 * rather than the snippet-variable text rule.
+	 *
+	 * @param array|string $value Value to sanitize and encode.
+	 *
+	 * @return array|string
+	 */
 	protected function sanitize_yoast_encoded_text_field( $value ) {
 		if ( is_array( $value ) ) {
 			return array_map( array( $this, 'sanitize_yoast_encoded_text_field' ), $value );
