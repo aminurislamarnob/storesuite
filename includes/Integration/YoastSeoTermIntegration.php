@@ -400,12 +400,16 @@ class YoastSeoTermIntegration {
 		$term_id  = absint( $term_id );
 		$taxonomy = (string) $taxonomy;
 
-		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified by the term AJAX controllers before the core term hooks fire; the marker, taxonomy whitelist and capability are re-checked because these hooks fire for every term write.
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- The form nonce is checked in verify_term_form_nonce(); these hooks also fire for term writes that never showed the card.
 		if ( ! $term_id || empty( $_POST[ self::FORM_MARKER ] ) ) {
 			return;
 		}
 
 		if ( ! $this->is_supported_taxonomy( $taxonomy ) || ! current_user_can( 'manage_woocommerce' ) ) {
+			return;
+		}
+
+		if ( ! $this->verify_term_form_nonce( $taxonomy ) ) {
 			return;
 		}
 
@@ -444,6 +448,45 @@ class YoastSeoTermIntegration {
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 
 		$this->set_term_values( $term_id, $taxonomy, array_merge( $this->get_term_values( $term_id, $taxonomy ), $values ) );
+	}
+
+	/**
+	 * Whether the request carries the nonce of this taxonomy's add or edit form.
+	 *
+	 * `created_term` checks the add nonce. `edit_term` checks the edit nonce.
+	 * Any other action fails closed. No new nonce is introduced.
+	 *
+	 * @param string $taxonomy Taxonomy being saved.
+	 *
+	 * @return bool
+	 */
+	protected function verify_term_form_nonce( string $taxonomy ): bool {
+		$action = current_action();
+
+		if ( 'created_term' !== $action && 'edit_term' !== $action ) {
+			return false;
+		}
+
+		$slugs = array(
+			'product_cat'   => 'product_category',
+			'product_tag'   => 'product_tag',
+			'product_brand' => 'product_brand',
+		);
+
+		if ( ! isset( $slugs[ $taxonomy ] ) ) {
+			return false;
+		}
+
+		$which        = 'created_term' === $action ? 'add' : 'edit';
+		$slug         = $slugs[ $taxonomy ];
+		$field        = 'storesuite_' . $which . '_' . $slug . '_nonce';
+		$nonce_action = '_storesuite_' . $which . '_' . $slug . '_';
+
+		if ( ! isset( $_POST[ $field ] ) || ! is_string( $_POST[ $field ] ) ) {
+			return false;
+		}
+
+		return (bool) wp_verify_nonce( sanitize_key( wp_unslash( $_POST[ $field ] ) ), $nonce_action );
 	}
 
 	/**

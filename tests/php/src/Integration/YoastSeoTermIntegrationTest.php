@@ -214,14 +214,76 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 	}
 
 	/**
-	 * Simulate the term form submission with the card marker present.
+	 * Simulate the term form submission with the card marker and that form's nonce.
 	 *
-	 * @param array $fields Posted SEO fields.
+	 * @param array  $fields   Posted SEO fields.
+	 * @param string $taxonomy Taxonomy the form belongs to.
+	 * @param string $hook     `created_term` for the add form, `edit_term` for the edit form.
 	 *
 	 * @return void
 	 */
-	private function post_form( array $fields ): void {
-		$_POST = array_merge( array( 'storesuite_yoast_term_seo' => '1' ), $fields );
+	private function post_form( array $fields, string $taxonomy = 'product_cat', string $hook = 'edit_term' ): void {
+		$_POST = array_merge(
+			array( 'storesuite_yoast_term_seo' => '1' ),
+			$this->term_nonce_fields( $taxonomy, $hook ),
+			$fields
+		);
+	}
+
+	/**
+	 * Nonce field for a taxonomy's add or edit form.
+	 *
+	 * @param string $taxonomy Taxonomy name.
+	 * @param string $hook     `created_term` or `edit_term`.
+	 *
+	 * @return array<string, string>
+	 */
+	private function term_nonce_fields( string $taxonomy, string $hook ): array {
+		$slugs = array(
+			'product_cat'   => 'product_category',
+			'product_tag'   => 'product_tag',
+			'product_brand' => 'product_brand',
+		);
+
+		if ( ! isset( $slugs[ $taxonomy ] ) ) {
+			return array();
+		}
+
+		$which = 'created_term' === $hook ? 'add' : 'edit';
+		$slug  = $slugs[ $taxonomy ];
+
+		return array(
+			'storesuite_' . $which . '_' . $slug . '_nonce' => wp_create_nonce( '_storesuite_' . $which . '_' . $slug . '_' ),
+		);
+	}
+
+	/**
+	 * Run a term save through the core hook so `current_action()` is that hook.
+	 *
+	 * Other callbacks registered for the hook are restored afterwards. The
+	 * integration's own constructor callback is replaced for the duration so a
+	 * single instance handles the action.
+	 *
+	 * @param YoastSeoTermIntegration $integration Integration double.
+	 * @param int                      $term_id     Term ID.
+	 * @param string                   $taxonomy    Taxonomy name.
+	 * @param string                   $hook        `created_term` or `edit_term`.
+	 *
+	 * @return void
+	 */
+	private function save_term( YoastSeoTermIntegration $integration, int $term_id, string $taxonomy, string $hook = 'edit_term' ): void {
+		global $wp_filter;
+
+		$backup = isset( $wp_filter[ $hook ] ) ? $wp_filter[ $hook ] : null;
+		unset( $wp_filter[ $hook ] );
+		add_action( $hook, array( $integration, 'save' ), 10, 3 );
+		do_action( $hook, $term_id, 0, $taxonomy );
+
+		if ( null === $backup ) {
+			unset( $wp_filter[ $hook ] );
+		} else {
+			$wp_filter[ $hook ] = $backup;
+		}
 	}
 
 	/**
@@ -271,10 +333,13 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 	 * @return void
 	 */
 	public function test_save_without_card_marker_writes_nothing() {
-		$_POST = array( 'storesuite_yoast_term_title' => 'Sneaky' );
+		$_POST = array_merge(
+			$this->term_nonce_fields( 'product_cat', 'edit_term' ),
+			array( 'storesuite_yoast_term_title' => 'Sneaky' )
+		);
 
 		$integration = $this->make_integration();
-		$integration->save( $this->category_id, 0, 'product_cat' );
+		$this->save_term( $integration, $this->category_id, 'product_cat' );
 
 		$this->assertSame( array(), $integration->written );
 	}
@@ -313,7 +378,7 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 		$integration = $this->make_integration();
 
 		foreach ( array( 'product_cat', 'product_tag', 'product_brand' ) as $taxonomy ) {
-			$this->post_form( array( 'storesuite_yoast_term_title' => 'Created in ' . $taxonomy ) );
+			$this->post_form( array( 'storesuite_yoast_term_title' => 'Created in ' . $taxonomy ), $taxonomy, 'created_term' );
 			$created = wp_insert_term( 'Hooked ' . $taxonomy, $taxonomy );
 			$this->assertIsArray( $created, $taxonomy );
 
@@ -322,7 +387,7 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 			$this->assertSame( $taxonomy, $write['taxonomy'] );
 			$this->assertSame( 'Created in ' . $taxonomy, $write['values']['wpseo_title'] );
 
-			$this->post_form( array( 'storesuite_yoast_term_title' => 'Updated in ' . $taxonomy ) );
+			$this->post_form( array( 'storesuite_yoast_term_title' => 'Updated in ' . $taxonomy ), $taxonomy, 'edit_term' );
 			wp_update_term( $created['term_id'], $taxonomy, array( 'description' => 'Edited' ) );
 
 			$write = end( $integration->written );
@@ -344,7 +409,7 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 		$this->post_form( array( 'storesuite_yoast_term_title' => 'Blog tag' ) );
 
 		$integration = $this->make_integration();
-		$integration->save( $tag_id, 0, 'post_tag' );
+		$this->save_term( $integration, $tag_id, 'post_tag' );
 
 		$this->assertSame( array(), $integration->written );
 	}
@@ -359,7 +424,7 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 		$this->post_form( array( 'storesuite_yoast_term_title' => 'Hidden' ) );
 
 		$integration = $this->make_integration( true, array( 'display-metabox-tax-product_cat' => false ) );
-		$integration->save( $this->category_id, 0, 'product_cat' );
+		$this->save_term( $integration, $this->category_id, 'product_cat' );
 
 		$this->assertSame( array(), $integration->written );
 	}
@@ -384,7 +449,7 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 
 		$term_id = self::factory()->term->create( array( 'taxonomy' => 'storesuite_hidden_tax' ) );
 		$this->post_form( array( 'storesuite_yoast_term_title' => 'Hidden archive' ) );
-		$integration->save( $term_id, 0, 'storesuite_hidden_tax' );
+		$this->save_term( $integration, $term_id, 'storesuite_hidden_tax' );
 
 		$this->assertSame( array(), $integration->written );
 
@@ -406,9 +471,40 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 		$this->post_form( array( 'storesuite_yoast_term_title' => 'Customer' ) );
 
 		$integration = $this->make_integration();
-		$integration->save( $this->category_id, 0, 'product_cat' );
+		$this->save_term( $integration, $this->category_id, 'product_cat' );
 
 		$this->assertSame( array(), $integration->written );
+	}
+
+	/**
+	 * The card marker is not enough. Create checks the add-form nonce and edit
+	 * checks the edit-form nonce for that same taxonomy.
+	 *
+	 * @return void
+	 */
+	public function test_term_save_requires_the_matching_form_nonce() {
+		$integration = $this->make_integration();
+
+		$_POST = array(
+			'storesuite_yoast_term_seo'   => '1',
+			'storesuite_yoast_term_title' => 'No nonce',
+		);
+		$this->save_term( $integration, $this->category_id, 'product_cat', 'edit_term' );
+		$this->assertSame( array(), $integration->written, 'A missing nonce must not write.' );
+
+		$this->post_form( array( 'storesuite_yoast_term_title' => 'Add nonce on edit' ), 'product_cat', 'created_term' );
+		$this->save_term( $integration, $this->category_id, 'product_cat', 'edit_term' );
+		$this->assertSame( array(), $integration->written, 'The add-form nonce must not authorize an edit.' );
+
+		$tag_id = self::factory()->term->create( array( 'taxonomy' => 'product_tag' ) );
+		$this->post_form( array( 'storesuite_yoast_term_title' => 'Edit nonce on create' ), 'product_tag', 'edit_term' );
+		$this->save_term( $integration, $tag_id, 'product_tag', 'created_term' );
+		$this->assertSame( array(), $integration->written, 'The edit-form nonce must not authorize a create.' );
+
+		$brand_id = self::factory()->term->create( array( 'taxonomy' => 'product_brand' ) );
+		$this->post_form( array( 'storesuite_yoast_term_title' => 'Created brand' ), 'product_brand', 'created_term' );
+		$this->save_term( $integration, $brand_id, 'product_brand', 'created_term' );
+		$this->assertSame( 'Created brand', $this->last_written( $integration )['wpseo_title'] );
 	}
 
 	/**
@@ -427,7 +523,7 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 		);
 
 		$integration = $this->make_integration();
-		$integration->save( $this->category_id, 0, 'product_cat' );
+		$this->save_term( $integration, $this->category_id, 'product_cat' );
 
 		$values = $this->last_written( $integration );
 		$this->assertSame( 'blue widgets', $values['wpseo_focuskw'] );
@@ -450,7 +546,7 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 			'wpseo_linkdex' => '73',
 			'wpseo_desc'    => 'Old description',
 		);
-		$integration->save( $this->category_id, 0, 'product_cat' );
+		$this->save_term( $integration, $this->category_id, 'product_cat' );
 
 		$values = $this->last_written( $integration );
 		$this->assertSame( '73', $values['wpseo_linkdex'] );
@@ -468,16 +564,16 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 		$integration = $this->make_integration();
 
 		$this->post_form( array( 'storesuite_yoast_term_is_cornerstone' => 'yes' ) );
-		$integration->save( $this->category_id, 0, 'product_cat' );
+		$this->save_term( $integration, $this->category_id, 'product_cat' );
 		$this->assertSame( '1', $this->last_written( $integration )['wpseo_is_cornerstone'] );
 
 		$this->post_form( array() );
-		$integration->save( $this->category_id, 0, 'product_cat' );
+		$this->save_term( $integration, $this->category_id, 'product_cat' );
 		$this->assertSame( '0', $this->last_written( $integration )['wpseo_is_cornerstone'], 'Unchecked checkboxes are not posted; the marker proves the card was shown.' );
 
 		$disabled = $this->make_integration( true, array( 'enable_cornerstone_content' => false ) );
 		$this->post_form( array( 'storesuite_yoast_term_is_cornerstone' => 'yes' ) );
-		$disabled->save( $this->category_id, 0, 'product_cat' );
+		$this->save_term( $disabled, $this->category_id, 'product_cat' );
 		$this->assertArrayNotHasKey( 'wpseo_is_cornerstone', $this->last_written( $disabled ) );
 	}
 
@@ -505,7 +601,7 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 		$this->post_advanced_fields();
 
 		$integration = $this->make_integration();
-		$integration->save( $this->category_id, 0, 'product_cat' );
+		$this->save_term( $integration, $this->category_id, 'product_cat' );
 
 		$this->assertFalse( $integration->can_edit_advanced() );
 		$values = $this->last_written( $integration );
@@ -531,7 +627,7 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 
 		$this->post_advanced_fields();
 		$integration = $this->make_integration( true, $options );
-		$integration->save( $this->category_id, 0, 'product_cat' );
+		$this->save_term( $integration, $this->category_id, 'product_cat' );
 
 		remove_filter( 'storesuite_yoast_term_can_edit_advanced', '__return_true' );
 
@@ -601,7 +697,7 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 				'storesuite_yoast_term_canonical' => 'https://attacker.example/',
 			)
 		);
-		$integration->save( $this->category_id, 0, 'product_cat' );
+		$this->save_term( $integration, $this->category_id, 'product_cat' );
 
 		$values = $this->last_written( $integration );
 		$this->assertSame( 'noindex', $values['wpseo_noindex'] );
@@ -634,11 +730,11 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 		$integration->stored[ 'product_cat:' . $this->category_id ] = array( 'wpseo_noindex' => 'noindex' );
 
 		$this->post_form( array( 'storesuite_yoast_term_noindex' => '1' ) );
-		$integration->save( $this->category_id, 0, 'product_cat' );
+		$this->save_term( $integration, $this->category_id, 'product_cat' );
 		$this->assertSame( 'noindex', $this->last_written( $integration )['wpseo_noindex'], 'An invalid choice must not overwrite the stored value.' );
 
 		$this->post_form( array( 'storesuite_yoast_term_noindex' => 'default' ) );
-		$integration->save( $this->category_id, 0, 'product_cat' );
+		$this->save_term( $integration, $this->category_id, 'product_cat' );
 		$this->assertSame( 'default', $this->last_written( $integration )['wpseo_noindex'], 'The default is sent as-is: Yoast strips defaults itself.' );
 	}
 
@@ -653,11 +749,11 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 		$integration = $this->make_integration( true, array( '__has_advanced_capability' => true ) );
 
 		$this->post_form( array( 'storesuite_yoast_term_noindex' => 'index' ) );
-		$integration->save( $this->category_id, 0, 'product_cat' );
+		$this->save_term( $integration, $this->category_id, 'product_cat' );
 		$this->assertSame( 'index', $this->last_written( $integration )['wpseo_noindex'] );
 
 		$this->post_form( array( 'storesuite_yoast_term_noindex' => 'nofollow' ) );
-		$integration->save( $this->category_id, 0, 'product_cat' );
+		$this->save_term( $integration, $this->category_id, 'product_cat' );
 		$this->assertArrayNotHasKey( 'wpseo_noindex', $this->last_written( $integration ), 'Terms have no nofollow; the invalid value is dropped, not coerced.' );
 	}
 
@@ -672,12 +768,12 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 		$integration = $this->make_integration( true, array( '__has_advanced_capability' => true ) );
 
 		$this->post_form( array( 'storesuite_yoast_term_canonical' => '  https://example.org/c/?a=1&b=2  ' ) );
-		$integration->save( $this->category_id, 0, 'product_cat' );
+		$this->save_term( $integration, $this->category_id, 'product_cat' );
 		$this->assertSame( 'https://example.org/c/?a=1&b=2', $this->last_written( $integration )['wpseo_canonical'] );
 
 		foreach ( array( 'javascript:alert(1)', 'ftp://example.org/file' ) as $bad_url ) {
 			$this->post_form( array( 'storesuite_yoast_term_canonical' => $bad_url ) );
-			$integration->save( $this->category_id, 0, 'product_cat' );
+			$this->save_term( $integration, $this->category_id, 'product_cat' );
 			$this->assertSame( '', $this->last_written( $integration )['wpseo_canonical'], $bad_url );
 		}
 	}
@@ -697,7 +793,7 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 				'breadcrumbs-enable'        => false,
 			)
 		);
-		$integration->save( $this->category_id, 0, 'product_cat' );
+		$this->save_term( $integration, $this->category_id, 'product_cat' );
 
 		$this->assertArrayNotHasKey( 'wpseo_bctitle', $this->last_written( $integration ) );
 	}
@@ -734,7 +830,7 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 		);
 
 		$integration = $this->make_integration( true, array( 'opengraph' => false ) );
-		$integration->save( $this->category_id, 0, 'product_cat' );
+		$this->save_term( $integration, $this->category_id, 'product_cat' );
 
 		$values = $this->last_written( $integration );
 		$this->assertArrayNotHasKey( 'wpseo_opengraph-title', $values );
@@ -760,7 +856,7 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 		);
 
 		$integration = $this->make_integration( true, array( 'twitter' => false ) );
-		$integration->save( $this->category_id, 0, 'product_cat' );
+		$this->save_term( $integration, $this->category_id, 'product_cat' );
 
 		$values = $this->last_written( $integration );
 		$this->assertSame( 'Facebook title', $values['wpseo_opengraph-title'] );
@@ -786,7 +882,7 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 		);
 
 		$integration = $this->make_integration();
-		$integration->save( $this->category_id, 0, 'product_cat' );
+		$this->save_term( $integration, $this->category_id, 'product_cat' );
 
 		$values = $this->last_written( $integration );
 		$this->assertSame( (string) $image_id, $values['wpseo_opengraph-image-id'] );
@@ -806,7 +902,7 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 			$this->post_form( array( 'storesuite_yoast_term_twitter-image-id' => $candidate ) );
 
 			$integration = $this->make_integration();
-			$integration->save( $this->category_id, 0, 'product_cat' );
+			$this->save_term( $integration, $this->category_id, 'product_cat' );
 
 			$values = $this->last_written( $integration );
 			$this->assertArrayNotHasKey( 'wpseo_twitter-image-id', $values, $candidate );
@@ -823,7 +919,7 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 		$this->post_form( array( 'storesuite_yoast_term_opengraph-image-id' => '' ) );
 
 		$integration = $this->make_integration();
-		$integration->save( $this->category_id, 0, 'product_cat' );
+		$this->save_term( $integration, $this->category_id, 'product_cat' );
 
 		$values = $this->last_written( $integration );
 		$this->assertSame( '', $values['wpseo_opengraph-image-id'] );
