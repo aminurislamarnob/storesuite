@@ -87,7 +87,8 @@ The AI Generate tests on the SEO card need a text generator. Provision with
 must-use plugin (`bin/storesuite-e2e-fake-ai.php`); the tests then run
 without any AI provider or API key. Without it they skip themselves — and
 they also skip when a real provider is connected instead, so the suite never
-spends credits (the check itself is one short generation). Both flags together:
+spends credits. The fake plugin marks the page; the specs do not send a
+generation request to discover it. Both flags together:
 
 ```bash
 E2E_WITH_YOAST=true E2E_WITH_FAKE_AI=true bash tests/pw/bin/e2e-provision.sh

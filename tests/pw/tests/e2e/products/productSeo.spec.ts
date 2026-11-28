@@ -25,7 +25,16 @@ async function openTab( page: Page, tab: 'seo' | 'social' | 'advanced' ) {
 	} ).toPass();
 }
 
+/** The seeded ACF fixture is required. Fill it when the product form shows it. */
+async function fillRequiredAcf( page: Page ) {
+	const field = page.locator( 'input[name="storesuite_acf[field_e2e_text]"]:not([type="hidden"])' );
+	if ( ( await field.count() ) > 0 ) {
+		await field.fill( 'Cotton' );
+	}
+}
+
 async function submitAndExpectSuccess( page: Page ) {
+	await fillRequiredAcf( page );
 	await page.locator( 'form#storesuite-add-product button[name="save_product"]' ).first().click();
 
 	// The form submits over AJAX and reports success via SweetAlert.
@@ -60,28 +69,34 @@ test.describe( 'product SEO (Yoast) as a shop manager', () => {
 
 		await openAddForm( page );
 		await page.locator( '#product_title' ).fill( name );
+		await page.locator( '#_sku' ).fill( 'WIDGET-1' );
 
-		await page.locator( '#storesuite_yoast_focuskw' ).fill( 'e2e widget' );
-		await page.locator( '#storesuite_yoast_title' ).fill( '%%title%% %%sep%% Handmade e2e widget' );
+		await page.locator( '#storesuite_yoast_focuskw' ).fill( '%%category%% e2e widget' );
+		await page.locator( '#storesuite_yoast_title' ).fill( '%%title%% %%cf__sku%% Handmade e2e widget' );
 		await page.locator( '#storesuite_yoast_metadesc' ).fill( 'An e2e widget described for search engines.' );
 
 		await openTab( page, 'social' );
 		await page.locator( '#storesuite_yoast_opengraph-title' ).fill( 'Share the e2e widget' );
 		await page.locator( '#storesuite_yoast_opengraph-description' ).fill( 'An e2e widget described for sharing.' );
+		await page.locator( '#storesuite_yoast_twitter-title' ).fill( 'X share of the e2e widget' );
+		await page.locator( '#storesuite_yoast_twitter-description' ).fill( 'An e2e widget described for X.' );
 
 		await submitAndExpectSuccess( page );
 
 		await openEditForm( page, name );
-		await expect( page.locator( '#storesuite_yoast_focuskw' ) ).toHaveValue( 'e2e widget' );
-		await expect( page.locator( '#storesuite_yoast_title' ) ).toHaveValue( '%%title%% %%sep%% Handmade e2e widget' );
+		await expect( page.locator( '#storesuite_yoast_focuskw' ) ).toHaveValue( '%%category%% e2e widget' );
+		await expect( page.locator( '#storesuite_yoast_title' ) ).toHaveValue( '%%title%% %%cf__sku%% Handmade e2e widget' );
 		await expect( page.locator( '#storesuite_yoast_metadesc' ) ).toHaveValue( 'An e2e widget described for search engines.' );
 		await expect( page.locator( '#storesuite_yoast_opengraph-title' ) ).toHaveValue( 'Share the e2e widget' );
+		await expect( page.locator( '#storesuite_yoast_twitter-title' ) ).toHaveValue( 'X share of the e2e widget' );
 
 		const html = await fetchProductHtml( page );
-		expect( html ).toMatch( new RegExp( `<title>${ name } .{1,3} Handmade e2e widget</title>` ) );
+		expect( html ).toMatch( new RegExp( `<title>[^<]*${ name }[^<]*WIDGET-1[^<]*Handmade e2e widget[^<]*</title>` ) );
 		expect( html ).toContain( 'content="An e2e widget described for search engines."' );
 		expect( html ).toContain( '<meta property="og:title" content="Share the e2e widget"' );
 		expect( html ).toContain( '<meta property="og:description" content="An e2e widget described for sharing."' );
+		expect( html ).toContain( 'name="twitter:title" content="X share of the e2e widget"' );
+		expect( html ).toContain( 'name="twitter:description" content="An e2e widget described for X."' );
 	} );
 
 	test( 'the Google preview and Insert variable follow the form', async ( { page } ) => {
@@ -90,10 +105,19 @@ test.describe( 'product SEO (Yoast) as a shop manager', () => {
 		await page.locator( '#product_title' ).fill( 'Previewed Widget' );
 		await expect( card( page ).locator( '.storesuite-seo-snippet-title' ) ).toContainText( 'Previewed Widget' );
 
+		await page.locator( '#_sku' ).fill( 'WIDGET-1' );
+		await page.locator( '#storesuite_yoast_title' ).fill( 'Buy %%cf__sku%%' );
+		await expect( card( page ).locator( '.storesuite-seo-snippet-title' ) ).toHaveText( 'Buy WIDGET-1' );
+		await page.locator( '#_sku' ).fill( '' );
+		await expect( card( page ).locator( '.storesuite-seo-snippet-title' ) ).toHaveText( 'Buy' );
 		await page.locator( '#storesuite_yoast_title' ).fill( 'Buy' );
-		await card( page )
-			.locator( '[data-seo-field="title"] .storesuite-seo-insert-variable' )
-			.click();
+
+		const insert = card( page ).locator( '[data-seo-field="title"] .storesuite-seo-insert-variable' );
+		await insert.click();
+		const listId = await insert.getAttribute( 'aria-controls' );
+		expect( listId ).toBeTruthy();
+		await expect( card( page ).locator( `#${ listId }` ) ).toHaveAttribute( 'role', 'listbox' );
+		await expect( card( page ).locator( '.storesuite-seo-variable-menu [data-variable="cf__sku"]' ) ).toHaveCount( 1 );
 		await card( page ).locator( '.storesuite-seo-variable-menu [data-variable="title"]' ).click();
 
 		await expect( page.locator( '#storesuite_yoast_title' ) ).toHaveValue( /^Buy %%title%%/ );
@@ -115,6 +139,60 @@ test.describe( 'product SEO (Yoast) as a shop manager', () => {
 		await expect( card( page ).locator( '.storesuite-seo-tab[data-seo-tab="advanced"]' ) ).toHaveCount( 0 );
 		await expect( page.locator( '#storesuite_yoast_canonical' ) ).toHaveCount( 0 );
 	} );
+
+	test( 'arrow keys move the SEO tabs', async ( { page } ) => {
+		await openAddForm( page );
+
+		const seo = card( page ).locator( '.storesuite-seo-tab[data-seo-tab="seo"]' );
+		await seo.focus();
+		await page.keyboard.press( 'ArrowRight' );
+		await expect( card( page ).locator( '.storesuite-seo-tab[data-seo-tab="social"]' ) ).toBeFocused();
+		await expect( card( page ).locator( '[data-seo-panel="social"]' ) ).toBeVisible();
+		await page.keyboard.press( 'Home' );
+		await expect( seo ).toBeFocused();
+		await expect( card( page ).locator( '[data-seo-panel="seo"]' ) ).toBeVisible();
+	} );
+
+	test( 'a URL-only share image stays in the product head until Remove', async ( { page } ) => {
+		const name = `E2E SEO Image ${ Date.now() }`;
+		const imageUrl = 'https://cdn.example/e2e-og.jpg';
+
+		await openAddForm( page );
+		await page.locator( '#product_title' ).fill( name );
+		await page.locator( '#storesuite_yoast_metadesc' ).fill( 'Image head description.' );
+		await submitAndExpectSuccess( page );
+
+		await openEditForm( page, name );
+		const seeded = await page.request.post( '/wp-admin/admin-ajax.php', {
+			form: {
+				action: 'storesuite_e2e_seed_url_image',
+				product_id: await page.locator( 'input[name="product_id"]' ).inputValue(),
+				nonce: await page.locator( '#storesuite_edit_product_nonce' ).inputValue(),
+			},
+		} );
+		expect( seeded.ok(), await seeded.text() ).toBeTruthy();
+
+		await page.reload();
+		await openTab( page, 'social' );
+		await expect( page.locator( 'input[name="storesuite_yoast_opengraph-image-marker"]' ) ).toHaveValue( 'keep' );
+		await expect( card( page ).locator( '.storesuite-seo-image img' ).first() ).toHaveAttribute( 'src', new RegExp( 'cdn\\.example/e2e-og\\.jpg' ) );
+
+		await page.locator( '#storesuite_yoast_opengraph-title' ).fill( 'Kept share image' );
+		await submitAndExpectSuccess( page );
+
+		await openEditForm( page, name );
+		let html = await fetchProductHtml( page );
+		expect( html ).toContain( imageUrl );
+		expect( html ).toContain( '<meta property="og:title" content="Kept share image"' );
+
+		await openTab( page, 'social' );
+		await card( page ).locator( '.storesuite-seo-image' ).first().locator( '.storesuite-seo-image-remove' ).click();
+		await submitAndExpectSuccess( page );
+
+		await openEditForm( page, name );
+		html = await fetchProductHtml( page );
+		expect( html ).not.toContain( imageUrl );
+	} );
 } );
 
 test.describe( 'product SEO (Yoast) as an administrator', () => {
@@ -129,12 +207,14 @@ test.describe( 'product SEO (Yoast) as an administrator', () => {
 		await openTab( page, 'advanced' );
 		await page.locator( '#storesuite_yoast_meta-robots-noindex' ).selectOption( '1' );
 		await page.locator( '#storesuite_yoast_bctitle' ).fill( 'E2E crumb' );
+		await page.locator( '#storesuite_yoast_canonical' ).fill( 'https://example.org/caf%C3%A9/' );
 
 		await submitAndExpectSuccess( page );
 
 		await openEditForm( page, name );
 		await expect( page.locator( '#storesuite_yoast_meta-robots-noindex' ) ).toHaveValue( '1' );
 		await expect( page.locator( '#storesuite_yoast_bctitle' ) ).toHaveValue( 'E2E crumb' );
+		await expect( page.locator( '#storesuite_yoast_canonical' ) ).toHaveValue( 'https://example.org/caf%c3%a9/' );
 
 		const html = await fetchProductHtml( page );
 		expect( html ).toMatch( /<meta name=['"]robots['"] content=['"]noindex/ );
@@ -154,21 +234,21 @@ test.describe( 'product SEO (Yoast) AI Generate as a shop manager', () => {
 			( await card( page ).locator( '.storesuite-ai-generate' ).count() ) === 0,
 			'AI text generation is not available on this site.'
 		);
-		// Only run against the provisioning script's fake generator: a real
-		// provider would spend credits and return unpredictable text.
-		const probe = await page.request.post( '/wp-admin/admin-ajax.php', {
-			form: {
-				action: 'storesuite_generate_product_field',
-				nonce: await page.evaluate( () => ( window as any ).StoreSuite_Product.ai.nonce ),
-				field: 'title',
-				product_title: 'probe',
-			},
-		} );
-		const body = await probe.json();
+		// The fake plugin marks the page. A generation request would spend
+		// credits when a real provider is connected instead.
 		test.skip(
-			! ( body?.data?.content || '' ).startsWith( 'E2E generated' ),
+			! ( await page.evaluate( () => Boolean( ( window as any ).StoreSuiteE2EFakeAI ) ) ),
 			'The fake AI generator is not installed (E2E_WITH_FAKE_AI=true).'
 		);
+	}
+
+	async function setYoastAi( page: Page, enabled: 'yes' | 'no' ) {
+		const nonce = await page.request.get( '/wp-admin/admin-ajax.php?action=rest-nonce' );
+		const response = await page.request.post( '/wp-json/storesuite/v1/settings', {
+			headers: { 'X-WP-Nonce': ( await nonce.text() ).trim() },
+			data: { storesuite_ai_field_yoast_seo: enabled },
+		} );
+		expect( response.ok(), await response.text() ).toBeTruthy();
 	}
 
 	test( 'generate, regenerate and insert an SEO title', async ( { page } ) => {
@@ -221,6 +301,26 @@ test.describe( 'product SEO (Yoast) AI Generate as a shop manager', () => {
 		await modal.locator( '.storesuite-ai-insert' ).click();
 
 		await expect( page.locator( '#storesuite_yoast_opengraph-description' ) ).toHaveValue( 'E2E generated opengraph description #1' );
+	} );
+
+	test( 'SEO Generate stays hidden when Yoast AI is turned off', async ( { page, browser } ) => {
+		await openAddForm( page );
+		test.skip(
+			! ( await page.evaluate( () => Boolean( ( window as any ).StoreSuiteE2EFakeAI ) ) ),
+			'The fake AI generator is not installed (E2E_WITH_FAKE_AI=true).'
+		);
+		await expect( card( page ).locator( '.storesuite-ai-generate' ).first() ).toBeVisible();
+
+		const admin = await browser.newContext( { storageState: ADMIN_STATE } );
+		const adminPage = await admin.newPage();
+		try {
+			await setYoastAi( adminPage, 'no' );
+			await page.reload();
+			await expect( card( page ).locator( '.storesuite-ai-generate' ) ).toHaveCount( 0 );
+		} finally {
+			await setYoastAi( adminPage, 'yes' );
+			await admin.close();
+		}
 	} );
 
 	test( 'a description needs a product title first', async ( { page } ) => {

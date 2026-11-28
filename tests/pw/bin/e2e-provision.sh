@@ -23,6 +23,10 @@ $WP_CLI plugin activate woo-advanced-shipment-tracking || echo "Advanced Shipmen
 if [ "${E2E_WITH_YOAST:-false}" = "true" ]; then
 	$WP_CLI plugin install wordpress-seo --activate \
 		|| echo "Yoast SEO could not be installed here; the product SEO specs will skip."
+	mu_dir="$( $WP_CLI eval 'echo WPMU_PLUGIN_DIR;' )"
+	mkdir -p "$mu_dir"
+	cp "$( dirname "$0" )/storesuite-e2e-yoast-image.php" "$mu_dir/storesuite-e2e-yoast-image.php"
+	echo "Yoast image seed helper installed at $mu_dir/storesuite-e2e-yoast-image.php"
 fi
 
 # Optional: a deterministic AI text generator, so the AI Generate specs run

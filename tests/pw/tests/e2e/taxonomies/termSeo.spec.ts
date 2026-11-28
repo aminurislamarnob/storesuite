@@ -135,15 +135,19 @@ test.describe( 'term SEO (Yoast) as a shop manager', () => {
 		await createTerm( page, category, name );
 
 		await openEditForm( page, category, name );
-		await page.locator( '#storesuite_yoast_term_focuskw' ).fill( 'e2e shelf' );
-		await page.locator( '#storesuite_yoast_term_title' ).fill( 'Round trip title' );
+		await page.locator( '#storesuite_yoast_term_focuskw' ).fill( '%%category%% e2e shelf' );
+		await page.locator( '#storesuite_yoast_term_title' ).fill( '%%term_title%% round trip' );
 		await page.locator( '#storesuite_yoast_term_metadesc' ).fill( 'Round trip description.' );
 		await submitAndExpectSuccess( page, category.editForm );
 
 		await page.reload();
-		await expect( page.locator( '#storesuite_yoast_term_focuskw' ) ).toHaveValue( 'e2e shelf' );
-		await expect( page.locator( '#storesuite_yoast_term_title' ) ).toHaveValue( 'Round trip title' );
+		await expect( page.locator( '#storesuite_yoast_term_focuskw' ) ).toHaveValue( '%%category%% e2e shelf' );
+		await expect( page.locator( '#storesuite_yoast_term_title' ) ).toHaveValue( '%%term_title%% round trip' );
 		await expect( page.locator( '#storesuite_yoast_term_metadesc' ) ).toHaveValue( 'Round trip description.' );
+
+		const html = await fetchArchiveHtml( page );
+		expect( html ).toMatch( new RegExp( `<title>[^<]*${ name }[^<]*round trip[^<]*</title>` ) );
+		expect( html ).toContain( 'content="Round trip description."' );
 	} );
 
 	test( 'the Google preview follows the name field and the title bar reacts to length', async ( { page } ) => {
@@ -158,6 +162,9 @@ test.describe( 'term SEO (Yoast) as a shop manager', () => {
 
 		// A short custom title sits under the 400px floor: the orange "ok" state.
 		await page.locator( '#storesuite_yoast_term_title' ).fill( 'Shelf' );
+		await card( page ).locator( '[data-seo-field="title"] .storesuite-seo-insert-variable' ).click();
+		await expect( card( page ).locator( '.storesuite-seo-variable-menu [data-variable="cf__sku"]' ) ).toHaveCount( 0 );
+		await page.keyboard.press( 'Escape' );
 		await expect( card( page ).locator( '.storesuite-seo-snippet-title' ) ).toHaveText( 'Shelf' );
 		await expect( card( page ).locator( '[data-seo-field="title"] .storesuite-seo-progress' ) ).toHaveAttribute( 'data-state', 'ok' );
 	} );
@@ -194,6 +201,18 @@ test.describe( 'term SEO (Yoast) as a shop manager', () => {
 		await expect( card( page ).locator( '.storesuite-seo-tab[data-seo-tab="advanced"]' ) ).toHaveCount( 0 );
 		await expect( page.locator( '#storesuite_yoast_term_noindex' ) ).toHaveCount( 0 );
 	} );
+
+	test( 'arrow keys move the SEO tabs', async ( { page } ) => {
+		await openAddForm( page, category );
+
+		const seo = card( page ).locator( '.storesuite-seo-tab[data-seo-tab="seo"]' );
+		await seo.focus();
+		await page.keyboard.press( 'ArrowRight' );
+		await expect( card( page ).locator( '.storesuite-seo-tab[data-seo-tab="social"]' ) ).toBeFocused();
+		await expect( card( page ).locator( '[data-seo-panel="social"]' ) ).toBeVisible();
+		await page.keyboard.press( 'End' );
+		await expect( card( page ).locator( '.storesuite-seo-tab' ).last() ).toBeFocused();
+	} );
 } );
 
 /**
@@ -211,18 +230,10 @@ test.describe( 'term SEO (Yoast) AI Generate as a shop manager', () => {
 			( await card( page ).locator( '.storesuite-ai-generate' ).count() ) === 0,
 			'AI text generation is not available on this site.'
 		);
-		// Only run against the provisioning script's fake generator: a real
-		// provider would spend credits and return unpredictable text.
-		const probe = await page.request.post( '/wp-admin/admin-ajax.php', {
-			form: {
-				action: 'storesuite_generate_product_field',
-				nonce: await page.evaluate( () => ( window as any ).StoreSuite_Product.ai.nonce ),
-				field: 'yoast_term_title',
-			},
-		} );
-		const body = await probe.json();
+		// The fake plugin marks the page. A generation request would spend
+		// credits when a real provider is connected instead.
 		test.skip(
-			! ( body?.data?.content || '' ).startsWith( 'E2E generated' ),
+			! ( await page.evaluate( () => Boolean( ( window as any ).StoreSuiteE2EFakeAI ) ) ),
 			'The fake AI generator is not installed (E2E_WITH_FAKE_AI=true).'
 		);
 	}
