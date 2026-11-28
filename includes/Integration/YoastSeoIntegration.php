@@ -21,6 +21,8 @@ use WC_Product;
  */
 class YoastSeoIntegration {
 
+	use YoastSeoValueRules;
+
 	/**
 	 * Post meta prefix Yoast SEO stores its per-post values under.
 	 */
@@ -385,20 +387,24 @@ class YoastSeoIntegration {
 				continue;
 			}
 
-			$value = sanitize_text_field( wp_unslash( $_POST[ $name ] ) );
+			// Choice, URL and image values are not plain text. The text rule would
+			// eat an encoded octet in a canonical and is not how those types are checked.
+			$raw = wp_unslash( $_POST[ $name ] );
 
 			if ( 'image' === $field['type'] ) {
-				$this->save_image( $key, $field['url_key'], $value, $product_id );
+				$this->save_image( $key, $field['url_key'], $raw, $product_id );
 				continue;
 			}
 
 			if ( 'choice' === $field['type'] ) {
-				if ( ! in_array( $value, $field['choices'], true ) ) {
+				if ( ! in_array( $raw, $field['choices'], true ) ) {
 					continue;
 				}
-				$value = $value === $field['default'] ? '' : $value;
+				$value = $raw === $field['default'] ? '' : $raw;
 			} elseif ( 'url' === $field['type'] ) {
-				$value = esc_url_raw( $value, array( 'http', 'https' ) );
+				$value = esc_url_raw( trim( $raw ), array( 'http', 'https' ) );
+			} else {
+				$value = $this->sanitize_yoast_text_field( $raw );
 			}
 
 			$this->set_meta( $key, $value, $product_id );

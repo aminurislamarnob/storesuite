@@ -215,6 +215,41 @@ class YoastSeoIntegrationTest extends StoreSuiteTestCase {
 	}
 
 	/**
+	 * Snippet variables whose names start with hex digits survive a save, and tags do not.
+	 *
+	 * WordPress's text sanitizer treats `%%category%%` as a percent-encoded octet
+	 * and stores `%tegory%%`. Yoast keeps the token and still strips markup.
+	 *
+	 * @return void
+	 */
+	public function test_snippet_variables_survive_the_yoast_text_rule() {
+		$integration = $this->make_integration( true, array( '__has_advanced_capability' => true ) );
+
+		$this->post_form(
+			array(
+				'storesuite_yoast_focuskw'               => '%%category%% sale',
+				'storesuite_yoast_title'                 => '%%date%% %%category%% <b>widget</b>',
+				'storesuite_yoast_metadesc'              => 'Shop %%primary_category%% today',
+				'storesuite_yoast_opengraph-title'       => '%%tag%% share',
+				'storesuite_yoast_opengraph-description' => 'OG %%sep%% text',
+				'storesuite_yoast_twitter-title'         => '%%cf__sku%% on X',
+				'storesuite_yoast_twitter-description'   => 'X %%currentyear%%',
+				'storesuite_yoast_bctitle'               => 'Crumb %%title%% <script>alert(1)</script>end',
+			)
+		);
+		$integration->save( $this->product_id );
+
+		$this->assertSame( '%%category%% sale', get_post_meta( $this->product_id, '_yoast_wpseo_focuskw', true ) );
+		$this->assertSame( '%%date%% %%category%% widget', get_post_meta( $this->product_id, '_yoast_wpseo_title', true ) );
+		$this->assertSame( 'Shop %%primary_category%% today', get_post_meta( $this->product_id, '_yoast_wpseo_metadesc', true ) );
+		$this->assertSame( '%%tag%% share', get_post_meta( $this->product_id, '_yoast_wpseo_opengraph-title', true ) );
+		$this->assertSame( 'OG %%sep%% text', get_post_meta( $this->product_id, '_yoast_wpseo_opengraph-description', true ) );
+		$this->assertSame( '%%cf__sku%% on X', get_post_meta( $this->product_id, '_yoast_wpseo_twitter-title', true ) );
+		$this->assertSame( 'X %%currentyear%%', get_post_meta( $this->product_id, '_yoast_wpseo_twitter-description', true ) );
+		$this->assertSame( 'Crumb %%title%% end', get_post_meta( $this->product_id, '_yoast_wpseo_bctitle', true ) );
+	}
+
+	/**
 	 * Emptying a field removes the meta row instead of storing an empty string.
 	 *
 	 * @return void
