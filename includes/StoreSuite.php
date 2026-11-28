@@ -18,7 +18,7 @@ final class StoreSuite {
 	 *
 	 * @var string
 	 */
-	public $version = '1.4.0';
+	public $version = '1.5.0';
 
 	/**
 	 * Instance of self
@@ -279,6 +279,8 @@ final class StoreSuite {
 		$this->container['storesuite_pdf_invoices_integration']    = new Integration\PdfInvoicesIntegration();
 		$this->container['storesuite_yoast_seo_integration']       = new Integration\YoastSeoIntegration();
 		$this->container['storesuite_yoast_seo_term_integration']  = new Integration\YoastSeoTermIntegration();
+		$this->container['storesuite_acf_integration']             = new Integration\Acf\AcfIntegration();
+		$this->container['storesuite_tracking_integration']        = new Integration\ShipmentTrackingIntegration();
 		$this->container['storesuite_coupon_controller']           = new Coupon\CouponController();
 		$this->container['storesuite_coupon_manager']              = new Coupon\CouponManager();
 		$this->container['storesuite_coupon_bulk_edit']            = new Coupon\CouponBulkEdit();
