@@ -631,6 +631,33 @@ class YoastSeoIntegrationTest extends StoreSuiteTestCase {
 	}
 
 	/**
+	 * An encoded canonical keeps its octets, lowercased the way Yoast stores them.
+	 *
+	 * Anything that is not an http(s) URL, including a cleared field, removes the
+	 * stored canonical. The value is not run through the plain-text rule first.
+	 *
+	 * @return void
+	 */
+	public function test_encoded_canonical_keeps_http_octets() {
+		$integration = $this->make_integration( true, array( '__has_advanced_capability' => true ) );
+
+		$this->post_form( array( 'storesuite_yoast_canonical' => 'https://example.org/caf%C3%A9/' ) );
+		$integration->save( $this->product_id );
+
+		$this->assertSame( 'https://example.org/caf%c3%a9/', get_post_meta( $this->product_id, '_yoast_wpseo_canonical', true ) );
+
+		update_post_meta( $this->product_id, '_yoast_wpseo_canonical', 'https://example.org/old/' );
+		$this->post_form( array( 'storesuite_yoast_canonical' => 'ftp://example.org/file' ) );
+		$integration->save( $this->product_id );
+		$this->assertFalse( metadata_exists( 'post', $this->product_id, '_yoast_wpseo_canonical' ) );
+
+		update_post_meta( $this->product_id, '_yoast_wpseo_canonical', 'https://example.org/old/' );
+		$this->post_form( array( 'storesuite_yoast_canonical' => '   ' ) );
+		$integration->save( $this->product_id );
+		$this->assertFalse( metadata_exists( 'post', $this->product_id, '_yoast_wpseo_canonical' ) );
+	}
+
+	/**
 	 * The Advanced tab and its fields only render for users who may edit them.
 	 *
 	 * @return void

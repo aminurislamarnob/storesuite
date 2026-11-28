@@ -63,4 +63,121 @@ trait YoastSeoValueRules {
 		 */
 		return (string) apply_filters( 'sanitize_text_field', $filtered, $value ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Matching Yoast, which runs the WordPress core filter.
 	}
+
+	/**
+	 * Clean a canonical URL the way Yoast SEO Free 28.9 does.
+	 *
+	 * Not passed through the text rule first, so an encoded octet such as
+	 * `%C3%A9` is kept. Hex digits are lowercased before `esc_url_raw`, and only
+	 * `http` and `https` survive. Anything else, including an empty value,
+	 * returns an empty string so the stored canonical is cleared.
+	 *
+	 * Surrounding whitespace is ignored. Yoast's own function does not trim, but
+	 * a field submitted with padding must not wipe a valid URL.
+	 *
+	 * @param string $value Posted URL.
+	 *
+	 * @return string
+	 */
+	protected function sanitize_yoast_url( string $value ): string {
+		$value = trim( $value );
+
+		if ( '' === $value ) {
+			return '';
+		}
+
+		// Percent-encode non-ASCII bytes outside the authority so wp_parse_url()
+		// does not corrupt multibyte characters. The authority is left untouched.
+		if ( 1 === preg_match( '/[\x80-\xff]/', $value ) ) {
+			preg_match( '`^((?:[a-z][a-z0-9+.\-]*:)?//[^/?#]*)?(.*)$`is', $value, $split );
+			$prefix    = isset( $split[1] ) ? $split[1] : '';
+			$remainder = isset( $split[2] ) ? $split[2] : '';
+			$encoded   = preg_replace_callback(
+				'/[\x80-\xff]/',
+				static function ( $bytes ) {
+					return rawurlencode( $bytes[0] );
+				},
+				$remainder
+			);
+			$value     = $prefix . ( is_string( $encoded ) ? $encoded : $remainder );
+		}
+
+		$url   = '';
+		$parts = wp_parse_url( $value );
+
+		if ( ! is_array( $parts ) ) {
+			return '';
+		}
+
+		if ( isset( $parts['scheme'], $parts['host'] ) ) {
+			$url = $parts['scheme'] . '://';
+
+			if ( isset( $parts['user'] ) ) {
+				$url .= rawurlencode( $parts['user'] );
+				$url .= isset( $parts['pass'] ) ? ':' . rawurlencode( $parts['pass'] ) : '';
+				$url .= '@';
+			}
+
+			$host = preg_replace( '`[^a-z0-9-.:\[\]\\x80-\\xff]`', '', strtolower( $parts['host'] ) );
+			$url .= ( is_string( $host ) ? $host : '' ) . ( isset( $parts['port'] ) ? ':' . (int) $parts['port'] : '' );
+		}
+
+		if ( isset( $parts['path'] ) && 0 === strpos( $parts['path'], '/' ) ) {
+			$path = explode( '/', wp_strip_all_tags( $parts['path'] ) );
+			$path = $this->sanitize_yoast_encoded_text_field( $path );
+			$url .= str_replace( '%40', '@', implode( '/', $path ) );
+		}
+
+		if ( ! $url ) {
+			return '';
+		}
+
+		if ( isset( $parts['query'] ) ) {
+			wp_parse_str( $parts['query'], $parsed_query );
+
+			$parsed_query = array_combine(
+				$this->sanitize_yoast_encoded_text_field( array_keys( $parsed_query ) ),
+				$this->sanitize_yoast_encoded_text_field( array_values( $parsed_query ) )
+			);
+
+			if ( is_array( $parsed_query ) ) {
+				$url = add_query_arg( $parsed_query, $url );
+			}
+		}
+
+		if ( isset( $parts['fragment'] ) ) {
+			$url .= '#' . $this->sanitize_yoast_encoded_text_field( $parts['fragment'] );
+		}
+
+		if ( false !== strpos( $url, '%' ) ) {
+			$lowered = preg_replace_callback(
+				'`%[a-fA-F0-9]{2}`',
+				static function ( $octets ) {
+					return strtolower( $octets[0] );
+				},
+				$url
+			);
+			$url     = is_string( $lowered ) ? $lowered : $url;
+		}
+
+		return (string) esc_url_raw( $url, array( 'http', 'https' ) );
+	}
+
+	/**
+	 * Decode, sanitize and re-encode a string or list of strings.
+	 *
+	 * Uses WordPress's `sanitize_text_field()`, as Yoast's URL helper does,
+	 * rather than the snippet-variable text rule.
+	 *
+	 * @param array|string $value Value to sanitize and encode.
+	 *
+	 * @return array|string
+	 */
+	protected function sanitize_yoast_encoded_text_field( $value ) {
+		if ( is_array( $value ) ) {
+			return array_map( array( $this, 'sanitize_yoast_encoded_text_field' ), $value );
+		}
+
+		return rawurlencode( sanitize_text_field( rawurldecode( (string) $value ) ) );
+	}
 }

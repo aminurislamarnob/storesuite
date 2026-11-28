@@ -402,7 +402,7 @@ class YoastSeoIntegration {
 				}
 				$value = $raw === $field['default'] ? '' : $raw;
 			} elseif ( 'url' === $field['type'] ) {
-				$value = esc_url_raw( trim( $raw ), array( 'http', 'https' ) );
+				$value = $this->sanitize_yoast_url( $raw );
 			} else {
 				$value = $this->sanitize_yoast_text_field( $raw );
 			}
