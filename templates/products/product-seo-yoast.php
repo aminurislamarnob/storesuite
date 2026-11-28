@@ -36,12 +36,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<?php if ( count( $seo_tabs ) > 1 ) : ?>
 			<div class="storesuite-seo-tabs" role="tablist">
 				<?php foreach ( $seo_tabs as $storesuite_seo_tab_key => $storesuite_seo_tab_label ) : ?>
-					<button type="button" class="storesuite-seo-tab<?php echo 'seo' === $storesuite_seo_tab_key ? ' is-active' : ''; ?>" role="tab" data-seo-tab="<?php echo esc_attr( $storesuite_seo_tab_key ); ?>" aria-selected="<?php echo 'seo' === $storesuite_seo_tab_key ? 'true' : 'false'; ?>"><?php echo esc_html( $storesuite_seo_tab_label ); ?></button>
+					<button type="button" class="storesuite-seo-tab<?php echo 'seo' === $storesuite_seo_tab_key ? ' is-active' : ''; ?>" role="tab" id="storesuite-yoast-seo-tab-<?php echo esc_attr( $storesuite_seo_tab_key ); ?>" aria-controls="storesuite-yoast-seo-panel-<?php echo esc_attr( $storesuite_seo_tab_key ); ?>" data-seo-tab="<?php echo esc_attr( $storesuite_seo_tab_key ); ?>" aria-selected="<?php echo 'seo' === $storesuite_seo_tab_key ? 'true' : 'false'; ?>" tabindex="<?php echo 'seo' === $storesuite_seo_tab_key ? '0' : '-1'; ?>"><?php echo esc_html( $storesuite_seo_tab_label ); ?></button>
 				<?php endforeach; ?>
 			</div>
 		<?php endif; ?>
 
-		<div class="storesuite-seo-panel is-active" role="tabpanel" data-seo-panel="seo">
+		<div class="storesuite-seo-panel is-active" role="tabpanel" id="storesuite-yoast-seo-panel-seo"<?php echo count( $seo_tabs ) > 1 ? ' aria-labelledby="storesuite-yoast-seo-tab-seo"' : ''; ?> data-seo-panel="seo">
 			<div class="row">
 				<div class="col-md-12">
 					<div class="storesuite-form-group">
@@ -112,7 +112,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 		</div>
 
 		<?php if ( $social_networks ) : ?>
-			<div class="storesuite-seo-panel" role="tabpanel" data-seo-panel="social" hidden>
+			<div class="storesuite-seo-panel" role="tabpanel" id="storesuite-yoast-seo-panel-social" aria-labelledby="storesuite-yoast-seo-tab-social" data-seo-panel="social" hidden>
 				<?php foreach ( $social_networks as $storesuite_seo_network => $storesuite_seo_network_label ) : ?>
 					<?php
 					$storesuite_seo_image_field = $field_prefix . $storesuite_seo_network . '-image-id';
@@ -192,7 +192,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<?php endif; ?>
 
 		<?php if ( $can_edit_advanced ) : ?>
-			<div class="storesuite-seo-panel" role="tabpanel" data-seo-panel="advanced" hidden>
+			<div class="storesuite-seo-panel" role="tabpanel" id="storesuite-yoast-seo-panel-advanced" aria-labelledby="storesuite-yoast-seo-tab-advanced" data-seo-panel="advanced" hidden>
 				<div class="row">
 					<div class="col-md-12">
 						<div class="storesuite-form-group">

@@ -1036,6 +1036,29 @@ class YoastSeoIntegrationTest extends StoreSuiteTestCase {
 		$this->assertSame( 4, substr_count( $html, 'storesuite-seo-insert-variable' ) - 2, 'Social title and description of both networks offer Insert variable.' );
 	}
 
+	/**
+	 * Each tab names its panel, and each panel names its tab. The open tab is the only one in the tab order.
+	 *
+	 * @return void
+	 */
+	public function test_tabs_name_their_panels() {
+		ob_start();
+		$this->make_integration( true, array( '__has_advanced_capability' => true ) )->render_card( wc_get_product( $this->product_id ), true );
+		$html = ob_get_clean();
+
+		foreach ( array( 'seo', 'social', 'advanced' ) as $slug ) {
+			$tab_id   = 'storesuite-yoast-seo-tab-' . $slug;
+			$panel_id = 'storesuite-yoast-seo-panel-' . $slug;
+
+			$this->assertMatchesRegularExpression( '/<button[^>]*id="' . $tab_id . '"[^>]*aria-controls="' . $panel_id . '"/', $html, $slug );
+			$this->assertMatchesRegularExpression( '/<div[^>]*id="' . $panel_id . '"[^>]*aria-labelledby="' . $tab_id . '"/', $html, $slug );
+		}
+
+		$this->assertMatchesRegularExpression( '/id="storesuite-yoast-seo-tab-seo"[^>]*tabindex="0"/', $html );
+		$this->assertMatchesRegularExpression( '/id="storesuite-yoast-seo-tab-social"[^>]*tabindex="-1"/', $html );
+		$this->assertMatchesRegularExpression( '/id="storesuite-yoast-seo-tab-advanced"[^>]*tabindex="-1"/', $html );
+	}
+
 	/* ----------------------------------------------------------------------
 	 * AI Generate for the SEO fields
 	 * -------------------------------------------------------------------- */

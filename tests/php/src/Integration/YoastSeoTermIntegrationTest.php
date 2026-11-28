@@ -1078,6 +1078,27 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 	}
 
 	/**
+	 * Each tab names its panel, and each panel names its tab. The open tab is the only one in the tab order.
+	 *
+	 * @return void
+	 */
+	public function test_term_tabs_name_their_panels() {
+		$html = $this->render_card( $this->make_integration( true, array( '__has_advanced_capability' => true ) ) );
+
+		foreach ( array( 'seo', 'social', 'advanced' ) as $slug ) {
+			$tab_id   = 'storesuite-yoast-term-seo-tab-' . $slug;
+			$panel_id = 'storesuite-yoast-term-seo-panel-' . $slug;
+
+			$this->assertMatchesRegularExpression( '/<button[^>]*id="' . $tab_id . '"[^>]*aria-controls="' . $panel_id . '"/', $html, $slug );
+			$this->assertMatchesRegularExpression( '/<div[^>]*id="' . $panel_id . '"[^>]*aria-labelledby="' . $tab_id . '"/', $html, $slug );
+		}
+
+		$this->assertMatchesRegularExpression( '/id="storesuite-yoast-term-seo-tab-seo"[^>]*tabindex="0"/', $html );
+		$this->assertMatchesRegularExpression( '/id="storesuite-yoast-term-seo-tab-social"[^>]*tabindex="-1"/', $html );
+		$this->assertMatchesRegularExpression( '/id="storesuite-yoast-term-seo-tab-advanced"[^>]*tabindex="-1"/', $html );
+	}
+
+	/**
 	 * The add form (no term yet) renders an empty card without errors.
 	 *
 	 * @return void

@@ -78,23 +78,63 @@
 		bindTabs() {
 			const self = this;
 
-			this.$card.on( 'click', '.storesuite-seo-tab', function () {
-				const tab = $( this ).attr( 'data-seo-tab' );
+			/**
+			 * Select a tab and show its panel. Roving tabindex keeps one tab in the order.
+			 *
+			 * @param {Object} $tab jQuery object of the tab button.
+			 */
+			const activate = function ( $tab ) {
+				if ( ! $tab.length ) {
+					return;
+				}
+
+				const tab = $tab.attr( 'data-seo-tab' );
 
 				self.closeMenu();
 				self.$card
 					.find( '.storesuite-seo-tab' )
 					.removeClass( 'is-active' )
-					.attr( 'aria-selected', 'false' );
-				$( this )
+					.attr( 'aria-selected', 'false' )
+					.attr( 'tabindex', '-1' );
+				$tab
 					.addClass( 'is-active' )
-					.attr( 'aria-selected', 'true' );
+					.attr( 'aria-selected', 'true' )
+					.attr( 'tabindex', '0' )
+					.trigger( 'focus' );
 				self.$card.find( '.storesuite-seo-panel' ).each( function () {
 					const active = $( this ).attr( 'data-seo-panel' ) === tab;
 					$( this )
 						.toggleClass( 'is-active', active )
 						.prop( 'hidden', ! active );
 				} );
+			};
+
+			this.$card.on( 'click', '.storesuite-seo-tab', function () {
+				activate( $( this ) );
+			} );
+
+			this.$card.on( 'keydown', '.storesuite-seo-tab', function ( event ) {
+				const $tabs = self.$card.find( '.storesuite-seo-tab' );
+				const index = $tabs.index( this );
+				let next = null;
+
+				if ( 'ArrowRight' === event.key || 'ArrowDown' === event.key ) {
+					next = $tabs.eq( ( index + 1 ) % $tabs.length );
+				} else if (
+					'ArrowLeft' === event.key ||
+					'ArrowUp' === event.key
+				) {
+					next = $tabs.eq( ( index - 1 + $tabs.length ) % $tabs.length );
+				} else if ( 'Home' === event.key ) {
+					next = $tabs.eq( 0 );
+				} else if ( 'End' === event.key ) {
+					next = $tabs.eq( $tabs.length - 1 );
+				} else {
+					return;
+				}
+
+				event.preventDefault();
+				activate( next );
 			} );
 		},
 
@@ -620,9 +660,12 @@
 
 			this.closeMenu();
 
+			const listId =
+				( $input.attr( 'id' ) || 'storesuite-seo-field' ) + '-variables';
 			const $menu = $( '<ul>', {
 				class: 'storesuite-seo-variable-menu',
 				role: 'listbox',
+				id: listId,
 			} );
 
 			if ( ! matches.length ) {
@@ -664,7 +707,8 @@
 				.closest( '.storesuite-seo-field' )
 				.addClass( 'has-variable-menu' )
 				.find( '.storesuite-seo-insert-variable' )
-				.attr( 'aria-expanded', 'true' );
+				.attr( 'aria-expanded', 'true' )
+				.attr( 'aria-controls', listId );
 			$input.after( $menu );
 			self.setActiveOption( $menu.find( '[role="option"]' ).first() );
 		},
@@ -677,7 +721,8 @@
 				.closest( '.storesuite-seo-field' )
 				.removeClass( 'has-variable-menu' )
 				.find( '.storesuite-seo-insert-variable' )
-				.attr( 'aria-expanded', 'false' );
+				.attr( 'aria-expanded', 'false' )
+				.removeAttr( 'aria-controls' );
 			this.$menu.remove();
 			this.$menu = null;
 			this.$menuField = null;
