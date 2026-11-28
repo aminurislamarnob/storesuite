@@ -440,7 +440,7 @@ class YoastSeoTermIntegration {
 
 			// Choice, URL and image values are not plain text. The text rule would
 			// eat an encoded octet in a canonical and is not how those types are checked.
-			$raw = wp_unslash( $_POST[ $name ] );
+			$raw = wp_unslash( $_POST[ $name ] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized per field type below.
 
 			if ( 'image' === $field['type'] ) {
 				$values = array_merge(
