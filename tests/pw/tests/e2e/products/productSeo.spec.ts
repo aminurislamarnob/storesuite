@@ -64,12 +64,13 @@ test.describe( 'product SEO (Yoast) as a shop manager', () => {
 	test.use( { storageState: MANAGER_STATE } );
 
 	test( 'SEO and social values persist and reach the product page', async ( { page } ) => {
-		// Idempotent across runs: the name is unique per run.
-		const name = `E2E SEO Product ${ Date.now() }`;
+		const runId = Date.now();
+		const name = `E2E SEO Product ${ runId }`;
+		const sku = `WIDGET-${ runId }`;
 
 		await openAddForm( page );
 		await page.locator( '#product_title' ).fill( name );
-		await page.locator( '#_sku' ).fill( 'WIDGET-1' );
+		await page.locator( '#_sku' ).fill( sku );
 
 		await page.locator( '#storesuite_yoast_focuskw' ).fill( '%%category%% e2e widget' );
 		await page.locator( '#storesuite_yoast_title' ).fill( '%%title%% %%cf__sku%% Handmade e2e widget' );
@@ -91,7 +92,7 @@ test.describe( 'product SEO (Yoast) as a shop manager', () => {
 		await expect( page.locator( '#storesuite_yoast_twitter-title' ) ).toHaveValue( 'X share of the e2e widget' );
 
 		const html = await fetchProductHtml( page );
-		expect( html ).toMatch( new RegExp( `<title>[^<]*${ name }[^<]*WIDGET-1[^<]*Handmade e2e widget[^<]*</title>` ) );
+		expect( html ).toMatch( new RegExp( `<title>[^<]*${ name }[^<]*${ sku }[^<]*Handmade e2e widget[^<]*</title>` ) );
 		expect( html ).toContain( 'content="An e2e widget described for search engines."' );
 		expect( html ).toContain( '<meta property="og:title" content="Share the e2e widget"' );
 		expect( html ).toContain( '<meta property="og:description" content="An e2e widget described for sharing."' );
@@ -218,8 +219,16 @@ test.describe( 'product SEO (Yoast) as an administrator', () => {
 
 		const html = await fetchProductHtml( page );
 		expect( html ).toMatch( /<meta name=['"]robots['"] content=['"]noindex/ );
-		// Yoast lowercases a percent-encoded octet in the public canonical.
-		expect( html ).toMatch( /<link\b(?=[^>]*\brel=['"]canonical['"])(?=[^>]*\bhref=['"]https:\/\/example\.org\/caf%c3%a9\/['"])[^>]*>/ );
+
+		// Yoast suppresses the canonical on noindex pages. Enable indexing
+		// without editing the URL, then check the decoded canonical it emits.
+		await openTab( page, 'advanced' );
+		await page.locator( '#storesuite_yoast_meta-robots-noindex' ).selectOption( '2' );
+		await submitAndExpectSuccess( page );
+		await openEditForm( page, name );
+		await expect( page.locator( '#storesuite_yoast_canonical' ) ).toHaveValue( 'https://example.org/caf%c3%a9/' );
+		const indexedHtml = await fetchProductHtml( page );
+		expect( indexedHtml ).toMatch( /<link\b(?=[^>]*\brel=['"]canonical['"])(?=[^>]*\bhref=['"]https:\/\/example\.org\/café\/['"])[^>]*>/ );
 	} );
 } );
 
