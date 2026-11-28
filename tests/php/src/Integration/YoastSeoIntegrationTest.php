@@ -479,6 +479,27 @@ class YoastSeoIntegrationTest extends StoreSuiteTestCase {
 	}
 
 	/**
+	 * The product card offers Yoast's SKU token. Blog category and tag stay as they are.
+	 *
+	 * @return void
+	 */
+	public function test_variable_menu_offers_the_sku_custom_field() {
+		$variables = $this->make_integration()->get_script_data()['variables'];
+		$by_name   = array();
+
+		foreach ( $variables as $variable ) {
+			$by_name[ $variable['name'] ] = $variable;
+		}
+
+		$this->assertArrayHasKey( 'cf__sku', $by_name );
+		$this->assertSame( 'SKU', $by_name['cf__sku']['label'] );
+		$this->assertFalse( $by_name['cf__sku']['recommended'] );
+		$this->assertSame( 'Category', $by_name['category']['label'] );
+		$this->assertSame( 'Primary category', $by_name['primary_category']['label'] );
+		$this->assertSame( 'Tag', $by_name['tag']['label'] );
+	}
+
+	/**
 	 * The preview script only loads on the product add/edit form.
 	 *
 	 * @return void

@@ -478,6 +478,7 @@ class YoastSeoIntegration {
 		$others = array(
 			'excerpt'          => __( 'Excerpt', 'storesuite' ),
 			'excerpt_only'     => __( 'Excerpt only', 'storesuite' ),
+			'cf__sku'          => __( 'SKU', 'storesuite' ),
 			'primary_category' => __( 'Primary category', 'storesuite' ),
 			'category'         => __( 'Category', 'storesuite' ),
 			'tag'              => __( 'Tag', 'storesuite' ),

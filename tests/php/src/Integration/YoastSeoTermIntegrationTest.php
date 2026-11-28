@@ -1192,6 +1192,8 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 		$tag_variables = array_column( $integration->get_script_data( 'product_tag' )['variables'], 'name' );
 		$this->assertContains( 'term_title', $tag_variables );
 		$this->assertNotContains( 'term_hierarchy', $tag_variables, 'Flat taxonomies have no hierarchy.' );
+		$this->assertNotContains( 'cf__sku', $category_variables, 'Term cards do not offer the product SKU variable.' );
+		$this->assertNotContains( 'cf__sku', $tag_variables );
 	}
 
 	/**

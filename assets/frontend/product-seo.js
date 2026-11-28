@@ -30,7 +30,7 @@
 		 * @param {Function} render Re-renders the preview.
 		 */
 		bindSources( render ) {
-			$( '#product_title, #product_slug, #product_short_description' ).on(
+			$( '#product_title, #product_slug, #product_short_description, #_sku' ).on(
 				'input change',
 				render
 			);
@@ -79,6 +79,9 @@
 				excerpt,
 				excerpt_only: shortDesc,
 				focuskw: ( this.$keyphrase.val() || '' ).trim(),
+				// Yoast resolves %%cf__sku%% from the product SKU. An empty field
+				// must be present so the token is replaced with nothing.
+				cf__sku: ( $( '#_sku' ).val() || '' ).trim(),
 				id: $( 'input[name="product_id"]' ).val() || '',
 			} );
 		},
