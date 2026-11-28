@@ -173,6 +173,25 @@ trait YoastSeoValueRules {
 	 *
 	 * @return array|string
 	 */
+	/**
+	 * Whether a stored share-image URL may be shown in the card.
+	 *
+	 * Only http and https are rendered. The URL is escaped again at output.
+	 *
+	 * @param string $url Stored image URL.
+	 *
+	 * @return bool
+	 */
+	protected function is_displayable_image_url( string $url ): bool {
+		$parts = wp_parse_url( $url );
+
+		if ( ! is_array( $parts ) || empty( $parts['scheme'] ) || empty( $parts['host'] ) ) {
+			return false;
+		}
+
+		return in_array( strtolower( (string) $parts['scheme'] ), array( 'http', 'https' ), true );
+	}
+
 	protected function sanitize_yoast_encoded_text_field( $value ) {
 		if ( is_array( $value ) ) {
 			return array_map( array( $this, 'sanitize_yoast_encoded_text_field' ), $value );

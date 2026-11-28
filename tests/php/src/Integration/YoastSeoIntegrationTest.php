@@ -775,6 +775,117 @@ class YoastSeoIntegrationTest extends StoreSuiteTestCase {
 	}
 
 	/**
+	 * A URL-only share image has no attachment, so a plain save must not delete it.
+	 *
+	 * Remove is a separate posted marker. Open Graph and X are independent, and
+	 * a URL typed into the request is never stored.
+	 *
+	 * @return void
+	 */
+	public function test_url_only_social_image_survives_a_plain_save() {
+		update_post_meta( $this->product_id, '_yoast_wpseo_opengraph-image', 'https://cdn.example/og.jpg' );
+		update_post_meta( $this->product_id, '_yoast_wpseo_twitter-image', 'https://cdn.example/x.jpg' );
+
+		$this->post_form(
+			array(
+				'storesuite_yoast_opengraph-image-id'     => '',
+				'storesuite_yoast_opengraph-image-marker' => 'keep',
+				'storesuite_yoast_opengraph-image'        => 'https://attacker.example/og.gif',
+				'storesuite_yoast_twitter-image-id'       => '',
+				'storesuite_yoast_twitter-title'          => 'Still here',
+			)
+		);
+		$this->make_integration()->save( $this->product_id );
+
+		$this->assertSame( 'https://cdn.example/og.jpg', get_post_meta( $this->product_id, '_yoast_wpseo_opengraph-image', true ) );
+		$this->assertSame( '', get_post_meta( $this->product_id, '_yoast_wpseo_opengraph-image-id', true ) );
+		$this->assertSame( 'https://cdn.example/x.jpg', get_post_meta( $this->product_id, '_yoast_wpseo_twitter-image', true ) );
+		$this->assertSame( 'Still here', get_post_meta( $this->product_id, '_yoast_wpseo_twitter-title', true ) );
+		$this->assertFalse( metadata_exists( 'post', $this->product_id, '_yoast_wpseo_opengraph-image-id' ) );
+	}
+
+	/**
+	 * Remove is the only way to delete a URL-only image, and it does not touch the other network.
+	 *
+	 * Picking a media-library image replaces the URL. An ID that is not an image does not.
+	 *
+	 * @return void
+	 */
+	public function test_remove_clears_a_url_only_image_and_a_new_attachment_replaces_it() {
+		update_post_meta( $this->product_id, '_yoast_wpseo_opengraph-image', 'https://cdn.example/og.jpg' );
+		update_post_meta( $this->product_id, '_yoast_wpseo_twitter-image', 'https://cdn.example/x.jpg' );
+
+		$this->post_form(
+			array(
+				'storesuite_yoast_opengraph-image-id'     => '',
+				'storesuite_yoast_opengraph-image-marker' => 'remove',
+				'storesuite_yoast_twitter-image-id'       => '',
+				'storesuite_yoast_twitter-image-marker'   => 'keep',
+			)
+		);
+		$this->make_integration()->save( $this->product_id );
+
+		$this->assertFalse( metadata_exists( 'post', $this->product_id, '_yoast_wpseo_opengraph-image' ) );
+		$this->assertFalse( metadata_exists( 'post', $this->product_id, '_yoast_wpseo_opengraph-image-id' ) );
+		$this->assertSame( 'https://cdn.example/x.jpg', get_post_meta( $this->product_id, '_yoast_wpseo_twitter-image', true ) );
+
+		update_post_meta( $this->product_id, '_yoast_wpseo_twitter-image', 'https://cdn.example/x.jpg' );
+		delete_post_meta( $this->product_id, '_yoast_wpseo_twitter-image-id' );
+		$pdf_id = $this->make_attachment( 'application/pdf', '2026/09/not-an-image.pdf' );
+		$this->post_form( array( 'storesuite_yoast_twitter-image-id' => (string) $pdf_id ) );
+		$this->make_integration()->save( $this->product_id );
+		$this->assertSame( 'https://cdn.example/x.jpg', get_post_meta( $this->product_id, '_yoast_wpseo_twitter-image', true ) );
+		$this->assertFalse( metadata_exists( 'post', $this->product_id, '_yoast_wpseo_twitter-image-id' ) );
+
+		$image_id = $this->make_attachment( 'image/jpeg', '2026/09/replacement.jpg' );
+		$this->post_form(
+			array(
+				'storesuite_yoast_twitter-image-id'     => (string) $image_id,
+				'storesuite_yoast_twitter-image-marker' => '',
+				'storesuite_yoast_twitter-image'        => 'https://attacker.example/x.gif',
+			)
+		);
+		$this->make_integration()->save( $this->product_id );
+
+		$this->assertSame( (string) $image_id, get_post_meta( $this->product_id, '_yoast_wpseo_twitter-image-id', true ) );
+		$this->assertSame( wp_get_attachment_url( $image_id ), get_post_meta( $this->product_id, '_yoast_wpseo_twitter-image', true ) );
+	}
+
+	/**
+	 * A URL-only image is shown when it is http(s), and the card posts keep until Remove.
+	 *
+	 * Other schemes are not rendered. Turning a network off leaves its stored image alone.
+	 *
+	 * @return void
+	 */
+	public function test_url_only_image_preview_is_http_only_and_posts_keep() {
+		update_post_meta( $this->product_id, '_yoast_wpseo_opengraph-image', 'https://cdn.example/og.jpg?q=1&v=2' );
+		update_post_meta( $this->product_id, '_yoast_wpseo_twitter-image', 'ftp://example.org/secret.jpg' );
+
+		ob_start();
+		$this->make_integration()->render_card( wc_get_product( $this->product_id ), true );
+		$html = ob_get_clean();
+
+		$this->assertStringContainsString( 'https://cdn.example/og.jpg?q=1&#038;v=2', $html );
+		$this->assertStringContainsString( 'name="storesuite_yoast_opengraph-image-marker" value="keep"', $html );
+		$this->assertStringNotContainsString( 'ftp://example.org/secret.jpg', $html );
+		$this->assertStringContainsString( 'name="storesuite_yoast_twitter-image-marker" value=""', $html );
+
+		update_post_meta( $this->product_id, '_yoast_wpseo_opengraph-image-id', '44' );
+		update_post_meta( $this->product_id, '_yoast_wpseo_opengraph-image', 'https://cdn.example/og.jpg' );
+		$this->post_form(
+			array(
+				'storesuite_yoast_opengraph-image-id'     => '',
+				'storesuite_yoast_opengraph-image-marker' => 'remove',
+			)
+		);
+		$this->make_integration( true, array( 'opengraph' => false ) )->save( $this->product_id );
+
+		$this->assertSame( '44', get_post_meta( $this->product_id, '_yoast_wpseo_opengraph-image-id', true ) );
+		$this->assertSame( 'https://cdn.example/og.jpg', get_post_meta( $this->product_id, '_yoast_wpseo_opengraph-image', true ) );
+	}
+
+	/**
 	 * Removing the image clears both stored values.
 	 *
 	 * @return void

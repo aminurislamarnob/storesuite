@@ -323,8 +323,15 @@ class YoastSeoIntegration {
 		$image_previews = array();
 
 		foreach ( array_keys( $this->get_social_networks() ) as $network ) {
-			$image_id                   = absint( $values[ $network . '-image-id' ] ?? 0 );
-			$image_previews[ $network ] = $image_id ? (string) wp_get_attachment_image_url( $image_id, 'medium' ) : '';
+			$image_id = absint( $values[ $network . '-image-id' ] ?? 0 );
+			$preview  = $image_id ? (string) wp_get_attachment_image_url( $image_id, 'medium' ) : '';
+
+			if ( '' === $preview ) {
+				$stored_url = $post_id ? $this->get_meta( $network . '-image', $post_id ) : '';
+				$preview    = $this->is_displayable_image_url( $stored_url ) ? $stored_url : '';
+			}
+
+			$image_previews[ $network ] = $preview;
 		}
 
 		storesuite_get_template_part(
@@ -392,7 +399,7 @@ class YoastSeoIntegration {
 			$raw = wp_unslash( $_POST[ $name ] );
 
 			if ( 'image' === $field['type'] ) {
-				$this->save_image( $key, $field['url_key'], $raw, $product_id );
+				$this->save_image( $key, $field['url_key'], $raw, $product_id, $this->posted_image_marker( $key ) );
 				continue;
 			}
 
@@ -417,17 +424,26 @@ class YoastSeoIntegration {
 	 *
 	 * Only the ID comes from the browser. It must be a real image attachment, and
 	 * the URL Yoast outputs is looked up here, so an arbitrary external URL can
-	 * never be injected into the share image. An empty ID removes the image.
+	 * never be injected into the share image. An empty ID removes an image that
+	 * was stored as an attachment. A URL with no attachment is left unwritten,
+	 * because writing an empty value would delete it, unless the form's
+	 * keep-or-remove marker says `remove`. The marker is never stored.
 	 *
 	 * @param string $id_key     Yoast meta key (without prefix) holding the attachment ID.
 	 * @param string $url_key    Yoast meta key (without prefix) holding the image URL.
 	 * @param string $value      Posted attachment ID.
 	 * @param int    $product_id Product ID.
+	 * @param string $marker     `remove` when the manager pressed Remove on a URL-only image.
 	 *
 	 * @return void
 	 */
-	protected function save_image( string $id_key, string $url_key, string $value, int $product_id ): void {
+	protected function save_image( string $id_key, string $url_key, string $value, int $product_id, string $marker = '' ): void {
 		if ( '' === $value || '0' === $value ) {
+			$stored_id = $this->get_meta( $id_key, $product_id );
+			if ( ( '' === $stored_id || '0' === $stored_id ) && 'remove' !== $marker ) {
+				return;
+			}
+
 			$this->set_meta( $id_key, '', $product_id );
 			$this->set_meta( $url_key, '', $product_id );
 			return;
@@ -442,6 +458,27 @@ class YoastSeoIntegration {
 
 		$this->set_meta( $id_key, (string) $image_id, $product_id );
 		$this->set_meta( $url_key, $url, $product_id );
+	}
+
+	/**
+	 * The keep-or-remove marker posted beside an image field.
+	 *
+	 * Only `remove` is meaningful. The marker is not a URL and is not stored.
+	 *
+	 * @param string $id_key Image field key, e.g. `opengraph-image-id`.
+	 *
+	 * @return string `remove` or an empty string.
+	 */
+	protected function posted_image_marker( string $id_key ): string {
+		$name = self::FIELD_PREFIX . preg_replace( '/-id$/', '-marker', $id_key );
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified by ProductController before the save actions fire.
+		if ( ! isset( $_POST[ $name ] ) || ! is_string( $_POST[ $name ] ) ) {
+			return '';
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified by ProductController before the save actions fire.
+		return 'remove' === sanitize_key( wp_unslash( $_POST[ $name ] ) ) ? 'remove' : '';
 	}
 
 	/**

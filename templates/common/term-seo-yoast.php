@@ -120,7 +120,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 							<div class="storesuite-form-group">
 								<span class="storesuite-seo-image-label"><?php echo esc_html( $storesuite_seo_is_x ? __( 'X image', 'storesuite' ) : __( 'Social image', 'storesuite' ) ); ?></span>
 								<div class="storesuite-seo-image<?php echo $storesuite_seo_image_url ? ' has-image' : ''; ?>">
-									<input type="hidden" name="<?php echo esc_attr( $storesuite_seo_image_field ); ?>" value="<?php echo esc_attr( $seo_values[ $storesuite_seo_network . '-image-id' ] ?? '' ); ?>">
+									<?php
+									$storesuite_seo_image_id = (string) ( $seo_values[ $storesuite_seo_network . '-image-id' ] ?? '' );
+									// A URL-only image already has an empty attachment ID, so the ID cannot mean Remove.
+									$storesuite_seo_image_marker = ( $storesuite_seo_image_url && '' === $storesuite_seo_image_id ) ? 'keep' : '';
+									?>
+									<input type="hidden" class="storesuite-seo-image-id" name="<?php echo esc_attr( $storesuite_seo_image_field ); ?>" value="<?php echo esc_attr( $storesuite_seo_image_id ); ?>">
+									<input type="hidden" class="storesuite-seo-image-marker" name="<?php echo esc_attr( $field_prefix . $storesuite_seo_network . '-image-marker' ); ?>" value="<?php echo esc_attr( $storesuite_seo_image_marker ); ?>">
 									<div class="storesuite-seo-image-preview">
 										<?php if ( $storesuite_seo_image_url ) : ?>
 											<img src="<?php echo esc_url( $storesuite_seo_image_url ); ?>" alt="">

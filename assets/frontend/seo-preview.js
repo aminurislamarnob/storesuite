@@ -153,20 +153,22 @@
 
 		setImage( $picker, id, url ) {
 			const $select = $picker.find( '.storesuite-seo-image-select' );
+			const hasImage = !! id || !! url;
 
-			$picker.toggleClass( 'has-image', !! id );
+			$picker.toggleClass( 'has-image', hasImage );
 			$picker
 				.find( '.storesuite-seo-image-preview' )
 				.empty()
 				.append( url ? $( '<img>', { src: url, alt: '' } ) : null );
 			$select.text(
-				$select.attr( id ? 'data-replace-label' : 'data-select-label' )
+				$select.attr( hasImage ? 'data-replace-label' : 'data-select-label' )
 			);
-			// Lets the form's unsaved-changes bar react.
+			// The attachment ID and the keep/remove marker are separate fields.
+			// An empty ID with no marker is not Remove for a URL-only image.
+			$picker.find( '.storesuite-seo-image-id' ).val( id ).trigger( 'change' );
 			$picker
-				.find( 'input[type="hidden"]' )
-				.val( id )
-				.trigger( 'change' );
+				.find( '.storesuite-seo-image-marker' )
+				.val( id || url ? '' : 'remove' );
 		},
 
 		/* ---------------------------------------------------------------
