@@ -705,7 +705,7 @@ class ProductAI {
 	 * prefix. A further quote pair is removed only when that label strip changed
 	 * the string, so `Label: "text"` loses the quotes that were inside the label
 	 * while a second pair around the whole suggestion stays (`"'Best mug'"`
-	 * becomes `"Best mug"`). Every `%%...%%` token is removed and whitespace is
+	 * becomes `'Best mug'`). Every `%%...%%` token is removed and whitespace is
 	 * collapsed. WordPress's text sanitizer is not used: it would turn
 	 * `%%category%%` into `%tegory%%`.
 	 *
@@ -738,8 +738,8 @@ class ProductAI {
 	/**
 	 * Remove one pair of matching quotes that wrap the whole string.
 	 *
-	 * When a second, different pair also wraps the string, the inner pair is
-	 * the one removed and the outer pair stays.
+	 * The outer pair is the one removed. An inner pair stays, so `"'Best mug'"`
+	 * becomes `'Best mug'`.
 	 *
 	 * @param string $value Suggestion text.
 	 * @return string
@@ -747,19 +747,6 @@ class ProductAI {
 	private function strip_one_wrapping_quote_pair( $value ) {
 		$value  = trim( $value );
 		$length = strlen( $value );
-
-		if ( $length >= 4 ) {
-			$outer_first = $value[0];
-			$inner_first = $value[1];
-			$inner_last  = $value[ $length - 2 ];
-			$outer_last  = $value[ $length - 1 ];
-			$outer_wraps = ( '"' === $outer_first || "'" === $outer_first ) && $outer_first === $outer_last;
-			$inner_wraps = ( '"' === $inner_first || "'" === $inner_first ) && $inner_first === $inner_last;
-
-			if ( $outer_wraps && $inner_wraps && $outer_first !== $inner_first ) {
-				return trim( $outer_first . substr( $value, 2, $length - 4 ) . $outer_last );
-			}
-		}
 
 		if ( $length < 2 ) {
 			return $value;

@@ -212,7 +212,7 @@ class ProductAITest extends StoreSuiteAjaxTestCase {
 		$response    = $this->generate( 'yoast_title', array( 'product_title' => 'Mug' ) );
 
 		$this->assertTrue( $response['success'] );
-		$this->assertSame( '"Best mug"', $response['data']['content'] );
+		$this->assertSame( '\'Best mug\'', $response['data']['content'] );
 
 		$this->reply = '"Sip %%category%%"';
 		$response    = $this->generate( 'title', array( 'product_title' => 'Mug' ) );
