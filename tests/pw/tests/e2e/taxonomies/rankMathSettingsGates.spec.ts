@@ -66,6 +66,8 @@ function setTaxonomyControls(
 	return rankMathRest( browser, 'updateSettings', {
 		type: 'titles',
 		settings: { [ `tax_${ taxonomy }_add_meta_box` ]: on ? 'on' : 'off' },
+		// Rank Math's route errors (in_array on null) without this list.
+		updated: [],
 	} );
 }
 

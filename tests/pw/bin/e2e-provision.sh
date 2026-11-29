@@ -13,9 +13,10 @@ WP_CLI="${WP_CLI:-wp}"
 # A media-library image titled "E2E Image", for the image pickers (ACF image
 # field, Rank Math social images). Re-runnable: imported once.
 seed_e2e_image() {
+	# At least 200x200: Rank Math and Yoast drop smaller Open Graph images.
 	# A unique marker keeps stray PHP notices on stdout from being mistaken for a match.
 	if ! $WP_CLI eval 'echo get_posts( [ "post_type" => "attachment", "title" => "E2E Image", "fields" => "ids" ] ) ? "E2E_IMAGE_PRESENT" : "E2E_IMAGE_MISSING";' | grep -q E2E_IMAGE_PRESENT; then
-		$WP_CLI media import "$( cd "$( dirname "$0" )/../../.." && pwd )/assets/frontend/images/storesuite-logo-dark.png" --title="E2E Image"
+		$WP_CLI media import "$( cd "$( dirname "$0" )/../../.." && pwd )/.wordpress-org/icon-256x256.png" --title="E2E Image"
 	fi
 }
 

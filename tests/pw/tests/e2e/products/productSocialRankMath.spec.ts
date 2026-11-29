@@ -105,10 +105,13 @@ async function openEditForm( page: Page, name: string ) {
 	await page.goto( editUrl as string );
 }
 
-/** An image of the plugin, uploaded when the media library has no seeded image. */
+/**
+ * The plugin icon, uploaded when the media library has no seeded image. It is
+ * at least 200x200 because Rank Math drops smaller Open Graph images.
+ */
 const UPLOAD_IMAGE = path.resolve(
 	__dirname,
-	'../../../../../assets/frontend/images/storesuite-logo-dark.png'
+	'../../../../../.wordpress-org/icon-256x256.png'
 );
 
 /**
