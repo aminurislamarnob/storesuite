@@ -1,3 +1,4 @@
+import path from 'path';
 import type { Browser, Page } from '@playwright/test';
 import { test, expect } from '../../../utils/test';
 import { ADMIN_STATE, MANAGER_STATE } from '../../../utils/authStates';
@@ -39,7 +40,27 @@ async function openSocialTab( page: Page ) {
 		( await socialTab( page ).count() ) === 0,
 		'This user may not edit Rank Math’s social settings here.'
 	);
+	// Centred, so nothing fixed to the top of the viewport can be in the way.
+	await socialTab( page ).evaluate( ( tab ) =>
+		tab.scrollIntoView( { block: 'center' } )
+	);
 	await socialTab( page ).click();
+}
+
+/**
+ * Turns the X "use the Facebook data" switch on or off through its label, as
+ * a merchant does: the switch's own checkbox is visually hidden.
+ *
+ * @param page Page with the Social tab open.
+ * @param on   Whether X should reuse the Facebook values.
+ */
+async function setUseFacebook( page: Page, on: boolean ) {
+	if ( ( await useFacebook( page ).isChecked() ) !== on ) {
+		await page
+			.locator( 'label[for="storesuite_rank_math_twitter_use_facebook"]' )
+			.click();
+	}
+	await expect( useFacebook( page ) ).toBeChecked( { checked: on } );
 }
 
 /** The seeded ACF fixture is required. Fill it when the product form shows it. */
@@ -76,9 +97,16 @@ async function openEditForm( page: Page, name: string ) {
 	await page.goto( editUrl as string );
 }
 
+/** An image of the plugin, uploaded when the media library has no seeded image. */
+const UPLOAD_IMAGE = path.resolve(
+	__dirname,
+	'../../../../../assets/frontend/images/storesuite-logo-dark.png'
+);
+
 /**
- * Picks the first image of the media library for a network. Returns false
- * (and picks nothing) when the library has no image.
+ * Picks an image for a network through the WordPress media frame: the
+ * "E2E Image" provisioning seeds (bin/e2e-provision.sh), or a freshly
+ * uploaded one when the library does not have it.
  *
  * @param page    Page with the Social tab open.
  * @param network Network whose image to pick.
@@ -91,17 +119,30 @@ async function pickImage( page: Page, network: 'facebook' | 'twitter' ) {
 		.click();
 	const modal = page.locator( '.media-modal:visible' );
 	await expect( modal ).toBeVisible();
-	const attachment = modal.locator( '.attachments .attachment' ).first();
+	// The frame can open on "Upload files"; the library lists the images.
+	await modal.getByRole( 'tab', { name: 'Media Library' } ).click();
+	await modal.locator( '.attachments-browser' ).waitFor();
+	await modal.locator( '#media-search-input' ).fill( 'E2E Image' );
+
+	const seeded = modal.locator( '.attachment[aria-label="E2E Image"]' );
 	try {
-		await attachment.waitFor( { timeout: 10000 } );
+		await seeded.first().waitFor( { timeout: 10000 } );
+		await seeded.first().click();
 	} catch {
-		await modal.locator( '.media-modal-close' ).click();
-		return false;
+		await modal.locator( 'input[type="file"]' ).setInputFiles( UPLOAD_IMAGE );
+		await expect( modal.locator( '.attachment.uploading' ) ).toHaveCount( 0, {
+			timeout: 30000,
+		} );
+		await expect( modal.locator( '.attachment.selected' ) ).toHaveCount( 1 );
 	}
-	await attachment.click();
+
 	await modal.locator( '.media-button-select' ).click();
 	await expect( modal ).toBeHidden();
-	return true;
+	await expect(
+		card( page ).locator(
+			`[data-social-network="${ network }"] .storesuite-seo-image-preview img`
+		)
+	).toHaveCount( 1 );
 }
 
 async function fetchProductHtml( page: Page ) {
@@ -211,8 +252,8 @@ test.describe( 'product social sharing (Rank Math) as an administrator', () => {
 		await field( page, 'facebook_description' ).fill(
 			'An e2e hoodie described for Facebook.'
 		);
-		const pickedImage = await pickImage( page, 'facebook' );
-		await useFacebook( page ).uncheck();
+		await pickImage( page, 'facebook' );
+		await setUseFacebook( page, false );
 		await field( page, 'twitter_title' ).fill( `On X ${ runId }` );
 		await field( page, 'twitter_description' ).fill(
 			'An e2e hoodie described for X.'
@@ -230,7 +271,7 @@ test.describe( 'product social sharing (Rank Math) as an administrator', () => {
 		const imageId = await page
 			.locator( 'input[name="storesuite_rank_math_facebook_image_id"]' )
 			.inputValue();
-		expect( Boolean( imageId ) ).toBe( pickedImage );
+		expect( imageId ).toMatch( /^\d+$/ );
 
 		const html = await fetchProductHtml( page );
 		expect( metaTag( html, 'og:title' ) ).toBe(
@@ -243,18 +284,17 @@ test.describe( 'product social sharing (Rank Math) as an administrator', () => {
 		expect( metaTag( html, 'twitter:description' ) ).toBe(
 			'An e2e hoodie described for X.'
 		);
-		if ( pickedImage ) {
-			// Rank Math outputs the image by attachment ID, so the ID must be stored.
-			const src = await preview( page, 'facebook' )
-				.locator( 'img' )
-				.getAttribute( 'src' );
-			const file = ( src || '' )
-				.split( '/' )
-				.pop()
-				?.replace( /-\d+x\d+(?=\.)/, '' )
-				.replace( /\.[a-z]+$/i, '' );
-			expect( metaTag( html, 'og:image' ) ).toContain( file );
-		}
+		// Rank Math outputs the image by attachment ID, so the ID must be stored.
+		const src = await preview( page, 'facebook' )
+			.locator( 'img' )
+			.getAttribute( 'src' );
+		const file = ( src || '' )
+			.split( '/' )
+			.pop()
+			?.replace( /-\d+x\d+(?=\.)/, '' )
+			.replace( /\.[a-z]+$/i, '' );
+		expect( file ).toBeTruthy();
+		expect( metaTag( html, 'og:image' ) ).toContain( file );
 
 		const productId = await page
 			.locator( 'input[name="product_id"]' )
@@ -289,15 +329,15 @@ test.describe( 'product social sharing (Rank Math) as an administrator', () => {
 		await page.locator( '#product_title' ).fill( name );
 		await openSocialTab( page );
 		await field( page, 'facebook_title' ).fill( 'Temporary FB title' );
-		await useFacebook( page ).uncheck();
+		await setUseFacebook( page, false );
 		await field( page, 'twitter_title' ).fill( 'Temporary X title' );
 		await submitAndExpectSuccess( page );
 		await openEditForm( page, name );
 
-		await socialTab( page ).click();
+		await openSocialTab( page );
 		await field( page, 'facebook_title' ).fill( '' );
 		await field( page, 'twitter_title' ).fill( '' );
-		await useFacebook( page ).check();
+		await setUseFacebook( page, true );
 		await submitAndExpectSuccess( page );
 		await page.reload();
 
@@ -365,7 +405,7 @@ test.describe( 'product social sharing (Rank Math) as an administrator', () => {
 		);
 
 		// Switched off, X falls back to the SEO title until it gets its own.
-		await useFacebook( page ).uncheck();
+		await setUseFacebook( page, false );
 		await expect( field( page, 'twitter_title' ) ).toBeVisible();
 		await expect( previewTitle( page, 'twitter' ) ).toContainText(
 			'Previewed Hoodie'
@@ -386,7 +426,7 @@ test.describe( 'product social sharing (Rank Math) as an administrator', () => {
 test.describe( 'product social sharing (Rank Math) for restricted users', () => {
 	test.use( { storageState: ADMIN_STATE } );
 
-	test( 'a shop manager without the social capability keeps the stored social values', async ( {
+	test( 'a shop manager without the social capability keeps the stored social values, even by submitting them', async ( {
 		page,
 		browser,
 	} ) => {
@@ -396,7 +436,7 @@ test.describe( 'product social sharing (Rank Math) for restricted users', () => 
 		await page.locator( '#product_title' ).fill( name );
 		await openSocialTab( page );
 		await field( page, 'facebook_title' ).fill( 'Protected FB title' );
-		await useFacebook( page ).uncheck();
+		await setUseFacebook( page, false );
 		await field( page, 'twitter_title' ).fill( 'Protected X title' );
 		await submitAndExpectSuccess( page );
 		await openEditForm( page, name );
@@ -415,6 +455,25 @@ test.describe( 'product social sharing (Rank Math) for restricted users', () => 
 				.count() ) > 0,
 			'The shop manager may edit Rank Math’s social settings on this site.'
 		);
+		// Forge the fields the manager was not offered, card marker included.
+		await managerPage.evaluate( () => {
+			const form = document.querySelector( 'form#storesuite-add-product' );
+			const forged: Record< string, string > = {
+				storesuite_rank_math_seo: '1',
+				storesuite_rank_math_facebook_title: 'Injected FB title',
+				storesuite_rank_math_facebook_image_id: '',
+				storesuite_rank_math_facebook_image_marker: 'remove',
+				storesuite_rank_math_twitter_use_facebook: 'on',
+				storesuite_rank_math_twitter_title: 'Injected X title',
+			};
+			for ( const [ name, value ] of Object.entries( forged ) ) {
+				const input = document.createElement( 'input' );
+				input.type = 'hidden';
+				input.name = name;
+				input.value = value;
+				form?.appendChild( input );
+			}
+		} );
 		await managerPage
 			.locator( '#product_title' )
 			.fill( `${ name } renamed` );

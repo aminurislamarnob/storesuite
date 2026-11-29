@@ -223,14 +223,20 @@ async function readNativeValues(
 	await page.goto(
 		`/wp-admin/term.php?taxonomy=${ kind.taxonomy }&tag_ID=${ termId }`
 	);
-	await page.waitForFunction( () => !! ( window as any ).rankMath?.robots );
+	// Rank Math localizes the object's values for its editor as assessor.serpData.
+	await page.waitForFunction(
+		() => !! ( window as any ).rankMath?.assessor?.serpData
+	);
 	const values = await page.evaluate( () => {
-		const rankMath = ( window as any ).rankMath;
+		const serp = ( window as any ).rankMath.assessor.serpData;
 		return {
-			robots: Object.keys( rankMath.robots ).sort(),
-			advancedRobots: rankMath.advancedRobots as Record< string, string >,
-			canonicalUrl: rankMath.canonicalUrl as string,
-			breadcrumbTitle: rankMath.breadcrumbTitle as string,
+			robots: Object.keys( serp.robots || {} ).sort(),
+			advancedRobots: ( serp.advancedRobots || {} ) as Record<
+				string,
+				string
+			>,
+			canonicalUrl: ( serp.canonicalUrl || '' ) as string,
+			breadcrumbTitle: ( serp.breadcrumbTitle || '' ) as string,
 		};
 	} );
 	await admin.close();
@@ -427,6 +433,34 @@ test.describe( 'term SEO (Rank Math) Advanced tab as an administrator', () => {
 			await termIdOf( page, category )
 		);
 		expect( native.canonicalUrl ).toBe( '' );
+	} );
+
+	test( 'a canonical URL that is not a full web address is refused on the term form', async ( {
+		page,
+		browser,
+	} ) => {
+		const runId = Date.now();
+		const name = `E2E Rank Math Bad Canonical ${ runId }`;
+		const canonical = `https://example.com/e2e-kept-${ runId }/`;
+
+		await createTermWithExplicitAdvanced( page, brand, name, canonical );
+		await canonicalField( page ).fill( '/relative/archive/' );
+		await page
+			.locator( `${ brand.editForm } button[type="submit"]` )
+			.first()
+			.click();
+
+		await expect( page.locator( '.swal2-popup' ) ).toBeVisible();
+		await expect( page.locator( '.swal2-popup' ) ).toContainText(
+			'The canonical URL must be a full web address'
+		);
+
+		const native = await readNativeValues(
+			browser,
+			brand,
+			await termIdOf( page, brand )
+		);
+		expect( native.canonicalUrl ).toBe( canonical );
 	} );
 
 	test( 'the breadcrumb title is offered while Rank Math breadcrumbs are on and round-trips', async ( {

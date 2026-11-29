@@ -158,14 +158,20 @@ async function readNativeValues( browser: Browser, productId: string ) {
 	const admin = await browser.newContext( { storageState: ADMIN_STATE } );
 	const page = await admin.newPage();
 	await page.goto( `/wp-admin/post.php?post=${ productId }&action=edit` );
-	await page.waitForFunction( () => !! ( window as any ).rankMath?.robots );
+	// Rank Math localizes the object's values for its editor as assessor.serpData.
+	await page.waitForFunction(
+		() => !! ( window as any ).rankMath?.assessor?.serpData
+	);
 	const values = await page.evaluate( () => {
-		const rankMath = ( window as any ).rankMath;
+		const serp = ( window as any ).rankMath.assessor.serpData;
 		return {
-			robots: Object.keys( rankMath.robots ).sort(),
-			advancedRobots: rankMath.advancedRobots as Record< string, string >,
-			canonicalUrl: rankMath.canonicalUrl as string,
-			breadcrumbTitle: rankMath.breadcrumbTitle as string,
+			robots: Object.keys( serp.robots || {} ).sort(),
+			advancedRobots: ( serp.advancedRobots || {} ) as Record<
+				string,
+				string
+			>,
+			canonicalUrl: ( serp.canonicalUrl || '' ) as string,
+			breadcrumbTitle: ( serp.breadcrumbTitle || '' ) as string,
 		};
 	} );
 	await admin.close();
@@ -295,6 +301,36 @@ test.describe( 'product SEO (Rank Math) Advanced tab as an administrator', () =>
 		await expect( canonicalField( page ) ).toHaveValue(
 			`${ canonical }edited/`
 		);
+	} );
+
+	test( 'a canonical URL that is not a full web address is refused and the stored one kept', async ( {
+		page,
+		browser,
+	} ) => {
+		const runId = Date.now();
+		const name = `E2E Rank Math Bad Canonical ${ runId }`;
+		const canonical = `https://example.com/e2e-kept-${ runId }/`;
+
+		await createProductWithExplicitAdvanced( page, name, canonical );
+		await canonicalField( page ).fill( 'example.com/no-scheme' );
+		await fillRequiredAcf( page );
+		await page
+			.locator( 'form#storesuite-add-product button[name="save_product"]' )
+			.first()
+			.click();
+
+		// Rank Math's own editor refuses such an address too.
+		await expect( page.locator( '.swal2-popup' ) ).toBeVisible();
+		await expect( page.locator( '.swal2-popup' ) ).toContainText(
+			'The canonical URL must be a full web address'
+		);
+
+		const productId = await page
+			.locator( 'input[name="product_id"]' )
+			.inputValue();
+		expect(
+			( await readNativeValues( browser, productId ) ).canonicalUrl
+		).toBe( canonical );
 	} );
 
 	test( 'choosing Default clears the overrides so Rank Math’s product robots apply again', async ( {

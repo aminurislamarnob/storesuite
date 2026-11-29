@@ -10,6 +10,15 @@ set -euo pipefail
 
 WP_CLI="${WP_CLI:-wp}"
 
+# A media-library image titled "E2E Image", for the image pickers (ACF image
+# field, Rank Math social images). Re-runnable: imported once.
+seed_e2e_image() {
+	# A unique marker keeps stray PHP notices on stdout from being mistaken for a match.
+	if ! $WP_CLI eval 'echo get_posts( [ "post_type" => "attachment", "title" => "E2E Image", "fields" => "ids" ] ) ? "E2E_IMAGE_PRESENT" : "E2E_IMAGE_MISSING";' | grep -q E2E_IMAGE_PRESENT; then
+		$WP_CLI media import "$( cd "$( dirname "$0" )/../../.." && pwd )/assets/frontend/images/storesuite-logo-dark.png" --title="E2E Image"
+	fi
+}
+
 $WP_CLI plugin activate woocommerce
 $WP_CLI plugin activate storesuite
 # Optional: the ACF integration spec skips itself when the plugin is absent.
@@ -53,13 +62,24 @@ if [ "${E2E_WITH_RANK_MATH:-false}" = "true" ]; then
 		}
 		update_option( "rank-math-options-titles", $titles );
 	' || echo "Rank Math term SEO controls could not be switched on; the Rank Math term SEO specs will skip."
-	# The Advanced tab (robots, canonical URL, breadcrumb title) needs Rank Math's Advanced Mode.
+	# The Advanced tab (robots, canonical URL, breadcrumb title) needs Rank Math's
+	# Advanced Mode; the breadcrumb title also needs its breadcrumbs.
 	$WP_CLI eval '
 		$general = get_option( "rank-math-options-general", array() );
 		$general = is_array( $general ) ? $general : array();
-		$general["setup_mode"] = "advanced";
+		$general["setup_mode"]  = "advanced";
+		$general["breadcrumbs"] = "on";
 		update_option( "rank-math-options-general", $general );
 	' || echo "Rank Math Advanced Mode could not be switched on; the Rank Math Advanced tab specs will skip."
+	# The primary category select needs a primary taxonomy for products.
+	$WP_CLI eval '
+		$titles = get_option( "rank-math-options-titles", array() );
+		$titles = is_array( $titles ) ? $titles : array();
+		$titles["pt_product_primary_taxonomy"] = "product_cat";
+		update_option( "rank-math-options-titles", $titles );
+	' || echo "Rank Math primary taxonomy could not be set; the primary category specs will skip."
+	# The social image specs pick this image (or upload one without it).
+	seed_e2e_image
 fi
 
 # Optional: a deterministic AI text generator, so the AI Generate specs run
@@ -208,10 +228,7 @@ if ( $existing && ! empty( $existing["ID"] ) ) {
 acf_import_field_group( $group );
 echo "ACF field group seeded.\n";
 '
-	# A unique marker keeps stray PHP notices on stdout from being mistaken for a match.
-	if ! $WP_CLI eval 'echo get_posts( [ "post_type" => "attachment", "title" => "E2E Image", "fields" => "ids" ] ) ? "E2E_IMAGE_PRESENT" : "E2E_IMAGE_MISSING";' | grep -q E2E_IMAGE_PRESENT; then
-		$WP_CLI media import "$( cd "$( dirname "$0" )/../../.." && pwd )/assets/frontend/images/storesuite-logo-dark.png" --title="E2E Image"
-	fi
+	seed_e2e_image
 fi
 
 # One enabled carrier for the shipment tracking spec. Advanced Shipment

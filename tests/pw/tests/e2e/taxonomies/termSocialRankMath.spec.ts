@@ -85,7 +85,27 @@ async function openSocialTab( page: Page ) {
 		( await socialTab( page ).count() ) === 0,
 		'This user may not edit Rank Math’s social settings here.'
 	);
+	// Centred, so nothing fixed to the top of the viewport can be in the way.
+	await socialTab( page ).evaluate( ( tab ) =>
+		tab.scrollIntoView( { block: 'center' } )
+	);
 	await socialTab( page ).click();
+}
+
+/**
+ * Turns the X "use the Facebook data" switch on or off through its label, as
+ * a merchant does: the switch's own checkbox is visually hidden.
+ *
+ * @param page Page with the Social tab open.
+ * @param on   Whether X should reuse the Facebook values.
+ */
+async function setUseFacebook( page: Page, on: boolean ) {
+	if ( ( await useFacebook( page ).isChecked() ) !== on ) {
+		await page
+			.locator( 'label[for="storesuite_rank_math_term_twitter_use_facebook"]' )
+			.click();
+	}
+	await expect( useFacebook( page ) ).toBeChecked( { checked: on } );
 }
 
 async function submitAndExpectSuccess( page: Page, form: string ) {
@@ -226,7 +246,7 @@ test.describe( 'term social sharing (Rank Math) as an administrator', () => {
 			await field( page, 'facebook_description' ).fill(
 				`An e2e ${ kind.label } described for Facebook.`
 			);
-			await useFacebook( page ).uncheck();
+			await setUseFacebook( page, false );
 			await field( page, 'twitter_title' ).fill( `On X ${ runId }` );
 			await submitAndExpectSuccess( page, kind.addForm );
 			await openEditForm( page, kind, name );
@@ -274,15 +294,15 @@ test.describe( 'term social sharing (Rank Math) as an administrator', () => {
 
 		await startTerm( page, brand, name );
 		await field( page, 'facebook_title' ).fill( 'Temporary FB title' );
-		await useFacebook( page ).uncheck();
+		await setUseFacebook( page, false );
 		await field( page, 'twitter_title' ).fill( 'Temporary X title' );
 		await submitAndExpectSuccess( page, brand.addForm );
 		await openEditForm( page, brand, name );
 
-		await socialTab( page ).click();
+		await openSocialTab( page );
 		await field( page, 'facebook_title' ).fill( '' );
 		await field( page, 'twitter_title' ).fill( '' );
-		await useFacebook( page ).check();
+		await setUseFacebook( page, true );
 		await submitAndExpectSuccess( page, brand.editForm );
 		await page.reload();
 
@@ -319,7 +339,7 @@ test.describe( 'term social sharing (Rank Math) as an administrator', () => {
 			preview( page, 'twitter' ).locator( '.storesuite-seo-social-title' )
 		).toHaveText( 'All Previewed Tag' );
 
-		await useFacebook( page ).uncheck();
+		await setUseFacebook( page, false );
 		await expect( field( page, 'twitter_title' ) ).toBeVisible();
 		await expect(
 			preview( page, 'twitter' ).locator( '.storesuite-seo-social-title' )
@@ -329,12 +349,41 @@ test.describe( 'term social sharing (Rank Math) as an administrator', () => {
 			preview( page, 'twitter' ).locator( '.storesuite-seo-social-title' )
 		).toHaveText( 'X Previewed Tag' );
 	} );
+
+	test( 'only the category’s Facebook preview falls back to the category image, as Rank Math shares it', async ( {
+		page,
+	} ) => {
+		const image = 'https://example.com/e2e-category-image.jpg';
+		const shown = ( network: 'facebook' | 'twitter' ) =>
+			preview( page, network ).locator(
+				`.storesuite-seo-social-image img[src="${ image }"]`
+			);
+
+		await startTerm( page, category, 'Previewed Category' );
+		// As if a category image had been chosen on the form.
+		await page
+			.locator( '#product_category_thumbnail_url' )
+			.evaluate( ( input: HTMLInputElement, url ) => {
+				input.value = url;
+			}, image );
+		await socialTab( page ).click();
+
+		await expect( shown( 'facebook' ) ).toHaveCount( 1 );
+		// X reuses the Facebook title and description, but Rank Math adds
+		// the category image to the Facebook tags only.
+		await expect( useFacebook( page ) ).toBeChecked();
+		await expect( shown( 'twitter' ) ).toHaveCount( 0 );
+
+		await setUseFacebook( page, false );
+		await expect( shown( 'twitter' ) ).toHaveCount( 0 );
+		await expect( shown( 'facebook' ) ).toHaveCount( 1 );
+	} );
 } );
 
 test.describe( 'term social sharing (Rank Math) for restricted users', () => {
 	test.use( { storageState: ADMIN_STATE } );
 
-	test( 'a shop manager without the social capability keeps a term’s stored social values', async ( {
+	test( 'a shop manager without the social capability keeps a term’s stored social values, even by submitting them', async ( {
 		page,
 		browser,
 	} ) => {
@@ -342,7 +391,7 @@ test.describe( 'term social sharing (Rank Math) for restricted users', () => {
 
 		await startTerm( page, category, name );
 		await field( page, 'facebook_title' ).fill( 'Protected FB title' );
-		await useFacebook( page ).uncheck();
+		await setUseFacebook( page, false );
 		await submitAndExpectSuccess( page, category.addForm );
 		await openEditForm( page, category, name );
 		const termId = await termIdOf( page, category );
@@ -358,6 +407,23 @@ test.describe( 'term social sharing (Rank Math) for restricted users', () => {
 				.count() ) > 0,
 			'The shop manager may edit Rank Math’s social settings on this site.'
 		);
+		// Forge the fields the manager was not offered, card marker included.
+		await managerPage.evaluate( ( formSelector ) => {
+			const form = document.querySelector( formSelector );
+			const forged: Record< string, string > = {
+				storesuite_rank_math_term_seo: '1',
+				storesuite_rank_math_term_facebook_title: 'Injected FB title',
+				storesuite_rank_math_term_twitter_use_facebook: 'on',
+				storesuite_rank_math_term_twitter_title: 'Injected X title',
+			};
+			for ( const [ name, value ] of Object.entries( forged ) ) {
+				const input = document.createElement( 'input' );
+				input.type = 'hidden';
+				input.name = name;
+				input.value = value;
+				form?.appendChild( input );
+			}
+		}, category.editForm );
 		await managerPage
 			.locator( category.description )
 			.fill( 'Edited by the shop manager.' );
@@ -367,5 +433,6 @@ test.describe( 'term social sharing (Rank Math) for restricted users', () => {
 		const native = await readNativeSocial( browser, category, termId );
 		expect( native.facebookTitle ).toBe( 'Protected FB title' );
 		expect( native.twitterUseFacebook ).toBe( false );
+		expect( native.twitterTitle ).toBe( '' );
 	} );
 } );

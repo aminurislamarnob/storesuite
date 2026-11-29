@@ -101,19 +101,36 @@ E2E_WITH_RANK_MATH=true bash tests/pw/bin/e2e-provision.sh
 
 which installs Rank Math SEO and skips its registration, without which Rank
 Math stays dormant. It also switches on Rank Math's SEO controls for the
-three product taxonomies (off on a fresh install) and saves its default
-archive title and description templates for them. Rank Math grants its on-page capabilities to
-administrators only, so the editing tests run as the administrator. The
-nightly CI lanes do not set this flag.
+three product taxonomies (off on a fresh install), saves its default
+archive title and description templates for them, sets Product categories
+as the primary taxonomy for products, switches Rank Math's breadcrumbs on and
+seeds the "E2E Image" media-library image the social image tests pick (they
+upload one themselves when it is missing). Rank Math grants its on-page
+capabilities to administrators only, so the editing tests run as the
+administrator. The nightly CI lanes do not set this flag.
+
+`tests/e2e/products/productSocialRankMath.spec.ts` and
+`tests/e2e/taxonomies/termSocialRankMath.spec.ts` cover the Social tab
+(Facebook and X overrides, the live previews and their per-network image
+fallbacks) and forged submissions by the restricted shop manager.
+`tests/e2e/admin-settings/seoProviderSettings.spec.ts` covers the "Dashboard
+SEO editor" setting, which only shows while Yoast SEO and Rank Math SEO are
+both active (provision with both flags); it skips otherwise.
+`tests/e2e/taxonomies/rankMathSettingsGates.spec.ts` switches Rank Math's
+"Add SEO Controls" off for tags and Rank Math to Easy Mode through Rank
+Math's own settings REST routes, checks that the card (or its Advanced tab)
+goes away, and restores both settings.
 
 `tests/e2e/products/productSeoRankMathAdvanced.spec.ts` and
 `tests/e2e/taxonomies/termSeoRankMathAdvanced.spec.ts` cover the card's
 Advanced tab (robots, advanced robots, canonical URL, breadcrumb title):
 explicit values and "Default" on the public page and in Rank Math's
-wp-admin editor, and forged submissions by the restricted shop manager. The
-tab needs Rank Math's Advanced Mode, which the flag also switches on; the
-breadcrumb tests skip unless Rank Math breadcrumbs are enabled
-(`wp option patch update rank-math-options-general breadcrumbs on`).
+wp-admin editor, a canonical URL that is not a full web address being
+refused, and forged submissions by the restricted shop manager. The tab
+needs Rank Math's Advanced Mode, which the flag also switches on; the
+breadcrumb tests skip unless Rank Math breadcrumbs are enabled, which the
+flag also does (`wp option patch update rank-math-options-general breadcrumbs on`
+on a site provisioned before).
 
 ## Optional: AI Generate specs
 
