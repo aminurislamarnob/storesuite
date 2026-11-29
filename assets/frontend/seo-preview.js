@@ -363,6 +363,11 @@
 			};
 
 			this.$card.on( 'input change', 'input, textarea', render );
+			// A successful add clears the form with reset(), which fires no input
+			// events; redraw once the fields hold their reset values.
+			this.$card.closest( 'form' ).on( 'reset', function () {
+				setTimeout( render, 0 );
+			} );
 			if ( this.bindSources ) {
 				this.bindSources( render );
 			}

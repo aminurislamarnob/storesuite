@@ -6117,6 +6117,10 @@ a.my-storesuite-button.storesuite-add-downloadable-file {
 .storesuite-sticky-actions.is-visible .storesuite-sticky-actions-inner {
   pointer-events: auto;
 }
+/* The save button is a flex container, which drops the space before its label span. */
+.storesuite-sticky-save {
+  gap: 0.3em;
+}
 .storesuite-sticky-actions-inner {
   max-width: 600px;
   margin: 0 auto;
@@ -8439,6 +8443,12 @@ ul.storesuite-notifications-list {
   --storesuite-seo-ok: #ea8a1e;
   --storesuite-seo-bad: #dc2626;
 }
+/* On the category, tag and brand forms the SEO card has no card frame, so its
+   title lines up with the form fields instead of using the frame's side padding. */
+.storesuite-seo-card:not(.storesuite-card) > .storesuite-card-title {
+  padding-right: 0;
+  padding-left: 0;
+}
 [data-theme="dark"] .storesuite-seo-card {
   --storesuite-seo-snippet-bg: #202124;
   --storesuite-seo-snippet-title: #8ab4f8;
@@ -8526,9 +8536,12 @@ ul.storesuite-notifications-list {
   border: 1px solid var(--storesuite-border-color);
   border-radius: 6px;
 }
-/* The mode select is narrower than the column: keep its help text below it. */
+/* The mode select is narrower than the column: keep its help text below it,
+   and size it to its longest option so the inherited defaults are not cut off. */
 .storesuite-rank-math-robots > .storesuite-seo-narrow {
   display: block;
+  width: auto;
+  max-width: 100%;
 }
 .storesuite-rank-math-robots-custom[hidden] {
   display: none;
