@@ -8443,11 +8443,18 @@ ul.storesuite-notifications-list {
   --storesuite-seo-ok: #ea8a1e;
   --storesuite-seo-bad: #dc2626;
 }
-/* On the category, tag and brand forms the SEO card has no card frame, so its
-   title lines up with the form fields instead of using the frame's side padding. */
+/* On the category, tag and brand forms the SEO card has no card frame: one
+   divider separates it from the term fields, and its title lines up with the
+   fields without the frame's padding or a second rule above the tab strip. */
+.storesuite-seo-card:not(.storesuite-card) {
+  margin-top: 8px;
+  margin-bottom: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--storesuite-border-color);
+}
 .storesuite-seo-card:not(.storesuite-card) > .storesuite-card-title {
-  padding-right: 0;
-  padding-left: 0;
+  padding: 0 0 12px;
+  border-bottom: 0;
 }
 [data-theme="dark"] .storesuite-seo-card {
   --storesuite-seo-snippet-bg: #202124;
