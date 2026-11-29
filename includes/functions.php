@@ -227,6 +227,49 @@ function storesuite_get_option_by_key( $key ) {
 }
 
 /**
+ * Give integrations a chance to refuse a category, tag or brand form save
+ * before the term is created or updated.
+ *
+ * Runs after the form's nonce, capability and required-field checks. A
+ * WP_Error returned by the filter ends the request with every error message,
+ * so nothing is written.
+ *
+ * @param string $taxonomy Taxonomy of the form's term.
+ * @param string $context  'add' or 'edit'.
+ * @param int    $term_id  Term being edited, 0 on the add form.
+ *
+ * @return void
+ */
+function storesuite_abort_if_invalid_term( $taxonomy, $context, $term_id = 0 ) {
+	/**
+	 * Filters the pre-save validation result for the category, tag and brand forms.
+	 *
+	 * Return a WP_Error to abort the save. Add one message per failing field.
+	 *
+	 * @param \WP_Error|null $error    Null to allow the save.
+	 * @param string         $taxonomy Taxonomy of the form's term.
+	 * @param string         $context  'add' or 'edit'.
+	 * @param int            $term_id  Term being edited, 0 on the add form.
+	 */
+	$error = apply_filters( 'storesuite_term_pre_save_validation', null, (string) $taxonomy, (string) $context, absint( $term_id ) );
+
+	if ( ! is_wp_error( $error ) || ! $error->has_errors() ) {
+		return;
+	}
+
+	$messages = $error->get_error_messages();
+
+	wp_send_json_error(
+		array(
+			// The term forms show this one text; it lists every problem.
+			'error'   => implode( ' ', $messages ),
+			'errors'  => $messages,
+			'context' => $context,
+		)
+	);
+}
+
+/**
  * Whether AI generation is enabled for a given product form field.
  *
  * Controlled from the admin "AI" settings page. Each field defaults to enabled

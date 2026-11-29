@@ -10,12 +10,88 @@ set -euo pipefail
 
 WP_CLI="${WP_CLI:-wp}"
 
+# A media-library image titled "E2E Image", for the image pickers (ACF image
+# field, Rank Math social images). Re-runnable: imported once.
+seed_e2e_image() {
+	# At least 200x200: Rank Math and Yoast drop smaller Open Graph images.
+	# A unique marker keeps stray PHP notices on stdout from being mistaken for a match.
+	if ! $WP_CLI eval 'echo get_posts( [ "post_type" => "attachment", "title" => "E2E Image", "fields" => "ids" ] ) ? "E2E_IMAGE_PRESENT" : "E2E_IMAGE_MISSING";' | grep -q E2E_IMAGE_PRESENT; then
+		$WP_CLI media import "$( cd "$( dirname "$0" )/../../.." && pwd )/.wordpress-org/icon-256x256.png" --title="E2E Image"
+	fi
+}
+
 $WP_CLI plugin activate woocommerce
 $WP_CLI plugin activate storesuite
 # Optional: the ACF integration spec skips itself when the plugin is absent.
 $WP_CLI plugin activate advanced-custom-fields || echo "ACF not installed; skipping."
 # Optional: the shipment tracking spec skips itself when the plugin is absent.
 $WP_CLI plugin activate woo-advanced-shipment-tracking || echo "Advanced Shipment Tracking not installed; skipping."
+
+# Optional: Yoast SEO, for the product SEO specs (they skip themselves without it).
+# Not fatal: current Yoast releases refuse to install on older WordPress versions,
+# and those specs skipping is the right outcome there.
+if [ "${E2E_WITH_YOAST:-false}" = "true" ]; then
+	$WP_CLI plugin install wordpress-seo --activate \
+		|| echo "Yoast SEO could not be installed here; the product SEO specs will skip."
+	mu_dir="$( $WP_CLI eval 'echo WPMU_PLUGIN_DIR;' )"
+	mkdir -p "$mu_dir"
+	cp "$( dirname "$0" )/storesuite-e2e-yoast-image.php" "$mu_dir/storesuite-e2e-yoast-image.php"
+	echo "Yoast image seed helper installed at $mu_dir/storesuite-e2e-yoast-image.php"
+fi
+
+# Optional: Rank Math SEO, for the Rank Math product and term SEO specs (they skip
+# themselves unless Rank Math is the dashboard SEO editor, i.e. the only SEO
+# plugin or chosen in the StoreSuite settings while Yoast is also active).
+# Rank Math stays dormant until registration is skipped or connected.
+if [ "${E2E_WITH_RANK_MATH:-false}" = "true" ]; then
+	$WP_CLI plugin install seo-by-rank-math --activate \
+		|| echo "Rank Math SEO could not be installed here; the Rank Math SEO specs will skip."
+	$WP_CLI option update rank_math_registration_skip 1
+	$WP_CLI option update rank_math_wizard_completed 1
+	# Rank Math's "Add SEO Controls" is off for product taxonomies on install,
+	# and their archive templates may never have been saved: switch the
+	# controls on and save its own term defaults where missing.
+	$WP_CLI eval '
+		$titles = get_option( "rank-math-options-titles", array() );
+		$titles = is_array( $titles ) ? $titles : array();
+		foreach ( array( "product_cat", "product_tag", "product_brand" ) as $tax ) {
+			$titles[ "tax_{$tax}_add_meta_box" ] = "on";
+			$titles += array(
+				"tax_{$tax}_title"       => "%term% %sep% %sitename%",
+				"tax_{$tax}_description" => "%term_description%",
+			);
+		}
+		update_option( "rank-math-options-titles", $titles );
+	' || echo "Rank Math term SEO controls could not be switched on; the Rank Math term SEO specs will skip."
+	# The Advanced tab (robots, canonical URL, breadcrumb title) needs Rank Math's
+	# Advanced Mode; the breadcrumb title also needs its breadcrumbs.
+	$WP_CLI eval '
+		$general = get_option( "rank-math-options-general", array() );
+		$general = is_array( $general ) ? $general : array();
+		$general["setup_mode"]  = "advanced";
+		$general["breadcrumbs"] = "on";
+		update_option( "rank-math-options-general", $general );
+	' || echo "Rank Math Advanced Mode could not be switched on; the Rank Math Advanced tab specs will skip."
+	# The primary category select needs a primary taxonomy for products.
+	$WP_CLI eval '
+		$titles = get_option( "rank-math-options-titles", array() );
+		$titles = is_array( $titles ) ? $titles : array();
+		$titles["pt_product_primary_taxonomy"] = "product_cat";
+		update_option( "rank-math-options-titles", $titles );
+	' || echo "Rank Math primary taxonomy could not be set; the primary category specs will skip."
+	# The social image specs pick this image (or upload one without it).
+	seed_e2e_image
+fi
+
+# Optional: a deterministic AI text generator, so the AI Generate specs run
+# without a real provider (they skip themselves without it). Installed as a
+# must-use plugin next to this site's wp-content.
+if [ "${E2E_WITH_FAKE_AI:-false}" = "true" ]; then
+	mu_dir="$( $WP_CLI eval 'echo WPMU_PLUGIN_DIR;' )"
+	mkdir -p "$mu_dir"
+	cp "$( dirname "$0" )/storesuite-e2e-fake-ai.php" "$mu_dir/storesuite-e2e-fake-ai.php"
+	echo "Fake AI generator installed at $mu_dir/storesuite-e2e-fake-ai.php"
+fi
 
 $WP_CLI rewrite structure '/%postname%/'
 $WP_CLI rewrite flush
@@ -153,10 +229,7 @@ if ( $existing && ! empty( $existing["ID"] ) ) {
 acf_import_field_group( $group );
 echo "ACF field group seeded.\n";
 '
-	# A unique marker keeps stray PHP notices on stdout from being mistaken for a match.
-	if ! $WP_CLI eval 'echo get_posts( [ "post_type" => "attachment", "title" => "E2E Image", "fields" => "ids" ] ) ? "E2E_IMAGE_PRESENT" : "E2E_IMAGE_MISSING";' | grep -q E2E_IMAGE_PRESENT; then
-		$WP_CLI media import "$( cd "$( dirname "$0" )/../../.." && pwd )/assets/frontend/images/storesuite-logo-dark.png" --title="E2E Image"
-	fi
+	seed_e2e_image
 fi
 
 # One enabled carrier for the shipment tracking spec. Advanced Shipment

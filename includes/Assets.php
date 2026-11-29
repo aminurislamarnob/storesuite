@@ -138,7 +138,7 @@ class Assets {
 	 * @param string $path Absolute filesystem path to the asset.
 	 * @return string|int Version string usable as the wp_register_style() $ver.
 	 */
-	private function asset_version( string $path ) {
+	public static function asset_version( string $path ) {
 		if ( defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ) {
 			$mtime = @filemtime( $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- graceful fallback below.
 			if ( false !== $mtime ) {
@@ -164,8 +164,8 @@ class Assets {
 		// Frequently-edited frontend stylesheets: version by plugin version in
 		// production, or by file mtime under SCRIPT_DEBUG so local edits are
 		// picked up without a plugin version bump.
-		$frontend_style_ver     = $this->asset_version( STORESUITE_DIR . '/assets/frontend/style.css' );
-		$frontend_responsive_ver = $this->asset_version( STORESUITE_DIR . '/assets/frontend/responsive.css' );
+		$frontend_style_ver     = self::asset_version( STORESUITE_DIR . '/assets/frontend/style.css' );
+		$frontend_responsive_ver = self::asset_version( STORESUITE_DIR . '/assets/frontend/responsive.css' );
 
 		wp_register_style( 'storesuite_admin_style', $admin_style, array(), STORESUITE_PLUGIN_VERSION );
 		wp_register_style( 'storesuite_style', $frontend_style, array(), $frontend_style_ver );
@@ -215,9 +215,24 @@ class Assets {
 					'logoUrl'                    => STORESUITE_PLUGIN_ASSET . '/frontend/images/storesuite-logo-dark.png',
 					'aiDefaultInstructions'      => \PluginizeLab\StoreSuite\Product\ProductAI::default_system_instructions(),
 					'aiDefaultImageInstruction'  => \PluginizeLab\StoreSuite\Product\ProductImageAI::default_image_instruction(),
+					// Extra AI settings blocks contributed by integrations (e.g. Yoast SEO).
+					'aiSettingsGroups'           => \PluginizeLab\StoreSuite\Product\ProductAI::get_settings_groups(),
 					// Whether at least one AI provider is connected (text or image).
 					'aiConnected'                => \PluginizeLab\StoreSuite\Product\ProductAI::is_text_supported() || \PluginizeLab\StoreSuite\Product\ProductImageAI::is_supported(),
 					'connectorsUrl'              => admin_url( 'options-connectors.php' ),
+					// The dashboard SEO editor choice, offered only when Yoast and Rank Math are both active.
+					'seoProviders'               => \PluginizeLab\StoreSuite\Integration\SeoProvider::has_choice()
+						? array_map(
+							function ( $value, $label ) {
+								return array(
+									'value' => $value,
+									'label' => $label,
+								);
+							},
+							array_keys( \PluginizeLab\StoreSuite\Integration\SeoProvider::get_choices() ),
+							\PluginizeLab\StoreSuite\Integration\SeoProvider::get_choices()
+						)
+						: array(),
 					// Shows the ACF product-fields toggle on the General tab.
 					'acfActive'                  => \PluginizeLab\StoreSuite\Integration\Acf\AcfIntegration::is_acf_active(),
 				)
@@ -709,38 +724,7 @@ class Assets {
 					'success_title'         => __( 'Product updated', 'storesuite' ),
 					'loading_text'          => __( 'Loading…', 'storesuite' ),
 				),
-				'ai'                         => array(
-					'enabled'       => \PluginizeLab\StoreSuite\Product\ProductAI::is_text_supported(),
-					'nonce'         => wp_create_nonce( '_storesuite_ai_' ),
-					'action'        => 'storesuite_generate_product_field',
-					'bundle_action' => 'storesuite_generate_product_bundle',
-					'image'         => array(
-						'enabled'         => \PluginizeLab\StoreSuite\Product\ProductImageAI::is_supported(),
-						'generate_action' => 'storesuite_generate_product_image',
-						'insert_action'   => 'storesuite_insert_product_image',
-						'prompt_required' => __( 'Please describe the image you want to generate.', 'storesuite' ),
-						'inserting'       => __( 'Inserting…', 'storesuite' ),
-					),
-					'i18n'          => array(
-						'generate'        => __( 'Generate with AI', 'storesuite' ),
-						'generating'      => __( 'Generating…', 'storesuite' ),
-						'error_title'     => __( 'AI generation failed', 'storesuite' ),
-						'no_context'      => __( 'Add a product title or a few keywords first.', 'storesuite' ),
-						'unavailable'     => __( 'AI generation is not available. Connect an AI provider to use this feature.', 'storesuite' ),
-						'insert'          => __( 'Insert', 'storesuite' ),
-						'regenerate'      => __( 'Regenerate', 'storesuite' ),
-						'regenerating'    => __( 'Regenerating…', 'storesuite' ),
-						'subtitle'        => __( 'Review, edit and insert the suggestion or regenerate a new one.', 'storesuite' ),
-						'prompt_required' => __( 'Please enter a few keywords first.', 'storesuite' ),
-						'hint_required'   => __( 'Please describe your product first.', 'storesuite' ),
-						'insert_all'      => __( 'Insert all', 'storesuite' ),
-						'modal_titles'    => array(
-							'title'             => __( 'Title suggestion', 'storesuite' ),
-							'description'       => __( 'Description suggestion', 'storesuite' ),
-							'short_description' => __( 'Short description suggestion', 'storesuite' ),
-						),
-					),
-				),
+				'ai'                         => \PluginizeLab\StoreSuite\Product\ProductAI::get_script_config(),
 			);
 
 			wp_localize_script(
