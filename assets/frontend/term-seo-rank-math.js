@@ -81,8 +81,11 @@
 		 * @return {string} Image URL, '' without one.
 		 */
 		getFallbackImage( network ) {
-			return 'facebook' === network && this.config.termImageField
-				? this.getFieldValue( this.config.termImageField )
+			const field = this.config.termImageField;
+
+			// The form keeps the image's attachment ID next to its URL field.
+			return 'facebook' === network && field
+				? this.getShareImage( field.replace( /_url$/, '_id' ), field )
 				: '';
 		},
 

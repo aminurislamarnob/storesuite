@@ -230,6 +230,17 @@ class RankMathSeoTermIntegration extends RankMathSeoBase {
 	}
 
 	/**
+	 * {@inheritDoc}
+	 *
+	 * @param int $object_id Term ID.
+	 *
+	 * @return int
+	 */
+	protected function get_object_image_id( int $object_id ): int {
+		return absint( get_term_meta( $object_id, 'thumbnail_id', true ) );
+	}
+
+	/**
 	 * Arguments of the Advanced panel for a term form: the taxonomy's
 	 * inherited robots, the term's own URL and name as placeholders, and,
 	 * when Rank Math keeps empty archives out of search results, a note and

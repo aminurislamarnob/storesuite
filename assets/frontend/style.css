@@ -8467,6 +8467,14 @@ ul.storesuite-notifications-list {
   --storesuite-seo-snippet-site: #e8eaed;
 }
 
+/* Help text under the SEO fields: a block with a line height for its small
+   type, not the form's 28px rows, so wrapped lines stay together. */
+.storesuite-seo-card .storesuite-form-text {
+  display: block;
+  margin-top: 6px;
+  line-height: 1.5;
+}
+
 .storesuite-seo-tabs {
   display: flex;
   gap: 4px;
@@ -8746,8 +8754,16 @@ ul.storesuite-notifications-list {
   padding: 0;
   border: 0;
   border-radius: 999px;
-  background: var(--storesuite-primary-bg);
+  /* Off (Mobile) like the dashboard's other switches; on (Desktop) in the accent. */
+  background: #ccc;
   cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+[data-theme="dark"] .storesuite-seo-mode-switch {
+  background: rgb(71 85 105);
+}
+.storesuite-seo-mode-switch[aria-checked="true"] {
+  background: var(--storesuite-primary-bg);
 }
 .storesuite-seo-mode-switch span {
   position: absolute;

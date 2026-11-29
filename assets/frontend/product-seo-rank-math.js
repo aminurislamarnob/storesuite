@@ -124,7 +124,10 @@
 		 * @return {string} Image URL, '' without one.
 		 */
 		getFallbackImage() {
-			return ( $( '#product_thumbnail_url' ).val() || '' ).trim();
+			return this.getShareImage(
+				'#product_thumbnail_id',
+				'#product_thumbnail_url'
+			);
 		},
 
 		getUrlParts() {

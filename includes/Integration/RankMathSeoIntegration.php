@@ -468,6 +468,17 @@ class RankMathSeoIntegration extends RankMathSeoBase {
 	}
 
 	/**
+	 * {@inheritDoc}
+	 *
+	 * @param int $object_id Product ID.
+	 *
+	 * @return int
+	 */
+	protected function get_object_image_id( int $object_id ): int {
+		return (int) get_post_thumbnail_id( $object_id );
+	}
+
+	/**
 	 * Data localized for the snippet preview script.
 	 *
 	 * @return array

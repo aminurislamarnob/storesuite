@@ -1111,6 +1111,16 @@ abstract class RankMathSeoBase {
 	}
 
 	/**
+	 * The attachment ID of the object's own image (a product's image, a
+	 * term's thumbnail), 0 when it has none.
+	 *
+	 * @param int $object_id Object ID.
+	 *
+	 * @return int
+	 */
+	abstract protected function get_object_image_id( int $object_id ): int;
+
+	/**
 	 * What the Facebook and X previews fall back to beyond the live form,
 	 * as Rank Math's own output does.
 	 *
@@ -1129,8 +1139,14 @@ abstract class RankMathSeoBase {
 
 		$card_type = (string) $this->get_rank_math_setting( 'titles.twitter_card_type', 'summary_large_image' );
 
+		$object_image = $object_id ? $this->get_object_image_id( $object_id ) : 0;
+		$object_url   = $object_image ? wp_get_attachment_image_url( $object_image, 'large' ) : false;
+
 		return array(
 			'defaultImage'    => $image ? $image : '',
+			// The object's own image at a size fit for a share card, by
+			// attachment ID: the form's image field holds a 150px thumbnail.
+			'shareImages'     => $object_url ? array( $object_image => $object_url ) : array(),
 			'twitterCardType' => '' !== $card_type ? $card_type : 'summary_large_image',
 			'domain'          => (string) wp_parse_url( home_url(), PHP_URL_HOST ),
 			// Used when the General tab is not shown, so its fields are not on the form.

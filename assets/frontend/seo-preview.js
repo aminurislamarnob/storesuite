@@ -374,6 +374,38 @@
 		},
 
 		/**
+		 * A form image at a size fit for a share card. The forms keep a
+		 * 150px thumbnail URL next to the attachment ID, so the large URL
+		 * comes from the server for the stored image, or from the media
+		 * library for one picked since; the thumbnail is the last resort.
+		 *
+		 * @param {string} idSelector  Hidden field holding the attachment ID.
+		 * @param {string} urlSelector Hidden field holding the thumbnail URL.
+		 * @return {string} Image URL, '' without an image.
+		 */
+		getShareImage( idSelector, urlSelector ) {
+			const id = String( $( idSelector ).val() || '' );
+			const thumbnail = String( $( urlSelector ).val() || '' ).trim();
+			const known = ( this.config.social || {} ).shareImages || {};
+
+			if ( ! thumbnail || ! id || '0' === id ) {
+				return thumbnail;
+			}
+			if ( known[ id ] ) {
+				return known[ id ];
+			}
+
+			const media =
+				typeof wp !== 'undefined' && wp.media && wp.media.attachment
+					? wp.media.attachment( id )
+					: null;
+			const sizes = media ? media.get( 'sizes' ) : null;
+			const size = sizes && ( sizes.large || sizes.full );
+
+			return size && size.url ? size.url : thumbnail;
+		},
+
+		/**
 		 * The page text Google shows when there is no meta description.
 		 *
 		 * @param {Object} context Variable values from getContext().

@@ -616,6 +616,58 @@ class RankMathSeoIntegrationTest extends StoreSuiteTestCase {
 		$this->assertSame( 'Stored SEO description', $data['social']['seoDescription'] );
 	}
 
+	/**
+	 * An image attachment whose metadata lists a thumbnail and a large size.
+	 *
+	 * @param string $name File name without extension.
+	 *
+	 * @return int
+	 */
+	private function make_sized_image( string $name ): int {
+		$id = self::factory()->attachment->create(
+			array(
+				'post_mime_type' => 'image/jpeg',
+				'file'           => '2026/11/' . $name . '.jpg',
+			)
+		);
+		wp_update_attachment_metadata(
+			$id,
+			array(
+				'file'   => '2026/11/' . $name . '.jpg',
+				'width'  => 1600,
+				'height' => 900,
+				'sizes'  => array(
+					'thumbnail' => array(
+						'file'      => $name . '-150x150.jpg',
+						'width'     => 150,
+						'height'    => 150,
+						'mime-type' => 'image/jpeg',
+					),
+					'large'     => array(
+						'file'      => $name . '-1024x576.jpg',
+						'width'     => 1024,
+						'height'    => 576,
+						'mime-type' => 'image/jpeg',
+					),
+				),
+			)
+		);
+
+		return $id;
+	}
+
+	public function test_the_social_previews_share_the_product_image_at_a_large_size() {
+		$image = $this->make_sized_image( 'hoodie' );
+		set_post_thumbnail( $this->product_id, $image );
+		set_query_var( 'edit-product', $this->product_id );
+
+		$data = $this->make_integration( true, array( '__caps' => array( 'onpage_social' ) ) )->get_script_data();
+		set_query_var( 'edit-product', '' );
+
+		// The form's own image field holds the 150px thumbnail; a share card needs more.
+		$this->assertStringEndsWith( '/2026/11/hoodie-1024x576.jpg', $data['social']['shareImages'][ $image ] );
+	}
+
 	public function test_the_preview_has_no_social_data_without_social_permission() {
 		$data = $this->make_integration( true, array( '__caps' => array( 'onpage_general' ) ) )->get_script_data();
 

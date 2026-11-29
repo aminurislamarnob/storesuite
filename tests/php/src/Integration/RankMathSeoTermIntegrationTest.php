@@ -689,6 +689,57 @@ class RankMathSeoTermIntegrationTest extends StoreSuiteTestCase {
 		$this->assertStringNotContainsString( 'brand image', $this->render( $integration, 'product_brand' ) );
 	}
 
+	/**
+	 * An image attachment whose metadata lists a thumbnail and a large size.
+	 *
+	 * @param string $name File name without extension.
+	 *
+	 * @return int
+	 */
+	private function make_sized_image( string $name ): int {
+		$id = self::factory()->attachment->create(
+			array(
+				'post_mime_type' => 'image/jpeg',
+				'file'           => '2026/11/' . $name . '.jpg',
+			)
+		);
+		wp_update_attachment_metadata(
+			$id,
+			array(
+				'file'   => '2026/11/' . $name . '.jpg',
+				'width'  => 1600,
+				'height' => 900,
+				'sizes'  => array(
+					'thumbnail' => array(
+						'file'      => $name . '-150x150.jpg',
+						'width'     => 150,
+						'height'    => 150,
+						'mime-type' => 'image/jpeg',
+					),
+					'large'     => array(
+						'file'      => $name . '-1024x576.jpg',
+						'width'     => 1024,
+						'height'    => 576,
+						'mime-type' => 'image/jpeg',
+					),
+				),
+			)
+		);
+
+		return $id;
+	}
+
+	public function test_the_facebook_preview_shares_the_category_image_at_a_large_size() {
+		$image   = $this->make_sized_image( 'jackets' );
+		$term_id = self::factory()->term->create( array( 'taxonomy' => 'product_cat' ) );
+		update_term_meta( $term_id, 'thumbnail_id', $image );
+
+		$data = $this->make_integration( true, array( '__caps' => array( 'onpage_social' ) ) )
+			->get_script_data( 'product_cat', get_term( $term_id, 'product_cat' ) );
+
+		$this->assertStringEndsWith( '/2026/11/jackets-1024x576.jpg', $data['social']['shareImages'][ $image ] );
+	}
+
 	public function test_the_integration_is_registered_in_the_container() {
 		$this->assertInstanceOf(
 			RankMathSeoTermIntegration::class,
