@@ -6,6 +6,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+use PluginizeLab\StoreSuite\Integration\SeoProvider;
 use WP_REST_Controller;
 use WP_REST_Server;
 
@@ -94,9 +95,9 @@ class SettingsController extends WP_REST_Controller {
 			$storesuite_settings['storesuite_prevent_admin_access'] = sanitize_text_field( $val );
 		}
 
-		if ( $request->has_param( 'storesuite_seo_provider' ) ) {
+		if ( $request->has_param( SeoProvider::SETTING ) ) {
 			// The schema enum has already rejected anything but a supported provider key.
-			$storesuite_settings['storesuite_seo_provider'] = sanitize_key( $request->get_param( 'storesuite_seo_provider' ) );
+			$storesuite_settings[ SeoProvider::SETTING ] = sanitize_key( $request->get_param( SeoProvider::SETTING ) );
 		}
 
 		if ( $request->has_param( 'storesuite_acf_product_fields' ) ) {
@@ -351,10 +352,10 @@ class SettingsController extends WP_REST_Controller {
 						'enum'        => array( 'yes', 'no' ),
 						'context'     => array( 'view', 'edit' ),
 					),
-					'storesuite_seo_provider'                  => array(
+					SeoProvider::SETTING                       => array(
 						'description' => __( 'Dashboard SEO editor when both supported plugins are active.', 'storesuite' ),
 						'type'        => 'string',
-						'enum'        => array( 'yoast', 'rank_math' ),
+						'enum'        => array_keys( SeoProvider::get_choices() ),
 						'context'     => array( 'view', 'edit' ),
 					),
 					'storesuite_acf_product_fields'            => array(

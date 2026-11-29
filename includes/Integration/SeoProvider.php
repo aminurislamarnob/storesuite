@@ -66,6 +66,19 @@ class SeoProvider {
 	}
 
 	/**
+	 * The editors an administrator can choose between, as provider key => plugin name.
+	 * Yoast comes first: it stays the editor until Rank Math is chosen.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function get_choices(): array {
+		return array(
+			self::YOAST     => 'Yoast SEO',
+			self::RANK_MATH => 'Rank Math SEO',
+		);
+	}
+
+	/**
 	 * Whether both supported plugins are active, so the administrator can choose.
 	 *
 	 * @return bool

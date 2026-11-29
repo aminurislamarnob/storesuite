@@ -16,16 +16,22 @@ import DashboardSidebarImageControl from './DashboardSidebarImageControl';
 // Only offered when Advanced Custom Fields is active on the site.
 const ACF_ACTIVE = window.storeSuiteAdmin?.acfActive ?? false;
 
-// Only offered when Yoast SEO and Rank Math SEO are both active; otherwise the
-// sole active plugin is used automatically.
-const SHOW_SEO_PROVIDER = window.storeSuiteAdmin?.hasBothSeoProviders ?? false;
+// The dashboard SEO editors to choose from ({ value, label }, the default
+// first). Only offered when Yoast SEO and Rank Math SEO are both active;
+// otherwise the sole active plugin is used automatically.
+const SEO_PROVIDERS = window.storeSuiteAdmin?.seoProviders ?? [];
+const SHOW_SEO_PROVIDER = SEO_PROVIDERS.length > 1;
 
 const GeneralSettings = () => {
 	const { settings, isSaving, saveSettings } = useSettings();
 
-	// Yoast stays the editor until an administrator picks Rank Math.
+	// The first choice (Yoast) stays the editor until an administrator picks another.
 	const [ seoProvider, setSeoProvider ] = useState(
-		settings.storesuite_seo_provider === 'rank_math' ? 'rank_math' : 'yoast'
+		SEO_PROVIDERS.some(
+			( provider ) => provider.value === settings.storesuite_seo_provider
+		)
+			? settings.storesuite_seo_provider
+			: SEO_PROVIDERS[ 0 ]?.value
 	);
 	const [ pages, setPages ] = useState( [] );
 	const [ dashboardPage, setDashboardPage ] = useState(
@@ -184,13 +190,7 @@ const GeneralSettings = () => {
 										'storesuite'
 									) }
 									value={ seoProvider }
-									options={ [
-										{ label: 'Yoast SEO', value: 'yoast' },
-										{
-											label: 'Rank Math SEO',
-											value: 'rank_math',
-										},
-									] }
+									options={ SEO_PROVIDERS }
 									onChange={ setSeoProvider }
 									__next40pxDefaultSize
 									__nextHasNoMarginBottom

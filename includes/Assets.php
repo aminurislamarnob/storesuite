@@ -220,8 +220,19 @@ class Assets {
 					// Whether at least one AI provider is connected (text or image).
 					'aiConnected'                => \PluginizeLab\StoreSuite\Product\ProductAI::is_text_supported() || \PluginizeLab\StoreSuite\Product\ProductImageAI::is_supported(),
 					'connectorsUrl'              => admin_url( 'options-connectors.php' ),
-					// Shows the dashboard SEO editor choice when Yoast and Rank Math are both active.
-					'hasBothSeoProviders'        => \PluginizeLab\StoreSuite\Integration\SeoProvider::has_choice(),
+					// The dashboard SEO editor choice, offered only when Yoast and Rank Math are both active.
+					'seoProviders'               => \PluginizeLab\StoreSuite\Integration\SeoProvider::has_choice()
+						? array_map(
+							function ( $value, $label ) {
+								return array(
+									'value' => $value,
+									'label' => $label,
+								);
+							},
+							array_keys( \PluginizeLab\StoreSuite\Integration\SeoProvider::get_choices() ),
+							\PluginizeLab\StoreSuite\Integration\SeoProvider::get_choices()
+						)
+						: array(),
 					// Shows the ACF product-fields toggle on the General tab.
 					'acfActive'                  => \PluginizeLab\StoreSuite\Integration\Acf\AcfIntegration::is_acf_active(),
 				)
