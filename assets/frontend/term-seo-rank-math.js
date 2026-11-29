@@ -1,0 +1,99 @@
+/* global jQuery, StoreSuite_TermRankMathSeo, StoreSuiteSeoPreview */
+/**
+ * Rank Math SEO card on the StoreSuite category, tag and brand forms.
+ *
+ * Thin adapter over the shared snippet-preview engine (seo-preview.js). The
+ * term's name, description and slug come live from the form, so typing in
+ * them updates the preview; the localized values only fill in what the form
+ * cannot supply. Reads the StoreSuite_TermRankMathSeo global enqueued by
+ * RankMathSeoTermIntegration.
+ *
+ * @param {Function} $ jQuery.
+ */
+( function ( $ ) {
+	// The global's name is set by wp_localize_script() and follows the plugin's PHP naming.
+	/* eslint-disable camelcase */
+	const config =
+		typeof StoreSuite_TermRankMathSeo !== 'undefined'
+			? StoreSuite_TermRankMathSeo
+			: null;
+	/* eslint-enable camelcase */
+	const fields = ( config && config.fields ) || {};
+	const PREFIX = '#storesuite_rank_math_term_';
+
+	const termRankMathSeo = {
+		config,
+		cardSelector: '#storesuite-rank-math-term-seo',
+		titleSelector: PREFIX + 'title',
+		descSelector: PREFIX + 'description',
+		keyphraseSelector: PREFIX + 'focus_keyword',
+
+		/**
+		 * Bind the term form fields that feed the preview.
+		 *
+		 * @param {Function} render Re-renders the preview.
+		 */
+		bindSources( render ) {
+			$(
+				[ fields.name, fields.slug, fields.description ]
+					.filter( Boolean )
+					.join( ',' )
+			).on( 'input change', render );
+		},
+
+		/**
+		 * A live form value, or '' when the form has no such field.
+		 *
+		 * @param {string} selector Field selector.
+		 * @return {string} Trimmed value.
+		 */
+		getFieldValue( selector ) {
+			const $field = selector ? $( selector ) : $();
+			return ( $field.length ? $field.val() || '' : '' ).trim();
+		},
+
+		getContext() {
+			const name = this.getFieldValue( fields.name );
+			// Rank Math cuts %term_description% at 160 characters.
+			const description = this.truncate(
+				this.stripTags( this.getFieldValue( fields.description ) ),
+				160
+			);
+			const keywords = ( this.$keyphrase.val() || '' )
+				.split( ',' )
+				.map( function ( keyword ) {
+					return keyword.trim();
+				} )
+				.filter( Boolean );
+
+			// Values Rank Math reads from the stored term come resolved from
+			// the server; these follow the live form.
+			return $.extend( {}, this.config.replacements, {
+				term: name,
+				term_description: description,
+				// Rank Math's %focuskw% is the primary (first) keyword.
+				focuskw: keywords[ 0 ] || '',
+				keywords: keywords.join( ', ' ),
+			} );
+		},
+
+		getUrlParts() {
+			const name = this.getFieldValue( fields.name );
+			const slug =
+				this.getFieldValue( fields.slug ) || this.slugify( name );
+			const parts = ( this.config.urlBase || this.config.homeUrl )
+				.replace( /^https?:\/\//, '' )
+				.split( '/' )
+				.filter( Boolean );
+
+			if ( slug ) {
+				parts.push( slug );
+			}
+			return parts;
+		},
+	};
+
+	$( function () {
+		StoreSuiteSeoPreview.create( termRankMathSeo );
+	} );
+} )( jQuery );

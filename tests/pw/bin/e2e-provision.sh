@@ -29,7 +29,7 @@ if [ "${E2E_WITH_YOAST:-false}" = "true" ]; then
 	echo "Yoast image seed helper installed at $mu_dir/storesuite-e2e-yoast-image.php"
 fi
 
-# Optional: Rank Math SEO, for the Rank Math product SEO specs (they skip
+# Optional: Rank Math SEO, for the Rank Math product and term SEO specs (they skip
 # themselves unless Rank Math is the dashboard SEO editor, i.e. the only SEO
 # plugin or chosen in the StoreSuite settings while Yoast is also active).
 # Rank Math stays dormant until registration is skipped or connected.
@@ -38,6 +38,21 @@ if [ "${E2E_WITH_RANK_MATH:-false}" = "true" ]; then
 		|| echo "Rank Math SEO could not be installed here; the Rank Math SEO specs will skip."
 	$WP_CLI option update rank_math_registration_skip 1
 	$WP_CLI option update rank_math_wizard_completed 1
+	# Rank Math's "Add SEO Controls" is off for product taxonomies on install,
+	# and their archive templates may never have been saved: switch the
+	# controls on and save its own term defaults where missing.
+	$WP_CLI eval '
+		$titles = get_option( "rank-math-options-titles", array() );
+		$titles = is_array( $titles ) ? $titles : array();
+		foreach ( array( "product_cat", "product_tag", "product_brand" ) as $tax ) {
+			$titles[ "tax_{$tax}_add_meta_box" ] = "on";
+			$titles += array(
+				"tax_{$tax}_title"       => "%term% %sep% %sitename%",
+				"tax_{$tax}_description" => "%term_description%",
+			);
+		}
+		update_option( "rank-math-options-titles", $titles );
+	' || echo "Rank Math term SEO controls could not be switched on; the Rank Math term SEO specs will skip."
 fi
 
 # Optional: a deterministic AI text generator, so the AI Generate specs run
