@@ -101,6 +101,7 @@ class RankMathSeoTermAdvancedTest extends StoreSuiteTestCase {
 			remove_action( 'edit_term', array( $integration, 'save' ), 10 );
 			remove_action( 'storesuite_term_form_after_fields', array( $integration, 'render_card' ), 10 );
 			remove_action( 'wp_enqueue_scripts', array( $integration, 'enqueue_assets' ), 20 );
+			remove_filter( 'storesuite_term_pre_save_validation', array( $integration, 'validate' ), 10 );
 		}
 	}
 
@@ -333,6 +334,74 @@ class RankMathSeoTermAdvancedTest extends StoreSuiteTestCase {
 
 		$this->assertAdvancedValuesPreserved( $term_id );
 		$this->assertSame( 'Allowed title', get_term_meta( $term_id, 'rank_math_title', true ) );
+	}
+
+	/**
+	 * Run the term forms' pre-save validation the way the term controllers do.
+	 *
+	 * @param string $taxonomy Taxonomy of the form.
+	 * @param string $form     `add` or `edit`.
+	 * @param int    $term_id  Term being edited, 0 on the add form.
+	 *
+	 * @return \WP_Error|null
+	 */
+	private function validate_form( string $taxonomy, string $form, int $term_id = 0 ) {
+		return apply_filters( 'storesuite_term_pre_save_validation', null, $taxonomy, $form, $term_id );
+	}
+
+	/**
+	 * @dataProvider provide_taxonomies
+	 *
+	 * @param string $taxonomy Taxonomy.
+	 */
+	public function test_a_canonical_url_that_is_not_a_full_web_address_refuses_the_term_form( string $taxonomy ) {
+		$this->make_integration();
+
+		foreach ( array( 'add', 'edit' ) as $form ) {
+			$this->post_form( array( 'canonical_url' => 'example.com/archive' ), $taxonomy, $form );
+			$error = $this->validate_form( $taxonomy, $form );
+
+			$this->assertInstanceOf( \WP_Error::class, $error, $form );
+			$this->assertSame( array( 'The canonical URL must be a full web address starting with https:// or http://.' ), $error->get_error_messages(), $form );
+		}
+	}
+
+	public function test_a_full_or_empty_canonical_url_passes_the_term_form_validation() {
+		$this->make_integration();
+
+		foreach ( array( 'https://example.com/archive/', ' http://example.com/a ', '' ) as $url ) {
+			$this->post_form( array( 'canonical_url' => $url ), 'product_cat', 'edit' );
+			$this->assertNull( $this->validate_form( 'product_cat', 'edit', 1 ), $url );
+		}
+	}
+
+	public function test_the_term_form_validation_ignores_forms_without_an_editable_canonical_url() {
+		// A restricted editor: the posted canonical URL is never saved, so it is not checked either.
+		$this->make_integration( array( '__caps' => array( 'onpage_general' ) ) );
+		$this->post_form( array( 'canonical_url' => 'example.com/archive' ), 'product_cat', 'add' );
+		$this->assertNull( $this->validate_form( 'product_cat', 'add' ) );
+
+		// Rank Math's panel is off for tags.
+		$this->make_integration( array( 'titles.tax_product_tag_add_meta_box' => false ) );
+		$this->post_form( array( 'canonical_url' => 'example.com/archive' ), 'product_tag', 'add' );
+		$this->assertNull( $this->validate_form( 'product_tag', 'add' ) );
+
+		// No card on the form.
+		$this->make_integration();
+		$this->post_form( array( 'canonical_url' => 'example.com/archive' ), 'product_cat', 'add' );
+		unset( $_POST[ RankMathSeoTermIntegration::FORM_MARKER ] );
+		$this->assertNull( $this->validate_form( 'product_cat', 'add' ) );
+	}
+
+	public function test_an_invalid_canonical_url_refuses_the_real_category_form_and_keeps_the_stored_value() {
+		$this->make_integration();
+		$term_id = $this->make_term_with_advanced_values( 'product_cat' );
+
+		$this->post_form( array( 'canonical_url' => 'not a url' ), 'product_cat', 'edit' );
+		$error = $this->validate_form( 'product_cat', 'edit', $term_id );
+
+		$this->assertInstanceOf( \WP_Error::class, $error );
+		$this->assertSame( 'https://example.com/original', get_term_meta( $term_id, 'rank_math_canonical_url', true ) );
 	}
 
 	public function test_a_restricted_add_form_cannot_set_advanced_values_on_a_new_term() {

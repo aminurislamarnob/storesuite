@@ -57,6 +57,7 @@ class RankMathSeoTermIntegrationTest extends StoreSuiteTestCase {
 			remove_action( 'edit_term', array( $integration, 'save' ), 10 );
 			remove_action( 'storesuite_term_form_after_fields', array( $integration, 'render_card' ), 10 );
 			remove_action( 'wp_enqueue_scripts', array( $integration, 'enqueue_assets' ), 20 );
+			remove_filter( 'storesuite_term_pre_save_validation', array( $integration, 'validate' ), 10 );
 		}
 
 		$_POST = array();
@@ -108,12 +109,14 @@ class RankMathSeoTermIntegrationTest extends StoreSuiteTestCase {
 		$this->assertSame( 10, has_action( 'storesuite_term_form_after_fields', array( $active, 'render_card' ) ) );
 		$this->assertSame( 10, has_action( 'created_term', array( $active, 'save' ) ) );
 		$this->assertSame( 10, has_action( 'edit_term', array( $active, 'save' ) ) );
+		$this->assertSame( 10, has_filter( 'storesuite_term_pre_save_validation', array( $active, 'validate' ) ) );
 		$this->assertSame( 20, has_action( 'wp_enqueue_scripts', array( $active, 'enqueue_assets' ) ) );
 
 		$inactive = $this->make_integration( false );
 		$this->assertFalse( has_action( 'storesuite_term_form_after_fields', array( $inactive, 'render_card' ) ) );
 		$this->assertFalse( has_action( 'created_term', array( $inactive, 'save' ) ) );
 		$this->assertFalse( has_action( 'edit_term', array( $inactive, 'save' ) ) );
+		$this->assertFalse( has_filter( 'storesuite_term_pre_save_validation', array( $inactive, 'validate' ) ) );
 		$this->assertFalse( has_action( 'wp_enqueue_scripts', array( $inactive, 'enqueue_assets' ) ) );
 	}
 

@@ -761,6 +761,56 @@ abstract class RankMathSeoBase {
 	}
 
 	/**
+	 * Problems with the posted card that must stop the form from saving, the
+	 * way Rank Math's own editor refuses them: a canonical URL that is not a
+	 * full web address. Only fields the current user may edit are checked,
+	 * since nothing else is saved.
+	 *
+	 * @return array<string, string> Error code => message.
+	 */
+	protected function get_posted_field_errors(): array {
+		$fields = $this->get_fields();
+		$name   = $this->get_field_prefix() . 'canonical_url';
+		$errors = array();
+
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Validation runs after the form controller's nonce check; nothing is written here.
+		if ( isset( $fields['canonical_url'], $_POST[ $name ] ) && is_string( $_POST[ $name ] ) ) {
+			$posted = trim( wp_unslash( $_POST[ $name ] ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Only checked, never stored or printed.
+
+			if ( '' !== $posted && null === $this->sanitize_canonical_url( $posted ) ) {
+				$errors['storesuite_rank_math_canonical_url'] = __( 'The canonical URL must be a full web address starting with https:// or http://.', 'storesuite' );
+			}
+		}
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		return $errors;
+	}
+
+	/**
+	 * Add validation errors to the result of earlier validation.
+	 *
+	 * @param \WP_Error|null       $error  Result of earlier validation.
+	 * @param array<string, string> $errors Error code => message.
+	 *
+	 * @return \WP_Error|null Unchanged when there is nothing to add.
+	 */
+	protected function add_validation_errors( $error, array $errors ) {
+		if ( ! $errors ) {
+			return $error;
+		}
+
+		if ( ! is_wp_error( $error ) ) {
+			$error = new \WP_Error();
+		}
+
+		foreach ( $errors as $code => $message ) {
+			$error->add( $code, $message );
+		}
+
+		return $error;
+	}
+
+	/**
 	 * Rank Math's image preview sizes for `max-image-preview`.
 	 *
 	 * @return string[]

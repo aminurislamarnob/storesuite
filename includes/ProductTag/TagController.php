@@ -87,6 +87,8 @@ class TagController {
 			wp_send_json_error( array( 'error' => __( 'Tag slug already exists. Please choose a different slug.', 'storesuite' ) ) );
 		}
 
+		storesuite_abort_if_invalid_term( 'product_tag', 'add' );
+
 		// Create a new tag.
 		$new_category = wp_insert_term(
 			$name,
@@ -158,6 +160,8 @@ class TagController {
 				wp_send_json_error( array( 'error' => __( 'Tag slug already exists. Please choose a different slug.', 'storesuite' ) ) );
 			}
 		}
+
+		storesuite_abort_if_invalid_term( 'product_tag', 'edit', $tag_id );
 
 		// Update the tag.
 		$updated_tag = wp_update_term(

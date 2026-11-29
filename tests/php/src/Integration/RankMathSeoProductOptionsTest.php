@@ -228,6 +228,31 @@ class RankMathSeoProductOptionsTest extends StoreSuiteAjaxTestCase {
 		$this->assertCount( 0, get_posts( array( 'post_type' => 'product', 'post_status' => 'any', 'title' => 'Blue Hoodie' ) ) );
 	}
 
+	public function test_a_canonical_url_that_is_not_a_full_web_address_is_refused_before_anything_is_saved() {
+		$this->make_integration( array( '__caps' => array( 'onpage_general', 'onpage_advanced' ) ) );
+		$id = self::factory()->post->create( array( 'post_type' => 'product' ) );
+		update_post_meta( $id, 'rank_math_canonical_url', 'https://example.com/kept' );
+
+		foreach ( array( 'example.com/hoodie', '/hoodie', 'ftp://example.com/hoodie', 'javascript:alert(1)' ) as $url ) {
+			$response = $this->edit_product( $id, $this->card( array( 'canonical_url' => $url, 'title' => 'Not saved' ) ) );
+
+			$this->assertFalse( $response['success'], $url );
+			$this->assertSame( array( 'The canonical URL must be a full web address starting with https:// or http://.' ), $response['data']['errors'], $url );
+			$this->assertSame( 'https://example.com/kept', get_post_meta( $id, 'rank_math_canonical_url', true ), $url );
+			$this->assertFalse( metadata_exists( 'post', $id, 'rank_math_title' ), $url );
+		}
+	}
+
+	public function test_a_canonical_url_posted_by_an_editor_who_may_not_edit_it_is_ignored_rather_than_refused() {
+		$this->make_integration( array( '__caps' => array( 'onpage_general' ) ) );
+		$id = self::factory()->post->create( array( 'post_type' => 'product' ) );
+
+		$response = $this->edit_product( $id, $this->card( array( 'canonical_url' => 'example.com/hoodie' ) ) );
+
+		$this->assertTrue( $response['success'], wp_json_encode( $response ) );
+		$this->assertFalse( metadata_exists( 'post', $id, 'rank_math_canonical_url' ) );
+	}
+
 	/**
 	 * A stored product in Hoodies and Sale, with Sale as its primary category.
 	 *

@@ -44,6 +44,7 @@ class RankMathSeoTermIntegration extends RankMathSeoBase {
 		add_action( 'storesuite_term_form_after_fields', array( $this, 'render_card' ), 10, 2 );
 		add_action( 'created_term', array( $this, 'save' ), 10, 3 );
 		add_action( 'edit_term', array( $this, 'save' ), 10, 3 );
+		add_filter( 'storesuite_term_pre_save_validation', array( $this, 'validate' ), 10, 2 );
 		// Priority 20: after Assets has enqueued the dashboard scripts.
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ), 20 );
 	}
@@ -316,6 +317,28 @@ class RankMathSeoTermIntegration extends RankMathSeoBase {
 		}
 
 		$this->save_fields( $term_id );
+	}
+
+	/**
+	 * Refuse a term form save the card cannot store as posted, e.g. a
+	 * canonical URL that is not a full web address.
+	 *
+	 * Runs on `storesuite_term_pre_save_validation`, after the term
+	 * controller's nonce and capability checks and before the term is
+	 * created or updated.
+	 *
+	 * @param \WP_Error|null $error    Result of earlier validation.
+	 * @param string         $taxonomy Taxonomy of the form's term.
+	 *
+	 * @return \WP_Error|null
+	 */
+	public function validate( $error, $taxonomy ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified by the term controller before validation runs.
+		if ( empty( $_POST[ self::FORM_MARKER ] ) || ! $this->is_supported_taxonomy( (string) $taxonomy ) ) {
+			return $error;
+		}
+
+		return $this->add_validation_errors( $error, $this->get_posted_field_errors() );
 	}
 
 	/**

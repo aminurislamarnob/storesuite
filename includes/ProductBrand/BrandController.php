@@ -93,6 +93,8 @@ class BrandController {
 		$parent_term = $parent_brand ? get_term_by( 'slug', $parent_brand, 'product_brand' ) : null;
 		$parent_id   = $parent_term ? $parent_term->term_id : 0;
 
+		storesuite_abort_if_invalid_term( 'product_brand', 'add' );
+
 		// Create a new brand.
 		$new_brand = wp_insert_term(
 			$brand_name,
@@ -171,6 +173,8 @@ class BrandController {
 		// Check for parent brand.
 		$parent_term = $parent_brand ? get_term_by( 'slug', $parent_brand, 'product_brand' ) : null;
 		$parent_id   = $parent_term ? $parent_term->term_id : 0;
+
+		storesuite_abort_if_invalid_term( 'product_brand', 'edit', $brand_id );
 
 		// Update the brand.
 		$updated_brand = wp_update_term(

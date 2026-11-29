@@ -361,8 +361,9 @@ class RankMathSeoIntegration extends RankMathSeoBase {
 	}
 
 	/**
-	 * Refuse a product form save whose primary term is not one of the terms
-	 * selected on the form for Rank Math's primary taxonomy.
+	 * Refuse a product form save the card cannot store as posted: a canonical
+	 * URL that is not a full web address, or a primary term that is not one
+	 * of the terms selected on the form for Rank Math's primary taxonomy.
 	 *
 	 * Runs on `storesuite_product_pre_save_validation`, after the product
 	 * controller's nonce and capability checks and before anything is written.
@@ -373,47 +374,56 @@ class RankMathSeoIntegration extends RankMathSeoBase {
 	 * @return \WP_Error|null
 	 */
 	public function validate( $error, $data ) {
-		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified by ProductController before validation runs.
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified by ProductController before validation runs.
 		if ( empty( $_POST[ self::FORM_MARKER ] ) || ! $this->is_panel_enabled() ) {
 			return $error;
 		}
 
+		$errors = $this->get_posted_field_errors();
+		$term   = $this->get_primary_term_error( is_array( $data ) ? $data : array() );
+
+		if ( null !== $term ) {
+			$errors['storesuite_rank_math_primary_term'] = $term;
+		}
+
+		return $this->add_validation_errors( $error, $errors );
+	}
+
+	/**
+	 * Why the posted primary term cannot be saved, or null when it can.
+	 *
+	 * @param array $data Sanitized product data.
+	 *
+	 * @return string|null
+	 */
+	protected function get_primary_term_error( array $data ) {
 		$primary = $this->get_primary_term_field();
 
 		if ( null === $primary ) {
-			return $error;
+			return null;
 		}
 
 		list( $key, $field ) = $primary;
 		$name                = self::FIELD_PREFIX . $key;
-		$term_id             = isset( $_POST[ $name ] ) ? $this->sanitize_field_value( $field, wp_unslash( $_POST[ $name ] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized as a term ID.
-		// phpcs:enable WordPress.Security.NonceVerification.Missing
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Verified by ProductController; sanitized as a term ID.
+		$term_id = isset( $_POST[ $name ] ) ? $this->sanitize_field_value( $field, wp_unslash( $_POST[ $name ] ) ) : '';
 
 		if ( ! $term_id ) {
-			return $error;
+			return null;
 		}
 
 		$form_field = $this->get_term_form_fields()[ $field['taxonomy'] ]['field'];
 		$selected   = isset( $data[ $form_field ] ) ? array_map( 'absint', (array) $data[ $form_field ] ) : array();
 
 		if ( in_array( $term_id, $selected, true ) ) {
-			return $error;
+			return null;
 		}
 
-		if ( ! is_wp_error( $error ) ) {
-			$error = new \WP_Error();
-		}
-
-		$error->add(
-			'storesuite_rank_math_primary_term',
-			sprintf(
-				/* translators: %s: singular taxonomy name, e.g. "category". */
-				__( 'The primary %s must be one of those selected for this product.', 'storesuite' ),
-				$this->get_taxonomy_singular_label( $field['taxonomy'] )
-			)
+		return sprintf(
+			/* translators: %s: singular taxonomy name, e.g. "category". */
+			__( 'The primary %s must be one of those selected for this product.', 'storesuite' ),
+			$this->get_taxonomy_singular_label( $field['taxonomy'] )
 		);
-
-		return $error;
 	}
 
 	/**
