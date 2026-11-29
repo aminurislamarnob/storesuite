@@ -98,7 +98,56 @@
 			this.bindPreview();
 			this.bindSocial();
 			this.bindVariableMenu();
+			this.bindPrimaryTerms();
 			this.render();
+		},
+
+		/* ---------------------------------------------------------------
+		 * Primary term selects
+		 * ------------------------------------------------------------- */
+
+		/**
+		 * Keep each primary term select (select[data-primary-term-source])
+		 * in step with the form's term field it names: it offers only the
+		 * terms currently selected there (saved or not), and falls back to
+		 * "None" when the chosen term is removed. The server checks the
+		 * final assignment again on save.
+		 */
+		bindPrimaryTerms() {
+			const self = this;
+
+			this.$card
+				.find( 'select[data-primary-term-source]' )
+				.each( function () {
+					const $primary = $( this );
+					const source = $primary.data( 'primaryTermSource' );
+
+					if ( ! $( source ).length ) {
+						return;
+					}
+
+					const $none = $primary.find( 'option' ).first().clone();
+
+					const rebuild = function () {
+						const current = String( $primary.val() || '0' );
+						const terms = self.getSelectedTerms( source );
+
+						$primary.empty().append( $none.clone() );
+						terms.forEach( function ( term ) {
+							$primary.append(
+								$( '<option>' ).val( term.id ).text( term.name )
+							);
+						} );
+
+						const keep = terms.some( function ( term ) {
+							return term.id === current;
+						} );
+						$primary.val( keep ? current : '0' );
+					};
+
+					$( source ).on( 'change', rebuild );
+					rebuild();
+				} );
 		},
 
 		/* ---------------------------------------------------------------

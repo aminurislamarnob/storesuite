@@ -19,6 +19,9 @@
  * @var bool            $can_edit_advanced   Whether the current user may edit the advanced settings.
  * @var array           $robots_adv_choices  "Meta robots advanced" directives: value => label.
  * @var bool            $noindex_by_default  Whether Yoast keeps products out of search results site-wide.
+ * @var array[]         $primary_terms       Primary term selects, one per taxonomy Yoast offers a primary term for:
+ *                                           `name`, `label`, `help`, `source` (selector of the form's term field),
+ *                                           `terms` (term ID => name, the terms the product has) and `selected`.
  *
  * @package StoreSuite
  */
@@ -108,6 +111,20 @@ if ( ! defined( 'ABSPATH' ) ) {
 						</div>
 					</div>
 				<?php endif; ?>
+				<?php foreach ( $primary_terms as $storesuite_seo_primary ) : ?>
+					<div class="col-md-12">
+						<div class="storesuite-form-group">
+							<label for="<?php echo esc_attr( $storesuite_seo_primary['name'] ); ?>"><?php echo esc_html( $storesuite_seo_primary['label'] ); ?></label>
+							<select class="storesuite-form-control" id="<?php echo esc_attr( $storesuite_seo_primary['name'] ); ?>" name="<?php echo esc_attr( $storesuite_seo_primary['name'] ); ?>" data-primary-term-source="<?php echo esc_attr( $storesuite_seo_primary['source'] ); ?>">
+								<option value="0"><?php esc_html_e( 'None', 'storesuite' ); ?></option>
+								<?php foreach ( $storesuite_seo_primary['terms'] as $storesuite_seo_term_id => $storesuite_seo_term_name ) : ?>
+									<option value="<?php echo esc_attr( $storesuite_seo_term_id ); ?>" <?php selected( (int) $storesuite_seo_primary['selected'], (int) $storesuite_seo_term_id ); ?>><?php echo esc_html( $storesuite_seo_term_name ); ?></option>
+								<?php endforeach; ?>
+							</select>
+							<small class="storesuite-form-text"><?php echo esc_html( $storesuite_seo_primary['help'] ); ?></small>
+						</div>
+					</div>
+				<?php endforeach; ?>
 			</div>
 		</div>
 

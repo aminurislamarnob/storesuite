@@ -17,6 +17,8 @@ use WC_Product;
  */
 class RankMathSeoIntegration extends RankMathSeoBase {
 
+	use ProductTermFields;
+
 	/**
 	 * Prefix of the form field names this integration owns.
 	 */
@@ -118,32 +120,6 @@ class RankMathSeoIntegration extends RankMathSeoBase {
 		);
 
 		return $fields;
-	}
-
-	/**
-	 * Product form fields that assign terms, by taxonomy: the posted field
-	 * name (also the key in the sanitized product data) and the form control.
-	 *
-	 * A primary term can only be chosen for these taxonomies, since the
-	 * form must show which terms are being assigned.
-	 *
-	 * @return array<string, array{field: string, selector: string}>
-	 */
-	protected function get_term_form_fields(): array {
-		return array(
-			'product_cat'   => array(
-				'field'    => 'product_category',
-				'selector' => '#product_category',
-			),
-			'product_tag'   => array(
-				'field'    => 'product_tags',
-				'selector' => '#product_tags',
-			),
-			'product_brand' => array(
-				'field'    => 'product_brand',
-				'selector' => '#product_brand',
-			),
-		);
 	}
 
 	/**
@@ -260,22 +236,7 @@ class RankMathSeoIntegration extends RankMathSeoBase {
 
 		list( $key, $field ) = $primary;
 		$taxonomy            = get_taxonomy( $field['taxonomy'] );
-		$terms               = array();
-
-		if ( $product_id ) {
-			$assigned = wp_get_post_terms(
-				$product_id,
-				$field['taxonomy'],
-				array(
-					'orderby' => 'name',
-					'order'   => 'ASC',
-				)
-			);
-
-			foreach ( is_wp_error( $assigned ) ? array() : $assigned as $term ) {
-				$terms[ (int) $term->term_id ] = $term->name;
-			}
-		}
+		$terms               = $this->get_product_term_choices( $product_id, $field['taxonomy'] );
 
 		$stored = $product_id ? absint( $this->get_meta( $key, $product_id ) ) : 0;
 
@@ -390,22 +351,7 @@ class RankMathSeoIntegration extends RankMathSeoBase {
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Verified by ProductController; sanitized as a term ID.
 		$term_id = isset( $_POST[ $name ] ) ? $this->sanitize_field_value( $field, wp_unslash( $_POST[ $name ] ) ) : '';
 
-		if ( ! $term_id ) {
-			return null;
-		}
-
-		$form_field = $this->get_term_form_fields()[ $field['taxonomy'] ]['field'];
-		$selected   = isset( $data[ $form_field ] ) ? array_map( 'absint', (array) $data[ $form_field ] ) : array();
-
-		if ( in_array( $term_id, $selected, true ) ) {
-			return null;
-		}
-
-		return sprintf(
-			/* translators: %s: singular taxonomy name, e.g. "category". */
-			__( 'The primary %s must be one of those selected for this product.', 'storesuite' ),
-			$this->get_taxonomy_singular_label( $field['taxonomy'] )
-		);
+		return $this->get_unselected_primary_term_error( $field['taxonomy'], (int) $term_id, $data );
 	}
 
 	/**
@@ -434,24 +380,9 @@ class RankMathSeoIntegration extends RankMathSeoBase {
 			return;
 		}
 
-		$assigned = wp_get_post_terms( $product_id, $field['taxonomy'], array( 'fields' => 'ids' ) );
-
-		if ( is_wp_error( $assigned ) || ! in_array( $term_id, array_map( 'absint', $assigned ), true ) ) {
+		if ( ! $this->product_has_term( $product_id, $field['taxonomy'], $term_id ) ) {
 			$this->set_meta( $key, '', $product_id );
 		}
-	}
-
-	/**
-	 * Lowercase singular name of a taxonomy, e.g. "category", for messages.
-	 *
-	 * @param string $taxonomy Taxonomy slug.
-	 *
-	 * @return string
-	 */
-	protected function get_taxonomy_singular_label( string $taxonomy ): string {
-		$object = get_taxonomy( $taxonomy );
-
-		return $object ? mb_strtolower( $object->labels->singular_name ) : $taxonomy;
 	}
 
 	/**

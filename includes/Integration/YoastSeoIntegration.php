@@ -22,6 +22,7 @@ use WC_Product;
 class YoastSeoIntegration {
 
 	use YoastSeoValueRules;
+	use ProductTermFields;
 
 	/**
 	 * Post meta prefix Yoast SEO stores its per-post values under.
@@ -50,6 +51,7 @@ class YoastSeoIntegration {
 		add_action( 'storesuite_product_form_after_main_cards', array( $this, 'render_card' ), 10, 2 );
 		add_action( 'storesuite_new_product_added', array( $this, 'save' ) );
 		add_action( 'storesuite_product_updated', array( $this, 'save' ) );
+		add_filter( 'storesuite_product_pre_save_validation', array( $this, 'validate' ), 10, 2 );
 		// Priority 20: after Assets has enqueued the product form script this one depends on.
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ), 20 );
 		add_filter( 'storesuite_ai_text_fields', array( $this, 'register_ai_fields' ) );
@@ -115,6 +117,40 @@ class YoastSeoIntegration {
 	 */
 	protected function get_meta( string $key, int $post_id ): string {
 		return (string) get_post_meta( $post_id, self::META_PREFIX . $key, true );
+	}
+
+	/**
+	 * The product's primary term in a taxonomy as stored, 0 when none.
+	 *
+	 * @param string $taxonomy Taxonomy.
+	 * @param int    $post_id  Product ID.
+	 *
+	 * @return int
+	 */
+	protected function get_primary_term( string $taxonomy, int $post_id ): int {
+		return absint( get_post_meta( $post_id, self::META_PREFIX . 'primary_' . $taxonomy, true ) );
+	}
+
+	/**
+	 * Store the product's primary term in a taxonomy through Yoast's own API,
+	 * so Yoast's breadcrumbs pick it up. None is stored as an empty value, as
+	 * Yoast's product editor does.
+	 *
+	 * @param string $taxonomy Taxonomy.
+	 * @param int    $term_id  Term ID, 0 for none.
+	 * @param int    $post_id  Product ID.
+	 *
+	 * @return void
+	 */
+	protected function set_primary_term( string $taxonomy, int $term_id, int $post_id ): void {
+		$value = $term_id ? (string) $term_id : '';
+
+		if ( class_exists( 'WPSEO_Primary_Term' ) ) {
+			( new \WPSEO_Primary_Term( $taxonomy, $post_id ) )->set_primary_term( $value );
+			return;
+		}
+
+		update_post_meta( $post_id, self::META_PREFIX . 'primary_' . $taxonomy, $value );
 	}
 
 	/**
@@ -305,6 +341,74 @@ class YoastSeoIntegration {
 	}
 
 	/**
+	 * Taxonomies whose primary term the card sets: the product form's term
+	 * fields among the taxonomies Yoast offers a primary term for. Yoast
+	 * offers one for every hierarchical taxonomy of the post type
+	 * (categories and brands on products), filtered by its own
+	 * `wpseo_primary_term_taxonomies`.
+	 *
+	 * @return string[]
+	 */
+	protected function get_primary_term_taxonomies(): array {
+		$all = array_filter(
+			get_object_taxonomies( 'product', 'objects' ),
+			static function ( $taxonomy ) {
+				return ! empty( $taxonomy->hierarchical );
+			}
+		);
+
+		/** This filter is documented in Yoast's `Primary_Term_Helper::get_primary_term_taxonomies()`. */
+		$taxonomies = (array) apply_filters( 'wpseo_primary_term_taxonomies', $all, 'product', $all ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Yoast's own filter.
+		$names      = array();
+
+		foreach ( $taxonomies as $taxonomy ) {
+			$names[] = is_object( $taxonomy ) && isset( $taxonomy->name ) ? (string) $taxonomy->name : (string) $taxonomy;
+		}
+
+		return array_values( array_intersect( array_keys( $this->get_term_form_fields() ), $names ) );
+	}
+
+	/**
+	 * The primary term selects of the card, one per primary-term taxonomy:
+	 * `name` (field name), `label`, `help`, `source` (selector of the form's
+	 * term field), `terms` (term ID => name, the terms the product has) and
+	 * `selected`. The product form script keeps the choices in step with the
+	 * term field while the merchant edits it.
+	 *
+	 * @param int $post_id Product ID, 0 on the add form.
+	 *
+	 * @return array[]
+	 */
+	protected function get_primary_term_choices( int $post_id ): array {
+		$choices = array();
+
+		foreach ( $this->get_primary_term_taxonomies() as $taxonomy ) {
+			$object = get_taxonomy( $taxonomy );
+			$terms  = $this->get_product_term_choices( $post_id, $taxonomy );
+			$stored = $post_id ? $this->get_primary_term( $taxonomy, $post_id ) : 0;
+
+			$choices[] = array(
+				'name'     => self::FIELD_PREFIX . 'primary_' . $taxonomy,
+				'label'    => sprintf(
+					/* translators: %s: singular taxonomy name, e.g. "category". */
+					__( 'Primary %s', 'storesuite' ),
+					$this->get_taxonomy_singular_label( $taxonomy )
+				),
+				'help'     => sprintf(
+					/* translators: %s: plural taxonomy name, e.g. "product categories". */
+					__( 'Yoast uses it in the product’s breadcrumbs. Choose from the %s selected for this product; with None, Yoast picks one of them.', 'storesuite' ),
+					$object ? mb_strtolower( $object->labels->name ) : $taxonomy
+				),
+				'source'   => $this->get_term_form_fields()[ $taxonomy ]['selector'],
+				'terms'    => $terms,
+				'selected' => isset( $terms[ $stored ] ) ? $stored : 0,
+			);
+		}
+
+		return $choices;
+	}
+
+	/**
 	 * Render the "SEO (Yoast)" card on the product add/edit form.
 	 *
 	 * @param WC_Product|null $product      Product being edited, null on the add form.
@@ -352,6 +456,7 @@ class YoastSeoIntegration {
 				'can_edit_advanced'   => $this->can_edit_advanced(),
 				'robots_adv_choices'  => $this->get_robots_advanced_choices(),
 				'noindex_by_default'  => (bool) $this->get_yoast_option( 'noindex-product', false ),
+				'primary_terms'       => $this->get_primary_term_choices( $post_id ),
 			)
 		);
 	}
@@ -417,6 +522,92 @@ class YoastSeoIntegration {
 			$this->set_meta( $key, $value, $product_id );
 		}
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		$this->save_primary_terms( $product_id );
+	}
+
+	/**
+	 * The primary term posted for a taxonomy: a term ID, 0 for None, or
+	 * null when the form did not post it.
+	 *
+	 * @param string $taxonomy Taxonomy.
+	 *
+	 * @return int|null
+	 */
+	protected function get_posted_primary_term( string $taxonomy ) {
+		$name = self::FIELD_PREFIX . 'primary_' . $taxonomy;
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified by ProductController before validation and the save actions.
+		if ( ! isset( $_POST[ $name ] ) || ! is_scalar( $_POST[ $name ] ) ) {
+			return null;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Verified by ProductController; sanitized as a term ID.
+		return absint( wp_unslash( $_POST[ $name ] ) );
+	}
+
+	/**
+	 * Store the posted primary terms. A term the saved product does not have
+	 * in that taxonomy is stored as None. A taxonomy the form did not post is
+	 * left alone.
+	 *
+	 * @param int $product_id Product ID.
+	 *
+	 * @return void
+	 */
+	protected function save_primary_terms( int $product_id ): void {
+		foreach ( $this->get_primary_term_taxonomies() as $taxonomy ) {
+			$term_id = $this->get_posted_primary_term( $taxonomy );
+
+			if ( null === $term_id ) {
+				continue;
+			}
+
+			if ( $term_id && ! $this->product_has_term( $product_id, $taxonomy, $term_id ) ) {
+				$term_id = 0;
+			}
+
+			$this->set_primary_term( $taxonomy, $term_id, $product_id );
+		}
+	}
+
+	/**
+	 * Refuse a product form save whose primary term is not one of the terms
+	 * selected on the form in its taxonomy.
+	 *
+	 * Runs on `storesuite_product_pre_save_validation`, after the product
+	 * controller's nonce and capability checks and before anything is written.
+	 *
+	 * @param \WP_Error|null $error Result of earlier validation.
+	 * @param array          $data  Sanitized product data.
+	 *
+	 * @return \WP_Error|null
+	 */
+	public function validate( $error, $data ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified by ProductController before validation runs.
+		if ( empty( $_POST[ self::FORM_MARKER ] ) ) {
+			return $error;
+		}
+
+		foreach ( $this->get_primary_term_taxonomies() as $taxonomy ) {
+			$message = $this->get_unselected_primary_term_error(
+				$taxonomy,
+				(int) $this->get_posted_primary_term( $taxonomy ),
+				is_array( $data ) ? $data : array()
+			);
+
+			if ( null === $message ) {
+				continue;
+			}
+
+			if ( ! is_wp_error( $error ) ) {
+				$error = new \WP_Error();
+			}
+
+			$error->add( 'storesuite_yoast_primary_' . $taxonomy, $message );
+		}
+
+		return $error;
 	}
 
 	/**
