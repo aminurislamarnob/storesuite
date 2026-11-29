@@ -466,6 +466,59 @@ class YoastSeoIntegrationTest extends StoreSuiteTestCase {
 	}
 
 	/**
+	 * The edit form previews the product's dates and author the way Yoast
+	 * resolves %%date%%, %%modified%% and %%name%%, and %%term_title%% as
+	 * nothing, since a product is not a term archive.
+	 *
+	 * @return void
+	 */
+	public function test_preview_resolves_the_products_dates_and_author() {
+		global $wpdb;
+
+		update_option( 'date_format', 'F j, Y' );
+		$author = self::factory()->user->create( array( 'display_name' => 'Jane Maker' ) );
+		$id     = self::factory()->post->create(
+			array(
+				'post_type'   => 'product',
+				'post_author' => $author,
+				'post_date'   => '2025-03-04 10:00:00',
+			)
+		);
+		$wpdb->update( $wpdb->posts, array( 'post_modified' => '2025-06-07 09:30:00' ), array( 'ID' => $id ) );
+		clean_post_cache( $id );
+
+		$replacements = $this->make_integration( true, array( '__editing_product_id' => $id ) )->get_script_data()['replacements'];
+
+		$this->assertSame( 'March 4, 2025', $replacements['date'] );
+		$this->assertSame( 'June 7, 2025', $replacements['modified'] );
+		$this->assertSame( 'Jane Maker', $replacements['name'] );
+		$this->assertSame( '', $replacements['term_title'] );
+	}
+
+	/**
+	 * On the add form the product will be published now, by the current user.
+	 *
+	 * @return void
+	 */
+	public function test_preview_dates_and_author_on_add_form_are_today_and_the_current_user() {
+		update_option( 'date_format', 'Y-m-d' );
+		wp_set_current_user(
+			self::factory()->user->create(
+				array(
+					'role'         => 'shop_manager',
+					'display_name' => 'Sam Manager',
+				)
+			)
+		);
+
+		$replacements = $this->make_integration()->get_script_data()['replacements'];
+
+		$this->assertSame( date_i18n( 'Y-m-d' ), $replacements['date'] );
+		$this->assertSame( date_i18n( 'Y-m-d' ), $replacements['modified'] );
+		$this->assertSame( 'Sam Manager', $replacements['name'] );
+	}
+
+	/**
 	 * The variable menu leads with Yoast's recommended product variables.
 	 *
 	 * @return void

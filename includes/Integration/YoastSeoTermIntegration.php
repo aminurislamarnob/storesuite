@@ -633,16 +633,23 @@ class YoastSeoTermIntegration {
 			'siteIcon'         => $site_icon ? $site_icon : '',
 			'variables'        => $this->get_variables( $hierarchical, $alias ),
 			// Values the form cannot supply; the script resolves term_title,
-			// term_description and the alias from the live name and description fields.
-			'replacements'     => array(
-				'sep'          => $this->get_title_separator(),
-				'sitename'     => wp_strip_all_tags( get_bloginfo( 'name' ), true ),
-				'sitedesc'     => wp_strip_all_tags( get_bloginfo( 'description' ), true ),
-				'currentdate'  => date_i18n( get_option( 'date_format' ) ),
-				'currentday'   => date_i18n( 'j' ),
-				'currentmonth' => date_i18n( 'F' ),
-				'currentyear'  => date_i18n( 'Y' ),
-				'page'         => '',
+			// term_description and both description aliases from the live
+			// name and description fields.
+			'replacements'     => array_merge(
+				array(
+					'sep'          => $this->get_title_separator(),
+					'sitename'     => wp_strip_all_tags( get_bloginfo( 'name' ), true ),
+					'sitedesc'     => wp_strip_all_tags( get_bloginfo( 'description' ), true ),
+					'currentdate'  => date_i18n( get_option( 'date_format' ) ),
+					'currentday'   => date_i18n( 'j' ),
+					'currentmonth' => date_i18n( 'F' ),
+					'currentyear'  => date_i18n( 'Y' ),
+					'page'         => '',
+					// The first page of the archive.
+					'pagenumber'   => '1',
+				),
+				// Post variables, which Yoast resolves to nothing on a term archive.
+				array_fill_keys( array( 'category', 'primary_category', 'id', 'title', 'excerpt', 'searchphrase', 'pt_single', 'pt_plural' ), '' )
 			),
 			'i18n'             => array(
 				'noMatches'        => __( 'No matching variables', 'storesuite' ),

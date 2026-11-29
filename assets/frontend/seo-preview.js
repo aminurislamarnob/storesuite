@@ -22,9 +22,11 @@
  *   keyphraseSelector  The focus keyphrase input.
  *   cornerstoneSelector The cornerstone checkbox.
  *   getContext()       Variable values for replaceVariables(); must include
- *                      excerpt and focuskw.
+ *                      focuskw, and excerpt unless getFallbackText() is given.
  *   getUrlParts()      Breadcrumb parts of the previewed URL.
  *   bindSources( render ) Optional: bind the form fields that feed the preview.
+ *   getFallbackText( context ) Optional: the page text Google shows without a
+ *                      meta description; defaults to context.excerpt.
  *   getInheritedDescription( context ) Optional: the description shown when
  *                      the override is empty; defaults to config.descTemplate.
  *   getFallbackImage( network ) Optional: URL of the image the page shares
@@ -286,6 +288,42 @@
 		},
 
 		/**
+		 * The terms selected in one of the form's term fields.
+		 *
+		 * @param {string} selector The term select.
+		 * @return {Object[]} `{ id, name }` per selected term, by name; "none" options are left out.
+		 */
+		getSelectedTerms( selector ) {
+			return $( selector )
+				.find( 'option:selected' )
+				.map( function () {
+					return {
+						id: String( $( this ).val() || '' ),
+						name: $( this ).text().trim(),
+					};
+				} )
+				.get()
+				.filter( function ( term ) {
+					return term.id !== '' && term.id !== '0';
+				} )
+				.sort( function ( a, b ) {
+					return a.name.localeCompare( b.name );
+				} );
+		},
+
+		/**
+		 * The page text Google shows when there is no meta description.
+		 *
+		 * @param {Object} context Variable values from getContext().
+		 * @return {string} Text, '' when there is none.
+		 */
+		getPageText( context ) {
+			return this.getFallbackText
+				? this.getFallbackText( context )
+				: context.excerpt || '';
+		},
+
+		/**
 		 * Breadcrumb parts of a previewed URL: the base URL's host and path
 		 * segments, then the live slug.
 		 *
@@ -532,7 +570,8 @@
 			);
 
 			// Without a description Google picks text from the page itself.
-			let shownDesc = desc || context.excerpt || '';
+			const pageText = this.getPageText( context );
+			let shownDesc = desc || pageText;
 			const $desc = this.$preview.find( '.storesuite-seo-snippet-desc' );
 			if ( shownDesc.length > config.descMaxLength ) {
 				shownDesc =
@@ -571,7 +610,7 @@
 			if ( this.$social.length ) {
 				this.renderSocial(
 					title,
-					desc || context.excerpt || context.term_description || '',
+					desc || pageText || context.term_description || '',
 					context
 				);
 			}
@@ -667,7 +706,7 @@
 						social.seoDescription || inherited || '',
 						context
 					) ||
-					context.excerpt ||
+					this.getPageText( context ) ||
 					context.term_description ||
 					'';
 			}

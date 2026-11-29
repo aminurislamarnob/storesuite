@@ -10,6 +10,14 @@
  * @param {Function} $ jQuery.
  */
 ( function ( $ ) {
+	// The product form's term fields, by the taxonomy Yoast's %%ct_<taxonomy>%% names.
+	const TERM_SELECTS = {
+		product_cat: '#product_category',
+		product_tag: '#product_tags',
+		product_brand: '#product_brand',
+	};
+	const TERM_FIELDS = Object.values( TERM_SELECTS ).join( ', ' );
+
 	const productSeo = {
 		// The global's name is set by wp_localize_script() and follows the plugin's PHP naming.
 		/* eslint-disable camelcase */
@@ -30,10 +38,10 @@
 		 * @param {Function} render Re-renders the preview.
 		 */
 		bindSources( render ) {
-			$( '#product_title, #product_slug, #product_short_description, #_sku' ).on(
-				'input change',
-				render
-			);
+			$(
+				'#product_title, #product_slug, #product_short_description, #_sku, ' +
+					TERM_FIELDS
+			).on( 'input change', render );
 
 			// The description editor initialises after this script runs.
 			$( window ).on( 'load', function () {
@@ -74,7 +82,7 @@
 			// category/primary_category/tag come resolved from the server:
 			// Yoast reads them from the blog taxonomies, which the product's
 			// own category and tag fields never touch.
-			return $.extend( {}, this.config.replacements, {
+			const context = $.extend( {}, this.config.replacements, {
 				title,
 				excerpt,
 				excerpt_only: shortDesc,
@@ -84,6 +92,20 @@
 				cf__sku: ( $( '#_sku' ).val() || '' ).trim(),
 				id: $( 'input[name="product_id"]' ).val() || '',
 			} );
+
+			// %%ct_product_cat%% and friends: the names of the terms chosen in
+			// the form, comma separated in name order, as Yoast lists them.
+			Object.keys( TERM_SELECTS ).forEach( function ( taxonomy ) {
+				context[ 'ct_' + taxonomy ] = this.getSelectedTerms(
+					TERM_SELECTS[ taxonomy ]
+				)
+					.map( function ( term ) {
+						return term.name;
+					} )
+					.join( ', ' );
+			}, this );
+
+			return context;
 		},
 
 		getUrlParts() {

@@ -1219,6 +1219,22 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 	}
 
 	/**
+	 * Post variables preview as Yoast renders them on a term archive:
+	 * nothing, except the page number, which is 1 on the first page.
+	 *
+	 * @return void
+	 */
+	public function test_script_data_resolves_post_variables_as_yoast_does_on_term_archives() {
+		$replacements = $this->make_integration()->get_script_data( 'product_cat' )['replacements'];
+
+		foreach ( array( 'category', 'primary_category', 'id', 'title', 'searchphrase', 'pt_single', 'pt_plural', 'excerpt' ) as $variable ) {
+			$this->assertSame( '', $replacements[ $variable ], $variable );
+		}
+
+		$this->assertSame( '1', $replacements['pagenumber'] );
+	}
+
+	/**
 	 * The variable menu leads with the recommended term variables, and
 	 * `%%term_hierarchy%%` is only offered for hierarchical taxonomies.
 	 *

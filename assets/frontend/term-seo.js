@@ -66,15 +66,16 @@
 					data.replacements.term_description
 				)
 			);
+			// %%excerpt%% and the other post variables come from the server as
+			// nothing: Yoast resolves them on posts only.
 			const context = $.extend( {}, data.replacements, {
 				term_title: name,
 				term_description: description,
-				// Google's fallback text when there is no meta description.
-				excerpt: this.truncate( description, data.descMaxLength ),
+				// Yoast resolves both aliases to the term description on every taxonomy.
+				category_description: description,
+				tag_description: description,
 				focuskw: ( this.$keyphrase.val() || '' ).trim(),
 			} );
-
-			context[ data.descriptionAlias ] = description;
 
 			if ( data.hierarchical ) {
 				// Ancestors come from the server; the term's own name stays live.
@@ -84,6 +85,20 @@
 			}
 
 			return context;
+		},
+
+		/**
+		 * Google's fallback text when there is no meta description: the
+		 * start of the term description.
+		 *
+		 * @param {Object} context Variable values from getContext().
+		 * @return {string} Text, '' without a description.
+		 */
+		getFallbackText( context ) {
+			return this.truncate(
+				context.term_description,
+				this.config.descMaxLength
+			);
 		},
 
 		getUrlParts() {

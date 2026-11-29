@@ -537,6 +537,37 @@ class YoastSeoIntegration {
 	}
 
 	/**
+	 * Preview values for `%%date%%`, `%%modified%%` and `%%name%%`, as Yoast
+	 * resolves them from the product: its dates in the site's date format and
+	 * its author's display name. The add form previews the product as it will
+	 * be published: today, by the current user.
+	 *
+	 * @param int $post_id Product ID, 0 on the add form.
+	 *
+	 * @return array<string, string>
+	 */
+	protected function get_post_replacements( int $post_id ): array {
+		$format = (string) get_option( 'date_format' );
+		$post   = $post_id ? get_post( $post_id ) : null;
+
+		if ( ! $post instanceof \WP_Post ) {
+			$user = wp_get_current_user();
+
+			return array(
+				'date'     => date_i18n( $format ),
+				'modified' => date_i18n( $format ),
+				'name'     => $user->exists() ? $user->display_name : '',
+			);
+		}
+
+		return array(
+			'date'     => date_i18n( $format, (int) strtotime( $post->post_date ) ),
+			'modified' => date_i18n( $format, (int) strtotime( $post->post_modified ) ),
+			'name'     => (string) get_the_author_meta( 'display_name', (int) $post->post_author ),
+		);
+	}
+
+	/**
 	 * Comma-separated names of a post's terms, as Yoast renders list variables.
 	 *
 	 * @param int    $post_id  Product ID.
@@ -605,7 +636,10 @@ class YoastSeoIntegration {
 					'currentmonth' => date_i18n( 'F' ),
 					'currentyear'  => date_i18n( 'Y' ),
 					'page'         => '',
+					// Yoast resolves it on term archives only.
+					'term_title'   => '',
 				),
+				$this->get_post_replacements( $this->get_editing_product_id() ),
 				$this->get_term_replacements( $this->get_editing_product_id() )
 			),
 			'i18n'          => array(
