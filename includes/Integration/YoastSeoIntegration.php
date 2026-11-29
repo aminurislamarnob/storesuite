@@ -62,7 +62,7 @@ class YoastSeoIntegration {
 	 * @return bool
 	 */
 	protected function is_yoast_active(): bool {
-		return defined( 'WPSEO_VERSION' );
+		return SeoProvider::YOAST === SeoProvider::selected();
 	}
 
 	/**

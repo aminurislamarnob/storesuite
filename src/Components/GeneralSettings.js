@@ -16,9 +16,17 @@ import DashboardSidebarImageControl from './DashboardSidebarImageControl';
 // Only offered when Advanced Custom Fields is active on the site.
 const ACF_ACTIVE = window.storeSuiteAdmin?.acfActive ?? false;
 
+// Only offered when Yoast SEO and Rank Math SEO are both active; otherwise the
+// sole active plugin is used automatically.
+const SHOW_SEO_PROVIDER = window.storeSuiteAdmin?.hasBothSeoProviders ?? false;
+
 const GeneralSettings = () => {
 	const { settings, isSaving, saveSettings } = useSettings();
 
+	// Yoast stays the editor until an administrator picks Rank Math.
+	const [ seoProvider, setSeoProvider ] = useState(
+		settings.storesuite_seo_provider === 'rank_math' ? 'rank_math' : 'yoast'
+	);
 	const [ pages, setPages ] = useState( [] );
 	const [ dashboardPage, setDashboardPage ] = useState(
 		settings.storesuite_dashboard_page_id ?? ''
@@ -67,6 +75,9 @@ const GeneralSettings = () => {
 		saveSettings( {
 			storesuite_dashboard_page_id: dashboardPage,
 			storesuite_prevent_admin_access: preventAdminAccess ? 'yes' : 'no',
+			...( SHOW_SEO_PROVIDER && {
+				storesuite_seo_provider: seoProvider,
+			} ),
 			...( ACF_ACTIVE && {
 				storesuite_acf_product_fields: acfProductFields ? 'yes' : 'no',
 			} ),
@@ -161,6 +172,31 @@ const GeneralSettings = () => {
 								onChange={ setPreventAdminAccess }
 							/>
 						</div>
+						{ SHOW_SEO_PROVIDER && (
+							<div className="storesuite-settings-group seo-provider">
+								<SelectControl
+									label={ __(
+										'Dashboard SEO editor',
+										'storesuite'
+									) }
+									help={ __(
+										'Both Yoast SEO and Rank Math SEO are active. Choose whose fields the dashboard product and taxonomy forms edit. Each plugin keeps its own saved values.',
+										'storesuite'
+									) }
+									value={ seoProvider }
+									options={ [
+										{ label: 'Yoast SEO', value: 'yoast' },
+										{
+											label: 'Rank Math SEO',
+											value: 'rank_math',
+										},
+									] }
+									onChange={ setSeoProvider }
+									__next40pxDefaultSize
+									__nextHasNoMarginBottom
+								/>
+							</div>
+						) }
 						{ ACF_ACTIVE && (
 							<div className="storesuite-settings-group acf-product-fields">
 								<ToggleControl
