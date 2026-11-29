@@ -38,6 +38,7 @@ class RankMathSeoIntegration extends RankMathSeoBase {
 		add_action( 'storesuite_product_form_after_main_cards', array( $this, 'render_card' ), 10, 2 );
 		add_action( 'storesuite_new_product_added', array( $this, 'save' ) );
 		add_action( 'storesuite_product_updated', array( $this, 'save' ) );
+		add_filter( 'storesuite_product_pre_save_validation', array( $this, 'validate' ), 10, 2 );
 		// Priority 20: after Assets has enqueued the product form script this one depends on.
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ), 20 );
 	}
@@ -87,6 +88,108 @@ class RankMathSeoIntegration extends RankMathSeoBase {
 	}
 
 	/**
+	 * {@inheritDoc}
+	 *
+	 * Products add Rank Math's product-only General controls: the primary
+	 * term, when Rank Math has a primary taxonomy for products, and Pillar Content.
+	 *
+	 * @return array<string, array>
+	 */
+	protected function get_general_fields(): array {
+		$fields = parent::get_general_fields();
+
+		if ( ! $fields ) {
+			return $fields;
+		}
+
+		$taxonomy = $this->get_primary_taxonomy();
+
+		if ( '' !== $taxonomy ) {
+			$fields[ 'primary_' . $taxonomy ] = array(
+				'type'     => 'primary_term',
+				'tab'      => 'general',
+				'taxonomy' => $taxonomy,
+			);
+		}
+
+		$fields['pillar_content'] = array(
+			'type' => 'toggle',
+			'tab'  => 'general',
+		);
+
+		return $fields;
+	}
+
+	/**
+	 * Product form fields that assign terms, by taxonomy: the posted field
+	 * name (also the key in the sanitized product data) and the form control.
+	 *
+	 * A primary term can only be chosen for these taxonomies, since the
+	 * form must show which terms are being assigned.
+	 *
+	 * @return array<string, array{field: string, selector: string}>
+	 */
+	protected function get_term_form_fields(): array {
+		return array(
+			'product_cat'   => array(
+				'field'    => 'product_category',
+				'selector' => '#product_category',
+			),
+			'product_tag'   => array(
+				'field'    => 'product_tags',
+				'selector' => '#product_tags',
+			),
+			'product_brand' => array(
+				'field'    => 'product_brand',
+				'selector' => '#product_brand',
+			),
+		);
+	}
+
+	/**
+	 * The taxonomy Rank Math picks a primary term from on products, or '' when
+	 * the primary term feature is off or the taxonomy is not on the product form.
+	 *
+	 * @return string
+	 */
+	protected function get_primary_taxonomy(): string {
+		/** This filter is documented in Rank Math's `Common::reorder_the_terms()`. */
+		if ( true === apply_filters( 'rank_math/admin/disable_primary_term', false ) ) { // phpcs:ignore WordPress.NamingConventions.ValidHookName.UseUnderscores -- Rank Math's own filter.
+			return '';
+		}
+
+		$taxonomy = $this->get_rank_math_setting( 'titles.pt_product_primary_taxonomy', false );
+
+		if ( ! is_string( $taxonomy ) || ! isset( $this->get_term_form_fields()[ $taxonomy ] ) || ! is_object_in_taxonomy( 'product', $taxonomy ) ) {
+			return '';
+		}
+
+		return $taxonomy;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 *
+	 * @param array $field  Field definition.
+	 * @param mixed $posted Unslashed posted value.
+	 *
+	 * @return mixed|null
+	 */
+	protected function sanitize_field_value( array $field, $posted ) {
+		if ( 'toggle' === $field['type'] ) {
+			// Rank Math reads only `on`; an unticked toggle is removed.
+			return is_string( $posted ) && 'on' === $posted ? 'on' : '';
+		}
+
+		if ( 'primary_term' === $field['type'] ) {
+			// "None" (0 or empty) removes it; whether the term is assigned is checked after saving.
+			return is_scalar( $posted ) && absint( $posted ) ? absint( $posted ) : '';
+		}
+
+		return parent::sanitize_field_value( $field, $posted );
+	}
+
+	/**
 	 * Rank Math's SEO title template for products, used when the override is empty.
 	 *
 	 * @return string
@@ -133,24 +236,82 @@ class RankMathSeoIntegration extends RankMathSeoBase {
 			'common/seo-rank-math',
 			'',
 			array(
-				'product'        => $product,
-				'is_edit_mode'   => (bool) $is_edit_mode,
-				'card_id'        => 'storesuite-rank-math-seo',
-				'form_marker'    => self::FORM_MARKER,
-				'field_prefix'   => self::FIELD_PREFIX,
-				'seo_tabs'       => $tabs,
-				'seo_fields'     => $this->get_fields(),
-				'seo_values'     => $this->get_values( $post_id ),
-				'advanced_panel' => $this->get_advanced_card_args(
+				'product'                => $product,
+				'is_edit_mode'           => (bool) $is_edit_mode,
+				'card_id'                => 'storesuite-rank-math-seo',
+				'form_marker'            => self::FORM_MARKER,
+				'field_prefix'           => self::FIELD_PREFIX,
+				'seo_tabs'               => $tabs,
+				'seo_fields'             => $this->get_fields(),
+				'seo_values'             => $this->get_values( $post_id ),
+				'advanced_panel'         => $this->get_advanced_card_args(
 					'pt_product',
 					$post_id ? (string) get_permalink( $post_id ) : '',
 					$post_id ? get_the_title( $post_id ) : ''
 				),
-				'object_label'   => __( 'product', 'storesuite' ),
-				'title_template' => $this->get_title_template(),
-				'desc_template'  => $this->get_description_template(),
-				'desc_help'      => __( 'Leave blank to use the product’s short description, or Rank Math’s description template for products when there is none.', 'storesuite' ),
+				'object_label'           => __( 'product', 'storesuite' ),
+				'title_template'         => $this->get_title_template(),
+				'desc_template'          => $this->get_description_template(),
+				'desc_help'              => __( 'Leave blank to use the product’s short description, or Rank Math’s description template for products when there is none.', 'storesuite' ),
+				// Primary term and Pillar Content, at the end of the General tab.
+				'general_after_template' => 'products/rank-math-general',
+				'primary_term'           => $this->get_primary_term_choice( $post_id ),
 			)
+		);
+	}
+
+	/**
+	 * What the primary term select offers: the terms the product has in
+	 * Rank Math's primary taxonomy. The product form script keeps the
+	 * choices in step with the term field while the merchant edits it.
+	 *
+	 * @param int $product_id Product ID, 0 on the add form.
+	 *
+	 * @return array|null Null when the primary term cannot be set here.
+	 */
+	protected function get_primary_term_choice( int $product_id ) {
+		$primary = $this->get_primary_term_field();
+
+		if ( null === $primary ) {
+			return null;
+		}
+
+		list( $key, $field ) = $primary;
+		$taxonomy            = get_taxonomy( $field['taxonomy'] );
+		$terms               = array();
+
+		if ( $product_id ) {
+			$assigned = wp_get_post_terms(
+				$product_id,
+				$field['taxonomy'],
+				array(
+					'orderby' => 'name',
+					'order'   => 'ASC',
+				)
+			);
+
+			foreach ( is_wp_error( $assigned ) ? array() : $assigned as $term ) {
+				$terms[ (int) $term->term_id ] = $term->name;
+			}
+		}
+
+		$stored = $product_id ? absint( $this->get_meta( $key, $product_id ) ) : 0;
+
+		return array(
+			'name'     => self::FIELD_PREFIX . $key,
+			'label'    => sprintf(
+				/* translators: %s: singular taxonomy name, e.g. "Category". */
+				__( 'Primary %s', 'storesuite' ),
+				$this->get_taxonomy_singular_label( $field['taxonomy'] )
+			),
+			'help'     => sprintf(
+				/* translators: %s: plural taxonomy name, e.g. "product categories". */
+				__( 'Rank Math uses it in the product’s breadcrumbs. Choose from the %s selected for this product; with None, Rank Math uses the first one.', 'storesuite' ),
+				$taxonomy ? mb_strtolower( $taxonomy->labels->name ) : $field['taxonomy']
+			),
+			'source'   => $this->get_term_form_fields()[ $field['taxonomy'] ]['selector'],
+			'terms'    => $terms,
+			'selected' => isset( $terms[ $stored ] ) ? $stored : 0,
 		);
 	}
 
@@ -180,6 +341,125 @@ class RankMathSeoIntegration extends RankMathSeoBase {
 		}
 
 		$this->save_fields( $product_id );
+		$this->remove_unassigned_primary_term( $product_id );
+	}
+
+	/**
+	 * The primary term field when the current user may set it, as
+	 * `[ meta key without prefix, definition ]`, or null.
+	 *
+	 * @return array|null
+	 */
+	protected function get_primary_term_field() {
+		foreach ( $this->get_fields() as $key => $field ) {
+			if ( 'primary_term' === $field['type'] ) {
+				return array( $key, $field );
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Refuse a product form save whose primary term is not one of the terms
+	 * selected on the form for Rank Math's primary taxonomy.
+	 *
+	 * Runs on `storesuite_product_pre_save_validation`, after the product
+	 * controller's nonce and capability checks and before anything is written.
+	 *
+	 * @param \WP_Error|null $error Result of earlier validation.
+	 * @param array          $data  Sanitized product data.
+	 *
+	 * @return \WP_Error|null
+	 */
+	public function validate( $error, $data ) {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified by ProductController before validation runs.
+		if ( empty( $_POST[ self::FORM_MARKER ] ) || ! $this->is_panel_enabled() ) {
+			return $error;
+		}
+
+		$primary = $this->get_primary_term_field();
+
+		if ( null === $primary ) {
+			return $error;
+		}
+
+		list( $key, $field ) = $primary;
+		$name                = self::FIELD_PREFIX . $key;
+		$term_id             = isset( $_POST[ $name ] ) ? $this->sanitize_field_value( $field, wp_unslash( $_POST[ $name ] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized as a term ID.
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		if ( ! $term_id ) {
+			return $error;
+		}
+
+		$form_field = $this->get_term_form_fields()[ $field['taxonomy'] ]['field'];
+		$selected   = isset( $data[ $form_field ] ) ? array_map( 'absint', (array) $data[ $form_field ] ) : array();
+
+		if ( in_array( $term_id, $selected, true ) ) {
+			return $error;
+		}
+
+		if ( ! is_wp_error( $error ) ) {
+			$error = new \WP_Error();
+		}
+
+		$error->add(
+			'storesuite_rank_math_primary_term',
+			sprintf(
+				/* translators: %s: singular taxonomy name, e.g. "category". */
+				__( 'The primary %s must be one of those selected for this product.', 'storesuite' ),
+				$this->get_taxonomy_singular_label( $field['taxonomy'] )
+			)
+		);
+
+		return $error;
+	}
+
+	/**
+	 * Remove a primary term that the saved product does not have in Rank Math's
+	 * primary taxonomy, e.g. because the term was removed from the product.
+	 *
+	 * Only when the form posted the primary term, so a value the user may not
+	 * edit is preserved; Rank Math ignores an unassigned primary term anyway.
+	 *
+	 * @param int $product_id Product ID.
+	 *
+	 * @return void
+	 */
+	protected function remove_unassigned_primary_term( int $product_id ): void {
+		$primary = $this->get_primary_term_field();
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified by ProductController before the save actions fire.
+		if ( null === $primary || ! isset( $_POST[ self::FIELD_PREFIX . $primary[0] ] ) ) {
+			return;
+		}
+
+		list( $key, $field ) = $primary;
+		$term_id             = absint( $this->get_meta( $key, $product_id ) );
+
+		if ( ! $term_id ) {
+			return;
+		}
+
+		$assigned = wp_get_post_terms( $product_id, $field['taxonomy'], array( 'fields' => 'ids' ) );
+
+		if ( is_wp_error( $assigned ) || ! in_array( $term_id, array_map( 'absint', $assigned ), true ) ) {
+			$this->set_meta( $key, '', $product_id );
+		}
+	}
+
+	/**
+	 * Lowercase singular name of a taxonomy, e.g. "category", for messages.
+	 *
+	 * @param string $taxonomy Taxonomy slug.
+	 *
+	 * @return string
+	 */
+	protected function get_taxonomy_singular_label( string $taxonomy ): string {
+		$object = get_taxonomy( $taxonomy );
+
+		return $object ? mb_strtolower( $object->labels->singular_name ) : $taxonomy;
 	}
 
 	/**

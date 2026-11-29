@@ -86,7 +86,10 @@ lanes set this flag.
 `tests/e2e/taxonomies/termSeoRankMath.spec.ts` cover the Rank Math SEO card
 on the product and the category, tag and brand forms, their round trip with
 Rank Math's own wp-admin editor and the restricted shop manager and customer
-cases. The card only exists while
+cases; `tests/e2e/products/productSeoRankMathPillarPrimary.spec.ts` covers
+Pillar Content and the primary category (which also needs Rank Math's
+primary taxonomy for products to be Product categories, its default). The
+card only exists while
 Rank Math is the dashboard SEO editor, so the tests skip themselves
 otherwise. Provision a site without Yoast SEO (with both active, Yoast stays
 the editor until an administrator picks Rank Math in the StoreSuite

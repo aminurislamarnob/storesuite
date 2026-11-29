@@ -12,6 +12,8 @@
  * @var string $title_template Rank Math's SEO title template used when the override is empty.
  * @var string $desc_template  Rank Math's meta description template used when the override is empty.
  * @var string $desc_help      Help text explaining what an empty meta description falls back to.
+ * @var string $general_after_template Optional template slug rendered at the end of the tab, for
+ *                                     controls only one object type offers (e.g. products).
  *
  * @package StoreSuite
  */
@@ -93,3 +95,7 @@ defined( 'ABSPATH' ) || exit;
 		</div>
 	</div>
 </div>
+<?php
+if ( ! empty( $general_after_template ) ) {
+	storesuite_get_template_part( $general_after_template, '', $args );
+}
