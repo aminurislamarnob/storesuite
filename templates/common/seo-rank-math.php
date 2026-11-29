@@ -8,6 +8,9 @@
  * receives every argument passed to this template.
  *
  * @var string $card_id      HTML id of the card; panel and tab ids derive from it.
+ * @var string $card_class   Optional classes of the card's frame; the product form's
+ *                           card frame by default. The term forms pass '' because
+ *                           the card sits inside the form's own card.
  * @var string $form_marker  Name of the hidden field marking the card as submitted.
  * @var string $field_prefix Prefix of the SEO field names.
  * @var array  $seo_tabs     Tab labels keyed by tab slug; the tab strip shows only with more than one.
@@ -22,8 +25,9 @@ defined( 'ABSPATH' ) || exit;
 
 $storesuite_seo_first_tab = (string) key( $seo_tabs );
 $storesuite_seo_has_strip = count( $seo_tabs ) > 1;
+$storesuite_seo_frame     = isset( $card_class ) ? (string) $card_class : 'storesuite-card storesuite-card-with-header storesuite-mb-24';
 ?>
-<div class="storesuite-card storesuite-card-with-header storesuite-mb-24 storesuite-seo-card storesuite-rank-math-seo-card" id="<?php echo esc_attr( $card_id ); ?>">
+<div class="<?php echo esc_attr( trim( $storesuite_seo_frame . ' storesuite-seo-card storesuite-rank-math-seo-card' ) ); ?>" id="<?php echo esc_attr( $card_id ); ?>">
 	<h3 class="storesuite-card-title"><?php esc_html_e( 'SEO (Rank Math)', 'storesuite' ); ?></h3>
 	<div class="storesuite-card-content">
 		<input type="hidden" name="<?php echo esc_attr( $form_marker ); ?>" value="1">
