@@ -106,6 +106,15 @@ archive title and description templates for them. Rank Math grants its on-page c
 administrators only, so the editing tests run as the administrator. The
 nightly CI lanes do not set this flag.
 
+`tests/e2e/products/productSeoRankMathAdvanced.spec.ts` and
+`tests/e2e/taxonomies/termSeoRankMathAdvanced.spec.ts` cover the card's
+Advanced tab (robots, advanced robots, canonical URL, breadcrumb title):
+explicit values and "Default" on the public page and in Rank Math's
+wp-admin editor, and forged submissions by the restricted shop manager. The
+tab needs Rank Math's Advanced Mode, which the flag also switches on; the
+breadcrumb tests skip unless Rank Math breadcrumbs are enabled
+(`wp option patch update rank-math-options-general breadcrumbs on`).
+
 ## Optional: AI Generate specs
 
 The AI Generate tests on the SEO card need a text generator. Provision with

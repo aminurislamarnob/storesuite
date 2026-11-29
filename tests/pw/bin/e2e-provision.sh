@@ -53,6 +53,13 @@ if [ "${E2E_WITH_RANK_MATH:-false}" = "true" ]; then
 		}
 		update_option( "rank-math-options-titles", $titles );
 	' || echo "Rank Math term SEO controls could not be switched on; the Rank Math term SEO specs will skip."
+	# The Advanced tab (robots, canonical URL, breadcrumb title) needs Rank Math's Advanced Mode.
+	$WP_CLI eval '
+		$general = get_option( "rank-math-options-general", array() );
+		$general = is_array( $general ) ? $general : array();
+		$general["setup_mode"] = "advanced";
+		update_option( "rank-math-options-general", $general );
+	' || echo "Rank Math Advanced Mode could not be switched on; the Rank Math Advanced tab specs will skip."
 fi
 
 # Optional: a deterministic AI text generator, so the AI Generate specs run

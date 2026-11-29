@@ -244,6 +244,11 @@ class RankMathSeoIntegration extends RankMathSeoBase {
 				'seo_tabs'               => $tabs,
 				'seo_fields'             => $this->get_fields(),
 				'seo_values'             => $this->get_values( $post_id ),
+				'advanced_panel'         => $this->get_advanced_card_args(
+					'pt_product',
+					$post_id ? (string) get_permalink( $post_id ) : '',
+					$post_id ? get_the_title( $post_id ) : ''
+				),
 				'object_label'           => __( 'product', 'storesuite' ),
 				'title_template'         => $this->get_title_template(),
 				'desc_template'          => $this->get_description_template(),

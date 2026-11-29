@@ -237,6 +237,66 @@ abstract class RankMathSeoBase {
 	}
 
 	/**
+	 * Whether the current user may edit the Advanced tab (robots, canonical
+	 * URL, breadcrumb title). Like Rank Math's own panel this needs both its
+	 * `onpage_advanced` capability and Advanced Mode.
+	 *
+	 * @return bool
+	 */
+	public function can_edit_advanced(): bool {
+		return $this->current_user_has_rank_math_capability( 'onpage_advanced' ) && $this->is_advanced_mode();
+	}
+
+	/**
+	 * The Advanced tab fields, when the current user may edit them.
+	 *
+	 * @return array<string, array> Meta key (without prefix) => definition.
+	 */
+	protected function get_advanced_fields(): array {
+		if ( ! $this->can_edit_advanced() ) {
+			return array();
+		}
+
+		$fields = array(
+			'robots'          => array(
+				'type' => 'robots',
+				'tab'  => 'advanced',
+			),
+			'advanced_robots' => array(
+				'type' => 'advanced_robots',
+				'tab'  => 'advanced',
+			),
+			'canonical_url'   => array(
+				'type' => 'url',
+				'tab'  => 'advanced',
+			),
+		);
+
+		// Rank Math offers the breadcrumb title only while its breadcrumbs are on.
+		if ( $this->are_breadcrumbs_enabled() ) {
+			$fields['breadcrumb_title'] = array(
+				'type' => 'plain',
+				'tab'  => 'advanced',
+			);
+		}
+
+		return $fields;
+	}
+
+	/**
+	 * Whether Rank Math's breadcrumbs are enabled (its setting or theme support).
+	 *
+	 * @return bool
+	 */
+	protected function are_breadcrumbs_enabled(): bool {
+		if ( class_exists( '\RankMath\Helper' ) ) {
+			return (bool) \RankMath\Helper::is_breadcrumbs_enabled();
+		}
+
+		return current_theme_supports( 'rank-math-breadcrumbs' ) || (bool) $this->get_rank_math_setting( 'general.breadcrumbs', false );
+	}
+
+	/**
 	 * The Rank Math meta keys this editor may write, mapped to their definition.
 	 *
 	 * This is the whitelist: a posted field that is not listed here,
@@ -247,7 +307,7 @@ abstract class RankMathSeoBase {
 	 * @return array<string, array>
 	 */
 	protected function get_fields(): array {
-		return array_merge( $this->get_general_fields(), $this->get_social_fields() );
+		return array_merge( $this->get_general_fields(), $this->get_social_fields(), $this->get_advanced_fields() );
 	}
 
 	/**
@@ -403,6 +463,14 @@ abstract class RankMathSeoBase {
 	 * @return mixed|null Value to store (empty removes it), or null to leave the field untouched.
 	 */
 	protected function sanitize_field_value( array $field, $posted ) {
+		if ( 'robots' === $field['type'] ) {
+			return $this->sanitize_robots( $posted );
+		}
+
+		if ( 'advanced_robots' === $field['type'] ) {
+			return $this->sanitize_advanced_robots( $posted );
+		}
+
 		if ( ! is_string( $posted ) ) {
 			return null;
 		}
@@ -414,6 +482,10 @@ abstract class RankMathSeoBase {
 				return $this->sanitize_focus_keywords( $posted );
 			case 'switch':
 				return $this->sanitize_switch( $field, $posted );
+			case 'plain':
+				return sanitize_text_field( $posted );
+			case 'url':
+				return $this->sanitize_canonical_url( $posted );
 		}
 
 		return null;
@@ -472,6 +544,275 @@ abstract class RankMathSeoBase {
 		}
 
 		return implode( ',', array_slice( $keywords, 0, self::MAX_FOCUS_KEYWORDS ) );
+	}
+
+	/* ----------------------------------------------------------------------
+	 * Advanced tab
+	 * -------------------------------------------------------------------- */
+
+	/**
+	 * Robots directives Rank Math lets an object set besides index/noindex, in its order.
+	 *
+	 * @return string[]
+	 */
+	protected function get_robots_directives(): array {
+		return array( 'nofollow', 'noarchive', 'noimageindex', 'nosnippet' );
+	}
+
+	/**
+	 * The posted robots group as Rank Math stores it.
+	 *
+	 * The group posts a `mode`: `default` clears the override so Rank Math's
+	 * robots for this object type apply again (stored as no meta, as Rank
+	 * Math reads it), `custom` stores the chosen directives explicitly. An
+	 * explicit list always holds `index` or `noindex`, so it never reads as
+	 * "inherit".
+	 *
+	 * @param mixed $posted Unslashed posted group.
+	 *
+	 * @return string[]|string|null Directive list, '' to inherit, null to leave the value untouched.
+	 */
+	protected function sanitize_robots( $posted ) {
+		if ( ! is_array( $posted ) || ! isset( $posted['mode'] ) ) {
+			return null;
+		}
+
+		if ( 'custom' !== $posted['mode'] ) {
+			return 'default' === $posted['mode'] ? '' : null;
+		}
+
+		$robots = array( isset( $posted['index'] ) && 'noindex' === $posted['index'] ? 'noindex' : 'index' );
+
+		foreach ( $this->get_robots_directives() as $directive ) {
+			if ( ! empty( $posted[ $directive ] ) ) {
+				$robots[] = $directive;
+			}
+		}
+
+		return $robots;
+	}
+
+	/**
+	 * The robots directives an object of this type gets when it sets none,
+	 * as Rank Math's front end resolves them: the object type's own robots
+	 * when its "Custom robots meta" setting is on, otherwise the global robots.
+	 *
+	 * @param string $scope Rank Math's settings prefix of the object type, e.g. `pt_product` or `tax_product_cat`.
+	 *
+	 * @return string[] `index` or `noindex` first, then the other directives in Rank Math's order.
+	 */
+	protected function get_inherited_robots( string $scope ): array {
+		$robots = $this->get_rank_math_setting( 'titles.' . $scope . '_custom_robots', false )
+			? $this->get_rank_math_setting( 'titles.' . $scope . '_robots', array() )
+			: $this->get_rank_math_setting( 'titles.robots_global', array() );
+		$robots = is_array( $robots ) ? $robots : array();
+
+		$inherited = array( in_array( 'noindex', $robots, true ) ? 'noindex' : 'index' );
+
+		foreach ( $this->get_robots_directives() as $directive ) {
+			if ( in_array( $directive, $robots, true ) ) {
+				$inherited[] = $directive;
+			}
+		}
+
+		return $inherited;
+	}
+
+	/**
+	 * The advanced robots an object of this type gets when it sets none, as
+	 * Rank Math's front end resolves them: the object type's own advanced
+	 * robots when its "Custom robots meta" setting is on and they are set,
+	 * otherwise the global ones over Rank Math's built-in defaults.
+	 *
+	 * @param string $scope Rank Math's settings prefix of the object type.
+	 *
+	 * @return array<string, string> Directive => value; directives Rank Math would not print are left out.
+	 */
+	protected function get_inherited_advanced_robots( string $scope ): array {
+		$robots = $this->get_rank_math_setting( 'titles.' . $scope . '_custom_robots', false )
+			? $this->get_rank_math_setting( 'titles.' . $scope . '_advanced_robots', array() )
+			: array();
+
+		if ( empty( $robots ) || ! is_array( $robots ) ) {
+			$global = $this->get_rank_math_setting( 'titles.advanced_robots_global', array() );
+			$robots = wp_parse_args(
+				is_array( $global ) ? $global : array(),
+				array(
+					'max-snippet'       => '-1',
+					'max-video-preview' => '-1',
+					'max-image-preview' => 'large',
+				)
+			);
+		}
+
+		$inherited = array();
+
+		foreach ( array( 'max-snippet', 'max-video-preview', 'max-image-preview' ) as $directive ) {
+			// Rank Math drops directives with an empty value from its output.
+			if ( ! empty( $robots[ $directive ] ) ) {
+				$inherited[ $directive ] = (string) $robots[ $directive ];
+			}
+		}
+
+		return $inherited;
+	}
+
+	/**
+	 * The robots directives as Rank Math prints them, e.g. "noindex, follow, noarchive".
+	 *
+	 * @param string[] $robots Directive list.
+	 *
+	 * @return string
+	 */
+	protected function describe_robots( array $robots ): string {
+		$parts = array(
+			in_array( 'noindex', $robots, true ) ? 'noindex' : 'index',
+			in_array( 'nofollow', $robots, true ) ? 'nofollow' : 'follow',
+		);
+
+		foreach ( array_diff( $this->get_robots_directives(), array( 'nofollow' ) ) as $directive ) {
+			if ( in_array( $directive, $robots, true ) ) {
+				$parts[] = $directive;
+			}
+		}
+
+		return implode( ', ', $parts );
+	}
+
+	/**
+	 * The advanced robots as Rank Math prints them, e.g. "max-snippet:-1, max-image-preview:large".
+	 *
+	 * @param array<string, string> $robots Directive map.
+	 *
+	 * @return string
+	 */
+	protected function describe_advanced_robots( array $robots ): string {
+		$parts = array();
+
+		foreach ( $robots as $directive => $value ) {
+			$parts[] = $directive . ':' . $value;
+		}
+
+		return $parts ? implode( ', ', $parts ) : __( 'none', 'storesuite' );
+	}
+
+	/**
+	 * Arguments the Advanced panel template needs, or none when the current
+	 * user may not edit the Advanced tab.
+	 *
+	 * @param string $scope             Rank Math's settings prefix of the object type.
+	 * @param string $canonical_default The object's own URL the canonical URL replaces, '' on an add form.
+	 * @param string $crumb_default     The object's name the breadcrumb title replaces, '' on an add form.
+	 *
+	 * @return array
+	 */
+	protected function get_advanced_card_args( string $scope, string $canonical_default, string $crumb_default ): array {
+		if ( ! $this->can_edit_advanced() ) {
+			return array();
+		}
+
+		$robots          = $this->get_inherited_robots( $scope );
+		$advanced_robots = $this->get_inherited_advanced_robots( $scope );
+
+		return array(
+			'robots_defaults'          => $robots,
+			'robots_default_label'     => $this->describe_robots( $robots ),
+			'advanced_robots_defaults' => $advanced_robots,
+			'advanced_default_label'   => $this->describe_advanced_robots( $advanced_robots ),
+			'robots_directives'        => array(
+				'nofollow'     => __( 'No Follow: do not follow the links on this page', 'storesuite' ),
+				'noarchive'    => __( 'No Archive: do not show a cached copy', 'storesuite' ),
+				'noimageindex' => __( 'No Image Index: do not index the images on this page', 'storesuite' ),
+				'nosnippet'    => __( 'No Snippet: do not show a text or video snippet', 'storesuite' ),
+			),
+			'image_preview_sizes'      => array(
+				'large'    => __( 'Large', 'storesuite' ),
+				'standard' => __( 'Standard', 'storesuite' ),
+				'none'     => __( 'None', 'storesuite' ),
+			),
+			'canonical_placeholder'    => '' !== $canonical_default ? $canonical_default : 'https://',
+			'crumb_placeholder'        => $crumb_default,
+		);
+	}
+
+	/**
+	 * A canonical URL as Rank Math stores it (`esc_url_raw`), limited to
+	 * absolute http(s) addresses since search engines ignore anything else.
+	 *
+	 * @param string $value Unslashed posted value.
+	 *
+	 * @return string|null The URL, '' to fall back to the permalink, or null
+	 *                     to keep the stored value when the address is not usable.
+	 */
+	protected function sanitize_canonical_url( string $value ) {
+		$value = trim( $value );
+
+		if ( '' === $value ) {
+			return '';
+		}
+
+		if ( ! preg_match( '#^https?://#i', $value ) ) {
+			return null;
+		}
+
+		$url = esc_url_raw( $value, array( 'http', 'https' ) );
+
+		return '' !== $url ? $url : null;
+	}
+
+	/**
+	 * Rank Math's image preview sizes for `max-image-preview`.
+	 *
+	 * @return string[]
+	 */
+	protected function get_image_preview_sizes(): array {
+		return array( 'large', 'standard', 'none' );
+	}
+
+	/**
+	 * The posted advanced robots group as Rank Math stores it: a map of the
+	 * ticked directives to their values, in Rank Math's order.
+	 *
+	 * `default` clears the override so Rank Math's advanced robots for this
+	 * object type apply again. `custom` stores the ticked directives;
+	 * `max-snippet` and `max-video-preview` take a whole number from -1
+	 * (no limit) up, `max-image-preview` one of Rank Math's sizes, and an
+	 * invalid value falls back to Rank Math's default for that directive.
+	 * As in Rank Math's own panel, ticking none of them clears the override.
+	 *
+	 * @param mixed $posted Unslashed posted group.
+	 *
+	 * @return array<string, string>|string|null Directive map, '' to inherit, null to leave the value untouched.
+	 */
+	protected function sanitize_advanced_robots( $posted ) {
+		if ( ! is_array( $posted ) || ! isset( $posted['mode'] ) ) {
+			return null;
+		}
+
+		if ( 'custom' !== $posted['mode'] ) {
+			return 'default' === $posted['mode'] ? '' : null;
+		}
+
+		$robots = array();
+
+		foreach ( array( 'max-snippet', 'max-video-preview', 'max-image-preview' ) as $directive ) {
+			$group = isset( $posted[ $directive ] ) && is_array( $posted[ $directive ] ) ? $posted[ $directive ] : array();
+
+			if ( empty( $group['enabled'] ) ) {
+				continue;
+			}
+
+			$value = isset( $group['value'] ) && is_string( $group['value'] ) ? trim( $group['value'] ) : '';
+
+			if ( 'max-image-preview' === $directive ) {
+				$robots[ $directive ] = in_array( $value, $this->get_image_preview_sizes(), true ) ? $value : 'large';
+				continue;
+			}
+
+			$robots[ $directive ] = preg_match( '/^(-1|\d+)$/', $value ) ? (string) (int) $value : '-1';
+		}
+
+		return $robots ? $robots : '';
 	}
 
 	/* ----------------------------------------------------------------------
@@ -693,5 +1034,17 @@ abstract class RankMathSeoBase {
 			true
 		);
 		wp_localize_script( $handle, $js_name, $data );
+
+		if ( $this->can_edit_advanced() ) {
+			$advanced = STORESUITE_DIR . '/assets/frontend/seo-rank-math-advanced.js';
+
+			wp_enqueue_script(
+				'storesuite_rank_math_advanced_script',
+				STORESUITE_PLUGIN_ASSET . '/frontend/seo-rank-math-advanced.js',
+				array(),
+				$debug && file_exists( $advanced ) ? (string) filemtime( $advanced ) : STORESUITE_PLUGIN_VERSION,
+				true
+			);
+		}
 	}
 }
