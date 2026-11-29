@@ -542,32 +542,16 @@ class RankMathSeoIntegration extends RankMathSeoBase {
 	}
 
 	/**
-	 * Rank Math's value of one variable for a stored product.
+	 * {@inheritDoc}
 	 *
-	 * Rank Math only sets up its variable replacer on the front end at `wp`
-	 * and in wp-admin, so it is set up here if needed.
+	 * @param int $object_id Product ID.
 	 *
-	 * @param string $name      Variable name without the percent signs.
-	 * @param int    $object_id Product ID.
-	 *
-	 * @return string|null
+	 * @return \WP_Post|null
 	 */
-	protected function resolve_variable( string $name, int $object_id ) {
+	protected function get_variable_object( int $object_id ) {
 		$post = get_post( $object_id );
 
-		if ( ! $post || ! class_exists( '\RankMath\Helper' ) || ! function_exists( 'rank_math' ) ) {
-			return null;
-		}
-
-		$rank_math = rank_math();
-
-		if ( empty( $rank_math->variables ) ) {
-			return null;
-		}
-
-		$rank_math->variables->setup();
-
-		return (string) \RankMath\Helper::replace_vars( '%' . $name . '%', $post );
+		return $post instanceof \WP_Post ? $post : null;
 	}
 
 	/**

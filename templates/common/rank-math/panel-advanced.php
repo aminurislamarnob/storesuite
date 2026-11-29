@@ -16,7 +16,8 @@
  *                                       `robots_default_label` / `advanced_default_label` (the inherited
  *                                       robots as Rank Math prints them), `advanced_robots_defaults`
  *                                       (inherited advanced robots, directive => value), `robots_directives`
- *                                       (optional directives: directive => label), `image_preview_sizes`
+ *                                       (optional directives: directive => label), `advanced_directives`
+ *                                       (directive => `label` and `help`), `image_preview_sizes`
  *                                       (value => label), `canonical_placeholder`, `crumb_placeholder`
  *                                       and an optional `robots_note`.
  *
@@ -33,6 +34,7 @@ $storesuite_rm = wp_parse_args(
 		'advanced_robots_defaults' => array(),
 		'advanced_default_label'   => '',
 		'robots_directives'        => array(),
+		'advanced_directives'      => array(),
 		'image_preview_sizes'      => array(),
 		'canonical_placeholder'    => 'https://',
 		'crumb_placeholder'        => '',
@@ -56,16 +58,6 @@ $storesuite_rm_adv_default = sprintf( __( 'Default (%s)', 'storesuite' ), $store
 
 $storesuite_rm_robots_name = $field_prefix . 'robots';
 $storesuite_rm_adv_name    = $field_prefix . 'advanced_robots';
-$storesuite_rm_adv_labels  = array(
-	'max-snippet'       => __( 'Max Snippet', 'storesuite' ),
-	'max-video-preview' => __( 'Max Video Preview', 'storesuite' ),
-	'max-image-preview' => __( 'Max Image Preview', 'storesuite' ),
-);
-$storesuite_rm_adv_help = array(
-	'max-snippet'       => __( 'Longest text snippet in characters; -1 for no limit.', 'storesuite' ),
-	'max-video-preview' => __( 'Longest video preview in seconds; -1 for no limit.', 'storesuite' ),
-	'max-image-preview' => __( 'Largest image preview size.', 'storesuite' ),
-);
 ?>
 <div class="row">
 	<div class="col-md-12">
@@ -111,8 +103,9 @@ $storesuite_rm_adv_help = array(
 			<small class="storesuite-form-text"><?php esc_html_e( 'Limits on the snippet and previews search engines show. They are not printed while the page is No Index or No Snippet; ticking none of them goes back to the default.', 'storesuite' ); ?></small>
 			<fieldset class="storesuite-rank-math-robots-custom" data-rank-math-robots-custom<?php echo 'custom' === $storesuite_rm_adv_mode ? '' : ' hidden'; ?>>
 				<legend class="screen-reader-text"><?php esc_html_e( 'Custom advanced robots meta', 'storesuite' ); ?></legend>
-				<?php foreach ( $storesuite_rm_adv_labels as $storesuite_rm_directive => $storesuite_rm_directive_label ) : ?>
+				<?php foreach ( $storesuite_rm['advanced_directives'] as $storesuite_rm_directive => $storesuite_rm_directive_text ) : ?>
 					<?php
+					$storesuite_rm_directive_label = $storesuite_rm_directive_text['label'];
 					$storesuite_rm_on    = isset( $storesuite_rm_adv_shown[ $storesuite_rm_directive ] );
 					$storesuite_rm_value = $storesuite_rm_on ? (string) $storesuite_rm_adv_shown[ $storesuite_rm_directive ] : '';
 					$storesuite_rm_field = $storesuite_rm_adv_name . '[' . $storesuite_rm_directive . ']';
@@ -129,7 +122,7 @@ $storesuite_rm_adv_help = array(
 						<?php else : ?>
 							<input type="number" min="-1" step="1" class="storesuite-form-control" id="<?php echo esc_attr( $storesuite_rm_id ); ?>" name="<?php echo esc_attr( $storesuite_rm_field . '[value]' ); ?>" value="<?php echo esc_attr( '' !== $storesuite_rm_value ? $storesuite_rm_value : '-1' ); ?>" aria-label="<?php echo esc_attr( $storesuite_rm_directive_label ); ?>">
 						<?php endif; ?>
-						<small class="storesuite-form-text"><?php echo esc_html( $storesuite_rm_adv_help[ $storesuite_rm_directive ] ); ?></small>
+						<small class="storesuite-form-text"><?php echo esc_html( $storesuite_rm_directive_text['help'] ); ?></small>
 					</div>
 				<?php endforeach; ?>
 			</fieldset>

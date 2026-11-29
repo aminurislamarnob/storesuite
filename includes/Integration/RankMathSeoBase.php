@@ -35,6 +35,16 @@ abstract class RankMathSeoBase {
 	const MAX_FOCUS_KEYWORDS = 5;
 
 	/**
+	 * Rank Math's advanced robots directives, in its order, with the values
+	 * it prints when nothing else is set.
+	 */
+	const ADVANCED_ROBOTS_DEFAULTS = array(
+		'max-snippet'       => '-1',
+		'max-video-preview' => '-1',
+		'max-image-preview' => 'large',
+	);
+
+	/**
 	 * Prefix of the form field names this editor owns.
 	 *
 	 * @return string
@@ -121,15 +131,43 @@ abstract class RankMathSeoBase {
 	}
 
 	/**
+	 * The stored object Rank Math resolves variables against.
+	 *
+	 * @param int $object_id Object ID.
+	 *
+	 * @return \WP_Post|\WP_Term|null Null when it does not exist.
+	 */
+	abstract protected function get_variable_object( int $object_id );
+
+	/**
 	 * Rank Math's value for one snippet variable on an existing object, for
 	 * variables the form cannot resolve while the merchant types.
+	 *
+	 * Rank Math only sets up its variable replacer on the front end at `wp`
+	 * and in wp-admin, so it is set up here if needed.
 	 *
 	 * @param string $name      Variable name without the percent signs.
 	 * @param int    $object_id Object ID.
 	 *
 	 * @return string|null Null when Rank Math cannot resolve it here.
 	 */
-	abstract protected function resolve_variable( string $name, int $object_id );
+	protected function resolve_variable( string $name, int $object_id ) {
+		$object = $this->get_variable_object( $object_id );
+
+		if ( ! $object || ! class_exists( '\RankMath\Helper' ) || ! function_exists( 'rank_math' ) ) {
+			return null;
+		}
+
+		$rank_math = rank_math();
+
+		if ( empty( $rank_math->variables ) ) {
+			return null;
+		}
+
+		$rank_math->variables->setup();
+
+		return (string) \RankMath\Helper::replace_vars( '%' . $name . '%', $object );
+	}
 
 	/**
 	 * The title separator configured in Rank Math.
@@ -551,12 +589,62 @@ abstract class RankMathSeoBase {
 	 * -------------------------------------------------------------------- */
 
 	/**
+	 * Robots directives Rank Math lets an object set besides index/noindex,
+	 * in its order, with their labels.
+	 *
+	 * @return array<string, string>
+	 */
+	protected function get_robots_directive_labels(): array {
+		return array(
+			'nofollow'     => __( 'No Follow: do not follow the links on this page', 'storesuite' ),
+			'noarchive'    => __( 'No Archive: do not show a cached copy', 'storesuite' ),
+			'noimageindex' => __( 'No Image Index: do not index the images on this page', 'storesuite' ),
+			'nosnippet'    => __( 'No Snippet: do not show a text or video snippet', 'storesuite' ),
+		);
+	}
+
+	/**
 	 * Robots directives Rank Math lets an object set besides index/noindex, in its order.
 	 *
 	 * @return string[]
 	 */
 	protected function get_robots_directives(): array {
-		return array( 'nofollow', 'noarchive', 'noimageindex', 'nosnippet' );
+		return array_keys( $this->get_robots_directive_labels() );
+	}
+
+	/**
+	 * Rank Math's advanced robots directives with their label and help text, in its order.
+	 *
+	 * @return array<string, array{label: string, help: string}>
+	 */
+	protected function get_advanced_robots_directive_labels(): array {
+		return array(
+			'max-snippet'       => array(
+				'label' => __( 'Max Snippet', 'storesuite' ),
+				'help'  => __( 'Longest text snippet in characters; -1 for no limit.', 'storesuite' ),
+			),
+			'max-video-preview' => array(
+				'label' => __( 'Max Video Preview', 'storesuite' ),
+				'help'  => __( 'Longest video preview in seconds; -1 for no limit.', 'storesuite' ),
+			),
+			'max-image-preview' => array(
+				'label' => __( 'Max Image Preview', 'storesuite' ),
+				'help'  => __( 'Largest image preview size.', 'storesuite' ),
+			),
+		);
+	}
+
+	/**
+	 * Rank Math's image preview sizes for `max-image-preview`, with their labels.
+	 *
+	 * @return array<string, string>
+	 */
+	protected function get_image_preview_size_labels(): array {
+		return array(
+			'large'    => __( 'Large', 'storesuite' ),
+			'standard' => __( 'Standard', 'storesuite' ),
+			'none'     => __( 'None', 'storesuite' ),
+		);
 	}
 
 	/**
@@ -635,19 +723,12 @@ abstract class RankMathSeoBase {
 
 		if ( empty( $robots ) || ! is_array( $robots ) ) {
 			$global = $this->get_rank_math_setting( 'titles.advanced_robots_global', array() );
-			$robots = wp_parse_args(
-				is_array( $global ) ? $global : array(),
-				array(
-					'max-snippet'       => '-1',
-					'max-video-preview' => '-1',
-					'max-image-preview' => 'large',
-				)
-			);
+			$robots = wp_parse_args( is_array( $global ) ? $global : array(), self::ADVANCED_ROBOTS_DEFAULTS );
 		}
 
 		$inherited = array();
 
-		foreach ( array( 'max-snippet', 'max-video-preview', 'max-image-preview' ) as $directive ) {
+		foreach ( array_keys( self::ADVANCED_ROBOTS_DEFAULTS ) as $directive ) {
 			// Rank Math drops directives with an empty value from its output.
 			if ( ! empty( $robots[ $directive ] ) ) {
 				$inherited[ $directive ] = (string) $robots[ $directive ];
@@ -719,17 +800,9 @@ abstract class RankMathSeoBase {
 			'robots_default_label'     => $this->describe_robots( $robots ),
 			'advanced_robots_defaults' => $advanced_robots,
 			'advanced_default_label'   => $this->describe_advanced_robots( $advanced_robots ),
-			'robots_directives'        => array(
-				'nofollow'     => __( 'No Follow: do not follow the links on this page', 'storesuite' ),
-				'noarchive'    => __( 'No Archive: do not show a cached copy', 'storesuite' ),
-				'noimageindex' => __( 'No Image Index: do not index the images on this page', 'storesuite' ),
-				'nosnippet'    => __( 'No Snippet: do not show a text or video snippet', 'storesuite' ),
-			),
-			'image_preview_sizes'      => array(
-				'large'    => __( 'Large', 'storesuite' ),
-				'standard' => __( 'Standard', 'storesuite' ),
-				'none'     => __( 'None', 'storesuite' ),
-			),
+			'robots_directives'        => $this->get_robots_directive_labels(),
+			'advanced_directives'      => $this->get_advanced_robots_directive_labels(),
+			'image_preview_sizes'      => $this->get_image_preview_size_labels(),
 			'canonical_placeholder'    => '' !== $canonical_default ? $canonical_default : 'https://',
 			'crumb_placeholder'        => $crumb_default,
 		);
@@ -811,15 +884,6 @@ abstract class RankMathSeoBase {
 	}
 
 	/**
-	 * Rank Math's image preview sizes for `max-image-preview`.
-	 *
-	 * @return string[]
-	 */
-	protected function get_image_preview_sizes(): array {
-		return array( 'large', 'standard', 'none' );
-	}
-
-	/**
 	 * The posted advanced robots group as Rank Math stores it: a map of the
 	 * ticked directives to their values, in Rank Math's order.
 	 *
@@ -845,7 +909,7 @@ abstract class RankMathSeoBase {
 
 		$robots = array();
 
-		foreach ( array( 'max-snippet', 'max-video-preview', 'max-image-preview' ) as $directive ) {
+		foreach ( self::ADVANCED_ROBOTS_DEFAULTS as $directive => $default ) {
 			$group = isset( $posted[ $directive ] ) && is_array( $posted[ $directive ] ) ? $posted[ $directive ] : array();
 
 			if ( empty( $group['enabled'] ) ) {
@@ -855,11 +919,11 @@ abstract class RankMathSeoBase {
 			$value = isset( $group['value'] ) && is_string( $group['value'] ) ? trim( $group['value'] ) : '';
 
 			if ( 'max-image-preview' === $directive ) {
-				$robots[ $directive ] = in_array( $value, $this->get_image_preview_sizes(), true ) ? $value : 'large';
+				$robots[ $directive ] = isset( $this->get_image_preview_size_labels()[ $value ] ) ? $value : $default;
 				continue;
 			}
 
-			$robots[ $directive ] = preg_match( '/^(-1|\d+)$/', $value ) ? (string) (int) $value : '-1';
+			$robots[ $directive ] = preg_match( '/^(-1|\d+)$/', $value ) ? (string) (int) $value : $default;
 		}
 
 		return $robots ? $robots : '';
@@ -1064,37 +1128,27 @@ abstract class RankMathSeoBase {
 	 * @return void
 	 */
 	protected function enqueue_preview_script( string $handle, string $file, array $deps, string $js_name, array $data ): void {
-		// Like the core assets: file mtime under SCRIPT_DEBUG so edits show up without a version bump.
-		$debug  = defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG;
-		$engine = STORESUITE_DIR . '/assets/frontend/seo-preview.js';
-		$script = STORESUITE_DIR . '/assets/frontend/' . $file;
-
-		wp_enqueue_script(
-			'storesuite_seo_preview_script',
-			STORESUITE_PLUGIN_ASSET . '/frontend/seo-preview.js',
-			array( 'jquery' ),
-			$debug && file_exists( $engine ) ? (string) filemtime( $engine ) : STORESUITE_PLUGIN_VERSION,
-			true
+		$scripts = array(
+			'storesuite_seo_preview_script' => array( 'seo-preview.js', array( 'jquery' ) ),
+			$handle                         => array( $file, array_merge( array( 'jquery', 'storesuite_seo_preview_script' ), $deps ) ),
 		);
-		wp_enqueue_script(
-			$handle,
-			STORESUITE_PLUGIN_ASSET . '/frontend/' . $file,
-			array_merge( array( 'jquery', 'storesuite_seo_preview_script' ), $deps ),
-			$debug && file_exists( $script ) ? (string) filemtime( $script ) : STORESUITE_PLUGIN_VERSION,
-			true
-		);
-		wp_localize_script( $handle, $js_name, $data );
 
 		if ( $this->can_edit_advanced() ) {
-			$advanced = STORESUITE_DIR . '/assets/frontend/seo-rank-math-advanced.js';
+			$scripts['storesuite_rank_math_advanced_script'] = array( 'seo-rank-math-advanced.js', array() );
+		}
+
+		foreach ( $scripts as $script_handle => $script ) {
+			list( $script_file, $script_deps ) = $script;
 
 			wp_enqueue_script(
-				'storesuite_rank_math_advanced_script',
-				STORESUITE_PLUGIN_ASSET . '/frontend/seo-rank-math-advanced.js',
-				array(),
-				$debug && file_exists( $advanced ) ? (string) filemtime( $advanced ) : STORESUITE_PLUGIN_VERSION,
+				$script_handle,
+				STORESUITE_PLUGIN_ASSET . '/frontend/' . $script_file,
+				$script_deps,
+				\PluginizeLab\StoreSuite\Assets::asset_version( STORESUITE_DIR . '/assets/frontend/' . $script_file ),
 				true
 			);
 		}
+
+		wp_localize_script( $handle, $js_name, $data );
 	}
 }

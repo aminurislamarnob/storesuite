@@ -130,32 +130,16 @@ class RankMathSeoTermIntegration extends RankMathSeoBase {
 	}
 
 	/**
-	 * Rank Math's value of one variable for a stored term.
+	 * {@inheritDoc}
 	 *
-	 * Rank Math only sets up its variable replacer on the front end at `wp`
-	 * and in wp-admin, so it is set up here if needed.
+	 * @param int $object_id Term ID.
 	 *
-	 * @param string $name      Variable name without the percent signs.
-	 * @param int    $object_id Term ID.
-	 *
-	 * @return string|null
+	 * @return WP_Term|null
 	 */
-	protected function resolve_variable( string $name, int $object_id ) {
+	protected function get_variable_object( int $object_id ) {
 		$term = get_term( $object_id );
 
-		if ( ! $term instanceof WP_Term || ! class_exists( '\RankMath\Helper' ) || ! function_exists( 'rank_math' ) ) {
-			return null;
-		}
-
-		$rank_math = rank_math();
-
-		if ( empty( $rank_math->variables ) ) {
-			return null;
-		}
-
-		$rank_math->variables->setup();
-
-		return (string) \RankMath\Helper::replace_vars( '%' . $name . '%', $term );
+		return $term instanceof WP_Term ? $term : null;
 	}
 
 	/**
@@ -297,26 +281,6 @@ class RankMathSeoTermIntegration extends RankMathSeoBase {
 	}
 
 	/**
-	 * What a term of the taxonomy is called in the card's help texts.
-	 *
-	 * @param string $taxonomy Taxonomy name.
-	 *
-	 * @return string
-	 */
-	protected function get_term_label( string $taxonomy ): string {
-		switch ( $taxonomy ) {
-			case 'product_cat':
-				return __( 'category', 'storesuite' );
-			case 'product_brand':
-				return __( 'brand', 'storesuite' );
-			case 'product_tag':
-				return __( 'tag', 'storesuite' );
-		}
-
-		return __( 'term', 'storesuite' );
-	}
-
-	/**
 	 * Persist the posted SEO fields once the term has been created or updated.
 	 *
 	 * Runs on the core `created_term` / `edit_term` actions, which fire for
@@ -417,11 +381,11 @@ class RankMathSeoTermIntegration extends RankMathSeoBase {
 				$term ? $term->term_id : 0
 			),
 			array(
-				'taxonomy' => $taxonomy,
+				'taxonomy'       => $taxonomy,
 				// The live form fields the preview reads, per taxonomy.
-				'fields'   => $this->get_form_field_selectors( $taxonomy ),
+				'fields'         => $this->get_form_field_selectors( $taxonomy ),
 				// The term archive path the live slug is appended to.
-				'urlBase'  => $this->get_preview_url_base( $taxonomy, $term ),
+				'urlBase'        => $this->get_preview_url_base( $taxonomy, $term ),
 			)
 		);
 	}

@@ -138,7 +138,7 @@ class Assets {
 	 * @param string $path Absolute filesystem path to the asset.
 	 * @return string|int Version string usable as the wp_register_style() $ver.
 	 */
-	private function asset_version( string $path ) {
+	public static function asset_version( string $path ) {
 		if ( defined( 'SCRIPT_DEBUG' ) && SCRIPT_DEBUG ) {
 			$mtime = @filemtime( $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- graceful fallback below.
 			if ( false !== $mtime ) {
@@ -164,8 +164,8 @@ class Assets {
 		// Frequently-edited frontend stylesheets: version by plugin version in
 		// production, or by file mtime under SCRIPT_DEBUG so local edits are
 		// picked up without a plugin version bump.
-		$frontend_style_ver     = $this->asset_version( STORESUITE_DIR . '/assets/frontend/style.css' );
-		$frontend_responsive_ver = $this->asset_version( STORESUITE_DIR . '/assets/frontend/responsive.css' );
+		$frontend_style_ver     = self::asset_version( STORESUITE_DIR . '/assets/frontend/style.css' );
+		$frontend_responsive_ver = self::asset_version( STORESUITE_DIR . '/assets/frontend/responsive.css' );
 
 		wp_register_style( 'storesuite_admin_style', $admin_style, array(), STORESUITE_PLUGIN_VERSION );
 		wp_register_style( 'storesuite_style', $frontend_style, array(), $frontend_style_ver );
