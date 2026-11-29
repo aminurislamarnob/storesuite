@@ -460,6 +460,36 @@ class RankMathSeoTermAdvancedTest extends StoreSuiteTestCase {
 		$this->assertStringNotContainsString( 'no products', $off );
 	}
 
+	public function test_the_default_robots_say_noindex_while_rank_math_keeps_the_empty_archive_out_of_search_results() {
+		$integration = $this->make_integration( array( 'titles.noindex_empty_taxonomies' => true ) );
+		$empty       = (int) self::factory()->term->create( array( 'taxonomy' => 'product_cat' ) );
+		$filled      = (int) self::factory()->term->create( array( 'taxonomy' => 'product_cat' ) );
+		$parent      = (int) self::factory()->term->create( array( 'taxonomy' => 'product_cat' ) );
+		$child       = (int) self::factory()->term->create(
+			array(
+				'taxonomy' => 'product_cat',
+				'parent'   => $parent,
+			)
+		);
+		$product     = self::factory()->post->create( array( 'post_type' => 'product' ) );
+		wp_set_object_terms( $product, array( $filled, $child ), 'product_cat' );
+
+		$default = "<option value=\"default\" selected='selected'>Default (%s)</option>";
+
+		// A new term has no products yet.
+		$this->assertStringContainsString( sprintf( $default, 'noindex, follow' ), $this->render_advanced_panel( $integration, 'product_cat' ) );
+		$this->assertStringContainsString( sprintf( $default, 'noindex, follow' ), $this->render_advanced_panel( $integration, 'product_cat', $empty ) );
+		$this->assertStringContainsString( sprintf( $default, 'index, follow' ), $this->render_advanced_panel( $integration, 'product_cat', $filled ) );
+		// Rank Math keeps an empty term indexed while a child term has products.
+		$this->assertStringContainsString( sprintf( $default, 'index, follow' ), $this->render_advanced_panel( $integration, 'product_cat', $parent ) );
+
+		// The custom choices still start from the taxonomy's own robots.
+		$this->assertMatchesRegularExpression( '/name="storesuite_rank_math_term_robots\[index\]" value="index"\s+checked/', $this->render_advanced_panel( $integration, 'product_cat', $empty ) );
+
+		$off = $this->make_integration( array( 'titles.noindex_empty_taxonomies' => false ) );
+		$this->assertStringContainsString( sprintf( $default, 'index, follow' ), $this->render_advanced_panel( $off, 'product_cat', $empty ) );
+	}
+
 	/**
 	 * @dataProvider provide_taxonomies
 	 *

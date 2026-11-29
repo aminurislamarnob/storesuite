@@ -211,8 +211,9 @@ class RankMathSeoTermIntegration extends RankMathSeoBase {
 
 	/**
 	 * Arguments of the Advanced panel for a term form: the taxonomy's
-	 * inherited robots, the term's own URL and name as placeholders, and a
-	 * note when Rank Math keeps empty archives out of search results.
+	 * inherited robots, the term's own URL and name as placeholders, and,
+	 * when Rank Math keeps empty archives out of search results, a note and
+	 * a Default label that says `noindex` for a term that is empty (or new).
 	 *
 	 * @param string       $taxonomy Taxonomy of the form's term.
 	 * @param WP_Term|null $term     Term being edited, null on the add form.
@@ -233,9 +234,42 @@ class RankMathSeoTermIntegration extends RankMathSeoBase {
 				__( 'Rank Math also keeps a %s with no products out of search results.', 'storesuite' ),
 				$this->get_term_label( $taxonomy )
 			);
+
+			// The Default option names what Rank Math prints for this term today.
+			if ( ! $term || $this->is_empty_term( $term ) ) {
+				$args['robots_default_label'] = $this->describe_robots(
+					array_merge( array( 'noindex' ), array_diff( $args['robots_defaults'], array( 'index', 'noindex' ) ) )
+				);
+			}
 		}
 
 		return $args;
+	}
+
+	/**
+	 * Whether Rank Math treats a term as empty and keeps its archive out of
+	 * search results (`Taxonomy::noindex_term()`): it has no products and
+	 * none of its child terms has any. A new term is always empty.
+	 *
+	 * @param WP_Term $term Term.
+	 *
+	 * @return bool
+	 */
+	protected function is_empty_term( WP_Term $term ): bool {
+		if ( 0 !== (int) $term->count ) {
+			return false;
+		}
+
+		$children = get_terms(
+			array(
+				'taxonomy' => $term->taxonomy,
+				'parent'   => $term->term_id,
+				'number'   => 1,
+				'fields'   => 'ids',
+			)
+		);
+
+		return empty( $children ) || is_wp_error( $children );
 	}
 
 	/**
