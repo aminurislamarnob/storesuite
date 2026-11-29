@@ -1,12 +1,14 @@
 /* global jQuery */
 /**
- * Shared Yoast snippet-preview engine for the StoreSuite SEO cards.
+ * Shared snippet-preview engine for the StoreSuite SEO cards (Yoast SEO and
+ * Rank Math SEO).
  *
- *   - "Insert variable": a suggestion menu for Yoast snippet variables, opened
+ *   - "Insert variable": a suggestion menu for snippet variables, opened
  *     from the button or by typing % in the SEO title / meta description.
  *   - Google preview: a live mobile/desktop search snippet built from the SEO
  *     fields and the values the adapter reads from its form.
- *   - Progress bars using Yoast's limits (title width in px, description length).
+ *   - Progress bars using the SEO plugin's limits (Yoast: title width in px;
+ *     Rank Math: characters) and description length.
  *   - Tabs and social image pickers. Only the attachment ID is submitted; the
  *     server looks the URL up itself.
  *
@@ -23,6 +25,11 @@
  *                      excerpt and focuskw.
  *   getUrlParts()      Breadcrumb parts of the previewed URL.
  *   bindSources( render ) Optional: bind the form fields that feed the preview.
+ *   getInheritedDescription( context ) Optional: the description shown when
+ *                      the override is empty; defaults to config.descTemplate.
+ *
+ * Optional config keys: variableDelimiter ('%%' for Yoast, '%' for Rank
+ * Math) and titleMeasure ('px', the default, or 'chars').
  *
  * Adapter methods run with the engine as `this`, so they can use its helpers
  * (stripTags, slugify, truncate...).
@@ -31,9 +38,11 @@
  */
 ( function ( $ ) {
 	const StoreSuiteSeoPreview = {
+		// Yoast's %%var%% syntax; config.variableDelimiter '%' switches to Rank Math's %var%.
 		VARIABLE_PATTERN: /%%([a-z_]+)%%/g,
 		// A lone % (not part of a finished %%var%%) followed by the partial name being typed.
 		TRIGGER_PATTERN: /(^|[^%])%([a-z_]*)$/,
+		VARIABLE_DELIMITER: '%%',
 		// Yoast measures the SEO title as Google renders it on desktop.
 		TITLE_FONT: '20px Arial, sans-serif',
 
@@ -54,6 +63,14 @@
 
 			if ( ! this.config || ! this.$card.length ) {
 				return;
+			}
+
+			if ( this.config.variableDelimiter === '%' ) {
+				this.VARIABLE_DELIMITER = '%';
+				this.VARIABLE_PATTERN = /%([a-z0-9_]+)%/g;
+				// Single-% syntax: a % that starts a word opens the menu, so a
+				// finished %var% or "100%" does not.
+				this.TRIGGER_PATTERN = /(^|\s)%([a-z0-9_]*)$/;
 			}
 
 			this.$title = $( this.titleSelector );
@@ -244,7 +261,7 @@
 
 		/**
 		 * Replace the variables the form can resolve. Unknown variables are
-		 * left as typed; Yoast resolves them when the page is rendered.
+		 * left as typed; the SEO plugin resolves them when the page is rendered.
 		 *
 		 * @param {string} text    Text containing %%variables%%.
 		 * @param {Object} context Variable values keyed by name.
@@ -417,15 +434,21 @@
 				context
 			);
 			title = this.trimSeparators( title );
+			const inheritedDesc = this.getInheritedDescription
+				? this.getInheritedDescription( context )
+				: config.descTemplate;
 			const desc = this.replaceVariables(
-				( this.$desc.val() || '' ).trim() || config.descTemplate,
+				( this.$desc.val() || '' ).trim() || inheritedDesc || '',
 				context
 			);
 			const urlParts = this.getUrlParts();
 			const isDesktop = this.$preview.attr( 'data-mode' ) === 'desktop';
 
 			// Progress bars score what will be output, not the Google fallback below.
-			const titleWidth = this.measureTitleWidth( title );
+			const titleWidth =
+				config.titleMeasure === 'chars'
+					? title.length
+					: this.measureTitleWidth( title );
 			let titleState = 'good';
 			if ( ! titleWidth || titleWidth > config.titleMaxWidth ) {
 				titleState = 'bad';
@@ -693,7 +716,10 @@
 						)
 						.append(
 							$( '<code>', {
-								text: '%%' + variable.name + '%%',
+								text:
+									self.VARIABLE_DELIMITER +
+									variable.name +
+									self.VARIABLE_DELIMITER,
 							} )
 						)
 				);
@@ -736,7 +762,8 @@
 			const end = trigger ? trigger.end : input.selectionEnd;
 			const before = input.value.substring( 0, start );
 			const after = input.value.substring( end );
-			let token = '%%' + name + '%%';
+			let token =
+				this.VARIABLE_DELIMITER + name + this.VARIABLE_DELIMITER;
 
 			// Keep variables from running into neighbouring words.
 			if ( before && ! /\s$/.test( before ) ) {
