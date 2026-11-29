@@ -255,10 +255,15 @@ class RankMathSeoTermIntegration extends RankMathSeoBase {
 				$this->get_term_label( $taxonomy )
 			);
 
-			// The Default option names what Rank Math prints for this term today.
+			// The Default option names what Rank Math prints for this term
+			// today (`Taxonomy::robots()`): noindex over the taxonomy's own
+			// robots when it has them; otherwise noindex alone, as the
+			// global robots no longer apply.
 			if ( ! $term || $this->is_empty_term( $term ) ) {
+				$own = $this->get_rank_math_setting( 'titles.tax_' . $taxonomy . '_custom_robots', false ) ? $args['robots_defaults'] : array();
+
 				$args['robots_default_label'] = $this->describe_robots(
-					array_merge( array( 'noindex' ), array_diff( $args['robots_defaults'], array( 'index', 'noindex' ) ) )
+					array_merge( array( 'noindex' ), array_diff( $own, array( 'index', 'noindex' ) ) )
 				);
 			}
 		}

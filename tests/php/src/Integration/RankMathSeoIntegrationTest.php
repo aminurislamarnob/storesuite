@@ -124,6 +124,23 @@ class RankMathSeoIntegrationTest extends StoreSuiteTestCase {
 		$this->assertSame( 'blue hoodie,fleece,cotton', get_post_meta( $this->product_id, 'rank_math_focus_keyword', true ) );
 	}
 
+	public function test_backslashes_in_titles_and_descriptions_are_dropped_as_rank_math_drops_them() {
+		$integration = $this->make_integration( true, array( '__caps' => array( 'onpage_general', 'onpage_social' ) ) );
+		$this->post_card(
+			array(
+				'title'                => 'Path \\ title',
+				'description'          => 'Saved in C:\\path',
+				'facebook_description' => 'FB C:\\path',
+			)
+		);
+
+		$integration->save( $this->product_id );
+
+		$this->assertSame( 'Path  title', get_post_meta( $this->product_id, 'rank_math_title', true ) );
+		$this->assertSame( 'Saved in C:path', get_post_meta( $this->product_id, 'rank_math_description', true ) );
+		$this->assertSame( 'FB C:path', get_post_meta( $this->product_id, 'rank_math_facebook_description', true ) );
+	}
+
 	public function test_focus_keywords_are_capped_at_rank_maths_five() {
 		$integration = $this->make_integration();
 		$this->post_card( array( 'focus_keyword' => 'one,two,three,four,five,six' ) );
@@ -446,6 +463,28 @@ class RankMathSeoIntegrationTest extends StoreSuiteTestCase {
 		$this->assertStringContainsString( 'value="Stored &quot;title&quot; %sep% %sitename%"', $html );
 		$this->assertStringContainsString( '>Stored &lt;description&gt;</textarea>', $html );
 		$this->assertStringContainsString( 'value="hoodie,fleece"', $html );
+	}
+
+	public function test_an_ampersand_rank_math_stores_encoded_reads_back_as_typed() {
+		// Rank Math's own save encodes & in its text fields.
+		update_post_meta( $this->product_id, 'rank_math_title', 'Fish &amp; chips' );
+		update_post_meta( $this->product_id, 'rank_math_description', 'Fish &amp; chips, &quot;fresh&quot;' );
+		update_post_meta( $this->product_id, 'rank_math_facebook_description', 'FB fish &amp; chips' );
+		update_post_meta( $this->product_id, 'rank_math_twitter_description', 'X fish &amp; chips' );
+		set_query_var( 'edit-product', $this->product_id );
+
+		$integration = $this->make_integration( true, array( '__caps' => array( 'onpage_general', 'onpage_social' ) ) );
+		$html        = $this->render( $integration, true );
+		$social      = $this->make_integration( true, array( '__caps' => array( 'onpage_social' ) ) )->get_script_data()['social'];
+		set_query_var( 'edit-product', '' );
+
+		$this->assertStringContainsString( 'value="Fish &amp; chips"', $html );
+		$this->assertStringContainsString( '>Fish &amp; chips, &quot;fresh&quot;</textarea>', $html );
+		$this->assertStringContainsString( '>FB fish &amp; chips</textarea>', $html );
+		$this->assertStringContainsString( '>X fish &amp; chips</textarea>', $html );
+		$this->assertStringNotContainsString( '&amp;amp;', $html );
+		$this->assertSame( 'Fish & chips', $social['seoTitle'] );
+		$this->assertSame( 'Fish & chips, "fresh"', $social['seoDescription'] );
 	}
 
 	public function test_no_card_is_shown_without_an_editable_tab_or_when_rank_math_hides_its_product_panel() {

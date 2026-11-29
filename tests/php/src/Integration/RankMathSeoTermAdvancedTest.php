@@ -490,6 +490,31 @@ class RankMathSeoTermAdvancedTest extends StoreSuiteTestCase {
 		$this->assertStringContainsString( sprintf( $default, 'index, follow' ), $this->render_advanced_panel( $off, 'product_cat', $empty ) );
 	}
 
+	public function test_an_empty_terms_default_robots_are_what_rank_math_prints_for_it() {
+		$empty   = (int) self::factory()->term->create( array( 'taxonomy' => 'product_cat' ) );
+		$default = "<option value=\"default\" selected='selected'>Default (%s)</option>";
+
+		// Without the taxonomy's own robots Rank Math prints only noindex and its follow default, not the global robots.
+		$global = $this->make_integration(
+			array(
+				'titles.noindex_empty_taxonomies' => true,
+				'titles.robots_global'            => array( 'index', 'noarchive' ),
+			)
+		);
+		$this->assertStringContainsString( sprintf( $default, 'noindex, follow' ), $this->render_advanced_panel( $global, 'product_cat', $empty ) );
+
+		// With them, it prints the taxonomy's robots with noindex.
+		$custom = $this->make_integration(
+			array(
+				'titles.noindex_empty_taxonomies'      => true,
+				'titles.robots_global'                 => array( 'index', 'noarchive' ),
+				'titles.tax_product_cat_custom_robots' => true,
+				'titles.tax_product_cat_robots'        => array( 'index', 'nofollow', 'nosnippet' ),
+			)
+		);
+		$this->assertStringContainsString( sprintf( $default, 'noindex, nofollow, nosnippet' ), $this->render_advanced_panel( $custom, 'product_cat', $empty ) );
+	}
+
 	/**
 	 * @dataProvider provide_taxonomies
 	 *

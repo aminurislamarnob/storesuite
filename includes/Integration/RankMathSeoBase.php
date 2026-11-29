@@ -394,6 +394,10 @@ abstract class RankMathSeoBase {
 		foreach ( $this->get_fields() as $key => $field ) {
 			$values[ $key ] = $object_id ? $this->get_meta( $key, $object_id ) : '';
 
+			if ( 'text' === $field['type'] ) {
+				$values[ $key ] = $this->decode_rank_math_text( $values[ $key ] );
+			}
+
 			if ( isset( $field['id_key'] ) ) {
 				$values[ $field['id_key'] ] = $object_id ? $this->get_meta( $field['id_key'], $object_id ) : '';
 			}
@@ -565,7 +569,21 @@ abstract class RankMathSeoBase {
 	 * @return string
 	 */
 	protected function sanitize_rank_math_text( string $value ): string {
-		return trim( wp_kses( $value, 'strip' ) );
+		// Rank Math runs `wp_filter_nohtml_kses()` on unslashed input, so its
+		// `stripslashes()` drops a typed backslash; match what it stores.
+		return trim( wp_kses( stripslashes( $value ), 'strip' ) );
+	}
+
+	/**
+	 * A stored title or description as typed. Rank Math's text rule stores
+	 * `&` as `&amp;`, and its editor and pages show it as `&` again.
+	 *
+	 * @param mixed $value Stored value.
+	 *
+	 * @return string
+	 */
+	protected function decode_rank_math_text( $value ): string {
+		return wp_specialchars_decode( (string) $value, ENT_QUOTES );
 	}
 
 	/**
@@ -1116,8 +1134,8 @@ abstract class RankMathSeoBase {
 			'twitterCardType' => '' !== $card_type ? $card_type : 'summary_large_image',
 			'domain'          => (string) wp_parse_url( home_url(), PHP_URL_HOST ),
 			// Used when the General tab is not shown, so its fields are not on the form.
-			'seoTitle'        => $object_id ? (string) $this->get_meta( 'title', $object_id ) : '',
-			'seoDescription'  => $object_id ? (string) $this->get_meta( 'description', $object_id ) : '',
+			'seoTitle'        => $object_id ? $this->decode_rank_math_text( $this->get_meta( 'title', $object_id ) ) : '',
+			'seoDescription'  => $object_id ? $this->decode_rank_math_text( $this->get_meta( 'description', $object_id ) ) : '',
 			'i18n'            => array(
 				'noImage' => __( 'No image to share yet', 'storesuite' ),
 			),
