@@ -195,6 +195,7 @@ class RankMathSeoTermIntegration extends RankMathSeoBase {
 				'seo_tabs'       => $tabs,
 				'seo_fields'     => $this->get_fields(),
 				'seo_values'     => $this->get_values( $term ? $term->term_id : 0 ),
+				'advanced_panel' => $this->get_term_advanced_card_args( $taxonomy, $term ),
 				'object_label'   => $label,
 				'title_template' => $this->get_title_template( $taxonomy ),
 				'desc_template'  => $this->get_description_template( $taxonomy ),
@@ -205,6 +206,35 @@ class RankMathSeoTermIntegration extends RankMathSeoBase {
 				),
 			)
 		);
+	}
+
+	/**
+	 * Arguments of the Advanced panel for a term form: the taxonomy's
+	 * inherited robots, the term's own URL and name as placeholders, and a
+	 * note when Rank Math keeps empty archives out of search results.
+	 *
+	 * @param string       $taxonomy Taxonomy of the form's term.
+	 * @param WP_Term|null $term     Term being edited, null on the add form.
+	 *
+	 * @return array
+	 */
+	protected function get_term_advanced_card_args( string $taxonomy, ?WP_Term $term ): array {
+		$link = $term ? get_term_link( $term ) : '';
+		$args = $this->get_advanced_card_args(
+			'tax_' . $taxonomy,
+			is_string( $link ) ? $link : '',
+			$term ? $term->name : ''
+		);
+
+		if ( $args && $this->get_rank_math_setting( 'titles.noindex_empty_taxonomies', false ) ) {
+			$args['robots_note'] = sprintf(
+				/* translators: %s: what is being edited: "category", "tag" or "brand". */
+				__( 'Rank Math also keeps a %s with no products out of search results.', 'storesuite' ),
+				$this->get_term_label( $taxonomy )
+			);
+		}
+
+		return $args;
 	}
 
 	/**
