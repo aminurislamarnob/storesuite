@@ -216,7 +216,7 @@ abstract class RankMathSeoBase {
 			),
 			// Absent means X reuses the Facebook values, as Rank Math reads it.
 			'twitter_use_facebook' => array(
-				'type'    => 'toggle',
+				'type'    => 'switch',
 				'tab'     => 'social',
 				'default' => 'on',
 			),
@@ -412,23 +412,24 @@ abstract class RankMathSeoBase {
 				return $this->sanitize_rank_math_text( $posted );
 			case 'keywords':
 				return $this->sanitize_focus_keywords( $posted );
-			case 'toggle':
-				return $this->sanitize_toggle( $field, $posted );
+			case 'switch':
+				return $this->sanitize_switch( $field, $posted );
 		}
 
 		return null;
 	}
 
 	/**
-	 * An on/off switch stored as Rank Math's `on`/`off`. The field's default
-	 * is removed rather than stored, so Rank Math's own default applies.
+	 * An on/off switch stored as Rank Math's `on`/`off` whose default is
+	 * removed rather than stored, so Rank Math's own default applies (unlike
+	 * a `toggle`, which Rank Math reads as off when absent).
 	 *
 	 * @param array  $field  Field definition with its `default` (`on` or `off`).
 	 * @param string $posted Unslashed posted value.
 	 *
 	 * @return string|null Null when the value is not `on` or `off`.
 	 */
-	protected function sanitize_toggle( array $field, string $posted ) {
+	protected function sanitize_switch( array $field, string $posted ) {
 		if ( 'on' !== $posted && 'off' !== $posted ) {
 			return null;
 		}
