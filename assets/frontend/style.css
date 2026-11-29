@@ -1204,6 +1204,14 @@ span.order-failed {
   flex-wrap: wrap;
   gap: 12px;
 }
+/* Keep the Publish sidebar in view while the details and SEO cards scroll. */
+@media (min-width: 768px) {
+  .storesuite-term-form .row > .col-md-4 {
+    position: sticky;
+    top: 24px;
+    align-self: flex-start;
+  }
+}
 .my-storesuite-button.my-storesuite-button-light, .wc-order-data-row.wc-order-bulk-actions button.button.refund-items, .wc-order-data-row.wc-order-add-item .button.cancel-action {
   color: var(--storesuite-primary-bg);
   background: #fff;
