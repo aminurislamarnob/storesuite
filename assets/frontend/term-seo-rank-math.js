@@ -54,17 +54,12 @@
 
 		getContext() {
 			const name = this.getFieldValue( fields.name );
-			// Rank Math cuts %term_description% at 160 characters.
+			// Rank Math cuts %term_description% at its description length.
 			const description = this.truncate(
 				this.stripTags( this.getFieldValue( fields.description ) ),
-				160
+				this.config.descMaxLength
 			);
-			const keywords = ( this.$keyphrase.val() || '' )
-				.split( ',' )
-				.map( function ( keyword ) {
-					return keyword.trim();
-				} )
-				.filter( Boolean );
+			const keywords = this.splitKeywords( this.$keyphrase.val() );
 
 			// Values Rank Math reads from the stored term come resolved from
 			// the server; these follow the live form.
@@ -78,30 +73,26 @@
 		},
 
 		/**
-		 * On category archives Rank Math (with WooCommerce) shares the
-		 * category image when no social image is chosen.
+		 * On category archives Rank Math (with WooCommerce) adds the
+		 * category image to the Facebook tags only, so a Facebook share
+		 * without its own image shows it; X shares the default image.
 		 *
+		 * @param {string} network `facebook` or `twitter`.
 		 * @return {string} Image URL, '' without one.
 		 */
-		getFallbackImage() {
-			return 'product_cat' === this.config.taxonomy
-				? this.getFieldValue( '#product_category_thumbnail_url' )
+		getFallbackImage( network ) {
+			return 'facebook' === network && this.config.termImageField
+				? this.getFieldValue( this.config.termImageField )
 				: '';
 		},
 
 		getUrlParts() {
 			const name = this.getFieldValue( fields.name );
-			const slug =
-				this.getFieldValue( fields.slug ) || this.slugify( name );
-			const parts = ( this.config.urlBase || this.config.homeUrl )
-				.replace( /^https?:\/\//, '' )
-				.split( '/' )
-				.filter( Boolean );
 
-			if ( slug ) {
-				parts.push( slug );
-			}
-			return parts;
+			return this.buildUrlParts(
+				this.config.urlBase || this.config.homeUrl,
+				this.getFieldValue( fields.slug ) || this.slugify( name )
+			);
 		},
 	};
 

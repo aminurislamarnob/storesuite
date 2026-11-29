@@ -674,6 +674,21 @@ class RankMathSeoTermIntegrationTest extends StoreSuiteTestCase {
 		wp_dequeue_script( 'storesuite_seo_preview_script' );
 	}
 
+	public function test_only_a_categorys_facebook_share_falls_back_to_the_term_image() {
+		$integration = $this->make_integration( true, array( '__caps' => array( 'onpage_social' ) ) );
+
+		// Rank Math's WooCommerce module adds the category image to the Facebook tags only.
+		$this->assertSame( '#product_category_thumbnail_url', $integration->get_script_data( 'product_cat' )['termImageField'] );
+		$this->assertSame( '', $integration->get_script_data( 'product_brand' )['termImageField'] );
+		$this->assertSame( '', $integration->get_script_data( 'product_tag' )['termImageField'] );
+
+		$category = $this->render( $integration, 'product_cat' );
+		$this->assertMatchesRegularExpression( '/data-social-network="facebook".*Leave empty to share the category image/s', $category );
+		$this->assertMatchesRegularExpression( '/data-social-network="twitter".*Leave empty to share Rank Math’s default share image\./s', $category );
+		$this->assertSame( 1, substr_count( $category, 'category image' ) );
+		$this->assertStringNotContainsString( 'brand image', $this->render( $integration, 'product_brand' ) );
+	}
+
 	public function test_the_integration_is_registered_in_the_container() {
 		$this->assertInstanceOf(
 			RankMathSeoTermIntegration::class,

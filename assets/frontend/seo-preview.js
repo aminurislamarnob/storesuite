@@ -27,8 +27,9 @@
  *   bindSources( render ) Optional: bind the form fields that feed the preview.
  *   getInheritedDescription( context ) Optional: the description shown when
  *                      the override is empty; defaults to config.descTemplate.
- *   getFallbackImage() Optional: URL of the image the page shares when no
- *                      social image is chosen (e.g. the product image).
+ *   getFallbackImage( network ) Optional: URL of the image the page shares
+ *                      on `facebook` or `twitter` when no social image is
+ *                      chosen (e.g. the product image).
  *
  * Social previews render when the card has .storesuite-seo-social-preview
  * elements and config.social is set (see renderSocial()).
@@ -267,6 +268,41 @@
 			return text.length > max
 				? text.substring( 0, max ).replace( /\s+\S*$/, '' )
 				: text;
+		},
+
+		/**
+		 * Focus keywords typed as one comma-separated value, as Rank Math stores them.
+		 *
+		 * @param {string} value Field value.
+		 * @return {string[]} Trimmed keywords, the primary one first, empty ones dropped.
+		 */
+		splitKeywords( value ) {
+			return ( value || '' )
+				.split( ',' )
+				.map( function ( keyword ) {
+					return keyword.trim();
+				} )
+				.filter( Boolean );
+		},
+
+		/**
+		 * Breadcrumb parts of a previewed URL: the base URL's host and path
+		 * segments, then the live slug.
+		 *
+		 * @param {string} base Base URL the slug is appended to.
+		 * @param {string} slug Slug, '' when there is none yet.
+		 * @return {string[]} URL parts.
+		 */
+		buildUrlParts( base, slug ) {
+			const parts = ( base || '' )
+				.replace( /^https?:\/\//, '' )
+				.split( '/' )
+				.filter( Boolean );
+
+			if ( slug ) {
+				parts.push( slug );
+			}
+			return parts;
 		},
 
 		/**
@@ -631,35 +667,43 @@
 					'';
 			}
 
-			const pageImage =
-				( this.getFallbackImage && this.getFallbackImage() ) ||
-				social.defaultImage ||
-				'';
+			// What a network shares without an image of its own; it can differ
+			// per network (Rank Math adds a category's image to Facebook only).
+			const self = this;
+			const pageImage = function ( network ) {
+				return (
+					( self.getFallbackImage &&
+						self.getFallbackImage( network ) ) ||
+					social.defaultImage ||
+					''
+				);
+			};
 			const facebook = this.getSocialOverrides( 'facebook', context );
 			const shared = {
 				facebook: {
 					title: facebook.title || seoTitle,
 					desc: facebook.desc || seoDesc,
-					image: facebook.image || pageImage,
+					image: facebook.image || pageImage( 'facebook' ),
 				},
 			};
 			const useFacebook = this.$card
 				.find( '.storesuite-seo-social-use-facebook' )
 				.is( ':checked' );
-			const twitter = this.getSocialOverrides( 'twitter', context );
+			// With the switch on, X shares the Facebook overrides, but falls
+			// back to its own image when Facebook has none chosen.
+			const twitter = useFacebook
+				? facebook
+				: this.getSocialOverrides( 'twitter', context );
 
-			shared.twitter = useFacebook
-				? shared.facebook
-				: {
-						title: twitter.title || seoTitle,
-						desc: twitter.desc || seoDesc,
-						image: twitter.image || pageImage,
-				  };
+			shared.twitter = {
+				title: twitter.title || seoTitle,
+				desc: twitter.desc || seoDesc,
+				image: twitter.image || pageImage( 'twitter' ),
+			};
 
 			this.setSocialPlaceholders( 'facebook', seoTitle, seoDesc );
 			this.setSocialPlaceholders( 'twitter', seoTitle, seoDesc );
 
-			const self = this;
 			this.$social.each( function () {
 				const $preview = $( this );
 				const network = $preview.attr( 'data-social-preview' );

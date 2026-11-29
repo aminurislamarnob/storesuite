@@ -13,21 +13,16 @@
  * @var string       $field_prefix Prefix of the SEO field names.
  * @var array        $seo_values   Stored Rank Math values keyed by meta key (without prefix).
  * @var string       $object_label What is being edited, e.g. "product", for help texts.
- * @var string       $taxonomy     Taxonomy of the term form; unset on the product form.
+ * @var array        $social_image_help What each network shares when its image is left empty,
+ *                                      keyed `facebook` / `twitter`.
  *
  * @package StoreSuite
  */
 
 defined( 'ABSPATH' ) || exit;
 
-$storesuite_social_is_term     = isset( $taxonomy ) && '' !== (string) $taxonomy;
-$storesuite_social_use_fb      = 'off' !== ( $seo_values['twitter_use_facebook'] ?? '' );
-$storesuite_social_image_help  = $storesuite_social_is_term
-	? ( 'product_cat' === $taxonomy
-		? __( 'Leave empty to share the category image, or Rank Math’s default share image when there is none.', 'storesuite' )
-		: __( 'Leave empty to share Rank Math’s default share image.', 'storesuite' ) )
-	: __( 'Leave empty to share the product image, or Rank Math’s default share image when there is none.', 'storesuite' );
-$storesuite_social_networks    = array(
+$storesuite_social_use_fb   = 'off' !== ( $seo_values['twitter_use_facebook'] ?? '' );
+$storesuite_social_networks = array(
 	'facebook' => array(
 		'label'   => __( 'Facebook', 'storesuite' ),
 		'preview' => __( 'Facebook preview', 'storesuite' ),
@@ -95,7 +90,7 @@ $storesuite_social_networks    = array(
 							<button type="button" class="my-storesuite-button storesuite-seo-image-remove"><?php esc_html_e( 'Remove image', 'storesuite' ); ?></button>
 						</div>
 					</div>
-					<small class="storesuite-form-text"><?php echo esc_html( $storesuite_social_image_help ); ?></small>
+					<small class="storesuite-form-text"><?php echo esc_html( $social_image_help[ $storesuite_social_network ] ?? '' ); ?></small>
 				</div>
 			</div>
 			<div class="col-md-8">

@@ -255,6 +255,10 @@ class RankMathSeoIntegration extends RankMathSeoBase {
 				'desc_help'              => __( 'Leave blank to use the product’s short description, or Rank Math’s description template for products when there is none.', 'storesuite' ),
 				// Primary term and Pillar Content, at the end of the General tab.
 				'general_after_template' => 'products/rank-math-general',
+				'social_image_help'      => array_fill_keys(
+					array( 'facebook', 'twitter' ),
+					__( 'Leave empty to share the product image, or Rank Math’s default share image when there is none.', 'storesuite' )
+				),
 				'primary_term'           => $this->get_primary_term_choice( $post_id ),
 			)
 		);
@@ -560,10 +564,16 @@ class RankMathSeoIntegration extends RankMathSeoBase {
 	 * @return array
 	 */
 	public function get_script_data(): array {
-		return $this->get_preview_config(
-			$this->get_title_template(),
-			$this->get_description_template(),
-			$this->get_editing_product_id()
+		return array_merge(
+			$this->get_preview_config(
+				$this->get_title_template(),
+				$this->get_description_template(),
+				$this->get_editing_product_id()
+			),
+			array(
+				// Rank Math's WooCommerce module cuts the long description to this for the meta description.
+				'longDescMaxLength' => 156,
+			)
 		);
 	}
 

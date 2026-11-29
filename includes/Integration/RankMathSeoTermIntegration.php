@@ -170,26 +170,64 @@ class RankMathSeoTermIntegration extends RankMathSeoBase {
 			'common/seo-rank-math',
 			'',
 			array(
-				'taxonomy'       => $taxonomy,
-				'term'           => $term,
-				'card_id'        => 'storesuite-rank-math-term-seo',
+				'taxonomy'          => $taxonomy,
+				'term'              => $term,
+				'card_id'           => 'storesuite-rank-math-term-seo',
 				// The card sits inside the term form's own card.
-				'card_class'     => '',
-				'form_marker'    => self::FORM_MARKER,
-				'field_prefix'   => self::FIELD_PREFIX,
-				'seo_tabs'       => $tabs,
-				'seo_fields'     => $this->get_fields(),
-				'seo_values'     => $this->get_values( $term ? $term->term_id : 0 ),
-				'advanced_panel' => $this->get_term_advanced_card_args( $taxonomy, $term ),
-				'object_label'   => $label,
-				'title_template' => $this->get_title_template( $taxonomy ),
-				'desc_template'  => $this->get_description_template( $taxonomy ),
-				'desc_help'      => sprintf(
+				'card_class'        => '',
+				'form_marker'       => self::FORM_MARKER,
+				'field_prefix'      => self::FIELD_PREFIX,
+				'seo_tabs'          => $tabs,
+				'seo_fields'        => $this->get_fields(),
+				'seo_values'        => $this->get_values( $term ? $term->term_id : 0 ),
+				'advanced_panel'    => $this->get_term_advanced_card_args( $taxonomy, $term ),
+				'object_label'      => $label,
+				'title_template'    => $this->get_title_template( $taxonomy ),
+				'desc_template'     => $this->get_description_template( $taxonomy ),
+				'desc_help'         => sprintf(
 					/* translators: %s: what is being edited: "category", "tag" or "brand". */
 					__( 'Leave blank to use Rank Math’s description template for this %s.', 'storesuite' ),
 					$label
 				),
+				'social_image_help' => $this->get_social_image_help( $taxonomy ),
 			)
+		);
+	}
+
+	/**
+	 * The form field holding the term image Rank Math adds to the archive's
+	 * Facebook tags, '' when it adds none. Rank Math's WooCommerce module
+	 * does this for product categories only, and never for X.
+	 *
+	 * @param string $taxonomy Taxonomy of the form's term.
+	 *
+	 * @return string CSS selector of the field.
+	 */
+	protected function get_shared_term_image_field( string $taxonomy ): string {
+		$forms = $this->get_term_forms();
+
+		return 'product_cat' === $taxonomy && isset( $forms[ $taxonomy ] ) ? $forms[ $taxonomy ]['image'] : '';
+	}
+
+	/**
+	 * What each network shares when its image is left empty, as help text.
+	 *
+	 * @param string $taxonomy Taxonomy of the form's term.
+	 *
+	 * @return array{facebook: string, twitter: string}
+	 */
+	protected function get_social_image_help( string $taxonomy ): array {
+		$default = __( 'Leave empty to share Rank Math’s default share image.', 'storesuite' );
+
+		return array(
+			'facebook' => '' !== $this->get_shared_term_image_field( $taxonomy )
+				? sprintf(
+					/* translators: %s: what is being edited, e.g. "category". */
+					__( 'Leave empty to share the %s image, or Rank Math’s default share image when there is none.', 'storesuite' ),
+					$this->get_term_label( $taxonomy )
+				)
+				: $default,
+			'twitter'  => $default,
 		);
 	}
 
@@ -384,6 +422,8 @@ class RankMathSeoTermIntegration extends RankMathSeoBase {
 				'taxonomy'       => $taxonomy,
 				// The live form fields the preview reads, per taxonomy.
 				'fields'         => $this->get_form_field_selectors( $taxonomy ),
+				// The term image the Facebook preview falls back to, if any.
+				'termImageField' => $this->get_shared_term_image_field( $taxonomy ),
 				// The term archive path the live slug is appended to.
 				'urlBase'        => $this->get_preview_url_base( $taxonomy, $term ),
 			)

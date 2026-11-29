@@ -69,12 +69,7 @@
 				shortDesc || this.getDescriptionText(),
 				this.config.descMaxLength
 			);
-			const keywords = ( this.$keyphrase.val() || '' )
-				.split( ',' )
-				.map( function ( keyword ) {
-					return keyword.trim();
-				} )
-				.filter( Boolean );
+			const keywords = this.splitKeywords( this.$keyphrase.val() );
 
 			// Values Rank Math reads from the stored product (price, brand...)
 			// come resolved from the server; these follow the live form.
@@ -116,11 +111,15 @@
 				return fromTemplate;
 			}
 
-			return this.truncate( this.getDescriptionText(), 156 );
+			return this.truncate(
+				this.getDescriptionText(),
+				this.config.longDescMaxLength
+			);
 		},
 
 		/**
-		 * Rank Math shares the product image when no social image is chosen.
+		 * Rank Math shares the product image on both networks when no
+		 * social image is chosen.
 		 *
 		 * @return {string} Image URL, '' without one.
 		 */
@@ -129,21 +128,12 @@
 		},
 
 		getUrlParts() {
-			const base =
+			return this.buildUrlParts(
 				$( '.storesuite-permalink-prefix' ).first().text().trim() ||
-				this.config.homeUrl;
-			const slug =
+					this.config.homeUrl,
 				( $( '#product_slug' ).val() || '' ).trim() ||
-				this.slugify( ( $( '#product_title' ).val() || '' ).trim() );
-			const parts = base
-				.replace( /^https?:\/\//, '' )
-				.split( '/' )
-				.filter( Boolean );
-
-			if ( slug ) {
-				parts.push( slug );
-			}
-			return parts;
+					this.slugify( ( $( '#product_title' ).val() || '' ).trim() )
+			);
 		},
 	};
 
