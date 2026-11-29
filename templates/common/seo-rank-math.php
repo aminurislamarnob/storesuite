@@ -8,9 +8,9 @@
  * receives every argument passed to this template.
  *
  * @var string $card_id      HTML id of the card; panel and tab ids derive from it.
- * @var string $card_class   Optional classes of the card's frame; the product form's
- *                           card frame by default. The term forms pass '' because
- *                           the card sits inside the form's own card.
+ * @var string $card_class   Optional classes of the card's frame; the dashboard's
+ *                           framed card (`storesuite-card storesuite-card-with-header
+ *                           storesuite-mb-24`) by default.
  * @var string $form_marker  Name of the hidden field marking the card as submitted.
  * @var string $field_prefix Prefix of the SEO field names.
  * @var array  $seo_tabs     Tab labels keyed by tab slug; the tab strip shows only with more than one.

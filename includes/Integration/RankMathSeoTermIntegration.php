@@ -173,8 +173,6 @@ class RankMathSeoTermIntegration extends RankMathSeoBase {
 				'taxonomy'          => $taxonomy,
 				'term'              => $term,
 				'card_id'           => 'storesuite-rank-math-term-seo',
-				// The card sits inside the term form's own card.
-				'card_class'        => '',
 				'form_marker'       => self::FORM_MARKER,
 				'field_prefix'      => self::FIELD_PREFIX,
 				'seo_tabs'          => $tabs,
