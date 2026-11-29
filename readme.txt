@@ -65,10 +65,10 @@ No feature gates. No trial limits. No upsell.
 
 * [PDF Invoices & Packing Slips for WooCommerce](https://wordpress.org/plugins/woocommerce-pdf-invoices-packing-slips/) – adds Invoice and Packing Slip documents.
 * [WebToffee WooCommerce PDF Invoices, Packing Slips, Delivery Notes & Shipping Labels](https://wordpress.org/plugins/print-invoices-packing-slip-labels-for-woocommerce/) – adds Invoice, Packing Slip, Delivery Note, Shipping Label, and Dispatch Label actions.
-* [Yoast SEO](https://wordpress.org/plugins/wordpress-seo/) – adds an SEO card to the product, category, tag and brand forms: focus keyphrase, SEO title and meta description with a live Google preview, plus social sharing, advanced search settings and the product's primary category and brand.
-* [Rank Math SEO](https://wordpress.org/plugins/seo-by-rank-math/) – adds an SEO card to the product, category, tag and brand forms: focus keywords, SEO title and meta description with a live Google preview, Facebook and X sharing, robots, canonical URL and breadcrumb title, plus Pillar Content and the primary category on products. With both SEO plugins active, the admin chooses which one the dashboard edits under Settings → General.
-* [Advanced Custom Fields](https://wordpress.org/plugins/advanced-custom-fields/) – field groups located on products render as cards on the frontend product form. Supported types: text, text area, number, range, email, URL, password, color picker, select, checkbox, radio, button group, true/false, date, date time, time, WYSIWYG editor, image, message and separator; conditional logic and ACF's validation rules are honoured. Other types (including ACF Pro types) show an "edit in WordPress admin" note and are never overwritten. Can be switched off under Settings → General.
-* [Advanced Shipment Tracking for WooCommerce](https://wordpress.org/plugins/woo-advanced-shipment-tracking/) – adds a Shipment Tracking card to the order details page and the add/edit order form, and a Shipment Tracking column and Add Tracking action to the orders list, so shop managers can add and delete tracking numbers without wp-admin. Carriers and settings are still managed in wp-admin; the Pro edition is not supported yet.
+* [Yoast SEO](https://wordpress.org/plugins/wordpress-seo/) – adds SEO fields and a Google preview to product, category, tag, and brand forms.
+* [Rank Math SEO](https://wordpress.org/plugins/seo-by-rank-math/) – adds SEO fields and a Google preview to product, category, tag, and brand forms.
+* [Advanced Custom Fields](https://wordpress.org/plugins/advanced-custom-fields/) – adds supported custom fields to the product form.
+* [Advanced Shipment Tracking for WooCommerce](https://wordpress.org/plugins/woo-advanced-shipment-tracking/) – adds tracking numbers to the orders list and order forms with the free edition.
 
 = How It Works =
 
