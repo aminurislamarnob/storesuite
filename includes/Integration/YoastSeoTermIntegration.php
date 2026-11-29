@@ -460,6 +460,11 @@ class YoastSeoTermIntegration {
 			}
 
 			$values[ $field['key'] ] = $value;
+
+			// Yoast's score belongs to the keyphrase; without one, Yoast's editor drops it.
+			if ( 'wpseo_focuskw' === $field['key'] && '' === $value ) {
+				$values['wpseo_linkdex'] = '';
+			}
 		}
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 

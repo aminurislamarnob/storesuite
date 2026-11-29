@@ -19,6 +19,7 @@
  * @var bool            $can_edit_advanced   Whether the current user may edit the advanced settings.
  * @var array           $robots_adv_choices  "Meta robots advanced" directives: value => label.
  * @var bool            $noindex_by_default  Whether Yoast keeps products out of search results site-wide.
+ * @var bool            $breadcrumbs_enabled Whether Yoast's breadcrumbs are in use, so the breadcrumbs title applies.
  * @var array[]         $primary_terms       Primary term selects, one per taxonomy Yoast offers a primary term for:
  *                                           `name`, `label`, `help`, `source` (selector of the form's term field),
  *                                           `terms` (term ID => name, the terms the product has) and `selected`.
@@ -250,13 +251,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 							<small class="storesuite-form-text"><?php esc_html_e( 'Extra instructions for search engines: keep this product’s images out of image search, stop cached copies, or hide the text snippet.', 'storesuite' ); ?></small>
 						</div>
 					</div>
-					<div class="col-md-12">
-						<div class="storesuite-form-group">
-							<label for="<?php echo esc_attr( $field_prefix . 'bctitle' ); ?>"><?php esc_html_e( 'Breadcrumbs Title', 'storesuite' ); ?></label>
-							<input type="text" class="storesuite-form-control" id="<?php echo esc_attr( $field_prefix . 'bctitle' ); ?>" name="<?php echo esc_attr( $field_prefix . 'bctitle' ); ?>" value="<?php echo esc_attr( $seo_values['bctitle'] ?? '' ); ?>">
-							<small class="storesuite-form-text"><?php esc_html_e( 'Title to use for this product in breadcrumb paths. Leave blank to use the product title.', 'storesuite' ); ?></small>
+					<?php if ( $breadcrumbs_enabled ) : ?>
+						<div class="col-md-12">
+							<div class="storesuite-form-group">
+								<label for="<?php echo esc_attr( $field_prefix . 'bctitle' ); ?>"><?php esc_html_e( 'Breadcrumbs Title', 'storesuite' ); ?></label>
+								<input type="text" class="storesuite-form-control" id="<?php echo esc_attr( $field_prefix . 'bctitle' ); ?>" name="<?php echo esc_attr( $field_prefix . 'bctitle' ); ?>" value="<?php echo esc_attr( $seo_values['bctitle'] ?? '' ); ?>">
+								<small class="storesuite-form-text"><?php esc_html_e( 'Title to use for this product in breadcrumb paths. Leave blank to use the product title.', 'storesuite' ); ?></small>
+							</div>
 						</div>
-					</div>
+					<?php endif; ?>
 					<div class="col-md-12">
 						<div class="storesuite-form-group">
 							<label for="<?php echo esc_attr( $field_prefix . 'canonical' ); ?>"><?php esc_html_e( 'Canonical URL', 'storesuite' ); ?></label>

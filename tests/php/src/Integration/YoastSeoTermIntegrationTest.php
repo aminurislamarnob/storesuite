@@ -584,6 +584,31 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 	}
 
 	/**
+	 * Clearing the focus keyphrase also clears Yoast's score for the old one,
+	 * as Yoast's own term editor does; a keyphrase change keeps it for Yoast
+	 * to recalculate.
+	 *
+	 * @return void
+	 */
+	public function test_clearing_the_focus_keyphrase_clears_its_score() {
+		$integration = $this->make_integration();
+		$integration->stored[ 'product_cat:' . $this->category_id ] = array(
+			'wpseo_focuskw' => 'old phrase',
+			'wpseo_linkdex' => '62',
+		);
+
+		$this->post_form( array( 'storesuite_yoast_term_focuskw' => 'new phrase' ) );
+		$this->save_term( $integration, $this->category_id, 'product_cat' );
+		$this->assertSame( '62', $this->last_written( $integration )['wpseo_linkdex'] );
+
+		$this->post_form( array( 'storesuite_yoast_term_focuskw' => '' ) );
+		$this->save_term( $integration, $this->category_id, 'product_cat' );
+		$values = $this->last_written( $integration );
+		$this->assertSame( '', $values['wpseo_focuskw'] );
+		$this->assertSame( '', $values['wpseo_linkdex'] );
+	}
+
+	/**
 	 * The cornerstone toggle stores "1" when checked and "0" when the card was
 	 * shown but the box left unchecked; with the feature off it is ignored.
 	 *

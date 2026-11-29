@@ -64,6 +64,7 @@ class YoastSeoIntegrationTest extends StoreSuiteTestCase {
 				'disableadvanced_meta'       => true,
 				'opengraph'                  => true,
 				'twitter'                    => true,
+				'breadcrumbs-enable'         => true,
 			)
 		);
 
@@ -655,6 +656,78 @@ class YoastSeoIntegrationTest extends StoreSuiteTestCase {
 			'yoast security setting off' => array( array( 'disableadvanced_meta' => false ), false ),
 			'storesuite filter'          => array( array(), true ),
 		);
+	}
+
+	/**
+	 * Like Yoast's metabox, the breadcrumbs title is neither shown nor saved
+	 * while Yoast's breadcrumbs are off and the theme does not declare them.
+	 *
+	 * @return void
+	 */
+	public function test_breadcrumbs_title_follows_yoasts_breadcrumbs() {
+		update_post_meta( $this->product_id, '_yoast_wpseo_bctitle', 'Stored crumb' );
+		$integration = $this->make_integration(
+			true,
+			array(
+				'__has_advanced_capability' => true,
+				'breadcrumbs-enable'        => false,
+			)
+		);
+
+		$this->post_form( array( 'storesuite_yoast_bctitle' => 'New crumb' ) );
+		$integration->save( $this->product_id );
+
+		ob_start();
+		$integration->render_card( wc_get_product( $this->product_id ), true );
+		$html = ob_get_clean();
+
+		$this->assertSame( 'Stored crumb', get_post_meta( $this->product_id, '_yoast_wpseo_bctitle', true ) );
+		$this->assertStringNotContainsString( 'storesuite_yoast_bctitle', $html );
+		$this->assertStringContainsString( 'name="storesuite_yoast_canonical"', $html, 'The rest of the Advanced tab stays.' );
+	}
+
+	/**
+	 * A theme declaring Yoast breadcrumbs brings the field back, as in Yoast.
+	 *
+	 * @return void
+	 */
+	public function test_breadcrumbs_title_is_kept_when_the_theme_supports_yoast_breadcrumbs() {
+		add_theme_support( 'yoast-seo-breadcrumbs' );
+		$integration = $this->make_integration(
+			true,
+			array(
+				'__has_advanced_capability' => true,
+				'breadcrumbs-enable'        => false,
+			)
+		);
+
+		$this->post_form( array( 'storesuite_yoast_bctitle' => 'Theme crumb' ) );
+		$integration->save( $this->product_id );
+		remove_theme_support( 'yoast-seo-breadcrumbs' );
+
+		$this->assertSame( 'Theme crumb', get_post_meta( $this->product_id, '_yoast_wpseo_bctitle', true ) );
+	}
+
+	/**
+	 * Clearing the focus keyphrase also removes Yoast's score for the old
+	 * one, as Yoast's own editor does; a keyphrase change leaves the score
+	 * for Yoast to recalculate.
+	 *
+	 * @return void
+	 */
+	public function test_clearing_the_focus_keyphrase_removes_its_score() {
+		$integration = $this->make_integration();
+		update_post_meta( $this->product_id, '_yoast_wpseo_focuskw', 'old phrase' );
+		update_post_meta( $this->product_id, '_yoast_wpseo_linkdex', '62' );
+
+		$this->post_form( array( 'storesuite_yoast_focuskw' => 'new phrase' ) );
+		$integration->save( $this->product_id );
+		$this->assertSame( '62', get_post_meta( $this->product_id, '_yoast_wpseo_linkdex', true ) );
+
+		$this->post_form( array( 'storesuite_yoast_focuskw' => '  ' ) );
+		$integration->save( $this->product_id );
+		$this->assertFalse( metadata_exists( 'post', $this->product_id, '_yoast_wpseo_focuskw' ) );
+		$this->assertFalse( metadata_exists( 'post', $this->product_id, '_yoast_wpseo_linkdex' ) );
 	}
 
 	/**

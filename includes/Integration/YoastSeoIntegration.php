@@ -232,6 +232,17 @@ class YoastSeoIntegration {
 	}
 
 	/**
+	 * Whether Yoast's breadcrumbs are in use: switched on in Yoast, or
+	 * declared by the theme. Yoast hides the breadcrumbs title otherwise.
+	 *
+	 * @return bool
+	 */
+	protected function are_breadcrumbs_enabled(): bool {
+		return true === $this->get_yoast_option( 'breadcrumbs-enable', false )
+			|| current_theme_supports( 'yoast-seo-breadcrumbs' );
+	}
+
+	/**
 	 * Yoast's "Meta robots advanced" directives, in the order Yoast stores them.
 	 *
 	 * @return array<string, string> Directive => label.
@@ -312,8 +323,11 @@ class YoastSeoIntegration {
 				'type'    => 'multi',
 				'choices' => array_keys( $this->get_robots_advanced_choices() ),
 			);
-			$fields['bctitle']              = array( 'type' => 'text' );
 			$fields['canonical']            = array( 'type' => 'url' );
+
+			if ( $this->are_breadcrumbs_enabled() ) {
+				$fields['bctitle'] = array( 'type' => 'text' );
+			}
 		}
 
 		return $fields;
@@ -456,6 +470,7 @@ class YoastSeoIntegration {
 				'can_edit_advanced'   => $this->can_edit_advanced(),
 				'robots_adv_choices'  => $this->get_robots_advanced_choices(),
 				'noindex_by_default'  => (bool) $this->get_yoast_option( 'noindex-product', false ),
+				'breadcrumbs_enabled' => $this->are_breadcrumbs_enabled(),
 				'primary_terms'       => $this->get_primary_term_choices( $post_id ),
 			)
 		);
@@ -520,6 +535,11 @@ class YoastSeoIntegration {
 			}
 
 			$this->set_meta( $key, $value, $product_id );
+
+			// Yoast's score belongs to the keyphrase; without one, Yoast's editor drops it.
+			if ( 'focuskw' === $key && '' === $value ) {
+				$this->set_meta( 'linkdex', '', $product_id );
+			}
 		}
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
 
