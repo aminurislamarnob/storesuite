@@ -74,86 +74,8 @@ class RankMathSeoIntegrationTest extends StoreSuiteTestCase {
 			)
 		);
 
-		return new class( $active, $options ) extends RankMathSeoIntegration {
-
-			/**
-			 * Whether Rank Math should look active.
-			 *
-			 * @var bool
-			 */
-			public static $active;
-
-			/**
-			 * Fake Rank Math settings and environment.
-			 *
-			 * @var array
-			 */
-			public static $options;
-
-			/**
-			 * Constructor.
-			 *
-			 * @param bool  $active  Whether Rank Math should look active.
-			 * @param array $options Fake settings.
-			 */
-			public function __construct( bool $active, array $options ) {
-				self::$active  = $active;
-				self::$options = $options;
-				parent::__construct();
-			}
-
-			/**
-			 * Fake active check.
-			 *
-			 * @return bool
-			 */
-			protected function is_rank_math_active(): bool {
-				return self::$active;
-			}
-
-			/**
-			 * Fake Rank Math settings.
-			 *
-			 * @param string $key      Dotted settings key.
-			 * @param mixed  $fallback Default.
-			 *
-			 * @return mixed
-			 */
-			protected function get_rank_math_setting( string $key, $fallback = false ) {
-				return array_key_exists( $key, self::$options ) ? self::$options[ $key ] : $fallback;
-			}
-
-			/**
-			 * Fake Rank Math capability check.
-			 *
-			 * @param string $capability Capability without the `rank_math_` prefix.
-			 *
-			 * @return bool
-			 */
-			protected function current_user_has_rank_math_capability( string $capability ): bool {
-				return in_array( $capability, self::$options['__caps'], true );
-			}
-
-			/**
-			 * Fake Advanced Mode.
-			 *
-			 * @return bool
-			 */
-			protected function is_advanced_mode(): bool {
-				return (bool) self::$options['__advanced_mode'];
-			}
-
-			/**
-			 * Fake variable resolution.
-			 *
-			 * @param string $name    Variable name.
-			 * @param int    $post_id Product ID.
-			 *
-			 * @return string|null
-			 */
-			protected function resolve_variable( string $name, int $post_id ) {
-				return self::$options['__variables'][ $name ] ?? null;
-			}
+		return new class( array( '__active' => $active ) + $options ) extends RankMathSeoIntegration {
+			use RankMathFakeEnvironment;
 		};
 	}
 

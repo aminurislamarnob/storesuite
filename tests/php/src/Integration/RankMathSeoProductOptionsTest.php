@@ -78,67 +78,7 @@ class RankMathSeoProductOptionsTest extends StoreSuiteAjaxTestCase {
 		);
 
 		return new class( $options ) extends RankMathSeoIntegration {
-
-			/**
-			 * Fake Rank Math settings and capabilities.
-			 *
-			 * @var array
-			 */
-			public static $options;
-
-			/**
-			 * Constructor.
-			 *
-			 * @param array $options Fake settings.
-			 */
-			public function __construct( array $options ) {
-				self::$options = $options;
-				parent::__construct();
-			}
-
-			/**
-			 * Rank Math is the selected editor.
-			 *
-			 * @return bool
-			 */
-			protected function is_rank_math_active(): bool {
-				return true;
-			}
-
-			/**
-			 * Fake Rank Math settings.
-			 *
-			 * @param string $key      Dotted settings key.
-			 * @param mixed  $fallback Default.
-			 *
-			 * @return mixed
-			 */
-			protected function get_rank_math_setting( string $key, $fallback = false ) {
-				return array_key_exists( $key, self::$options ) ? self::$options[ $key ] : $fallback;
-			}
-
-			/**
-			 * Fake Rank Math capability check.
-			 *
-			 * @param string $capability Capability without the `rank_math_` prefix.
-			 *
-			 * @return bool
-			 */
-			protected function current_user_has_rank_math_capability( string $capability ): bool {
-				return in_array( $capability, self::$options['__caps'], true );
-			}
-
-			/**
-			 * No variable resolution needed here.
-			 *
-			 * @param string $name    Variable name.
-			 * @param int    $post_id Product ID.
-			 *
-			 * @return string|null
-			 */
-			protected function resolve_variable( string $name, int $post_id ) {
-				return null;
-			}
+			use RankMathFakeEnvironment;
 		};
 	}
 
