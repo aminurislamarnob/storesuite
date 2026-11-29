@@ -5,7 +5,7 @@ Tags: woocommerce frontend dashboard, woocommerce order management, woocommerce 
 Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.5.0
+Stable tag: 1.5.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -65,7 +65,8 @@ No feature gates. No trial limits. No upsell.
 
 * [PDF Invoices & Packing Slips for WooCommerce](https://wordpress.org/plugins/woocommerce-pdf-invoices-packing-slips/) – adds Invoice and Packing Slip documents.
 * [WebToffee WooCommerce PDF Invoices, Packing Slips, Delivery Notes & Shipping Labels](https://wordpress.org/plugins/print-invoices-packing-slip-labels-for-woocommerce/) – adds Invoice, Packing Slip, Delivery Note, Shipping Label, and Dispatch Label actions.
-* [Yoast SEO](https://wordpress.org/plugins/wordpress-seo/) – adds an SEO card to the product form: focus keyphrase, SEO title and meta description with a live Google preview, plus social sharing and advanced search settings.
+* [Yoast SEO](https://wordpress.org/plugins/wordpress-seo/) – adds an SEO card to the product, category, tag and brand forms: focus keyphrase, SEO title and meta description with a live Google preview, plus social sharing, advanced search settings and the product's primary category and brand.
+* [Rank Math SEO](https://wordpress.org/plugins/seo-by-rank-math/) – adds an SEO card to the product, category, tag and brand forms: focus keywords, SEO title and meta description with a live Google preview, Facebook and X sharing, robots, canonical URL and breadcrumb title, plus Pillar Content and the primary category on products. With both SEO plugins active, the admin chooses which one the dashboard edits under Settings → General.
 * [Advanced Custom Fields](https://wordpress.org/plugins/advanced-custom-fields/) – field groups located on products render as cards on the frontend product form. Supported types: text, text area, number, range, email, URL, password, color picker, select, checkbox, radio, button group, true/false, date, date time, time, WYSIWYG editor, image, message and separator; conditional logic and ACF's validation rules are honoured. Other types (including ACF Pro types) show an "edit in WordPress admin" note and are never overwritten. Can be switched off under Settings → General.
 * [Advanced Shipment Tracking for WooCommerce](https://wordpress.org/plugins/woo-advanced-shipment-tracking/) – adds a Shipment Tracking card to the order details page and the add/edit order form, and a Shipment Tracking column and Add Tracking action to the orders list, so shop managers can add and delete tracking numbers without wp-admin. Carriers and settings are still managed in wp-admin; the Pro edition is not supported yet.
 
@@ -157,13 +158,20 @@ Learn more about how [Appsero collects and uses this data](https://appsero.com/p
 
 == Changelog ==
 
-= Unreleased =
+= 1.5.1 =
 * Add **Yoast SEO support** to the product add/edit form. When Yoast SEO is active, a new **SEO (Yoast)** card lets shop managers set the focus keyphrase, SEO title, meta description and cornerstone flag, with Yoast-style **Insert variable** suggestions and a live mobile/desktop **Google preview** with length indicators.
 * The card's **Social** tab sets the social media and X image, title and description — with Insert variable — following the networks enabled in Yoast.
 * The card's **Advanced** tab sets search visibility, link following, meta robots advanced (no image index / no archive / no snippet), the breadcrumbs title and the canonical URL. It follows Yoast's own permission rules, so shop managers only get it when the site owner allows it; developers can adjust this with the `storesuite_yoast_can_edit_advanced` filter.
 * Add **AI Generate** to the SEO (Yoast) card: a Generate with AI button beside Insert variable on the SEO title, meta description, and social and X titles and descriptions, powered by the same AI provider as the product copy helpers. Suggestions open in the familiar modal with a live length counter, and use the focus keyphrase. A **Yoast SEO** block on the AI settings page holds one on/off switch and the two editable system instructions.
 * Developers: AI text generation is now extensible — register fields with `storesuite_ai_text_fields`, and supply your own generator (or a test double) with `storesuite_ai_text_generator`. The settings endpoint accepts the toggle and instruction keys of registered fields.
 * Developers: new `storesuite_product_form_after_main_cards` action for adding cards to the product form.
+* Add the **SEO (Yoast)** card to the category, tag and brand add/edit forms; values typed on an add form are saved with the term's first save.
+* The SEO (Yoast) product card can set Yoast's **primary category and brand**, and its preview resolves snippet variables the way Yoast does.
+* Saving keeps snippet variables, encoded canonical URLs and URL-only social images exactly as Yoast stores them.
+* Add **Rank Math SEO support** to the product, category, tag and brand forms: General, Social and Advanced tabs, Pillar Content and the primary category, saved to Rank Math's own fields and gated by Rank Math's settings and capabilities.
+* With Yoast SEO and Rank Math both active, choose which one the dashboard edits under **Settings → General → Dashboard SEO editor**. Switching never changes either plugin's saved values.
+* The category, tag and brand add/edit forms now use **two columns**, with a sticky Publish box beside the details and SEO cards.
+* Developers: new `storesuite_term_form_after_fields` action and `storesuite_term_pre_save_validation` filter for the term forms, `storesuite_product_pre_save_validation` for the product form, and `storesuite_product_tag_created/updated/deleted` actions.
 
 = 1.5.0 =
 * **Advanced Custom Fields on the product form.** Field groups located on products now render as cards on the frontend add/edit product form and save through ACF, so wp-admin and `get_field()` stay in sync. Supports text, text area, number, range, email, URL, password, color picker, select, checkbox, radio, button group, true/false, date, date time, time, WYSIWYG editor, image, message and separator fields; honours conditional logic and runs ACF's validation before saving, with empty required fields flagged under the field like the product title. Other field types show a read-only note. A toggle on Settings → General turns the integration off. Deliberate differences from wp-admin (ISO date display, passwords never prefilled, ignored UI-only settings) are listed in the products documentation.
