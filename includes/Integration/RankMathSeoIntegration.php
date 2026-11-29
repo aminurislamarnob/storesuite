@@ -168,28 +168,6 @@ class RankMathSeoIntegration extends RankMathSeoBase {
 	}
 
 	/**
-	 * {@inheritDoc}
-	 *
-	 * @param array $field  Field definition.
-	 * @param mixed $posted Unslashed posted value.
-	 *
-	 * @return mixed|null
-	 */
-	protected function sanitize_field_value( array $field, $posted ) {
-		if ( 'toggle' === $field['type'] ) {
-			// Rank Math reads only `on`; an unticked toggle is removed.
-			return is_string( $posted ) && 'on' === $posted ? 'on' : '';
-		}
-
-		if ( 'primary_term' === $field['type'] ) {
-			// "None" (0 or empty) removes it; whether the term is assigned is checked after saving.
-			return is_scalar( $posted ) && absint( $posted ) ? absint( $posted ) : '';
-		}
-
-		return parent::sanitize_field_value( $field, $posted );
-	}
-
-	/**
 	 * Rank Math's SEO title template for products, used when the override is empty.
 	 *
 	 * @return string

@@ -495,18 +495,23 @@ abstract class RankMathSeoBase {
 	/**
 	 * Sanitize one posted value by its field type, following Rank Math's own rules.
 	 *
+	 * Every type except `image` is handled here; an image posts an attachment
+	 * ID and a marker for two meta keys, see save_image_field().
+	 *
 	 * @param array $field  Field definition.
 	 * @param mixed $posted Unslashed posted value.
 	 *
 	 * @return mixed|null Value to store (empty removes it), or null to leave the field untouched.
 	 */
 	protected function sanitize_field_value( array $field, $posted ) {
-		if ( 'robots' === $field['type'] ) {
-			return $this->sanitize_robots( $posted );
-		}
-
-		if ( 'advanced_robots' === $field['type'] ) {
-			return $this->sanitize_advanced_robots( $posted );
+		switch ( $field['type'] ) {
+			case 'robots':
+				return $this->sanitize_robots( $posted );
+			case 'advanced_robots':
+				return $this->sanitize_advanced_robots( $posted );
+			case 'primary_term':
+				// "None" (0 or empty) removes it; whether the term is assigned is checked after saving.
+				return is_scalar( $posted ) && absint( $posted ) ? absint( $posted ) : '';
 		}
 
 		if ( ! is_string( $posted ) ) {
@@ -514,6 +519,9 @@ abstract class RankMathSeoBase {
 		}
 
 		switch ( $field['type'] ) {
+			case 'toggle':
+				// Rank Math reads only `on`; an unticked toggle is removed.
+				return 'on' === $posted ? 'on' : '';
 			case 'text':
 				return $this->sanitize_rank_math_text( $posted );
 			case 'keywords':
