@@ -77,6 +77,18 @@
 			} );
 		},
 
+		/**
+		 * On category archives Rank Math (with WooCommerce) shares the
+		 * category image when no social image is chosen.
+		 *
+		 * @return {string} Image URL, '' without one.
+		 */
+		getFallbackImage() {
+			return 'product_cat' === this.config.taxonomy
+				? this.getFieldValue( '#product_category_thumbnail_url' )
+				: '';
+		},
+
 		getUrlParts() {
 			const name = this.getFieldValue( fields.name );
 			const slug =

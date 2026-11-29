@@ -359,5 +359,10 @@ class RankMathSeoTermIntegration extends RankMathSeoBase {
 			'StoreSuite_TermRankMathSeo',
 			$this->get_script_data( $taxonomy, $this->get_editing_term( $taxonomy ) )
 		);
+
+		// The tag pages do not load wp.media on their own; the social image pickers need it.
+		if ( $this->can_edit_social() ) {
+			wp_enqueue_media();
+		}
 	}
 }

@@ -27,6 +27,11 @@
  *   bindSources( render ) Optional: bind the form fields that feed the preview.
  *   getInheritedDescription( context ) Optional: the description shown when
  *                      the override is empty; defaults to config.descTemplate.
+ *   getFallbackImage() Optional: URL of the image the page shares when no
+ *                      social image is chosen (e.g. the product image).
+ *
+ * Social previews render when the card has .storesuite-seo-social-preview
+ * elements and config.social is set (see renderSocial()).
  *
  * Optional config keys: variableDelimiter ('%%' for Yoast, '%' for Rank
  * Math) and titleMeasure ('px', the default, or 'chars').
@@ -81,9 +86,14 @@
 			this.$menuField = null;
 			this.menuTrigger = null;
 
+			this.$social = this.config.social
+				? this.$card.find( '.storesuite-seo-social-preview' )
+				: $();
+
 			this.bindTabs();
 			this.bindImagePickers();
 			this.bindPreview();
+			this.bindSocial();
 			this.bindVariableMenu();
 			this.render();
 		},
@@ -481,7 +491,7 @@
 			);
 
 			// Without a description Google picks text from the page itself.
-			let shownDesc = desc || context.excerpt;
+			let shownDesc = desc || context.excerpt || '';
 			const $desc = this.$preview.find( '.storesuite-seo-snippet-desc' );
 			if ( shownDesc.length > config.descMaxLength ) {
 				shownDesc =
@@ -516,6 +526,192 @@
 			if ( config.siteIcon && ! $icon.children().length ) {
 				$icon.append( $( '<img>', { src: config.siteIcon, alt: '' } ) );
 			}
+
+			if ( this.$social.length ) {
+				this.renderSocial(
+					title,
+					desc || context.excerpt || context.term_description || '',
+					context
+				);
+			}
+		},
+
+		/* ---------------------------------------------------------------
+		 * Social previews (Facebook / X)
+		 * ------------------------------------------------------------- */
+
+		bindSocial() {
+			const self = this;
+
+			if ( ! this.$social.length ) {
+				return;
+			}
+
+			// The form's own image (the fallback) changes outside the card:
+			// re-render when a tab is shown. Picked images trigger a change.
+			this.$card.on( 'click', '.storesuite-seo-tab', function () {
+				self.render();
+			} );
+			this.$card.on(
+				'change',
+				'.storesuite-seo-social-use-facebook',
+				function () {
+					$( this )
+						.closest( '[data-social-network]' )
+						.find( '.storesuite-seo-social-fields' )
+						.prop( 'hidden', this.checked );
+				}
+			);
+		},
+
+		/**
+		 * The overrides typed or picked for one network.
+		 *
+		 * @param {string} network `facebook` or `twitter`.
+		 * @param {Object} context Variable values for replaceVariables().
+		 * @return {Object} title, desc and image ('' when not overridden).
+		 */
+		getSocialOverrides( network, context ) {
+			const $network = this.$card.find(
+				'[data-social-network="' + network + '"]'
+			);
+			const value = function ( field ) {
+				return (
+					$network
+						.find(
+							'[data-seo-field="' + network + '_' + field + '"]'
+						)
+						.find( 'input[type="text"], textarea' )
+						.val() || ''
+				).trim();
+			};
+			const $img = $network.find( '.storesuite-seo-image-preview img' );
+
+			return {
+				title: this.trimSeparators(
+					this.replaceVariables( value( 'title' ), context )
+				),
+				desc: this.replaceVariables( value( 'description' ), context ),
+				image: $img.length ? $img.attr( 'src' ) || '' : '',
+			};
+		},
+
+		/**
+		 * Render the Facebook and X previews with the SEO plugin's per-network
+		 * fallbacks: an empty override shows what the page will share instead,
+		 * and the empty fields show it as their placeholder.
+		 *
+		 * @param {string} seoTitle Resolved SEO title (override or template).
+		 * @param {string} seoDesc  Resolved meta description, or the page text.
+		 * @param {Object} context  Variable values for replaceVariables().
+		 */
+		renderSocial( seoTitle, seoDesc, context ) {
+			const social = this.config.social;
+
+			// Without the General tab its fields are not on the form: use the stored values.
+			if ( ! this.$title.length ) {
+				seoTitle = this.trimSeparators(
+					this.replaceVariables(
+						social.seoTitle || this.config.titleTemplate,
+						context
+					)
+				);
+			}
+			if ( ! this.$desc.length ) {
+				const inherited = this.getInheritedDescription
+					? this.getInheritedDescription( context )
+					: this.config.descTemplate;
+				seoDesc =
+					this.replaceVariables(
+						social.seoDescription || inherited || '',
+						context
+					) ||
+					context.excerpt ||
+					context.term_description ||
+					'';
+			}
+
+			const pageImage =
+				( this.getFallbackImage && this.getFallbackImage() ) ||
+				social.defaultImage ||
+				'';
+			const facebook = this.getSocialOverrides( 'facebook', context );
+			const shared = {
+				facebook: {
+					title: facebook.title || seoTitle,
+					desc: facebook.desc || seoDesc,
+					image: facebook.image || pageImage,
+				},
+			};
+			const useFacebook = this.$card
+				.find( '.storesuite-seo-social-use-facebook' )
+				.is( ':checked' );
+			const twitter = this.getSocialOverrides( 'twitter', context );
+
+			shared.twitter = useFacebook
+				? shared.facebook
+				: {
+						title: twitter.title || seoTitle,
+						desc: twitter.desc || seoDesc,
+						image: twitter.image || pageImage,
+				  };
+
+			this.setSocialPlaceholders( 'facebook', seoTitle, seoDesc );
+			this.setSocialPlaceholders( 'twitter', seoTitle, seoDesc );
+
+			const self = this;
+			this.$social.each( function () {
+				const $preview = $( this );
+				const network = $preview.attr( 'data-social-preview' );
+				const data = shared[ network ];
+
+				if ( ! data ) {
+					return;
+				}
+
+				if ( 'twitter' === network ) {
+					$preview.attr( 'data-card-type', social.twitterCardType );
+				}
+
+				const $image = $preview.find( '.storesuite-seo-social-image' );
+				if ( $image.find( 'img' ).attr( 'src' ) !== data.image ) {
+					$image
+						.empty()
+						.toggleClass( 'is-placeholder', ! data.image )
+						.append(
+							data.image
+								? $( '<img>', { src: data.image, alt: '' } )
+								: $( '<span>', {
+										text: social.i18n.noImage,
+								  } )
+						);
+				}
+
+				$preview
+					.find( '.storesuite-seo-social-domain' )
+					.text( social.domain );
+				$preview
+					.find( '.storesuite-seo-social-title' )
+					.toggleClass( 'is-placeholder', ! data.title )
+					.text( data.title || self.config.i18n.titleFallback );
+				$preview
+					.find( '.storesuite-seo-social-desc' )
+					.text( self.truncate( data.desc, 200 ) );
+			} );
+		},
+
+		setSocialPlaceholders( network, title, desc ) {
+			const $network = this.$card.find(
+				'[data-social-network="' + network + '"]'
+			);
+			$network
+				.find( '[data-seo-field="' + network + '_title"] input' )
+				.attr( 'placeholder', title );
+			$network
+				.find(
+					'[data-seo-field="' + network + '_description"] textarea'
+				)
+				.attr( 'placeholder', desc );
 		},
 
 		/* ---------------------------------------------------------------

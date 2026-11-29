@@ -8549,6 +8549,90 @@ ul.storesuite-notifications-list {
   display: none;
 }
 
+/* Social previews (Rank Math card): a Facebook link card and an X card. */
+.storesuite-seo-social-fields[hidden] {
+  display: none;
+}
+.storesuite-seo-social-preview {
+  margin-bottom: 16px;
+}
+.storesuite-seo-social-preview .storesuite-seo-preview-label {
+  display: block;
+  margin-bottom: 8px;
+}
+.storesuite-seo-social-card {
+  max-width: 500px;
+  border: 1px solid var(--storesuite-border-color);
+  background: var(--storesuite-seo-snippet-bg, var(--storesuite-surface-bg));
+  overflow: hidden;
+}
+.storesuite-seo-social-image {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1.91 / 1;
+  background: var(--storesuite-bg-color-muted);
+  color: var(--storesuite-text-color-light);
+  font-size: 13px;
+}
+.storesuite-seo-social-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.storesuite-seo-social-body {
+  padding: 10px 12px;
+  min-width: 0;
+}
+.storesuite-seo-social-domain {
+  font-size: 12px;
+  color: var(--storesuite-seo-snippet-site, var(--storesuite-text-color-light));
+}
+.storesuite-seo-social-title {
+  margin: 2px 0;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--storesuite-text-black);
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.storesuite-seo-social-title.is-placeholder {
+  font-weight: 400;
+  color: var(--storesuite-text-color-light);
+}
+.storesuite-seo-social-desc {
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--storesuite-seo-snippet-text, var(--storesuite-text-color));
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.storesuite-seo-social-preview[data-social-preview="facebook"] .storesuite-seo-social-domain {
+  text-transform: uppercase;
+}
+.storesuite-seo-social-preview[data-social-preview="twitter"] .storesuite-seo-social-card {
+  border-radius: 16px;
+}
+.storesuite-seo-social-preview[data-card-type="summary"] .storesuite-seo-social-card {
+  display: flex;
+  align-items: stretch;
+}
+.storesuite-seo-social-preview[data-card-type="summary"] .storesuite-seo-social-image {
+  flex: 0 0 125px;
+  aspect-ratio: 1 / 1;
+}
+.storesuite-seo-social-preview[data-card-type="summary"] .storesuite-seo-social-body {
+  align-self: center;
+}
+
 .storesuite-seo-preview {
   margin-bottom: 20px;
 }

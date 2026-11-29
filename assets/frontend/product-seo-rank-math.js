@@ -119,6 +119,15 @@
 			return this.truncate( this.getDescriptionText(), 156 );
 		},
 
+		/**
+		 * Rank Math shares the product image when no social image is chosen.
+		 *
+		 * @return {string} Image URL, '' without one.
+		 */
+		getFallbackImage() {
+			return ( $( '#product_thumbnail_url' ).val() || '' ).trim();
+		},
+
 		getUrlParts() {
 			const base =
 				$( '.storesuite-permalink-prefix' ).first().text().trim() ||

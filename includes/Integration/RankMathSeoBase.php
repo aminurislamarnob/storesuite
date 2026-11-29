@@ -178,6 +178,65 @@ abstract class RankMathSeoBase {
 	}
 
 	/**
+	 * Whether the current user may edit the Social tab (Facebook and X overrides).
+	 *
+	 * Social sharing is not a Rank Math module: its Open Graph and X tags are
+	 * always printed, and its editor only checks this capability.
+	 *
+	 * @return bool
+	 */
+	public function can_edit_social(): bool {
+		return $this->current_user_has_rank_math_capability( 'onpage_social' );
+	}
+
+	/**
+	 * The Social tab fields, when the current user may edit them.
+	 *
+	 * @return array<string, array> Meta key (without prefix) => definition.
+	 */
+	protected function get_social_fields(): array {
+		if ( ! $this->can_edit_social() ) {
+			return array();
+		}
+
+		return array(
+			'facebook_title'       => array(
+				'type' => 'text',
+				'tab'  => 'social',
+			),
+			'facebook_description' => array(
+				'type' => 'text',
+				'tab'  => 'social',
+			),
+			// Rank Math's output reads the attachment ID; its editor previews the URL.
+			'facebook_image'       => array(
+				'type'   => 'image',
+				'tab'    => 'social',
+				'id_key' => 'facebook_image_id',
+			),
+			// Absent means X reuses the Facebook values, as Rank Math reads it.
+			'twitter_use_facebook' => array(
+				'type'    => 'toggle',
+				'tab'     => 'social',
+				'default' => 'on',
+			),
+			'twitter_title'        => array(
+				'type' => 'text',
+				'tab'  => 'social',
+			),
+			'twitter_description'  => array(
+				'type' => 'text',
+				'tab'  => 'social',
+			),
+			'twitter_image'        => array(
+				'type'   => 'image',
+				'tab'    => 'social',
+				'id_key' => 'twitter_image_id',
+			),
+		);
+	}
+
+	/**
 	 * The Rank Math meta keys this editor may write, mapped to their definition.
 	 *
 	 * This is the whitelist: a posted field that is not listed here,
@@ -188,7 +247,7 @@ abstract class RankMathSeoBase {
 	 * @return array<string, array>
 	 */
 	protected function get_fields(): array {
-		return $this->get_general_fields();
+		return array_merge( $this->get_general_fields(), $this->get_social_fields() );
 	}
 
 	/**
@@ -234,8 +293,12 @@ abstract class RankMathSeoBase {
 	protected function get_values( int $object_id ): array {
 		$values = array();
 
-		foreach ( array_keys( $this->get_fields() ) as $key ) {
+		foreach ( $this->get_fields() as $key => $field ) {
 			$values[ $key ] = $object_id ? $this->get_meta( $key, $object_id ) : '';
+
+			if ( isset( $field['id_key'] ) ) {
+				$values[ $field['id_key'] ] = $object_id ? $this->get_meta( $field['id_key'], $object_id ) : '';
+			}
 		}
 
 		return $values;
@@ -257,6 +320,11 @@ abstract class RankMathSeoBase {
 
 		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified by the form controller (and the caller) before saving.
 		foreach ( $this->get_fields() as $key => $field ) {
+			if ( 'image' === $field['type'] ) {
+				$this->save_image_field( $key, $field['id_key'], $object_id );
+				continue;
+			}
+
 			$name = $prefix . $key;
 
 			if ( ! isset( $_POST[ $name ] ) ) {
@@ -272,6 +340,58 @@ abstract class RankMathSeoBase {
 			$this->set_meta( $key, $value, $object_id );
 		}
 		// phpcs:enable WordPress.Security.NonceVerification.Missing
+	}
+
+	/**
+	 * Write a posted social image: the attachment ID Rank Math outputs and the
+	 * URL its editor previews, looked up here rather than taken from the browser.
+	 *
+	 * The form posts `<prefix><id_key>` (the attachment ID, empty for none) and
+	 * `<prefix><url_key>_marker`. An empty ID removes the image, except that an
+	 * image stored as a URL only (no attachment) is kept unless the marker says
+	 * `remove`. An ID that is not an image attachment changes nothing.
+	 *
+	 * @param string $url_key   Meta key of the image URL (without prefix).
+	 * @param string $id_key    Meta key of the attachment ID (without prefix).
+	 * @param int    $object_id Object ID.
+	 *
+	 * @return void
+	 */
+	protected function save_image_field( string $url_key, string $id_key, int $object_id ): void {
+		$prefix = $this->get_field_prefix();
+
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified by the form controller (and the caller) before saving.
+		if ( ! isset( $_POST[ $prefix . $id_key ] ) || ! is_string( $_POST[ $prefix . $id_key ] ) ) {
+			return;
+		}
+
+		$posted = trim( sanitize_text_field( wp_unslash( $_POST[ $prefix . $id_key ] ) ) );
+		$marker = isset( $_POST[ $prefix . $url_key . '_marker' ] ) && is_string( $_POST[ $prefix . $url_key . '_marker' ] )
+			? sanitize_key( wp_unslash( $_POST[ $prefix . $url_key . '_marker' ] ) )
+			: '';
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
+
+		if ( '' === $posted || '0' === $posted ) {
+			$stored_id = (string) $this->get_meta( $id_key, $object_id );
+
+			if ( ( '' === $stored_id || '0' === $stored_id ) && 'remove' !== $marker ) {
+				return;
+			}
+
+			$this->set_meta( $id_key, '', $object_id );
+			$this->set_meta( $url_key, '', $object_id );
+			return;
+		}
+
+		$image_id = ctype_digit( $posted ) ? absint( $posted ) : 0;
+		$url      = $image_id && wp_attachment_is_image( $image_id ) ? wp_get_attachment_url( $image_id ) : false;
+
+		if ( ! $url ) {
+			return;
+		}
+
+		$this->set_meta( $id_key, (string) $image_id, $object_id );
+		$this->set_meta( $url_key, $url, $object_id );
 	}
 
 	/**
@@ -292,9 +412,28 @@ abstract class RankMathSeoBase {
 				return $this->sanitize_rank_math_text( $posted );
 			case 'keywords':
 				return $this->sanitize_focus_keywords( $posted );
+			case 'toggle':
+				return $this->sanitize_toggle( $field, $posted );
 		}
 
 		return null;
+	}
+
+	/**
+	 * An on/off switch stored as Rank Math's `on`/`off`. The field's default
+	 * is removed rather than stored, so Rank Math's own default applies.
+	 *
+	 * @param array  $field  Field definition with its `default` (`on` or `off`).
+	 * @param string $posted Unslashed posted value.
+	 *
+	 * @return string|null Null when the value is not `on` or `off`.
+	 */
+	protected function sanitize_toggle( array $field, string $posted ) {
+		if ( 'on' !== $posted && 'off' !== $posted ) {
+			return null;
+		}
+
+		return $field['default'] === $posted ? '' : $posted;
 	}
 
 	/**
@@ -454,8 +593,13 @@ abstract class RankMathSeoBase {
 	protected function get_preview_config( string $title_template, string $description_template, int $object_id ): array {
 		$site_icon = get_site_icon_url( 32 );
 		$site      = $this->get_site_replacements();
+		$extra     = array();
 
-		return array(
+		if ( $this->can_edit_social() ) {
+			$extra['social'] = $this->get_social_preview_config( $object_id );
+		}
+
+		return $extra + array(
 			'titleTemplate'     => $title_template,
 			'descTemplate'      => $description_template,
 			// Rank Math writes variables as %name%, not Yoast's %%name%%.
@@ -480,6 +624,38 @@ abstract class RankMathSeoBase {
 				'switchToDesktop'  => __( 'Switch to desktop preview', 'storesuite' ),
 				'switchToMobile'   => __( 'Switch to mobile preview', 'storesuite' ),
 				'recommendedGroup' => __( 'Recommended', 'storesuite' ),
+			),
+		);
+	}
+
+	/**
+	 * What the Facebook and X previews fall back to beyond the live form,
+	 * as Rank Math's own output does.
+	 *
+	 * @param int $object_id Object ID, 0 on an add form.
+	 *
+	 * @return array{defaultImage: string, twitterCardType: string, domain: string, seoTitle: string, seoDescription: string, i18n: array}
+	 */
+	protected function get_social_preview_config( int $object_id ): array {
+		// Rank Math outputs its default share image by attachment ID; the URL setting is its editor's copy.
+		$image_id = absint( $this->get_rank_math_setting( 'titles.open_graph_image_id', 0 ) );
+		$image    = $image_id ? wp_get_attachment_url( $image_id ) : false;
+
+		if ( ! $image ) {
+			$image = (string) $this->get_rank_math_setting( 'titles.open_graph_image', '' );
+		}
+
+		$card_type = (string) $this->get_rank_math_setting( 'titles.twitter_card_type', 'summary_large_image' );
+
+		return array(
+			'defaultImage'    => $image ? $image : '',
+			'twitterCardType' => '' !== $card_type ? $card_type : 'summary_large_image',
+			'domain'          => (string) wp_parse_url( home_url(), PHP_URL_HOST ),
+			// Used when the General tab is not shown, so its fields are not on the form.
+			'seoTitle'        => $object_id ? (string) $this->get_meta( 'title', $object_id ) : '',
+			'seoDescription'  => $object_id ? (string) $this->get_meta( 'description', $object_id ) : '',
+			'i18n'            => array(
+				'noImage' => __( 'No image to share yet', 'storesuite' ),
 			),
 		);
 	}

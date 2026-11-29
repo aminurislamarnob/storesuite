@@ -603,6 +603,161 @@ class RankMathSeoTermIntegrationTest extends StoreSuiteTestCase {
 		wp_dequeue_script( 'storesuite_seo_preview_script' );
 	}
 
+	/**
+	 * Create an attachment of the given mime type.
+	 *
+	 * @param string $mime Mime type.
+	 * @param string $file File path relative to the uploads directory.
+	 *
+	 * @return int
+	 */
+	private function make_attachment( string $mime, string $file ): int {
+		return self::factory()->attachment->create(
+			array(
+				'post_mime_type' => $mime,
+				'file'           => $file,
+			)
+		);
+	}
+
+	/**
+	 * @dataProvider provide_taxonomies
+	 *
+	 * @param string $taxonomy Taxonomy.
+	 */
+	public function test_a_new_term_gets_its_social_overrides_on_its_first_save( string $taxonomy ) {
+		$this->make_integration( true, array( '__caps' => array( 'onpage_social' ) ) );
+		$image = $this->make_attachment( 'image/jpeg', '2026/11/' . $taxonomy . '.jpg' );
+
+		$term_id = $this->create_term_from_form(
+			$taxonomy,
+			array(
+				'facebook_title'       => 'Share <b>%term%</b>',
+				'facebook_description' => 'Warm "fleece", it\'s 100% cotton.',
+				'facebook_image_id'    => (string) $image,
+				'twitter_use_facebook' => 'off',
+				'twitter_title'        => 'X title',
+				'twitter_description'  => 'X description',
+			)
+		);
+
+		$this->assertSame( 'Share %term%', get_term_meta( $term_id, 'rank_math_facebook_title', true ) );
+		$this->assertSame( 'Warm "fleece", it\'s 100% cotton.', get_term_meta( $term_id, 'rank_math_facebook_description', true ) );
+		$this->assertSame( (string) $image, get_term_meta( $term_id, 'rank_math_facebook_image_id', true ) );
+		$this->assertSame( wp_get_attachment_url( $image ), get_term_meta( $term_id, 'rank_math_facebook_image', true ) );
+		$this->assertSame( 'off', get_term_meta( $term_id, 'rank_math_twitter_use_facebook', true ) );
+		$this->assertSame( 'X title', get_term_meta( $term_id, 'rank_math_twitter_title', true ) );
+		$this->assertSame( 'X description', get_term_meta( $term_id, 'rank_math_twitter_description', true ) );
+	}
+
+	/**
+	 * @dataProvider provide_taxonomies
+	 *
+	 * @param string $taxonomy Taxonomy.
+	 */
+	public function test_clearing_a_terms_social_overrides_restores_rank_maths_fallbacks( string $taxonomy ) {
+		$this->make_integration( true, array( '__caps' => array( 'onpage_social' ) ) );
+		$image   = $this->make_attachment( 'image/jpeg', '2026/11/' . $taxonomy . '-x.jpg' );
+		$term_id = $this->create_term_from_form(
+			$taxonomy,
+			array(
+				'facebook_title'       => 'FB title',
+				'twitter_use_facebook' => 'off',
+				'twitter_image_id'     => (string) $image,
+			)
+		);
+
+		$this->update_term_from_form(
+			$term_id,
+			$taxonomy,
+			array(
+				'facebook_title'       => '',
+				'twitter_use_facebook' => 'on',
+				'twitter_image_id'     => '',
+				'twitter_image_marker' => 'remove',
+			)
+		);
+
+		foreach ( array( 'facebook_title', 'twitter_use_facebook', 'twitter_image_id', 'twitter_image' ) as $key ) {
+			$this->assertFalse( metadata_exists( 'term', $term_id, 'rank_math_' . $key ), $key );
+		}
+	}
+
+	public function test_a_terms_social_values_survive_a_submission_from_an_editor_without_social_permission() {
+		$term_id = self::factory()->term->create( array( 'taxonomy' => 'product_brand' ) );
+		update_term_meta( $term_id, 'rank_math_facebook_title', 'Protected FB title' );
+		update_term_meta( $term_id, 'rank_math_twitter_use_facebook', 'off' );
+		update_term_meta( $term_id, 'rank_math_facebook_image_id', '42' );
+
+		$this->make_integration( true, array( '__caps' => array( 'onpage_general' ) ) );
+		$this->update_term_from_form(
+			$term_id,
+			'product_brand',
+			array(
+				'title'                 => 'Allowed title',
+				'facebook_title'        => '',
+				'twitter_use_facebook'  => 'on',
+				'facebook_image_id'     => '',
+				'facebook_image_marker' => 'remove',
+			)
+		);
+
+		$this->assertSame( 'Allowed title', get_term_meta( $term_id, 'rank_math_title', true ) );
+		$this->assertSame( 'Protected FB title', get_term_meta( $term_id, 'rank_math_facebook_title', true ) );
+		$this->assertSame( 'off', get_term_meta( $term_id, 'rank_math_twitter_use_facebook', true ) );
+		$this->assertSame( '42', get_term_meta( $term_id, 'rank_math_facebook_image_id', true ) );
+	}
+
+	/**
+	 * @dataProvider provide_taxonomies
+	 *
+	 * @param string $taxonomy Taxonomy.
+	 */
+	public function test_the_term_forms_show_a_social_tab_with_the_terms_stored_overrides( string $taxonomy ) {
+		$term_id = self::factory()->term->create( array( 'taxonomy' => $taxonomy ) );
+		update_term_meta( $term_id, 'rank_math_facebook_title', 'Stored FB title' );
+		update_term_meta( $term_id, 'rank_math_twitter_use_facebook', 'off' );
+		update_term_meta( $term_id, 'rank_math_twitter_description', 'Stored X <description>' );
+		$integration = $this->make_integration( true, array( '__caps' => array( 'onpage_general', 'onpage_social' ) ) );
+
+		$edit = $this->render( $integration, $taxonomy, $term_id );
+		$add  = $this->render( $integration, $taxonomy );
+
+		$this->assertStringContainsString( 'data-seo-tab="social"', $edit );
+		$this->assertStringContainsString( 'value="Stored FB title"', $edit );
+		$this->assertStringContainsString( '>Stored X &lt;description&gt;</textarea>', $edit );
+		$this->assertDoesNotMatchRegularExpression( '/name="storesuite_rank_math_term_twitter_use_facebook"[^>]+value="on"[^>]+checked/', $edit );
+		$this->assertStringContainsString( 'data-social-preview="facebook"', $add );
+		$this->assertMatchesRegularExpression( '/<input[^>]+name="storesuite_rank_math_term_facebook_title"[^>]+value=""/', $add );
+		$this->assertMatchesRegularExpression( '/name="storesuite_rank_math_term_twitter_use_facebook"[^>]+value="on"[^>]+checked/', $add );
+
+		$this->assertStringNotContainsString( 'data-seo-panel="social"', $this->render( $this->make_integration(), $taxonomy, $term_id ) );
+	}
+
+	public function test_the_term_social_previews_get_rank_maths_fallbacks_and_the_media_library() {
+		$term_id = self::factory()->term->create( array( 'taxonomy' => 'product_tag' ) );
+		update_term_meta( $term_id, 'rank_math_title', 'Stored SEO title' );
+		$integration = $this->make_integration(
+			true,
+			array(
+				'__caps'                  => array( 'onpage_social' ),
+				'__form_taxonomy'         => 'product_tag',
+				'titles.open_graph_image' => 'https://example.com/default.jpg',
+			)
+		);
+
+		$data = $integration->get_script_data( 'product_tag', get_term( $term_id, 'product_tag' ) );
+		$this->assertSame( 'https://example.com/default.jpg', $data['social']['defaultImage'] );
+		$this->assertSame( 'Stored SEO title', $data['social']['seoTitle'] );
+
+		// The tag forms do not load the media library themselves.
+		$integration->enqueue_assets();
+		$this->assertTrue( wp_script_is( 'media-editor', 'enqueued' ) || did_action( 'wp_enqueue_media' ) > 0 );
+
+		wp_dequeue_script( 'storesuite_term_rank_math_seo_script' );
+		wp_dequeue_script( 'storesuite_seo_preview_script' );
+	}
+
 	public function test_the_integration_is_registered_in_the_container() {
 		$this->assertInstanceOf(
 			RankMathSeoTermIntegration::class,

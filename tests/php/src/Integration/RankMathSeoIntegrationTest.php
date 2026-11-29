@@ -299,6 +299,193 @@ class RankMathSeoIntegrationTest extends StoreSuiteTestCase {
 		$this->assertSame( 'protected', get_post_meta( $this->product_id, 'rank_math_focus_keyword', true ) );
 	}
 
+	public function test_saving_the_social_tab_writes_rank_maths_native_facebook_and_x_overrides() {
+		$integration = $this->make_integration( true, array( '__caps' => array( 'onpage_social' ) ) );
+		$this->post_card(
+			array(
+				'facebook_title'       => 'Share <b>this</b> %title%',
+				'facebook_description' => 'Warm "fleece", it\'s 100% cotton.',
+				'twitter_title'        => 'X title',
+				'twitter_description'  => 'X description',
+			)
+		);
+
+		$integration->save( $this->product_id );
+
+		$this->assertSame( 'Share this %title%', get_post_meta( $this->product_id, 'rank_math_facebook_title', true ) );
+		$this->assertSame( 'Warm "fleece", it\'s 100% cotton.', get_post_meta( $this->product_id, 'rank_math_facebook_description', true ) );
+		$this->assertSame( 'X title', get_post_meta( $this->product_id, 'rank_math_twitter_title', true ) );
+		$this->assertSame( 'X description', get_post_meta( $this->product_id, 'rank_math_twitter_description', true ) );
+	}
+
+	public function test_social_values_survive_a_submission_from_an_editor_without_social_permission() {
+		update_post_meta( $this->product_id, 'rank_math_facebook_title', 'Protected FB title' );
+		update_post_meta( $this->product_id, 'rank_math_twitter_use_facebook', 'off' );
+		update_post_meta( $this->product_id, 'rank_math_twitter_title', 'Protected X title' );
+		update_post_meta( $this->product_id, 'rank_math_facebook_image_id', '42' );
+
+		$integration = $this->make_integration( true, array( '__caps' => array( 'onpage_general' ) ) );
+		$this->post_card(
+			array(
+				'title'                 => 'Allowed title',
+				'facebook_title'        => 'Injected',
+				'twitter_use_facebook'  => 'on',
+				'twitter_title'         => '',
+				'facebook_image_id'     => '',
+				'facebook_image_marker' => 'remove',
+			)
+		);
+
+		$integration->save( $this->product_id );
+
+		$this->assertSame( 'Allowed title', get_post_meta( $this->product_id, 'rank_math_title', true ) );
+		$this->assertSame( 'Protected FB title', get_post_meta( $this->product_id, 'rank_math_facebook_title', true ) );
+		$this->assertSame( 'off', get_post_meta( $this->product_id, 'rank_math_twitter_use_facebook', true ) );
+		$this->assertSame( 'Protected X title', get_post_meta( $this->product_id, 'rank_math_twitter_title', true ) );
+		$this->assertSame( '42', get_post_meta( $this->product_id, 'rank_math_facebook_image_id', true ) );
+	}
+
+	public function test_x_uses_the_facebook_data_unless_the_editor_turns_that_off() {
+		$integration = $this->make_integration( true, array( '__caps' => array( 'onpage_social' ) ) );
+
+		// Unticked: only the hidden "off" value is posted.
+		$this->post_card( array( 'twitter_use_facebook' => 'off' ) );
+		$integration->save( $this->product_id );
+		$this->assertSame( 'off', get_post_meta( $this->product_id, 'rank_math_twitter_use_facebook', true ) );
+
+		// Ticked again: Rank Math's default (absent means use Facebook) applies.
+		$this->post_card( array( 'twitter_use_facebook' => 'on' ) );
+		$integration->save( $this->product_id );
+		$this->assertFalse( metadata_exists( 'post', $this->product_id, 'rank_math_twitter_use_facebook' ) );
+
+		// Anything else is not a choice the card offers.
+		update_post_meta( $this->product_id, 'rank_math_twitter_use_facebook', 'off' );
+		$this->post_card( array( 'twitter_use_facebook' => 'maybe' ) );
+		$integration->save( $this->product_id );
+		$this->assertSame( 'off', get_post_meta( $this->product_id, 'rank_math_twitter_use_facebook', true ) );
+	}
+
+	public function test_clearing_a_social_override_removes_it_so_rank_maths_fallback_applies_again() {
+		update_post_meta( $this->product_id, 'rank_math_facebook_title', 'Old FB title' );
+		update_post_meta( $this->product_id, 'rank_math_facebook_description', 'Old FB description' );
+		update_post_meta( $this->product_id, 'rank_math_twitter_title', 'Old X title' );
+		update_post_meta( $this->product_id, 'rank_math_twitter_description', 'Old X description' );
+
+		$integration = $this->make_integration( true, array( '__caps' => array( 'onpage_social' ) ) );
+		$this->post_card(
+			array(
+				'facebook_title'       => '',
+				'facebook_description' => '  ',
+				'twitter_title'        => '',
+				'twitter_description'  => '<b></b>',
+			)
+		);
+
+		$integration->save( $this->product_id );
+
+		foreach ( array( 'facebook_title', 'facebook_description', 'twitter_title', 'twitter_description' ) as $key ) {
+			$this->assertFalse( metadata_exists( 'post', $this->product_id, 'rank_math_' . $key ), $key );
+		}
+	}
+
+	/**
+	 * Create an attachment of the given mime type.
+	 *
+	 * @param string $mime Mime type.
+	 * @param string $file File path relative to the uploads directory.
+	 *
+	 * @return int
+	 */
+	private function make_attachment( string $mime, string $file ): int {
+		return self::factory()->attachment->create(
+			array(
+				'post_mime_type' => $mime,
+				'file'           => $file,
+			)
+		);
+	}
+
+	public function test_a_chosen_social_image_saves_both_the_attachment_id_rank_math_outputs_and_its_url() {
+		$facebook = $this->make_attachment( 'image/jpeg', '2026/11/share.jpg' );
+		$x        = $this->make_attachment( 'image/png', '2026/11/x.png' );
+
+		$integration = $this->make_integration( true, array( '__caps' => array( 'onpage_social' ) ) );
+		$this->post_card(
+			array(
+				'facebook_image_id' => (string) $facebook,
+				'twitter_image_id'  => (string) $x,
+			)
+		);
+
+		$integration->save( $this->product_id );
+
+		$this->assertSame( (string) $facebook, get_post_meta( $this->product_id, 'rank_math_facebook_image_id', true ) );
+		$this->assertSame( wp_get_attachment_url( $facebook ), get_post_meta( $this->product_id, 'rank_math_facebook_image', true ) );
+		$this->assertSame( (string) $x, get_post_meta( $this->product_id, 'rank_math_twitter_image_id', true ) );
+		$this->assertSame( wp_get_attachment_url( $x ), get_post_meta( $this->product_id, 'rank_math_twitter_image', true ) );
+	}
+
+	public function test_an_id_that_is_not_an_image_attachment_changes_nothing() {
+		$existing = $this->make_attachment( 'image/png', '2026/11/existing.png' );
+		update_post_meta( $this->product_id, 'rank_math_facebook_image_id', (string) $existing );
+		update_post_meta( $this->product_id, 'rank_math_facebook_image', 'https://example.com/existing.png' );
+
+		$integration = $this->make_integration( true, array( '__caps' => array( 'onpage_social' ) ) );
+
+		foreach ( array( (string) $this->make_attachment( 'application/pdf', '2026/11/manual.pdf' ), (string) $this->product_id, '999999', 'abc' ) as $posted ) {
+			$this->post_card( array( 'facebook_image_id' => $posted ) );
+			$integration->save( $this->product_id );
+
+			$this->assertSame( (string) $existing, get_post_meta( $this->product_id, 'rank_math_facebook_image_id', true ), $posted );
+			$this->assertSame( 'https://example.com/existing.png', get_post_meta( $this->product_id, 'rank_math_facebook_image', true ), $posted );
+		}
+	}
+
+	public function test_removing_a_social_image_clears_both_values_so_the_fallback_image_is_shared() {
+		$image = $this->make_attachment( 'image/jpeg', '2026/11/share.jpg' );
+		update_post_meta( $this->product_id, 'rank_math_twitter_image_id', (string) $image );
+		update_post_meta( $this->product_id, 'rank_math_twitter_image', wp_get_attachment_url( $image ) );
+
+		$integration = $this->make_integration( true, array( '__caps' => array( 'onpage_social' ) ) );
+		$this->post_card(
+			array(
+				'twitter_image_id'     => '',
+				'twitter_image_marker' => 'remove',
+			)
+		);
+
+		$integration->save( $this->product_id );
+
+		$this->assertFalse( metadata_exists( 'post', $this->product_id, 'rank_math_twitter_image_id' ) );
+		$this->assertFalse( metadata_exists( 'post', $this->product_id, 'rank_math_twitter_image' ) );
+	}
+
+	public function test_a_url_only_social_image_survives_a_save_unless_it_is_removed() {
+		// Imported or set by code: a URL without an attachment ID.
+		update_post_meta( $this->product_id, 'rank_math_facebook_image', 'https://cdn.example.com/share.jpg' );
+
+		$integration = $this->make_integration( true, array( '__caps' => array( 'onpage_social' ) ) );
+		$this->post_card(
+			array(
+				'facebook_image_id'     => '',
+				'facebook_image_marker' => 'keep',
+			)
+		);
+		$integration->save( $this->product_id );
+
+		$this->assertSame( 'https://cdn.example.com/share.jpg', get_post_meta( $this->product_id, 'rank_math_facebook_image', true ) );
+
+		$this->post_card(
+			array(
+				'facebook_image_id'     => '',
+				'facebook_image_marker' => 'remove',
+			)
+		);
+		$integration->save( $this->product_id );
+
+		$this->assertFalse( metadata_exists( 'post', $this->product_id, 'rank_math_facebook_image' ) );
+	}
+
 	/**
 	 * Render the card and return its HTML.
 	 *
@@ -344,6 +531,52 @@ class RankMathSeoIntegrationTest extends StoreSuiteTestCase {
 		$this->assertSame( '', $this->render( $this->make_integration( true, array( 'titles.pt_product_add_meta_box' => false ) ), true ) );
 	}
 
+	public function test_the_social_tab_shows_facebook_and_x_overrides_with_previews_for_editors_with_social_permission() {
+		$image = $this->make_attachment( 'image/jpeg', '2026/11/share.jpg' );
+		update_post_meta( $this->product_id, 'rank_math_facebook_title', 'Stored "FB" title' );
+		update_post_meta( $this->product_id, 'rank_math_facebook_description', 'Stored FB <description>' );
+		update_post_meta( $this->product_id, 'rank_math_facebook_image_id', (string) $image );
+		update_post_meta( $this->product_id, 'rank_math_facebook_image', wp_get_attachment_url( $image ) );
+		update_post_meta( $this->product_id, 'rank_math_twitter_title', 'Stored X title' );
+
+		$html = $this->render( $this->make_integration( true, array( '__caps' => array( 'onpage_general', 'onpage_social' ) ) ), true );
+
+		$this->assertStringContainsString( 'data-seo-tab="general"', $html );
+		$this->assertStringContainsString( 'data-seo-tab="social"', $html );
+		$this->assertStringContainsString( 'data-seo-panel="social"', $html );
+		$this->assertStringContainsString( 'value="Stored &quot;FB&quot; title"', $html );
+		$this->assertStringContainsString( '>Stored FB &lt;description&gt;</textarea>', $html );
+		$this->assertMatchesRegularExpression( '/<input[^>]+name="storesuite_rank_math_facebook_image_id"[^>]+value="' . $image . '"/', $html );
+		$this->assertStringContainsString( 'src="' . wp_get_attachment_url( $image ) . '"', $html );
+		$this->assertStringContainsString( 'value="Stored X title"', $html );
+		$this->assertMatchesRegularExpression( '/<input[^>]+name="storesuite_rank_math_twitter_image_id"[^>]+value=""/', $html );
+		$this->assertStringContainsString( 'data-social-preview="facebook"', $html );
+		$this->assertStringContainsString( 'data-social-preview="twitter"', $html );
+	}
+
+	public function test_x_is_shown_using_the_facebook_data_until_that_is_turned_off() {
+		$integration = $this->make_integration( true, array( '__caps' => array( 'onpage_social' ) ) );
+
+		$html = $this->render( $integration, true );
+		// The hidden "off" goes first, so an unticked box still posts a value.
+		$this->assertMatchesRegularExpression( '/<input type="hidden" name="storesuite_rank_math_twitter_use_facebook" value="off">\\s*<input[^>]+type="checkbox"[^>]+name="storesuite_rank_math_twitter_use_facebook"[^>]+value="on"[^>]+checked/', $html );
+
+		update_post_meta( $this->product_id, 'rank_math_twitter_use_facebook', 'off' );
+		$html = $this->render( $integration, true );
+		$this->assertDoesNotMatchRegularExpression( '/name="storesuite_rank_math_twitter_use_facebook"[^>]+value="on"[^>]+checked/', $html );
+	}
+
+	public function test_the_social_tab_follows_the_social_permission_alone() {
+		$general_only = $this->render( $this->make_integration( true, array( '__caps' => array( 'onpage_general' ) ) ), true );
+		$this->assertStringNotContainsString( 'data-seo-panel="social"', $general_only );
+		$this->assertStringNotContainsString( 'storesuite_rank_math_facebook_title', $general_only );
+
+		$social_only = $this->render( $this->make_integration( true, array( '__caps' => array( 'onpage_social' ) ) ), false );
+		$this->assertStringContainsString( 'data-seo-panel="social"', $social_only );
+		$this->assertStringNotContainsString( 'data-seo-panel="general"', $social_only );
+		$this->assertMatchesRegularExpression( '/<input[^>]+name="storesuite_rank_math_facebook_title"[^>]+value=""/', $social_only );
+	}
+
 	public function test_the_preview_inherits_rank_maths_product_templates_and_separator() {
 		update_option( 'blogname', 'Hoodie Shop' );
 		$data = $this->make_integration(
@@ -380,6 +613,52 @@ class RankMathSeoIntegrationTest extends StoreSuiteTestCase {
 
 		$this->assertSame( '$25.00', $data['replacements']['wc_price'] );
 		$this->assertArrayNotHasKey( 'title', $data['replacements'] );
+	}
+
+	public function test_the_social_previews_fall_back_to_rank_maths_default_share_image_and_card_type() {
+		$default = $this->make_attachment( 'image/jpeg', '2026/11/default-share.jpg' );
+		$data    = $this->make_integration(
+			true,
+			array(
+				'__caps'                     => array( 'onpage_general', 'onpage_social' ),
+				'titles.open_graph_image_id' => $default,
+				'titles.open_graph_image'    => 'https://example.com/stale-url.jpg',
+			)
+		)->get_script_data();
+
+		$this->assertSame( wp_get_attachment_url( $default ), $data['social']['defaultImage'] );
+		$this->assertSame( 'summary_large_image', $data['social']['twitterCardType'] );
+		$this->assertSame( wp_parse_url( home_url(), PHP_URL_HOST ), $data['social']['domain'] );
+
+		$data = $this->make_integration(
+			true,
+			array(
+				'__caps'                   => array( 'onpage_social' ),
+				'titles.open_graph_image'  => 'https://example.com/default.jpg',
+				'titles.twitter_card_type' => 'summary',
+			)
+		)->get_script_data();
+
+		$this->assertSame( 'https://example.com/default.jpg', $data['social']['defaultImage'] );
+		$this->assertSame( 'summary', $data['social']['twitterCardType'] );
+	}
+
+	public function test_without_the_general_tab_the_social_previews_fall_back_to_the_stored_seo_title_and_description() {
+		update_post_meta( $this->product_id, 'rank_math_title', 'Stored SEO title' );
+		update_post_meta( $this->product_id, 'rank_math_description', 'Stored SEO description' );
+		set_query_var( 'edit-product', $this->product_id );
+
+		$data = $this->make_integration( true, array( '__caps' => array( 'onpage_social' ) ) )->get_script_data();
+		set_query_var( 'edit-product', '' );
+
+		$this->assertSame( 'Stored SEO title', $data['social']['seoTitle'] );
+		$this->assertSame( 'Stored SEO description', $data['social']['seoDescription'] );
+	}
+
+	public function test_the_preview_has_no_social_data_without_social_permission() {
+		$data = $this->make_integration( true, array( '__caps' => array( 'onpage_general' ) ) )->get_script_data();
+
+		$this->assertArrayNotHasKey( 'social', $data );
 	}
 
 	public function test_the_preview_on_the_add_form_resolves_nothing_from_a_stored_product() {
