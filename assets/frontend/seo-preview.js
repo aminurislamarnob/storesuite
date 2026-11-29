@@ -126,8 +126,7 @@
 					.removeClass( 'is-active' )
 					.attr( 'aria-selected', 'false' )
 					.attr( 'tabindex', '-1' );
-				$tab
-					.addClass( 'is-active' )
+				$tab.addClass( 'is-active' )
 					.attr( 'aria-selected', 'true' )
 					.attr( 'tabindex', '0' )
 					.trigger( 'focus' );
@@ -143,29 +142,38 @@
 				activate( $( this ) );
 			} );
 
-			this.$card.on( 'keydown', '.storesuite-seo-tab', function ( event ) {
-				const $tabs = self.$card.find( '.storesuite-seo-tab' );
-				const index = $tabs.index( this );
-				let next = null;
+			this.$card.on(
+				'keydown',
+				'.storesuite-seo-tab',
+				function ( event ) {
+					const $tabs = self.$card.find( '.storesuite-seo-tab' );
+					const index = $tabs.index( this );
+					let next = null;
 
-				if ( 'ArrowRight' === event.key || 'ArrowDown' === event.key ) {
-					next = $tabs.eq( ( index + 1 ) % $tabs.length );
-				} else if (
-					'ArrowLeft' === event.key ||
-					'ArrowUp' === event.key
-				) {
-					next = $tabs.eq( ( index - 1 + $tabs.length ) % $tabs.length );
-				} else if ( 'Home' === event.key ) {
-					next = $tabs.eq( 0 );
-				} else if ( 'End' === event.key ) {
-					next = $tabs.eq( $tabs.length - 1 );
-				} else {
-					return;
+					if (
+						'ArrowRight' === event.key ||
+						'ArrowDown' === event.key
+					) {
+						next = $tabs.eq( ( index + 1 ) % $tabs.length );
+					} else if (
+						'ArrowLeft' === event.key ||
+						'ArrowUp' === event.key
+					) {
+						next = $tabs.eq(
+							( index - 1 + $tabs.length ) % $tabs.length
+						);
+					} else if ( 'Home' === event.key ) {
+						next = $tabs.eq( 0 );
+					} else if ( 'End' === event.key ) {
+						next = $tabs.eq( $tabs.length - 1 );
+					} else {
+						return;
+					}
+
+					event.preventDefault();
+					activate( next );
 				}
-
-				event.preventDefault();
-				activate( next );
-			} );
+			);
 		},
 
 		/* ---------------------------------------------------------------
@@ -231,11 +239,16 @@
 				.empty()
 				.append( url ? $( '<img>', { src: url, alt: '' } ) : null );
 			$select.text(
-				$select.attr( hasImage ? 'data-replace-label' : 'data-select-label' )
+				$select.attr(
+					hasImage ? 'data-replace-label' : 'data-select-label'
+				)
 			);
 			// The attachment ID and the keep/remove marker are separate fields.
 			// An empty ID with no marker is not Remove for a URL-only image.
-			$picker.find( '.storesuite-seo-image-id' ).val( id ).trigger( 'change' );
+			$picker
+				.find( '.storesuite-seo-image-id' )
+				.val( id )
+				.trigger( 'change' );
 			$picker
 				.find( '.storesuite-seo-image-marker' )
 				.val( id || url ? '' : 'remove' );
@@ -968,7 +981,8 @@
 			this.closeMenu();
 
 			const listId =
-				( $input.attr( 'id' ) || 'storesuite-seo-field' ) + '-variables';
+				( $input.attr( 'id' ) || 'storesuite-seo-field' ) +
+				'-variables';
 			const $menu = $( '<ul>', {
 				class: 'storesuite-seo-variable-menu',
 				role: 'listbox',
