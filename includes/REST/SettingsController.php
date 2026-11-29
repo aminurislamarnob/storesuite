@@ -96,8 +96,15 @@ class SettingsController extends WP_REST_Controller {
 		}
 
 		if ( $request->has_param( SeoProvider::SETTING ) ) {
-			// The schema enum has already rejected anything but a supported provider key.
-			$storesuite_settings[ SeoProvider::SETTING ] = sanitize_key( $request->get_param( SeoProvider::SETTING ) );
+			// The schema enum has already rejected anything but a supported provider key or ''.
+			$provider = sanitize_key( $request->get_param( SeoProvider::SETTING ) );
+
+			if ( '' === $provider ) {
+				// No choice: Yoast stays the editor while both plugins are active.
+				unset( $storesuite_settings[ SeoProvider::SETTING ] );
+			} else {
+				$storesuite_settings[ SeoProvider::SETTING ] = $provider;
+			}
 		}
 
 		if ( $request->has_param( 'storesuite_acf_product_fields' ) ) {
@@ -353,9 +360,9 @@ class SettingsController extends WP_REST_Controller {
 						'context'     => array( 'view', 'edit' ),
 					),
 					SeoProvider::SETTING                       => array(
-						'description' => __( 'Dashboard SEO editor when both supported plugins are active.', 'storesuite' ),
+						'description' => __( 'Dashboard SEO editor when both supported plugins are active; empty clears the choice.', 'storesuite' ),
 						'type'        => 'string',
-						'enum'        => array_keys( SeoProvider::get_choices() ),
+						'enum'        => array_merge( array( '' ), array_keys( SeoProvider::get_choices() ) ),
 						'context'     => array( 'view', 'edit' ),
 					),
 					'storesuite_acf_product_fields'            => array(

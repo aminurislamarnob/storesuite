@@ -76,8 +76,8 @@ test.describe( 'settings REST API', () => {
 		const manager = await apiContext( managerAuth() );
 
 		const before = await ( await admin.get( ROUTE ) ).json();
-		// Unset means "Yoast while both are active"; 'yoast' is the equivalent explicit value.
-		const previous = before.storesuite_seo_provider === 'rank_math' ? 'rank_math' : 'yoast';
+		// Restored exactly: an empty value removes the choice when there was none.
+		const previous: string = before.storesuite_seo_provider ?? '';
 
 		const denied = await manager.post( ROUTE, { data: { storesuite_seo_provider: 'rank_math' } } );
 		expect( denied.status() ).toBe( 403 );
@@ -91,6 +91,8 @@ test.describe( 'settings REST API', () => {
 
 		const restore = await admin.post( ROUTE, { data: { storesuite_seo_provider: previous } } );
 		expect( restore.status() ).toBe( 200 );
+		const after = await ( await admin.get( ROUTE ) ).json();
+		expect( after.storesuite_seo_provider ).toBe( before.storesuite_seo_provider );
 
 		await admin.dispose();
 		await manager.dispose();

@@ -106,6 +106,14 @@ class SettingsControllerTest extends StoreSuiteTestCase {
 		$this->assertSame( 403, $this->do_rest_request( 'POST', self::ROUTE, array( 'storesuite_seo_provider' => 'yoast' ) )->get_status() );
 	}
 
+	public function test_an_empty_seo_editor_preference_clears_the_choice() {
+		wp_set_current_user( $this->admin_id );
+		$this->do_rest_request( 'POST', self::ROUTE, array( 'storesuite_seo_provider' => 'rank_math' ) );
+
+		$this->assertSame( 200, $this->do_rest_request( 'POST', self::ROUTE, array( 'storesuite_seo_provider' => '' ) )->get_status() );
+		$this->assertArrayNotHasKey( 'storesuite_seo_provider', $this->do_rest_request( 'GET', self::ROUTE )->get_data() );
+	}
+
 	public function test_schema_enum_rejects_unknown_values() {
 		wp_set_current_user( $this->admin_id );
 
