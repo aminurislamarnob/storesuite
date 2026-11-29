@@ -10,8 +10,10 @@ test.use( { storageState: ADMIN_STATE } );
  * offered while Yoast SEO and Rank Math SEO are both active (provision with
  * E2E_WITH_YOAST=true and E2E_WITH_RANK_MATH=true); with one of them the
  * dashboard uses it without asking.
+ * @param page
  */
-const editorSelect = ( page: Page ) => page.getByLabel( 'Dashboard SEO editor' );
+const editorSelect = ( page: Page ) =>
+	page.getByLabel( 'Dashboard SEO editor' );
 
 async function openGeneralSettings( page: Page ) {
 	await page.goto( '/wp-admin/admin.php?page=storesuite#/' );
@@ -22,7 +24,8 @@ async function openGeneralSettings( page: Page ) {
 
 	return page.evaluate(
 		() =>
-			( ( window as any ).storeSuiteAdmin?.seoProviders || [] ) as Array< {
+			( ( window as any ).storeSuiteAdmin?.seoProviders ||
+				[] ) as Array< {
 				value: string;
 			} >
 	);
@@ -64,7 +67,10 @@ async function save( page: Page ) {
 		),
 		page.getByRole( 'button', { name: 'Save Changes' } ).click(),
 	] );
-	expect( response.ok(), 'The settings save request must succeed.' ).toBeTruthy();
+	expect(
+		response.ok(),
+		'The settings save request must succeed.'
+	).toBeTruthy();
 }
 
 test.describe( 'dashboard SEO editor setting', () => {
@@ -94,8 +100,16 @@ test.describe( 'dashboard SEO editor setting', () => {
 
 		try {
 			for ( const [ choice, shown, hidden ] of [
-				[ 'rank_math', '#storesuite-rank-math-seo', '#storesuite-yoast-seo' ],
-				[ 'yoast', '#storesuite-yoast-seo', '#storesuite-rank-math-seo' ],
+				[
+					'rank_math',
+					'#storesuite-rank-math-seo',
+					'#storesuite-yoast-seo',
+				],
+				[
+					'yoast',
+					'#storesuite-yoast-seo',
+					'#storesuite-rank-math-seo',
+				],
 			] ) {
 				await openGeneralSettings( page );
 				await editorSelect( page ).selectOption( choice );

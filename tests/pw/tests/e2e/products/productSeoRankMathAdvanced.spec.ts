@@ -315,7 +315,9 @@ test.describe( 'product SEO (Rank Math) Advanced tab as an administrator', () =>
 		await canonicalField( page ).fill( 'example.com/no-scheme' );
 		await fillRequiredAcf( page );
 		await page
-			.locator( 'form#storesuite-add-product button[name="save_product"]' )
+			.locator(
+				'form#storesuite-add-product button[name="save_product"]'
+			)
 			.first()
 			.click();
 

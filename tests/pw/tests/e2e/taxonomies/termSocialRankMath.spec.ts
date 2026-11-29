@@ -12,6 +12,7 @@ import { dashboardPath } from '../../../utils/testData';
  * taxonomy; provision with E2E_WITH_RANK_MATH=true. The Social tab follows
  * Rank Math's `rank_math_onpage_social` capability (administrators only by
  * default), so the editing tests run as the administrator.
+ * @param page
  */
 const card = ( page: Page ) => page.locator( '#storesuite-rank-math-term-seo' );
 const socialTab = ( page: Page ) =>
@@ -20,7 +21,7 @@ const field = ( page: Page, name: string ) =>
 	page.locator( `#storesuite_rank_math_term_${ name }` );
 const preview = ( page: Page, network: 'facebook' | 'twitter' ) =>
 	card( page ).locator( `[data-social-preview="${ network }"]` );
-const useFacebook = ( page: Page ) => field( page, 'twitter_use_facebook' );
+const xUsesFacebook = ( page: Page ) => field( page, 'twitter_use_facebook' );
 
 type Kind = {
 	label: string;
@@ -100,12 +101,14 @@ async function openSocialTab( page: Page ) {
  * @param on   Whether X should reuse the Facebook values.
  */
 async function setUseFacebook( page: Page, on: boolean ) {
-	if ( ( await useFacebook( page ).isChecked() ) !== on ) {
+	if ( ( await xUsesFacebook( page ).isChecked() ) !== on ) {
 		await page
-			.locator( 'label[for="storesuite_rank_math_term_twitter_use_facebook"]' )
+			.locator(
+				'label[for="storesuite_rank_math_term_twitter_use_facebook"]'
+			)
 			.click();
 	}
-	await expect( useFacebook( page ) ).toBeChecked( { checked: on } );
+	await expect( xUsesFacebook( page ) ).toBeChecked( { checked: on } );
 }
 
 async function submitAndExpectSuccess( page: Page, form: string ) {
@@ -131,7 +134,12 @@ async function openEditForm( page: Page, kind: Kind, name: string ) {
 	await page.goto( editUrl as string );
 }
 
-/** Starts a term on its add form: name, slug and the Social tab opened. */
+/**
+ * Starts a term on its add form: name, slug and the Social tab opened.
+ * @param page
+ * @param kind
+ * @param name
+ */
 async function startTerm( page: Page, kind: Kind, name: string ) {
 	await openAddForm( page, kind );
 	await page.locator( kind.name ).fill( name );
@@ -171,7 +179,12 @@ async function termIdOf( page: Page, kind: Kind ) {
 	return page.locator( `input[name="${ kind.termId }"]` ).inputValue();
 }
 
-/** Rank Math's own editor data for a term's social settings, from its wp-admin screen. */
+/**
+ * Rank Math's own editor data for a term's social settings, from its wp-admin screen.
+ * @param browser
+ * @param kind
+ * @param termId
+ */
 async function readNativeSocial(
 	browser: Browser,
 	kind: Kind,
@@ -254,7 +267,7 @@ test.describe( 'term social sharing (Rank Math) as an administrator', () => {
 			await expect( field( page, 'facebook_title' ) ).toHaveValue(
 				`Share %term% ${ runId }`
 			);
-			await expect( useFacebook( page ) ).not.toBeChecked();
+			await expect( xUsesFacebook( page ) ).not.toBeChecked();
 
 			const html = await fetchArchiveHtml( page, kind );
 			expect( metaTag( html, 'og:title' ) ).toBe(
@@ -371,7 +384,7 @@ test.describe( 'term social sharing (Rank Math) as an administrator', () => {
 		await expect( shown( 'facebook' ) ).toHaveCount( 1 );
 		// X reuses the Facebook title and description, but Rank Math adds
 		// the category image to the Facebook tags only.
-		await expect( useFacebook( page ) ).toBeChecked();
+		await expect( xUsesFacebook( page ) ).toBeChecked();
 		await expect( shown( 'twitter' ) ).toHaveCount( 0 );
 
 		await setUseFacebook( page, false );
@@ -416,10 +429,10 @@ test.describe( 'term social sharing (Rank Math) for restricted users', () => {
 				storesuite_rank_math_term_twitter_use_facebook: 'on',
 				storesuite_rank_math_term_twitter_title: 'Injected X title',
 			};
-			for ( const [ name, value ] of Object.entries( forged ) ) {
+			for ( const [ fieldName, value ] of Object.entries( forged ) ) {
 				const input = document.createElement( 'input' );
 				input.type = 'hidden';
-				input.name = name;
+				input.name = fieldName;
 				input.value = value;
 				form?.appendChild( input );
 			}

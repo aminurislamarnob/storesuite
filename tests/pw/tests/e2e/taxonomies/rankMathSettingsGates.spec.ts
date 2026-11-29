@@ -15,7 +15,8 @@ import { dashboardPath } from '../../../utils/testData';
  */
 test.use( { storageState: ADMIN_STATE } );
 
-const productCard = ( page: Page ) => page.locator( '#storesuite-rank-math-seo' );
+const productCard = ( page: Page ) =>
+	page.locator( '#storesuite-rank-math-seo' );
 const termCard = ( page: Page ) =>
 	page.locator( '#storesuite-rank-math-term-seo' );
 const advancedTab = ( card: ReturnType< Page[ 'locator' ] > ) =>
@@ -57,7 +58,11 @@ async function rankMathRest(
  * @param taxonomy Taxonomy.
  * @param on       Whether Rank Math shows its SEO controls for it.
  */
-function setTaxonomyControls( browser: Browser, taxonomy: string, on: boolean ) {
+function setTaxonomyControls(
+	browser: Browser,
+	taxonomy: string,
+	on: boolean
+) {
 	return rankMathRest( browser, 'updateSettings', {
 		type: 'titles',
 		settings: { [ `tax_${ taxonomy }_add_meta_box` ]: on ? 'on' : 'off' },
@@ -79,7 +84,9 @@ test.describe( 'Rank Math settings gates on the dashboard forms', () => {
 			await setTaxonomyControls( browser, 'product_tag', false );
 
 			await page.goto( `${ dashboardPath }/add-new-tag/` );
-			await expect( page.locator( 'form#storesuite-add-tag' ) ).toBeVisible();
+			await expect(
+				page.locator( 'form#storesuite-add-tag' )
+			).toBeVisible();
 			await expect( termCard( page ) ).toHaveCount( 0 );
 
 			await page.goto( `${ dashboardPath }/add-new-category/` );

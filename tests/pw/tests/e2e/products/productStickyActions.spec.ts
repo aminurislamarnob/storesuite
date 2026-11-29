@@ -41,9 +41,12 @@ test.describe( 'product form sticky save bar', () => {
 					)!
 					.getBoundingClientRect();
 				// Inside the wrapper, beside (or, on phones, just around) the bar.
-				const x = box.left - wrap.left > 4 ? wrap.left + 2 : box.left + 2;
+				const x =
+					box.left - wrap.left > 4 ? wrap.left + 2 : box.left + 2;
 				const y =
-					box.left - wrap.left > 4 ? box.top + box.height / 2 : wrap.top + 1;
+					box.left - wrap.left > 4
+						? box.top + box.height / 2
+						: wrap.top + 1;
 				const hit = document.elementFromPoint( x, y );
 				return {
 					inWrapper: y >= wrap.top && y <= wrap.bottom,

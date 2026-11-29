@@ -13,6 +13,7 @@ import { dashboardPath } from '../../../utils/testData';
  * E2E_WITH_RANK_MATH=true. The Social tab follows Rank Math's
  * `rank_math_onpage_social` capability, which only administrators hold by
  * default, so the editing tests run as the administrator.
+ * @param page
  */
 const card = ( page: Page ) => page.locator( '#storesuite-rank-math-seo' );
 const socialTab = ( page: Page ) =>
@@ -25,7 +26,7 @@ const previewTitle = ( page: Page, network: 'facebook' | 'twitter' ) =>
 	preview( page, network ).locator( '.storesuite-seo-social-title' );
 const previewDesc = ( page: Page, network: 'facebook' | 'twitter' ) =>
 	preview( page, network ).locator( '.storesuite-seo-social-desc' );
-const useFacebook = ( page: Page ) => field( page, 'twitter_use_facebook' );
+const xUsesFacebook = ( page: Page ) => field( page, 'twitter_use_facebook' );
 
 async function openAddForm( page: Page ) {
 	await page.goto( `${ dashboardPath }/add-new-product/` );
@@ -55,15 +56,18 @@ async function openSocialTab( page: Page ) {
  * @param on   Whether X should reuse the Facebook values.
  */
 async function setUseFacebook( page: Page, on: boolean ) {
-	if ( ( await useFacebook( page ).isChecked() ) !== on ) {
+	if ( ( await xUsesFacebook( page ).isChecked() ) !== on ) {
 		await page
 			.locator( 'label[for="storesuite_rank_math_twitter_use_facebook"]' )
 			.click();
 	}
-	await expect( useFacebook( page ) ).toBeChecked( { checked: on } );
+	await expect( xUsesFacebook( page ) ).toBeChecked( { checked: on } );
 }
 
-/** The seeded ACF fixture is required. Fill it when the product form shows it. */
+/**
+ * The seeded ACF fixture is required. Fill it when the product form shows it.
+ * @param page
+ */
 async function fillRequiredAcf( page: Page ) {
 	const acf = page.locator(
 		'input[name="storesuite_acf[field_e2e_text]"]:not([type="hidden"])'
@@ -84,7 +88,11 @@ async function submitAndExpectSuccess( page: Page ) {
 	await expect( page.locator( '.swal2-popup' ) ).toContainText( /success/i );
 }
 
-/** Opens the edit form of the product with the given (unique) name. */
+/**
+ * Opens the edit form of the product with the given (unique) name.
+ * @param page
+ * @param name
+ */
 async function openEditForm( page: Page, name: string ) {
 	await page.goto( `${ dashboardPath }/products/` );
 	const editUrl = await page
@@ -129,11 +137,18 @@ async function pickImage( page: Page, network: 'facebook' | 'twitter' ) {
 		await seeded.first().waitFor( { timeout: 10000 } );
 		await seeded.first().click();
 	} catch {
-		await modal.locator( 'input[type="file"]' ).setInputFiles( UPLOAD_IMAGE );
-		await expect( modal.locator( '.attachment.uploading' ) ).toHaveCount( 0, {
-			timeout: 30000,
-		} );
-		await expect( modal.locator( '.attachment.selected' ) ).toHaveCount( 1 );
+		await modal
+			.locator( 'input[type="file"]' )
+			.setInputFiles( UPLOAD_IMAGE );
+		await expect( modal.locator( '.attachment.uploading' ) ).toHaveCount(
+			0,
+			{
+				timeout: 30000,
+			}
+		);
+		await expect( modal.locator( '.attachment.selected' ) ).toHaveCount(
+			1
+		);
 	}
 
 	await modal.locator( '.media-button-select' ).click();
@@ -164,7 +179,11 @@ function decodeEntities( text: string ) {
 		.replace( /&amp;/g, '&' );
 }
 
-/** Content of the first `<meta property|name="…">` tag, null when absent. */
+/**
+ * Content of the first `<meta property|name="…">` tag, null when absent.
+ * @param html
+ * @param key
+ */
 function metaTag( html: string, key: string ) {
 	const match = html.match(
 		new RegExp( `<meta (?:property|name)="${ key }" content="([^"]*)"` )
@@ -181,7 +200,11 @@ type NativeSocial = {
 	twitterDescription: string;
 };
 
-/** Rank Math's own editor data for a product's social settings, from its wp-admin screen. */
+/**
+ * Rank Math's own editor data for a product's social settings, from its wp-admin screen.
+ * @param browser
+ * @param productId
+ */
 async function readNativeSocial(
 	browser: Browser,
 	productId: string
@@ -207,7 +230,12 @@ async function readNativeSocial(
 	return values;
 }
 
-/** Edits a product's Rank Math values the way Rank Math's own editor saves them. */
+/**
+ * Edits a product's Rank Math values the way Rank Math's own editor saves them.
+ * @param browser
+ * @param productId
+ * @param meta
+ */
 async function editNatively(
 	browser: Browser,
 	productId: string,
@@ -264,7 +292,7 @@ test.describe( 'product social sharing (Rank Math) as an administrator', () => {
 		await expect( field( page, 'facebook_title' ) ).toHaveValue(
 			`Share %title% ${ runId }`
 		);
-		await expect( useFacebook( page ) ).not.toBeChecked();
+		await expect( xUsesFacebook( page ) ).not.toBeChecked();
 		await expect( field( page, 'twitter_title' ) ).toHaveValue(
 			`On X ${ runId }`
 		);
@@ -316,7 +344,7 @@ test.describe( 'product social sharing (Rank Math) as an administrator', () => {
 		await expect( field( page, 'facebook_title' ) ).toHaveValue(
 			`Edited in Rank Math ${ runId }`
 		);
-		await expect( useFacebook( page ) ).toBeChecked();
+		await expect( xUsesFacebook( page ) ).toBeChecked();
 	} );
 
 	test( 'clearing the social overrides restores Rank Math’s fallbacks', async ( {
@@ -390,7 +418,7 @@ test.describe( 'product social sharing (Rank Math) as an administrator', () => {
 		);
 
 		// X uses the Facebook values while the switch is on.
-		await expect( useFacebook( page ) ).toBeChecked();
+		await expect( xUsesFacebook( page ) ).toBeChecked();
 		await expect(
 			card( page ).locator(
 				'[data-social-network="twitter"] .storesuite-seo-social-fields'
@@ -457,7 +485,9 @@ test.describe( 'product social sharing (Rank Math) for restricted users', () => 
 		);
 		// Forge the fields the manager was not offered, card marker included.
 		await managerPage.evaluate( () => {
-			const form = document.querySelector( 'form#storesuite-add-product' );
+			const form = document.querySelector(
+				'form#storesuite-add-product'
+			);
 			const forged: Record< string, string > = {
 				storesuite_rank_math_seo: '1',
 				storesuite_rank_math_facebook_title: 'Injected FB title',
@@ -466,10 +496,10 @@ test.describe( 'product social sharing (Rank Math) for restricted users', () => 
 				storesuite_rank_math_twitter_use_facebook: 'on',
 				storesuite_rank_math_twitter_title: 'Injected X title',
 			};
-			for ( const [ name, value ] of Object.entries( forged ) ) {
+			for ( const [ fieldName, value ] of Object.entries( forged ) ) {
 				const input = document.createElement( 'input' );
 				input.type = 'hidden';
-				input.name = name;
+				input.name = fieldName;
 				input.value = value;
 				form?.appendChild( input );
 			}
