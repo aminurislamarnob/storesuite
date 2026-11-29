@@ -138,7 +138,64 @@
 		},
 	};
 
+	/**
+	 * Keep the primary term select in step with the product's term field:
+	 * it offers only the terms currently selected there (saved or not), and
+	 * falls back to "None" when the chosen term is removed. The server checks
+	 * the final assignment again on save.
+	 *
+	 * @param {jQuery} $primary The primary term select.
+	 */
+	function syncPrimaryTerm( $primary ) {
+		const $source = $( $primary.data( 'primaryTermSource' ) );
+		if ( ! $source.length ) {
+			return;
+		}
+
+		const $none = $primary.find( 'option' ).first().clone();
+
+		function rebuild() {
+			const current = String( $primary.val() || '0' );
+			const terms = $source
+				.find( 'option:selected' )
+				.map( function () {
+					return {
+						id: String( $( this ).val() || '' ),
+						name: $( this ).text().trim(),
+					};
+				} )
+				.get()
+				.filter( function ( term ) {
+					return term.id !== '' && term.id !== '0';
+				} )
+				.sort( function ( a, b ) {
+					return a.name.localeCompare( b.name );
+				} );
+
+			$primary.empty().append( $none.clone() );
+			terms.forEach( function ( term ) {
+				$primary.append(
+					$( '<option>' ).val( term.id ).text( term.name )
+				);
+			} );
+
+			const keep = terms.some( function ( term ) {
+				return term.id === current;
+			} );
+			$primary.val( keep ? current : '0' );
+		}
+
+		$source.on( 'change', rebuild );
+		rebuild();
+	}
+
 	$( function () {
 		StoreSuiteSeoPreview.create( productRankMathSeo );
+
+		$( productRankMathSeo.cardSelector )
+			.find( 'select[data-primary-term-source]' )
+			.each( function () {
+				syncPrimaryTerm( $( this ) );
+			} );
 	} );
 } )( jQuery );
