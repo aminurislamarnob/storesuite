@@ -29,6 +29,17 @@ if [ "${E2E_WITH_YOAST:-false}" = "true" ]; then
 	echo "Yoast image seed helper installed at $mu_dir/storesuite-e2e-yoast-image.php"
 fi
 
+# Optional: Rank Math SEO, for the Rank Math product SEO specs (they skip
+# themselves unless Rank Math is the dashboard SEO editor, i.e. the only SEO
+# plugin or chosen in the StoreSuite settings while Yoast is also active).
+# Rank Math stays dormant until registration is skipped or connected.
+if [ "${E2E_WITH_RANK_MATH:-false}" = "true" ]; then
+	$WP_CLI plugin install seo-by-rank-math --activate \
+		|| echo "Rank Math SEO could not be installed here; the Rank Math SEO specs will skip."
+	$WP_CLI option update rank_math_registration_skip 1
+	$WP_CLI option update rank_math_wizard_completed 1
+fi
+
 # Optional: a deterministic AI text generator, so the AI Generate specs run
 # without a real provider (they skip themselves without it). Installed as a
 # must-use plugin next to this site's wp-content.

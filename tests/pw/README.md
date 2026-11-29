@@ -80,6 +80,25 @@ E2E_WITH_YOAST=true bash tests/pw/bin/e2e-provision.sh
 which installs and activates Yoast SEO from WordPress.org. The nightly CI
 lanes set this flag.
 
+## Optional: Rank Math SEO specs
+
+`tests/e2e/products/productSeoRankMath.spec.ts` covers the Rank Math SEO card
+on the product form, its round trip with Rank Math's own wp-admin editor and
+the restricted shop manager and customer cases. The card only exists while
+Rank Math is the dashboard SEO editor, so the tests skip themselves
+otherwise. Provision a site without Yoast SEO (with both active, Yoast stays
+the editor until an administrator picks Rank Math in the StoreSuite
+settings) with:
+
+```bash
+E2E_WITH_RANK_MATH=true bash tests/pw/bin/e2e-provision.sh
+```
+
+which installs Rank Math SEO and skips its registration, without which Rank
+Math stays dormant. Rank Math grants its on-page capabilities to
+administrators only, so the editing tests run as the administrator. The
+nightly CI lanes do not set this flag.
+
 ## Optional: AI Generate specs
 
 The AI Generate tests on the SEO card need a text generator. Provision with
