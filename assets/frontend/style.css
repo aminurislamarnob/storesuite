@@ -6111,6 +6111,10 @@ a.my-storesuite-button.storesuite-add-downloadable-file {
 .storesuite-sticky-actions.is-visible {
   opacity: 1;
   transform: translateY(0);
+}
+/* The wrapper spans the whole content width; only the bar itself takes clicks,
+   so the form under the empty sides stays usable. */
+.storesuite-sticky-actions.is-visible .storesuite-sticky-actions-inner {
   pointer-events: auto;
 }
 .storesuite-sticky-actions-inner {
@@ -8520,7 +8524,11 @@ ul.storesuite-notifications-list {
   margin: 12px 0 0;
   padding: 14px 16px;
   border: 1px solid var(--storesuite-border-color);
-  border-radius: 8px;
+  border-radius: 6px;
+}
+/* The mode select is narrower than the column: keep its help text below it. */
+.storesuite-rank-math-robots > .storesuite-seo-narrow {
+  display: block;
 }
 .storesuite-rank-math-robots-custom[hidden] {
   display: none;
