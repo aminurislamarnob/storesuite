@@ -1195,6 +1195,15 @@ span.order-failed {
   display: flex;
   justify-content: space-between;
 }
+/* Category, tag and brand forms: no gap under a card's last field, and the
+   Publish card's buttons wrap when the sidebar column is narrow. */
+.storesuite-term-form .storesuite-card-content > .storesuite-form-group:last-child {
+  margin-bottom: 0;
+}
+.storesuite-term-form .storesuite-button-group {
+  flex-wrap: wrap;
+  gap: 12px;
+}
 .my-storesuite-button.my-storesuite-button-light, .wc-order-data-row.wc-order-bulk-actions button.button.refund-items, .wc-order-data-row.wc-order-add-item .button.cancel-action {
   color: var(--storesuite-primary-bg);
   background: #fff;
