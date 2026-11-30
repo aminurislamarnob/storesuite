@@ -231,6 +231,29 @@ class ModulesControllerTest extends WP_UnitTestCase {
 		);
 	}
 
+	public function test_get_items_reports_missing_requirements_and_hides_blocked_tabs() {
+		$module             = new FixtureModule( 'needs-dep', array( self::FAKE_DEP ) );
+		$module->admin_tabs = array(
+			array(
+				'to'    => '/needs-dep',
+				'label' => 'Module screen',
+			),
+		);
+		$this->install_fixtures( array( $module ) );
+		update_option( Manager::ACTIVE_OPTION, array( 'needs-dep' ) );
+
+		$response = $this->dispatch( 'GET', '/modules' );
+		$this->assertSame( 200, $response->get_status() );
+
+		$item = $response->get_data()[0];
+		$this->assertTrue( $item['active'] );
+		$this->assertSame( array( self::FAKE_DEP ), $item['missing_requirements'] );
+		$this->assertSame( array(), $item['admin_tabs'] );
+
+		$this->assertSame( 200, $this->dispatch( 'POST', '/modules/needs-dep/deactivate' )->get_status() );
+		$this->assertSame( array(), get_option( Manager::ACTIVE_OPTION ) );
+	}
+
 	/*
 	|-----------------------------------------------------------------------
 	| POST /modules/{slug}/activate and /deactivate

@@ -130,14 +130,17 @@ class ModulesController extends WP_REST_Controller {
 	 * @return array
 	 */
 	private function prepare_module( $slug, $module, $manager ) {
+		$missing = $manager->get_missing_requirements( $slug );
+
 		return array(
-			'slug'         => $slug,
-			'name'         => $module->get_name(),
-			'description'  => $module->get_description(),
-			'version'      => $module->get_version(),
-			'active'       => $manager->is_active( $slug ),
-			'has_settings' => (bool) $module->has_settings(),
-			'admin_tabs'   => $this->sanitize_admin_tabs( $module->get_admin_tabs() ),
+			'slug'                 => $slug,
+			'name'                 => $module->get_name(),
+			'description'          => $module->get_description(),
+			'version'              => $module->get_version(),
+			'active'               => $manager->is_active( $slug ),
+			'missing_requirements' => $missing,
+			'has_settings'         => (bool) $module->has_settings(),
+			'admin_tabs'           => $missing ? array() : $this->sanitize_admin_tabs( $module->get_admin_tabs() ),
 		);
 	}
 
@@ -255,13 +258,22 @@ class ModulesController extends WP_REST_Controller {
 	 * @return \WP_REST_Response|WP_Error
 	 */
 	public function deactivate_item( $request ) {
-		$slug = (string) $request->get_param( 'slug' );
+		$slug    = (string) $request->get_param( 'slug' );
+		$manager = $this->get_manager();
 
-		if ( ! $this->get_manager()->deactivate( $slug ) ) {
+		if ( ! isset( $manager->get_all()[ $slug ] ) ) {
 			return new WP_Error(
 				'storesuite_module_not_found',
 				__( 'Module not found.', 'storesuite' ),
 				array( 'status' => 404 )
+			);
+		}
+
+		if ( ! $manager->deactivate( $slug ) ) {
+			return new WP_Error(
+				'storesuite_module_deactivation_failed',
+				__( 'The module could not be deactivated.', 'storesuite' ),
+				array( 'status' => 400 )
 			);
 		}
 

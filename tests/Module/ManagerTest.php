@@ -120,11 +120,15 @@ class ManagerTest extends WP_UnitTestCase {
 		// Simulate the dependency plugin being deactivated afterwards.
 		update_option( 'active_plugins', array() );
 
+		$this->assertSame( array( 'plain' => $plain ), $manager->get_runnable() );
 		$manager->boot_active();
 
 		$this->assertSame( 0, $gated->boot_calls, 'Module with a missing requirement must not boot.' );
 		$this->assertSame( 1, $plain->boot_calls );
 		$this->assertTrue( $manager->is_active( 'needs-dep' ), 'Skipped module stays listed as active.' );
+
+		$this->activate_fake_dependency();
+		$this->assertSame( array( 'needs-dep' => $gated, 'plain' => $plain ), $manager->get_runnable() );
 	}
 
 	/*
@@ -284,6 +288,48 @@ class ManagerTest extends WP_UnitTestCase {
 		);
 	}
 
+	public function test_toggling_a_module_preserves_selections_from_absent_providers() {
+		update_option( Manager::ACTIVE_OPTION, array( 'extension' ) );
+		$plain   = new FixtureModule( 'plain' );
+		$manager = $this->make_manager( array( $plain ) );
+
+		$this->assertTrue( $manager->activate( 'plain' ) );
+		$this->assertSame( array( 'extension', 'plain' ), get_option( Manager::ACTIVE_OPTION ) );
+
+		$this->assertTrue( $manager->deactivate( 'plain' ) );
+		$this->assertSame( array( 'extension' ), get_option( Manager::ACTIVE_OPTION ) );
+
+		// On a later request, the extension plugin provides its module again.
+		$extension = new FixtureModule( 'extension' );
+		$manager   = $this->make_manager( array( $extension ) );
+		$manager->boot_active();
+
+		$this->assertSame( 1, $extension->boot_calls );
+		$this->assertSame( 0, $extension->activate_calls );
+	}
+
+	public function test_failed_selection_writes_do_not_run_lifecycle_hooks() {
+		$plain   = new FixtureModule( 'plain' );
+		$manager = $this->make_manager( array( $plain ) );
+		$veto    = static function ( $new, $old ) {
+			return $old;
+		};
+		update_option( Manager::ACTIVE_OPTION, array( 'extension' ) );
+		add_filter( 'pre_update_option_' . Manager::ACTIVE_OPTION, $veto, 10, 2 );
+
+		$this->assertFalse( $manager->activate( 'plain' ) );
+		$this->assertSame( 0, $plain->activate_calls );
+
+		remove_filter( 'pre_update_option_' . Manager::ACTIVE_OPTION, $veto );
+		update_option( Manager::ACTIVE_OPTION, array( 'extension', 'plain' ) );
+		add_filter( 'pre_update_option_' . Manager::ACTIVE_OPTION, $veto, 10, 2 );
+
+		$this->assertFalse( $manager->deactivate( 'plain' ) );
+		$this->assertSame( 0, $plain->deactivate_calls );
+		$this->assertSame( array( 'extension', 'plain' ), get_option( Manager::ACTIVE_OPTION ) );
+		$this->assertFalse( get_option( 'storesuite_flush_rewrite_rules' ) );
+	}
+
 	public function test_register_modules_filter_entries_are_validated() {
 		add_filter(
 			'storesuite_modules_dir',
@@ -335,7 +381,9 @@ class ManagerTest extends WP_UnitTestCase {
 	}
 
 	public function test_register_modules_filter_merges_with_disk_discovered_modules() {
-		$extra = new FixtureModule( 'filter-extra' );
+		$extra       = new FixtureModule( 'filter-extra' );
+		$replacement = new FixtureModule( 'beta' );
+		$bundled     = null;
 
 		add_filter(
 			'storesuite_modules_dir',
@@ -345,7 +393,9 @@ class ManagerTest extends WP_UnitTestCase {
 		);
 		add_filter(
 			'storesuite_register_modules',
-			function ( $registered ) use ( $extra ) {
+			function ( $registered ) use ( $extra, $replacement, &$bundled ) {
+				$bundled                           = $registered['beta'];
+				$registered['beta']                = $replacement;
 				$registered[ $extra->get_slug() ] = $extra;
 				return $registered;
 			}
@@ -354,9 +404,32 @@ class ManagerTest extends WP_UnitTestCase {
 		$manager = new Manager();
 		$modules = $manager->get_all();
 
-		$this->assertArrayHasKey( 'beta', $modules, 'Disk-discovered module must survive the filter.' );
+		$this->assertSame( $bundled, $modules['beta'], 'The bundled module owns its slug.' );
 		$this->assertArrayHasKey( 'filter-extra', $modules, 'Filter-added module must be registered alongside disk modules.' );
 		$this->assertSame( $extra, $modules['filter-extra'] );
+	}
+
+	public function test_additive_registration_keeps_the_first_module_for_each_slug() {
+		$first   = new FixtureModule( 'shared' );
+		$second  = new FixtureModule( 'shared' );
+		$legacy  = new FixtureModule( 'legacy' );
+		$manager = $this->make_manager( array( $second, $legacy ) );
+
+		add_action(
+			Manager::REGISTRATION_ACTION,
+			function ( $register ) use ( $first ) {
+				$register( $first );
+			},
+			5
+		);
+		add_action(
+			Manager::REGISTRATION_ACTION,
+			function ( $register ) use ( $second ) {
+				$register( $second );
+			}
+		);
+
+		$this->assertSame( array( 'shared' => $first, 'legacy' => $legacy ), $manager->get_all() );
 	}
 
 	public function test_uninstall_all_runs_on_every_discovered_module_even_inactive_ones() {

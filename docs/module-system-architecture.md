@@ -17,15 +17,19 @@
 
 ## Mental model
 
-A StoreSuite **module** is a self-contained feature shipped under
-`modules/<slug>/`. It is:
+A StoreSuite **module** is a self-contained feature. StoreSuite discovers
+bundled modules under `modules/*/module.php` and receives extension modules
+through the `storesuite_collect_modules` action.
 
-- **Discovered** at runtime by globbing `modules/*/module.php`.
-- **Persisted** as an active/inactive flag in the
-  `storesuite_active_modules` option.
-- **Booted** (on `storesuite_loaded`) only when active.
-- **Surfaced** in the React admin via runtime-registered routes,
-  schema-driven settings forms, and per-module top-nav tabs.
+| State | Meaning |
+|---|---|
+| Saved selection | The site's `storesuite_active_modules` option stores the slugs the administrator selected, including slugs from temporarily absent providers. |
+| Active | The slug is saved and currently registered. The Modules screen uses this state for its toggle. |
+| Runnable | The module is active and all plugins declared by `get_requires()` are active. StoreSuite boots these modules and enqueues their admin assets. |
+
+A selected module with a missing requirement stays active in the Modules
+screen and displays the missing plugin. Its runtime resumes on a subsequent
+request once its requirements are met.
 
 The system is intentionally additive: adding or removing a module never
 requires editing the core orchestrator, the REST controller, the React
@@ -51,11 +55,12 @@ tabs, or enqueue their own React bundles.
 |---|---|---|
 | `get_slug()` | ✅ | Whenever the registry needs to key/look up the module. |
 | `get_name()` | ✅ | Modules screen card title. |
-| `boot()` | ✅ | Once per request on `storesuite_loaded` (only if active). |
-| `activate()` / `deactivate()` | optional | Once when the admin toggles the switch. Use for DB schema, seeding options. |
+| `get_requires()` | optional | Used by the Manager to check required plugins by plugin basename, such as `woocommerce/woocommerce.php`. |
+| `boot()` | ✅ | On `storesuite_loaded` for runnable modules. |
+| `activate()` / `deactivate()` | optional | After the Manager saves a changed selection. Use for schema setup, option seeding, or runtime cleanup. |
 | `has_settings()`, `get_settings_schema()`, `get_settings()`, `update_settings()` | optional | When the REST `/modules/{slug}/settings` endpoints are hit. |
-| `get_admin_tabs()` | optional | When `ModulesController::prepare_module()` builds the list payload. Result is sanitized by the controller — see `sanitize_admin_tabs()`. |
-| `enqueue_admin_assets()` | optional override | `Assets::enqueue_admin_scripts` invokes it for every active module on the StoreSuite settings page. |
+| `get_admin_tabs()` | optional | When `ModulesController::prepare_module()` builds a response for a module whose plugin requirements are met. The controller sanitizes the result. |
+| `enqueue_admin_assets()` | optional override | `Assets::enqueue_admin_scripts` invokes it for runnable modules on the StoreSuite settings page. |
 
 **Design notes.**
 
@@ -68,12 +73,14 @@ tabs, or enqueue their own React bundles.
   in to features. A module with only `get_slug`/`get_name`/`boot` is
   fully valid and will show up on the Modules screen with a working
   toggle.
-- `enqueue_admin_assets()` has a non-trivial default implementation
-  (not a no-op) because every module that ships React benefits from
-  the same enqueue logic: read the auto-generated `script.asset.php`,
-  declare `storesuite-admin-page` + `wp-hooks` as forced dependencies,
-  enqueue. Override only when you need custom CSS or non-standard
-  asset paths.
+- The default `enqueue_admin_assets()` looks for `assets/build/admin.js`
+  relative to the module bootstrap file. The same loader works for bundled
+  and extension modules. A matching `admin.asset.php` supplies the script
+  version and dependencies. StoreSuite always adds `storesuite-admin-page`
+  and `wp-hooks`.
+- Bundled modules can still use the older `assets/build/script.js` entry.
+  Inventory Manager overrides the admin loader so its legacy entry loads
+  only on the frontend dashboard.
 
 **Gotchas.**
 
@@ -88,58 +95,58 @@ tabs, or enqueue their own React bundles.
 
 ### `includes/Module/Manager.php` (NEW)
 
-**Purpose.** The orchestrator. Discovers modules, persists active state,
-boots active modules, exposes the public query API
-(`get_all`/`get_active`/`is_active`), and handles activation/deactivation
-side effects.
+**Purpose.** The Manager owns discovery, saved selections, runtime eligibility,
+and activation and deactivation side effects.
 
 **Key entry points.**
 
 | Method | Used by |
 |---|---|
-| `discover()` | Lazy, called from `get_all()`. Glob-based, runs once per request. |
+| `discover()` | Triggered by the first `get_all()` call and cached for the request. The normal boot path triggers it during `storesuite_loaded`. |
 | `get_all()` | `ModulesController::get_items()` for the listing endpoint. |
-| `get_active()` | `Manager::boot_active()` and `Assets::enqueue_active_module_assets()`. |
+| `get_active()`, `get_active_slugs()`, `is_active( $slug )` | Read saved selections for currently registered modules. |
+| `get_missing_requirements( $slug )` | Lists inactive plugin dependencies for activation checks, runtime eligibility, and the Modules screen. |
+| `get_runnable()` | Shared runtime query for `Manager::boot_active()` and `Assets::enqueue_active_module_assets()`. |
 | `activate( $slug )` / `deactivate( $slug )` | `ModulesController::activate_item()` / `deactivate_item()`. |
-| `is_active( $slug )` | Anywhere in PHP that wants to feature-flag on a module's state. |
 
 **Design notes.**
 
-- **Lazy discovery.** `discover()` only runs when `get_all()` is called.
-  Requests that don't touch the module registry (most frontend pageviews,
-  cron, REST endpoints unrelated to modules) pay zero cost.
 - **Lifecycle wiring.** The constructor hooks `storesuite_loaded` to
   call `boot_active()`. The Manager itself is instantiated inside
   `StoreSuite::init_plugin()` **before** the `storesuite_loaded` action
   fires (see `includes/StoreSuite.php`) — that ordering is critical;
   if the Manager were constructed later, its hook would miss the
   action entirely.
-- **Activation side effects.** `activate()` and `deactivate()` both
-  call `flag_rewrite_flush()`, which sets the existing
-  `storesuite_flush_rewrite_rules` option that
-  `StoreSuite::maybe_flush_rewrite_rules()` already handles. This is
-  intentional: a module can register a rewrite endpoint in `boot()`,
-  and toggling its activation state needs to flush rewrites for the
-  endpoint to start/stop routing.
-- **Idempotency.** `activate()` is a no-op if the slug is already in the
-  option, but still returns `true`. The REST controller treats `true`
-  as "now active" regardless of prior state — UI gets a consistent
-  response.
-- **External module sources.** The `storesuite_register_modules` filter
-  lets third-party add-on plugins inject modules into the registry
-  without writing files to `modules/`. The filter fires inside
-  `discover()` after the bundled modules are loaded.
+- **Selection writes.** Both toggles start from the complete saved list
+  and change only the requested slug. After a successful write, the
+  Manager runs the module lifecycle method, flags rewrite rules for a
+  flush, and fires `storesuite_module_activated` or
+  `storesuite_module_deactivated`. A failed write returns `false` and
+  skips these side effects.
+- **Idempotency.** A repeated activation succeeds without another write
+  or lifecycle call when the module's requirements are met. A repeated
+  deactivation of a registered module also succeeds without side effects.
+  Deactivation remains available when a selected module is blocked.
+- **External module sources.** After discovering bundled modules,
+  the Manager fires `storesuite_collect_modules` and passes a callable.
+  Add-ons call it during the action with a module instance. Bundled
+  modules have priority, and the first valid contribution for an
+  available slug wins in WordPress callback order. The existing
+  `storesuite_register_modules` filter runs afterwards and can add
+  modules for unclaimed slugs.
 
-**Gotchas.**
+**Extension lifecycle example.** The [StoreSuite Pro companion example](storesuite-pro/README.md)
+shows registration, a working admin module, and independent uninstall.
+If an extension plugin is disabled, its
+modules disappear from the registry and the Modules screen. Toggling a
+bundled module during that time preserves the extension's saved slugs.
+When the extension registers the same slugs again, StoreSuite boots its
+selected modules if their requirements are met. Returning to the registry
+runs the normal boot path without replaying the activation hook.
 
-- `get_active_slugs()` reads the option, intersects with the actually
-  discovered set, and returns only intersected slugs. This means stale
-  slugs (module folder deleted but option still references it) are
-  silently dropped from queries — no orphan errors, but also no warning.
-  If you ever need a reaper, write it as a separate maintenance task.
-- `glob()` only matches one level (`modules/*/module.php`). Modules can
-  have their own `includes/`, `assets/`, `templates/` subfolders without
-  the loader picking up nested files.
+The Manager tests cover both toggle directions, the return of an absent
+provider, and failed selection writes in
+[`tests/Module/ManagerTest.php`](../tests/Module/ManagerTest.php).
 
 ---
 
@@ -152,11 +159,17 @@ can read state, activate/deactivate, and read/write per-module settings.
 
 | Verb | Path | Handler | Returns |
 |---|---|---|---|
-| GET | `/storesuite/v1/modules` | `get_items()` | List of all modules with `{slug, name, description, version, active, has_settings, admin_tabs}`. |
-| POST | `/storesuite/v1/modules/{slug}/activate` | `activate_item()` | Updated module entry. 404 if slug unknown. |
-| POST | `/storesuite/v1/modules/{slug}/deactivate` | `deactivate_item()` | Same. |
+| GET | `/storesuite/v1/modules` | `get_items()` | Registered modules with `{slug, name, description, version, active, missing_requirements, has_settings, admin_tabs}`. |
+| POST | `/storesuite/v1/modules/{slug}/activate` | `activate_item()` | Updated module entry. 404 for an unknown slug. 400 for missing requirements or a failed selection write. |
+| POST | `/storesuite/v1/modules/{slug}/deactivate` | `deactivate_item()` | Updated module entry. 404 for an unknown slug. 400 for a failed selection write. |
 | GET | `/storesuite/v1/modules/{slug}/settings` | `get_settings()` | `{schema, values}`. 400 if module exists but `has_settings()` returns false. |
 | POST | `/storesuite/v1/modules/{slug}/settings` | `update_settings()` | Updated `{schema, values}`. Body shape: `{ values: { ... } }`. |
+
+The `active` field represents the administrator's selection.
+`missing_requirements` lists inactive plugin basenames. The controller
+returns an empty `admin_tabs` array when requirements are missing. An
+activation request blocked by a dependency returns
+`storesuite_module_requirements_unmet` with the basenames in `data.missing`.
 
 **Security model.**
 
@@ -188,6 +201,10 @@ the response anywhere else; route everything through
 
 **Settings flow.**
 
+The settings routes resolve a registered module by slug and check
+`has_settings()`. The Modules screen applies its own Configure visibility
+rules based on the selection and requirements.
+
 `update_settings()` accepts `$request->get_json_params()['values']` and
 delegates to `Module::update_settings()`. The module owns its sanitizer
 (see `Settings::sanitize_field()` in any concrete module). The
@@ -212,9 +229,9 @@ the controller just shuttles data.
 
 1. At the end of the `'woocommerce_page_storesuite' === $page->id`
    block, a call to `$this->enqueue_active_module_assets()`.
-2. The new helper `enqueue_active_module_assets()` walks
-   `$container->modules->get_active()` and invokes
-   `enqueue_admin_assets()` on each one.
+2. The helper `enqueue_active_module_assets()` walks
+   `$container->modules->get_runnable()` and invokes
+   `enqueue_admin_assets()` on each module.
 
 **Why this shape.** Modules don't enqueue themselves on every request —
 that would be wasteful and would also require every module to repeat
@@ -267,6 +284,11 @@ services elsewhere.
   rather than in `init_classes()` (which runs later, on `init` priority
   4). That's because `storesuite_loaded` fires from `init_plugin()`
   itself, and the Manager must exist before that.
+- Module boot runs on `plugins_loaded` through `storesuite_loaded`.
+  Modules can register hooks here and defer calls that need classes
+  created by StoreSuite on `init` priority 4. Extension plugins can
+  subscribe to the collection action from their main plugin file and
+  wait until that action to load their module classes.
 - All other modules' controllers and services follow the existing
   pattern of being constructed in `init_classes()`.
 
@@ -341,7 +363,9 @@ An earlier iteration used `window.StoreSuite.registerScreens()`. The
 1. **Dynamic top-nav tabs.** A `moduleTabs` state, populated by
    fetching `/storesuite/v1/modules` on mount, merged into
    `BUILT_IN_TABS` immediately before the `/modules` entry so the
-   Modules tab stays anchored to the right edge of the nav.
+   Modules tab stays anchored to the right edge of the nav. Layout shows
+   tabs for active modules with returned tab entries. The REST response
+   suppresses entries for blocked modules.
 
 2. **Refresh-on-event subscription.** Listens for the
    `storesuite:modules-changed` window event (dispatched by
@@ -369,13 +393,15 @@ index of the `/modules` entry. If you ever rename or remove the
 
 **Purpose.** The "Modules" tab. Renders the discovered modules as a
 responsive card grid with name, version badge, description, and an
-activation toggle. Each card shows a "Configure" link when the module
-has settings.
+activation toggle. The toggle reflects the saved selection.
 
 **Key behaviours.**
 
 - Per-card busy state (`busySlug`) so flipping one toggle doesn't
   block others.
+- The toggle shows missing plugin requirements. A blocked inactive
+  module cannot be activated from the screen. A blocked active module
+  can still be deactivated.
 - On successful toggle:
   1. Updates the local `modules` state with the response.
   2. Dispatches `storesuite:modules-changed` so Layout refreshes the
@@ -393,9 +419,8 @@ minmax(320px, 1fr))` so the grid reflows from one column to four-plus
 based on viewport width. Active cards get a subtle green border accent
 via the `.is-active` class.
 
-**Gotcha.** The "Configure" link is disabled when the module is
-inactive (no point in editing settings for a disabled module). The
-button visual state matches.
+The screen shows Configure for modules with settings and fulfilled
+requirements. Its button is disabled when the module is inactive.
 
 ---
 
@@ -575,11 +600,10 @@ the WP convention. None of this is novel — it's deliberately boring.
 
 ### 4. Build artifacts colocate with the module
 
-Module React bundles output to `modules/<slug>/assets/build/`. Reasons:
-
-- A module folder is a portable unit; the build ships with it.
-- Cleaning core `assets/build/` doesn't touch module artifacts.
-- Matches Dokan Pro's distribution model.
+The StoreSuite build emits bundled module assets into
+`modules/<slug>/assets/build/`. An extension plugin builds and ships
+its own files alongside each module's bootstrap. It can use the shared
+admin loader by shipping `assets/build/admin.js` and its metadata.
 
 This requires the `../../` entry-key trick in `webpack.config.js`. If
 you're new and the path looks weird, that's why.
@@ -648,19 +672,19 @@ performance writeup in PR discussion if curious.
 
 Documented here so they don't get lost:
 
-1. **Per-module `uninstall.php` hook.** Currently, deactivating a
-   module preserves its DB table (correct, by WP convention). When a
-   module is permanently removed, that table orphans. Future work:
-   add a way for modules to register cleanup logic that runs on
-   plugin uninstall.
+1. **Cleanup for retired bundled modules.** StoreSuite's root
+   `uninstall.php` runs `uninstall()` for modules it discovers in its
+   bundled directory. Extension plugins own their uninstall routines.
+   Data from a module removed from the bundled directory would need a
+   separate cleanup path.
 2. **Cross-module Redux store registration.** Dokan Pro registers a
    `@wordpress/data` store per module (e.g., `dokan/vendor-staff`).
    Premature for StoreSuite today; revisit when modules need to share
    state.
-3. **Module dependency declaration.** `Module::get_requires()`
-   currently returns an empty array — reserved for a future "this
-   module needs WooCommerce 9.x" / "this module needs another module"
-   check.
+3. **Version and module dependencies.** `Module::get_requires()`
+   handles active WordPress plugins by basename. Minimum plugin
+   versions and dependencies on other StoreSuite modules are future
+   extensions.
 4. **Component-extraction alias as a runtime external.** Today,
    `@storesuite/components` bundles core components into every module
    that uses them. The alias is set up so that flipping to an

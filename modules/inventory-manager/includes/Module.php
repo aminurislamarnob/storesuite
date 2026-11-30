@@ -278,9 +278,8 @@ class Module extends BaseModule {
 	}
 
 	/**
-	 * This module has no wp-admin React surface, so suppress the base class's
-	 * default admin bundle enqueue (it would otherwise load our frontend build,
-	 * which expects a mount div and config that only exist on the dashboard).
+	 * Keep the bundled script.js dashboard-only. The admin loader still
+	 * supports that filename for older bundled modules.
 	 *
 	 * @return void
 	 */

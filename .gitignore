@@ -1,5 +1,7 @@
 node_modules
 build
+!tests/fixtures/module-assets/*/assets/build/
+!docs/storesuite-pro/modules/*/assets/build/
 npm-debug.log
 .DS_Store
 *.DS_Store
