@@ -38,6 +38,12 @@ Leave it empty and your regular image is used in both themes — perfectly fine 
 
 Toggle this on to **prevent shop managers from reaching the wp-admin dashboard**. They get the clean StoreSuite frontend and nothing else — no plugin settings, no theme files, nothing they could accidentally break. This is the setting that makes StoreSuite a safe hand-off for non-technical staff.
 
+### ACF fields on the product form
+
+![ACF fields on the product form toggle](screenshots/screenshot-51.png)
+
+This toggle only appears when the **Advanced Custom Fields** plugin is active. It is on by default: every ACF field group assigned to products shows up as a box on the frontend add/edit product form (see *Custom fields from ACF* in the Products guide). Turn it off to hide those boxes again — handy if a field group misbehaves — and back on whenever you like. Which groups appear is decided by ACF's own location rules; there is no per-group switch here.
+
 Click **Save Changes** when you're done with this tab.
 
 ---
@@ -128,6 +134,17 @@ Each field has a **System Instruction** — a short brief that tells the AI how 
 Leave a box empty to fall back to the built-in default. Click **Save Changes** to apply.
 
 > **Tip:** Bake your brand voice into these instructions once — "friendly, no jargon, mention the material" — and every product your team generates comes out sounding like you, with no extra editing.
+
+### Yoast SEO
+
+![AI Settings — Yoast SEO block](screenshots/screenshot-54.png)
+
+When the **Yoast SEO** plugin is active, an extra block appears here for the AI helpers on the product form's **SEO (Yoast)** card:
+
+- **Offer AI generation for these fields** — one switch for all six SEO helpers: the SEO title, meta description, and the social and X titles and descriptions. Turn it off to hide every **Generate with AI** button on that card.
+- **SEO title system instruction** and **SEO description system instruction** — the briefs behind the titles and descriptions. The defaults ask for search-friendly copy that uses your focus keyphrase, never includes the store name, and (for descriptions) ends with a call to action. Rewrite them to taste; leave one empty to go back to the default.
+
+If Yoast SEO isn't installed, this block isn't shown.
 
 ---
 

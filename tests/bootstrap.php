@@ -17,7 +17,7 @@ if ( ! $storesuite_wp_phpunit_dir ) {
 }
 
 if ( ! defined( 'WP_TESTS_CONFIG_FILE_PATH' ) ) {
-	define( 'WP_TESTS_CONFIG_FILE_PATH', __DIR__ . '/wp-tests-config.php' );
+	define( 'WP_TESTS_CONFIG_FILE_PATH', getenv( 'WP_PHPUNIT__TESTS_CONFIG' ) ?: __DIR__ . '/wp-tests-config.php' );
 }
 
 require_once $storesuite_wp_phpunit_dir . '/includes/functions.php';
@@ -33,6 +33,37 @@ tests_add_filter(
 			$storesuite_wc_dir = dirname( $storesuite_plugin_root ) . '/woocommerce';
 		}
 		require rtrim( $storesuite_wc_dir, '/' ) . '/woocommerce.php';
+		// Advanced Custom Fields is optional: the ACF integration tests skip
+		// themselves when it is absent (see StoreSuiteFixtures::require_acf()).
+		$acf_dir = getenv( 'ACF_DIR' );
+		if ( ! $acf_dir ) {
+			$acf_dir = '/tmp/advanced-custom-fields';
+		}
+		if ( file_exists( rtrim( $acf_dir, '/' ) . '/acf.php' ) ) {
+			require rtrim( $acf_dir, '/' ) . '/acf.php';
+		}
+
+		// Advanced Shipment Tracking is optional too: its integration tests skip
+		// themselves when it is absent (see ShipmentTrackingTestHelpers::require_ast()).
+		$ast_dir = getenv( 'AST_DIR' );
+		if ( ! $ast_dir ) {
+			$ast_dir = '/tmp/woo-advanced-shipment-tracking';
+		}
+		$ast_file = rtrim( $ast_dir, '/' ) . '/woocommerce-advanced-shipment-tracking.php';
+		if ( file_exists( $ast_file ) ) {
+			// AST only boots when WooCommerce is listed as an active plugin, and
+			// the suite loads WooCommerce directly instead of activating it.
+			add_filter(
+				'option_active_plugins',
+				function ( $plugins ) {
+					$plugins   = is_array( $plugins ) ? $plugins : array();
+					$plugins[] = 'woocommerce/woocommerce.php';
+					return array_unique( $plugins );
+				}
+			);
+			require $ast_file;
+		}
+
 		require $storesuite_plugin_root . '/storesuite.php';
 	}
 );
@@ -49,6 +80,9 @@ tests_add_filter(
 		// TEMPORARY tables the test suite creates ("Can't reopen table").
 		// Every Ajax test fires admin_init, so mark the install as settled.
 		update_option( 'woocommerce_newly_installed', 'no' );
+
+		// Keep the optional AST fixture from downloading carrier logos.
+		update_option( 'wc_advanced_shipment_tracking', '4.5' );
 
 		$GLOBALS['wp_roles'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 		wp_roles();
@@ -125,6 +159,9 @@ $storesuite_tests_no_updates = function () {
 add_filter( 'pre_site_transient_update_core', $storesuite_tests_no_updates );
 add_filter( 'pre_site_transient_update_plugins', $storesuite_tests_no_updates );
 add_filter( 'pre_site_transient_update_themes', $storesuite_tests_no_updates );
+
+// SEO prompt tests use the core translations cache to resolve language names.
+add_filter( 'pre_site_transient_available_translations', '__return_empty_array' );
 
 // Belt and braces: any other outbound HTTP fails fast instead of hanging the
 // suite, so tests stay deterministic and offline-safe.

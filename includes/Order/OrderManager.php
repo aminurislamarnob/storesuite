@@ -11,8 +11,6 @@ use Automattic\WooCommerce\Enums\OrderStatus;
 use Automattic\WooCommerce\Internal\DataStores\Orders\OrdersTableDataStore;
 use Automattic\WooCommerce\Utilities\OrderUtil;
 
-use function Symfony\Component\VarDumper\Dumper\esc;
-
 /**
  * Plugin order manager class
  */

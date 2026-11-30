@@ -13,9 +13,26 @@ import apiFetch from '@wordpress/api-fetch';
 import { useSettings } from '../context/SettingsContext';
 import DashboardSidebarImageControl from './DashboardSidebarImageControl';
 
+// Only offered when Advanced Custom Fields is active on the site.
+const ACF_ACTIVE = window.storeSuiteAdmin?.acfActive ?? false;
+
+// The dashboard SEO editors to choose from ({ value, label }, the default
+// first). Only offered when Yoast SEO and Rank Math SEO are both active;
+// otherwise the sole active plugin is used automatically.
+const SEO_PROVIDERS = window.storeSuiteAdmin?.seoProviders ?? [];
+const SHOW_SEO_PROVIDER = SEO_PROVIDERS.length > 1;
+
 const GeneralSettings = () => {
 	const { settings, isSaving, saveSettings } = useSettings();
 
+	// The first choice (Yoast) stays the editor until an administrator picks another.
+	const [ seoProvider, setSeoProvider ] = useState(
+		SEO_PROVIDERS.some(
+			( provider ) => provider.value === settings.storesuite_seo_provider
+		)
+			? settings.storesuite_seo_provider
+			: SEO_PROVIDERS[ 0 ]?.value
+	);
 	const [ pages, setPages ] = useState( [] );
 	const [ dashboardPage, setDashboardPage ] = useState(
 		settings.storesuite_dashboard_page_id ?? ''
@@ -23,6 +40,10 @@ const GeneralSettings = () => {
 	const [ preventAdminAccess, setPreventAdminAccess ] = useState(
 		settings.storesuite_prevent_admin_access === 'yes' ||
 			settings.storesuite_prevent_admin_access === true
+	);
+	// Defaults to on: an unset value means the integration is enabled.
+	const [ acfProductFields, setAcfProductFields ] = useState(
+		settings.storesuite_acf_product_fields !== 'no'
 	);
 	const [ sidebarLogoId, setSidebarLogoId ] = useState(
 		parseInt( settings.storesuite_dashboard_sidebar_logo_id, 10 ) || 0
@@ -60,6 +81,12 @@ const GeneralSettings = () => {
 		saveSettings( {
 			storesuite_dashboard_page_id: dashboardPage,
 			storesuite_prevent_admin_access: preventAdminAccess ? 'yes' : 'no',
+			...( SHOW_SEO_PROVIDER && {
+				storesuite_seo_provider: seoProvider,
+			} ),
+			...( ACF_ACTIVE && {
+				storesuite_acf_product_fields: acfProductFields ? 'yes' : 'no',
+			} ),
 			storesuite_dashboard_sidebar_logo_id: sidebarLogoId,
 			storesuite_dashboard_sidebar_icon_id: sidebarIconId,
 			storesuite_dashboard_sidebar_logo_dark_id: sidebarLogoDarkId,
@@ -151,6 +178,41 @@ const GeneralSettings = () => {
 								onChange={ setPreventAdminAccess }
 							/>
 						</div>
+						{ SHOW_SEO_PROVIDER && (
+							<div className="storesuite-settings-group seo-provider">
+								<SelectControl
+									label={ __(
+										'Dashboard SEO editor',
+										'storesuite'
+									) }
+									help={ __(
+										'Both Yoast SEO and Rank Math SEO are active. Choose whose fields the dashboard product and taxonomy forms edit. Each plugin keeps its own saved values.',
+										'storesuite'
+									) }
+									value={ seoProvider }
+									options={ SEO_PROVIDERS }
+									onChange={ setSeoProvider }
+									__next40pxDefaultSize
+									__nextHasNoMarginBottom
+								/>
+							</div>
+						) }
+						{ ACF_ACTIVE && (
+							<div className="storesuite-settings-group acf-product-fields">
+								<ToggleControl
+									label={ __(
+										'ACF fields on the product form',
+										'storesuite'
+									) }
+									help={ __(
+										'Show Advanced Custom Fields field groups assigned to products on the frontend add/edit product form.',
+										'storesuite'
+									) }
+									checked={ acfProductFields }
+									onChange={ setAcfProductFields }
+								/>
+							</div>
+						) }
 						<Button
 							variant="primary"
 							type="submit"

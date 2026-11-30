@@ -6,7 +6,6 @@
  */
 
 use Automattic\WooCommerce\Internal\CostOfGoodsSold\CostOfGoodsSoldController;
-use Automattic\WooCommerce\Utilities\FeaturesUtil;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -174,7 +173,7 @@ if ( $cogs_is_enabled ) {
 }
 
 // Point of Sale feature availability.
-$pos_feature_enabled = FeaturesUtil::feature_is_enabled( 'point_of_sale' );
+$pos_feature_enabled = storesuite_is_pos_feature_enabled();
 ?>
 <form id="storesuite-add-product" method="POST">
 		<div class="row">
@@ -752,6 +751,28 @@ $pos_feature_enabled = FeaturesUtil::feature_is_enabled( 'point_of_sale' );
 						</div>
 					</div>
 				</div>
+
+				<?php
+				/**
+				 * Fires in the main column after the "Others" card.
+				 *
+				 * Integrations render additional cards here (e.g. ACF field groups).
+				 *
+				 * @param int  $product_id   Product ID, 0 on the add form.
+				 * @param bool $is_edit_mode Whether the edit form is rendered.
+				 */
+				do_action( 'storesuite_product_form_after_others', $product_id, $is_edit_mode );
+
+				/**
+				 * Fires at the bottom of the product form's main column, after the last card.
+				 *
+				 * Use this to add cards to the product add/edit form, e.g. third-party integrations.
+				 *
+				 * @param WC_Product|null $product      Product being edited, null on the add form.
+				 * @param bool            $is_edit_mode Whether this is the edit form.
+				 */
+				do_action( 'storesuite_product_form_after_main_cards', $is_edit_mode && ! empty( $product ) ? $product : null, $is_edit_mode );
+				?>
 			</div>
 			<div class="col-md-4">
 				<div class="storesuite-card storesuite-card-with-header">

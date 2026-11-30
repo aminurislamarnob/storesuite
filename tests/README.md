@@ -56,7 +56,8 @@ Everything is wired up in `tests/bootstrap.php`, in this order:
    `phpunit.xml`).
 4. **Queue the plugins** — a `muplugins_loaded` callback loads WooCommerce
    *first* (StoreSuite bails on `plugins_loaded` if the `WooCommerce` class is
-   missing), then `storesuite.php`.
+   missing), followed by optional ACF and Advanced Shipment Tracking fixtures,
+   then `storesuite.php`. Set `ACF_DIR` and `AST_DIR` to the fixture plugin directories.
 5. **Install WooCommerce** — WooCommerce normally creates its tables and roles
    on plugin *activation*, which never fires in a test run. A `setup_theme`
    callback calls `WC_Install::install()` manually and reloads the roles.

@@ -94,6 +94,8 @@ class CategoryController {
 		$parent_term = $parent_category ? get_term_by( 'slug', $parent_category, 'product_cat' ) : null;
 		$parent_id   = $parent_term ? $parent_term->term_id : 0;
 
+		storesuite_abort_if_invalid_term( 'product_cat', 'add' );
+
 		// Create a new category.
 		$new_category = wp_insert_term(
 			$category_name,
@@ -178,6 +180,8 @@ class CategoryController {
 		// Check for parent category.
 		$parent_term = $parent_category ? get_term_by( 'slug', $parent_category, 'product_cat' ) : null;
 		$parent_id   = $parent_term ? $parent_term->term_id : 0;
+
+		storesuite_abort_if_invalid_term( 'product_cat', 'edit', $category_id );
 
 		// Update the category.
 		$updated_category = wp_update_term(
