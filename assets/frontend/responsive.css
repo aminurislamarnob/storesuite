@@ -323,6 +323,7 @@
 	.storesuite-crm-toolbar .storesuite-crm-filters {
 		flex: 1 1 100%;
 		grid-auto-columns: minmax( 0, 1fr );
+		grid-template-columns: minmax( 172px, 1fr );
 	}
 
 	.storesuite-crm-table-region .storesuite-list-row td:first-child {

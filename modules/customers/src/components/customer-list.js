@@ -1,12 +1,13 @@
 import { useEffect, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
-import { Notice, Spinner } from '@wordpress/components';
+import { Notice } from '@wordpress/components';
 import { downloadCustomers, fetchCustomers, fetchTags } from '../api';
 import { formatDate, formatMoney } from '../util/format';
 import { profileUrl } from '../util/navigation';
 import config from '../config';
 import CustomerForm from './customer-form';
 import Pagination from './pagination';
+import TableSkeletonRows from './table-skeleton-rows';
 
 const perPage = Number( config.settings.per_page ) || 25;
 const headings = [
@@ -143,42 +144,49 @@ export default function CustomerList( {
 				</div>
 				<div className="storesuite-crm-filters">
 					{ config.settings.show_guest_customers && (
+						<div className="storesuite-crm-filter">
+							<select
+								className="storesuite-form-control"
+								aria-label={ __(
+									'Customer type',
+									'storesuite'
+								) }
+								value={ type }
+								onChange={ ( event ) =>
+									update( 'type', event.target.value )
+								}
+							>
+								<option value="">
+									{ __( 'All customer types', 'storesuite' ) }
+								</option>
+								<option value="registered">
+									{ __( 'Registered', 'storesuite' ) }
+								</option>
+								<option value="guest">
+									{ __( 'Guest', 'storesuite' ) }
+								</option>
+							</select>
+						</div>
+					) }
+					<div className="storesuite-crm-filter">
 						<select
 							className="storesuite-form-control"
-							aria-label={ __( 'Customer type', 'storesuite' ) }
-							value={ type }
+							aria-label={ __( 'Tag', 'storesuite' ) }
+							value={ tag }
 							onChange={ ( event ) =>
-								update( 'type', event.target.value )
+								update( 'tag', event.target.value )
 							}
 						>
 							<option value="">
-								{ __( 'All customer types', 'storesuite' ) }
+								{ __( 'All tags', 'storesuite' ) }
 							</option>
-							<option value="registered">
-								{ __( 'Registered', 'storesuite' ) }
-							</option>
-							<option value="guest">
-								{ __( 'Guest', 'storesuite' ) }
-							</option>
+							{ tags.map( ( item ) => (
+								<option key={ item.id } value={ item.id }>
+									{ item.name }
+								</option>
+							) ) }
 						</select>
-					) }
-					<select
-						className="storesuite-form-control"
-						aria-label={ __( 'Tag', 'storesuite' ) }
-						value={ tag }
-						onChange={ ( event ) =>
-							update( 'tag', event.target.value )
-						}
-					>
-						<option value="">
-							{ __( 'All tags', 'storesuite' ) }
-						</option>
-						{ tags.map( ( item ) => (
-							<option key={ item.id } value={ item.id }>
-								{ item.name }
-							</option>
-						) ) }
-					</select>
+					</div>
 				</div>
 				<div className="storesuite-crm-actions">
 					{ config.canExport && (
@@ -247,66 +255,76 @@ export default function CustomerList( {
 						</tr>
 					</thead>
 					<tbody>
-						{ result.items.map( ( item ) => (
-							<tr key={ item.id } className="storesuite-list-row">
-								<td data-title={ headings[ 0 ] }>
-									<a
-										href={ profileUrl( item.id ) }
-										onClick={ ( event ) => {
-											if (
-												! event.metaKey &&
-												! event.ctrlKey &&
-												! event.shiftKey &&
-												! event.altKey
-											) {
-												event.preventDefault();
-												onOpenProfile( item.id );
+						{ loading && (
+							<TableSkeletonRows
+								headings={ headings }
+								count={ Math.min( perPage, 4 ) }
+								rowClass="storesuite-crm-directory-placeholder"
+							/>
+						) }
+						{ ! loading &&
+							result.items.map( ( item ) => (
+								<tr
+									key={ item.id }
+									className="storesuite-list-row"
+								>
+									<td data-title={ headings[ 0 ] }>
+										<a
+											href={ profileUrl( item.id ) }
+											onClick={ ( event ) => {
+												if (
+													! event.metaKey &&
+													! event.ctrlKey &&
+													! event.shiftKey &&
+													! event.altKey
+												) {
+													event.preventDefault();
+													onOpenProfile( item.id );
+												}
+											} }
+										>
+											{ item.name || item.email }
+										</a>
+									</td>
+									<td data-title={ headings[ 1 ] }>
+										{ item.email }
+									</td>
+									<td data-title={ headings[ 2 ] }>
+										<span
+											className={
+												item.type === 'guest'
+													? 'storesuite-badge'
+													: 'storesuite-badge storesuite-badge-info'
 											}
-										} }
-									>
-										{ item.name || item.email }
-									</a>
-								</td>
-								<td data-title={ headings[ 1 ] }>
-									{ item.email }
-								</td>
-								<td data-title={ headings[ 2 ] }>
-									<span
-										className={
-											item.type === 'guest'
-												? 'storesuite-badge'
-												: 'storesuite-badge storesuite-badge-info'
-										}
-									>
-										{ item.type === 'guest'
-											? __( 'Guest', 'storesuite' )
-											: __( 'Registered', 'storesuite' ) }
-									</span>
-								</td>
-								<td data-title={ headings[ 3 ] }>
-									{ item.orders_count }
-								</td>
-								<td data-title={ headings[ 4 ] }>
-									{ formatMoney( item.total_spend ) }
-								</td>
-								<td data-title={ headings[ 5 ] }>
-									{ formatMoney( item.avg_order_value ) }
-								</td>
-								<td data-title={ headings[ 6 ] }>
-									{ formatDate( item.date_last_active ) }
-								</td>
-							</tr>
-						) ) }
-						{ ! result.items.length && (
+										>
+											{ item.type === 'guest'
+												? __( 'Guest', 'storesuite' )
+												: __(
+														'Registered',
+														'storesuite'
+												  ) }
+										</span>
+									</td>
+									<td data-title={ headings[ 3 ] }>
+										{ item.orders_count }
+									</td>
+									<td data-title={ headings[ 4 ] }>
+										{ formatMoney( item.total_spend ) }
+									</td>
+									<td data-title={ headings[ 5 ] }>
+										{ formatMoney( item.avg_order_value ) }
+									</td>
+									<td data-title={ headings[ 6 ] }>
+										{ formatDate( item.date_last_active ) }
+									</td>
+								</tr>
+							) ) }
+						{ ! loading && ! result.items.length && (
 							<tr className="storesuite-list-row">
 								<td colSpan={ headings.length }>
-									{ loading ? (
-										<Spinner />
-									) : (
-										__(
-											'No matching customers.',
-											'storesuite'
-										)
+									{ __(
+										'No matching customers.',
+										'storesuite'
 									) }
 								</td>
 							</tr>
@@ -315,24 +333,29 @@ export default function CustomerList( {
 				</table>
 			</div>
 			<Pagination
+				loading={ loading }
 				page={ page }
 				perPage={ perPage }
 				total={ result.total }
 				onChange={ ( value ) => update( 'page', value ) }
 				label={ __( 'Customer pages', 'storesuite' ) }
 				summary={
-					loading
-						? __( 'Loading customers…', 'storesuite' )
-						: sprintf(
-								/* translators: %d: number of matching customers. */
-								_n(
-									'%d customer',
-									'%d customers',
-									result.total,
-									'storesuite'
-								),
-								result.total
-						  )
+					loading ? (
+						<span className="screen-reader-text">
+							{ __( 'Loading customers…', 'storesuite' ) }
+						</span>
+					) : (
+						sprintf(
+							/* translators: %d: number of matching customers. */
+							_n(
+								'%d customer',
+								'%d customers',
+								result.total,
+								'storesuite'
+							),
+							result.total
+						)
+					)
 				}
 			/>
 			{ adding && (

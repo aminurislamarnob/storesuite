@@ -1,6 +1,6 @@
 import { useEffect, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { Notice, Spinner } from '@wordpress/components';
+import { Notice } from '@wordpress/components';
 import { fetchCustomer, fetchCustomerOrders } from '../api';
 import { formatDate, formatMoney } from '../util/format';
 import config from '../config';
@@ -8,9 +8,10 @@ import Card from './card';
 import CustomerForm from './customer-form';
 import NotesPanel from './notes-panel';
 import Pagination from './pagination';
+import TableSkeletonRows from './table-skeleton-rows';
 import TagsEditor from './tags-editor';
 
-function Address( { title, address = {} } ) {
+function AddressCard( { title, address = {} } ) {
 	const location = [
 		address.city,
 		config.states[ address.country ]?.[ address.state ] || address.state,
@@ -19,10 +20,9 @@ function Address( { title, address = {} } ) {
 		.filter( Boolean )
 		.join( ', ' );
 	return (
-		<section className="storesuite-crm-address">
-			<h4>{ title }</h4>
+		<Card title={ title }>
 			{ Object.values( address ).some( Boolean ) ? (
-				<address>
+				<address className="storesuite-crm-address">
 					{ [
 						[ address.first_name, address.last_name ]
 							.filter( Boolean )
@@ -43,18 +43,57 @@ function Address( { title, address = {} } ) {
 			) : (
 				<p>{ __( 'No address on file.', 'storesuite' ) }</p>
 			) }
-		</section>
+		</Card>
 	);
 }
 
-function OrderHistory( { customerId } ) {
-	const perPage = 10;
+function OrderTable( { placeholderCount, children } ) {
 	const headings = [
 		__( 'Order', 'storesuite' ),
 		__( 'Status', 'storesuite' ),
 		__( 'Order Total', 'storesuite' ),
 		__( 'Date', 'storesuite' ),
 	];
+	const loading = placeholderCount > 0;
+
+	return (
+		<div
+			className="storesuite-table-responsive storesuite-crm-table-region"
+			aria-busy={ loading }
+			tabIndex={ loading ? undefined : 0 }
+			aria-label={ __( 'Customer orders', 'storesuite' ) }
+			role="region"
+		>
+			<table
+				className="my-storesuite-tbl my-storesuite-product-list-table storesuite-list-table"
+				role="table"
+			>
+				<thead>
+					<tr>
+						{ headings.map( ( label ) => (
+							<th scope="col" key={ label }>
+								{ label }
+							</th>
+						) ) }
+					</tr>
+				</thead>
+				<tbody>
+					{ loading && (
+						<TableSkeletonRows
+							headings={ headings }
+							count={ placeholderCount }
+							rowClass="storesuite-crm-order-placeholder"
+						/>
+					) }
+					{ children }
+				</tbody>
+			</table>
+		</div>
+	);
+}
+
+function OrderHistory( { customerId } ) {
+	const perPage = 10;
 	const [ page, setPage ] = useState( 1 );
 	const [ history, setHistory ] = useState( { items: [], total: 0 } );
 	const [ loading, setLoading ] = useState( true );
@@ -125,103 +164,46 @@ function OrderHistory( { customerId } ) {
 				<p>{ __( 'No orders yet.', 'storesuite' ) }</p>
 			) }
 			{ ! error && ( loading || history.items.length > 0 ) && (
-				<div
-					className="storesuite-table-responsive storesuite-crm-table-region"
-					aria-busy={ loading }
-					tabIndex={ 0 }
-					aria-label={ __( 'Customer orders', 'storesuite' ) }
-					role="region"
-				>
-					<table
-						className="my-storesuite-tbl my-storesuite-product-list-table storesuite-list-table"
-						role="table"
-					>
-						<thead>
-							<tr>
-								{ headings.map( ( label ) => (
-									<th scope="col" key={ label }>
-										{ label }
-									</th>
-								) ) }
-							</tr>
-						</thead>
-						<tbody>
-							{ loading &&
-								Array.from(
-									{ length: placeholderCount },
-									( _, index ) => (
-										<tr
-											aria-hidden="true"
-											key={ index }
-											className="storesuite-list-row storesuite-crm-order-placeholder"
-										>
-											{ headings.map( ( label ) => (
-												<td
-													key={ label }
-													data-title={ label }
-												>
-													<span className="storesuite-skeleton" />
-												</td>
-											) ) }
-										</tr>
-									)
-								) }
-							{ ! loading &&
-								history.items.map( ( order ) => (
-									<tr
-										key={ order.id }
-										className="storesuite-list-row"
+				<OrderTable placeholderCount={ loading ? placeholderCount : 0 }>
+					{ ! loading &&
+						history.items.map( ( order ) => (
+							<tr
+								key={ order.id }
+								className="storesuite-list-row"
+							>
+								<td data-title={ __( 'Order', 'storesuite' ) }>
+									{ order.url ? (
+										<a href={ order.url }>
+											#{ order.number }
+										</a>
+									) : (
+										`#${ order.number }`
+									) }
+								</td>
+								<td data-title={ __( 'Status', 'storesuite' ) }>
+									<span
+										className={ `storesuite-badge storesuite-badge-${ order.status_class }` }
 									>
-										<td
-											data-title={ __(
-												'Order',
-												'storesuite'
-											) }
-										>
-											{ order.url ? (
-												<a href={ order.url }>
-													#{ order.number }
-												</a>
-											) : (
-												`#${ order.number }`
-											) }
-										</td>
-										<td
-											data-title={ __(
-												'Status',
-												'storesuite'
-											) }
-										>
-											<span
-												className={ `storesuite-badge storesuite-badge-${ order.status_class }` }
-											>
-												{ order.status }
-											</span>
-										</td>
-										<td
-											data-title={ __(
-												'Order Total',
-												'storesuite'
-											) }
-										>
-											{ formatMoney(
-												order.total,
-												order.currency
-											) }
-										</td>
-										<td
-											data-title={ __(
-												'Date',
-												'storesuite'
-											) }
-										>
-											{ formatDate( order.date ) }
-										</td>
-									</tr>
-								) ) }
-						</tbody>
-					</table>
-				</div>
+										{ order.status }
+									</span>
+								</td>
+								<td
+									data-title={ __(
+										'Order Total',
+										'storesuite'
+									) }
+								>
+									{ formatMoney(
+										order.total,
+										order.currency
+									) }
+								</td>
+								<td data-title={ __( 'Date', 'storesuite' ) }>
+									{ formatDate( order.date ) }
+								</td>
+							</tr>
+						) ) }
+				</OrderTable>
 			) }
 			<Pagination
 				page={ page }
@@ -231,6 +213,55 @@ function OrderHistory( { customerId } ) {
 				label={ __( 'Order history pages', 'storesuite' ) }
 			/>
 		</section>
+	);
+}
+
+function CustomerProfileSkeleton() {
+	return (
+		<div className="storesuite-crm-profile-skeleton" aria-hidden="true">
+			<div className="storesuite-card storesuite-crm-profile-header">
+				<div className="storesuite-crm-profile-skeleton-identity">
+					<span className="storesuite-skeleton storesuite-crm-profile-bar" />
+					<div className="storesuite-crm-profile-meta">
+						<span className="storesuite-skeleton storesuite-crm-profile-bar" />
+						<span className="storesuite-skeleton storesuite-crm-profile-bar" />
+					</div>
+				</div>
+				<div className="storesuite-crm-actions">
+					<span className="storesuite-skeleton storesuite-crm-profile-bar" />
+					<span className="storesuite-skeleton storesuite-crm-profile-bar" />
+				</div>
+			</div>
+			<div className="storesuite-kpi-summary storesuite-crm-stats">
+				{ [ 0, 1, 2, 3 ].map( ( index ) => (
+					<div key={ index } className="storesuite-kpi-card">
+						<span className="storesuite-kpi-label storesuite-skeleton storesuite-crm-profile-bar" />
+						<span className="storesuite-kpi-value storesuite-skeleton storesuite-crm-profile-bar" />
+					</div>
+				) ) }
+			</div>
+			<div className="storesuite-profile-columns">
+				<div className="storesuite-crm-stack storesuite-crm-order-history">
+					<OrderTable placeholderCount={ 4 } />
+				</div>
+				<div className="storesuite-crm-stack">
+					{ [ 'billing', 'shipping' ].map( ( type ) => (
+						<Card
+							key={ type }
+							title={
+								<span className="storesuite-skeleton storesuite-crm-profile-bar" />
+							}
+						>
+							<div className="storesuite-crm-profile-skeleton-address">
+								<span className="storesuite-skeleton storesuite-crm-profile-bar" />
+								<span className="storesuite-skeleton storesuite-crm-profile-bar" />
+								<span className="storesuite-skeleton storesuite-crm-profile-bar" />
+							</div>
+						</Card>
+					) ) }
+				</div>
+			</div>
+		</div>
 	);
 }
 
@@ -301,7 +332,12 @@ export default function CustomerProfile( { customerId, onBack } ) {
 					{ error }
 				</Notice>
 			) }
-			{ ! customer && ! error && <Spinner /> }
+			<span className="screen-reader-text" role="status">
+				{ ! customer &&
+					! error &&
+					__( 'Loading customer…', 'storesuite' ) }
+			</span>
+			{ ! customer && ! error && <CustomerProfileSkeleton /> }
 			{ ! customer && error && (
 				<button
 					type="button"
@@ -382,31 +418,28 @@ export default function CustomerProfile( { customerId, onBack } ) {
 							<NotesPanel customerId={ customer.id } />
 						</div>
 						<div className="storesuite-crm-stack">
-							<Card
+							<AddressCard
 								title={
 									guest
 										? __(
-												'Latest checkout addresses',
+												'Latest billing address',
 												'storesuite'
 										  )
-										: __( 'Saved addresses', 'storesuite' )
+										: __( 'Billing address', 'storesuite' )
 								}
-							>
-								<Address
-									title={ __(
-										'Billing address',
-										'storesuite'
-									) }
-									address={ customer.billing }
-								/>
-								<Address
-									title={ __(
-										'Shipping address',
-										'storesuite'
-									) }
-									address={ customer.shipping }
-								/>
-							</Card>
+								address={ customer.billing }
+							/>
+							<AddressCard
+								title={
+									guest
+										? __(
+												'Latest shipping address',
+												'storesuite'
+										  )
+										: __( 'Shipping address', 'storesuite' )
+								}
+								address={ customer.shipping }
+							/>
 							<TagsEditor customerId={ customer.id } />
 						</div>
 					</div>

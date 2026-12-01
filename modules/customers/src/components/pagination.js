@@ -7,6 +7,7 @@ export default function Pagination( {
 	onChange,
 	label,
 	summary,
+	loading,
 } ) {
 	const pages = Math.ceil( total / perPage );
 
@@ -21,7 +22,7 @@ export default function Pagination( {
 	return (
 		<div className="storesuite-pagination-wrap storesuite-crm-pagination">
 			<div className="storesuite-result-text" aria-live="polite">
-				{ pages > 1
+				{ pages > 1 && ! loading
 					? sprintf(
 							/* translators: 1: first result, 2: last result, 3: total results. */
 							__( 'Showing %1$d to %2$d of %3$d', 'storesuite' ),
