@@ -48,6 +48,13 @@ function Address( { title, address = {} } ) {
 }
 
 function OrderHistory( { customerId } ) {
+	const perPage = 10;
+	const headings = [
+		__( 'Order', 'storesuite' ),
+		__( 'Status', 'storesuite' ),
+		__( 'Order Total', 'storesuite' ),
+		__( 'Date', 'storesuite' ),
+	];
 	const [ page, setPage ] = useState( 1 );
 	const [ history, setHistory ] = useState( { items: [], total: 0 } );
 	const [ loading, setLoading ] = useState( true );
@@ -85,8 +92,18 @@ function OrderHistory( { customerId } ) {
 		};
 	}, [ customerId, page, retry ] );
 
+	const placeholderCount = history.total
+		? Math.min(
+				perPage,
+				Math.max( 1, history.total - ( page - 1 ) * perPage )
+		  )
+		: 4;
+
 	return (
-		<Card title={ __( 'Order history', 'storesuite' ) }>
+		<section
+			className="storesuite-crm-order-history"
+			aria-label={ __( 'Order history', 'storesuite' ) }
+		>
 			{ error && (
 				<Notice
 					status="error"
@@ -101,11 +118,13 @@ function OrderHistory( { customerId } ) {
 					{ error }
 				</Notice>
 			) }
-			{ loading && <Spinner /> }
+			<span className="screen-reader-text" role="status">
+				{ loading && __( 'Loading orders…', 'storesuite' ) }
+			</span>
 			{ ! error && ! loading && ! history.items.length && (
 				<p>{ __( 'No orders yet.', 'storesuite' ) }</p>
 			) }
-			{ history.items.length > 0 && ! error && (
+			{ ! error && ( loading || history.items.length > 0 ) && (
 				<div
 					className="storesuite-table-responsive storesuite-crm-table-region"
 					aria-busy={ loading }
@@ -114,90 +133,104 @@ function OrderHistory( { customerId } ) {
 					role="region"
 				>
 					<table
-						className="my-storesuite-tbl storesuite-list-table"
+						className="my-storesuite-tbl my-storesuite-product-list-table storesuite-list-table"
 						role="table"
 					>
 						<thead>
 							<tr>
-								<th scope="col">
-									{ __( 'Order', 'storesuite' ) }
-								</th>
-								<th scope="col">
-									{ __( 'Date', 'storesuite' ) }
-								</th>
-								<th scope="col">
-									{ __( 'Status', 'storesuite' ) }
-								</th>
-								<th scope="col">
-									{ __( 'Total', 'storesuite' ) }
-								</th>
+								{ headings.map( ( label ) => (
+									<th scope="col" key={ label }>
+										{ label }
+									</th>
+								) ) }
 							</tr>
 						</thead>
 						<tbody>
-							{ history.items.map( ( order ) => (
-								<tr
-									key={ order.id }
-									className="storesuite-list-row"
-								>
-									<td
-										data-title={ __(
-											'Order',
-											'storesuite'
-										) }
-									>
-										{ order.url ? (
-											<a href={ order.url }>
-												#{ order.number }
-											</a>
-										) : (
-											`#${ order.number }`
-										) }
-									</td>
-									<td
-										data-title={ __(
-											'Date',
-											'storesuite'
-										) }
-									>
-										{ formatDate( order.date ) }
-									</td>
-									<td
-										data-title={ __(
-											'Status',
-											'storesuite'
-										) }
-									>
-										<span
-											className={ `storesuite-badge storesuite-badge-${ order.status_class }` }
+							{ loading &&
+								Array.from(
+									{ length: placeholderCount },
+									( _, index ) => (
+										<tr
+											aria-hidden="true"
+											key={ index }
+											className="storesuite-list-row storesuite-crm-order-placeholder"
 										>
-											{ order.status }
-										</span>
-									</td>
-									<td
-										data-title={ __(
-											'Total',
-											'storesuite'
-										) }
+											{ headings.map( ( label ) => (
+												<td
+													key={ label }
+													data-title={ label }
+												>
+													<span className="storesuite-skeleton" />
+												</td>
+											) ) }
+										</tr>
+									)
+								) }
+							{ ! loading &&
+								history.items.map( ( order ) => (
+									<tr
+										key={ order.id }
+										className="storesuite-list-row"
 									>
-										{ formatMoney(
-											order.total,
-											order.currency
-										) }
-									</td>
-								</tr>
-							) ) }
+										<td
+											data-title={ __(
+												'Order',
+												'storesuite'
+											) }
+										>
+											{ order.url ? (
+												<a href={ order.url }>
+													#{ order.number }
+												</a>
+											) : (
+												`#${ order.number }`
+											) }
+										</td>
+										<td
+											data-title={ __(
+												'Status',
+												'storesuite'
+											) }
+										>
+											<span
+												className={ `storesuite-badge storesuite-badge-${ order.status_class }` }
+											>
+												{ order.status }
+											</span>
+										</td>
+										<td
+											data-title={ __(
+												'Order Total',
+												'storesuite'
+											) }
+										>
+											{ formatMoney(
+												order.total,
+												order.currency
+											) }
+										</td>
+										<td
+											data-title={ __(
+												'Date',
+												'storesuite'
+											) }
+										>
+											{ formatDate( order.date ) }
+										</td>
+									</tr>
+								) ) }
 						</tbody>
 					</table>
 				</div>
 			) }
 			<Pagination
 				page={ page }
-				perPage={ 10 }
+				perPage={ perPage }
 				total={ history.total }
 				onChange={ setPage }
 				label={ __( 'Order history pages', 'storesuite' ) }
 			/>
-		</Card>
+		</section>
 	);
 }
 

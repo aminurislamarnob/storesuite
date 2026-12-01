@@ -373,7 +373,7 @@
 		flex: 0 1 auto;
 	}
 
-	.storesuite-crm .storesuite-crm-card-content .storesuite-list-row:last-child {
+	.storesuite-crm-order-history .storesuite-list-row:last-child {
 		margin-bottom: 0;
 	}
 

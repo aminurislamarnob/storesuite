@@ -138,19 +138,46 @@
 	}
 }
 
-.storesuite-crm-card-content {
+.storesuite-crm-order-history {
+	margin-bottom: 24px;
 
 	p {
 		margin: 0;
 	}
 
-	.storesuite-list-table {
+	.storesuite-table-responsive table.my-storesuite-tbl.storesuite-list-table {
 		min-width: 0;
 	}
+}
 
-	.storesuite-crm-pagination .page-numbers {
-		border: 1px solid var(--storesuite-border-color);
+.storesuite-crm-order-placeholder {
+
+	.storesuite-skeleton {
+		display: block;
+		width: 3rem;
+		max-width: 100%;
+		height: 0.875rem;
 	}
+
+	td:nth-child(2) .storesuite-skeleton {
+		width: 5rem;
+		height: 1.5rem;
+	}
+
+	td:last-child .storesuite-skeleton {
+		width: 7rem;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+	.my-storesuite-container .storesuite-crm-order-placeholder .storesuite-skeleton {
+		animation: none;
+	}
+}
+
+.storesuite-crm-card-content p {
+	margin: 0;
 }
 
 .storesuite-crm-address {
