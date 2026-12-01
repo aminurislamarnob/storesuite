@@ -1,144 +1,72 @@
-/**
- * API helpers for the Customer CRM app.
- *
- * Talks to two surfaces:
- *  - WooCommerce Analytics REST (wc-analytics/reports/*) for customer and order
- *    data (includes guests via wc_customer_lookup).
- *  - The module's own REST (storesuite/v1/customers/*) for notes and tags.
- */
 import apiFetch from '@wordpress/api-fetch';
 import { addQueryArgs } from '@wordpress/url';
 import config from './config';
 
-let configured = false;
+const base = '/storesuite/v1/customers';
 
-/**
- * Configure api-fetch for the frontend: root URL + REST nonce. Idempotent.
- */
-export function setupApi() {
-	if ( configured ) {
-		return;
-	}
-	if ( config.wcApiRoot ) {
-		apiFetch.use( apiFetch.createRootURLMiddleware( config.wcApiRoot ) );
-	}
-	if ( config.nonce ) {
-		apiFetch.use( apiFetch.createNonceMiddleware( config.nonce ) );
-	}
-	configured = true;
+if ( config.wcApiRoot ) {
+	apiFetch.use( apiFetch.createRootURLMiddleware( config.wcApiRoot ) );
+}
+if ( config.nonce ) {
+	apiFetch.use( apiFetch.createNonceMiddleware( config.nonce ) );
 }
 
-/**
- * Fetch a page of customers from the analytics report.
- *
- * @param {Object} query Query args (page, per_page, search, orderby, order, ...).
- * @return {Promise<{items:Array,total:number}>} Rows + total count header.
- */
-export async function fetchCustomers( query = {} ) {
-	setupApi();
-	const path = addQueryArgs( '/wc-analytics/reports/customers', {
-		per_page: 25,
-		page: 1,
-		...query,
-	} );
+export const fetchCustomers = ( query ) =>
+	apiFetch( { path: addQueryArgs( base, query ) } );
 
-	const response = await apiFetch( { path, parse: false } );
-	const total = parseInt( response.headers.get( 'X-WP-Total' ), 10 ) || 0;
-	const items = await response.json();
-	return { items, total };
-}
+export const fetchCustomer = ( id ) =>
+	apiFetch( { path: `${ base }/${ id }` } );
 
-/**
- * Fetch a single customer record by analytics customer id.
- *
- * @param {number} id Customer id.
- * @return {Promise<Object|null>} The record or null.
- */
-export async function fetchCustomer( id ) {
-	setupApi();
-	const items = await apiFetch( {
-		path: addQueryArgs( '/wc-analytics/reports/customers', {
-			customers: id,
-			per_page: 1,
-		} ),
-	} );
-	return Array.isArray( items ) && items.length ? items[ 0 ] : null;
-}
+export const fetchCustomerOrders = ( id, page ) =>
+	apiFetch( { path: addQueryArgs( `${ base }/${ id }/orders`, { page } ) } );
 
-/**
- * Fetch a customer's orders from the analytics orders report.
- *
- * @param {number} id       Customer id.
- * @param {Object} extra    Extra query args.
- * @return {Promise<Array>} Order rows.
- */
-export async function fetchCustomerOrders( id, extra = {} ) {
-	setupApi();
-	return apiFetch( {
-		path: addQueryArgs( '/wc-analytics/reports/orders', {
-			customers: id,
-			per_page: 25,
-			orderby: 'date',
-			order: 'desc',
-			...extra,
-		} ),
-	} );
-}
+export const createCustomer = ( data ) =>
+	apiFetch( { path: base, method: 'POST', data } );
 
-/**
- * Fetch a registered customer's billing/shipping via the WC customers endpoint.
- *
- * @param {number} userId WP user id.
- * @return {Promise<Object|null>} Customer or null (guests have no user id).
- */
-export async function fetchWcCustomer( userId ) {
-	setupApi();
-	if ( ! userId ) {
-		return null;
-	}
-	try {
-		return await apiFetch( { path: `/wc/v3/customers/${ userId }` } );
-	} catch ( e ) {
-		return null;
-	}
-}
+export const updateCustomer = ( id, data ) =>
+	apiFetch( { path: `${ base }/${ id }`, method: 'PUT', data } );
 
-/* -------------------------------------------------------------------------
- * Module REST: notes & tags
- * ---------------------------------------------------------------------- */
+export const fetchTags = () => apiFetch( { path: `${ base }/tags` } );
 
-export function fetchNotes( customerId ) {
-	setupApi();
-	return apiFetch( { path: `/storesuite/v1/customers/${ customerId }/notes` } );
-}
+export const fetchNotes = ( id ) =>
+	apiFetch( { path: `${ base }/${ id }/notes` } );
 
-export function addNote( customerId, note ) {
-	setupApi();
-	return apiFetch( {
-		path: `/storesuite/v1/customers/${ customerId }/notes`,
+export const addNote = ( id, note ) =>
+	apiFetch( {
+		path: `${ base }/${ id }/notes`,
 		method: 'POST',
 		data: { note },
 	} );
-}
 
-export function deleteNote( noteId ) {
-	setupApi();
-	return apiFetch( {
-		path: `/storesuite/v1/customers/notes/${ noteId }`,
-		method: 'DELETE',
-	} );
-}
+export const deleteNote = ( id ) =>
+	apiFetch( { path: `${ base }/notes/${ id }`, method: 'DELETE' } );
 
-export function fetchCustomerTags( customerId ) {
-	setupApi();
-	return apiFetch( { path: `/storesuite/v1/customers/${ customerId }/tags` } );
-}
+export const fetchCustomerTags = ( id ) =>
+	apiFetch( { path: `${ base }/${ id }/tags` } );
 
-export function setCustomerTags( customerId, tags ) {
-	setupApi();
-	return apiFetch( {
-		path: `/storesuite/v1/customers/${ customerId }/tags`,
+export const setCustomerTags = ( id, tags ) =>
+	apiFetch( {
+		path: `${ base }/${ id }/tags`,
 		method: 'PUT',
 		data: { tags },
 	} );
+
+/**
+ * Download the complete filtered directory through the authorized REST route.
+ *
+ * @param {Object} filters Directory filters.
+ */
+export async function downloadCustomers( filters ) {
+	const response = await apiFetch( {
+		path: addQueryArgs( `${ base }/export`, filters ),
+		parse: false,
+	} );
+	const url = URL.createObjectURL( await response.blob() );
+	const link = document.createElement( 'a' );
+	link.href = url;
+	link.download = 'storesuite-customers.csv';
+	document.body.appendChild( link );
+	link.click();
+	link.remove();
+	setTimeout( () => URL.revokeObjectURL( url ), 1000 );
 }

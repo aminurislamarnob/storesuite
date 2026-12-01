@@ -1,116 +1,346 @@
-/**
- * Customer CRM — customer list.
- *
- * A searchable, sortable, paginated table backed by the WooCommerce Analytics
- * customers report (registered + guest customers). Clicking a row opens the
- * profile.
- */
-import { useState, useEffect, useCallback, useRef } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
-import { TableCard } from '@woocommerce/components';
-import { fetchCustomers } from '../api';
-import { formatMoney, formatDate } from '../util/format';
+import { useEffect, useState } from '@wordpress/element';
+import { __, _n, sprintf } from '@wordpress/i18n';
+import { Notice, Spinner } from '@wordpress/components';
+import { downloadCustomers, fetchCustomers, fetchTags } from '../api';
+import { formatDate, formatMoney } from '../util/format';
+import { profileUrl } from '../util/navigation';
 import config from '../config';
+import CustomerForm from './customer-form';
+import Pagination from './pagination';
 
-const PER_PAGE = parseInt( config.settings?.per_page, 10 ) || 25;
-
-const HEADERS = [
-	{ key: 'name', label: __( 'Name', 'storesuite' ), isLeftAligned: true },
-	{ key: 'email', label: __( 'Email', 'storesuite' ) },
-	{ key: 'orders_count', label: __( 'Orders', 'storesuite' ), isNumeric: true },
-	{ key: 'total_spend', label: __( 'Total spent', 'storesuite' ), isNumeric: true },
-	{ key: 'avg_order_value', label: __( 'AOV', 'storesuite' ), isNumeric: true },
-	{ key: 'country', label: __( 'Country', 'storesuite' ) },
-	{ key: 'date_last_active', label: __( 'Last active', 'storesuite' ) },
+const perPage = Number( config.settings.per_page ) || 25;
+const headings = [
+	__( 'Name', 'storesuite' ),
+	__( 'Email', 'storesuite' ),
+	__( 'Type', 'storesuite' ),
+	__( 'Orders', 'storesuite' ),
+	__( 'Total spent', 'storesuite' ),
+	__( 'Average order value', 'storesuite' ),
+	__( 'Last active', 'storesuite' ),
 ];
 
-const CustomerList = ( { onOpenProfile } ) => {
-	const [ rows, setRows ] = useState( [] );
-	const [ total, setTotal ] = useState( 0 );
-	const [ page, setPage ] = useState( 1 );
-	const [ search, setSearch ] = useState( '' );
+export default function CustomerList( {
+	query,
+	onQueryChange,
+	onOpenProfile,
+	onCreate,
+} ) {
+	const [ result, setResult ] = useState( { items: [], total: 0 } );
+	const [ tags, setTags ] = useState( [] );
 	const [ loading, setLoading ] = useState( true );
+	const [ exporting, setExporting ] = useState( false );
+	const [ adding, setAdding ] = useState( false );
+	const [ error, setError ] = useState( '' );
+	const [ refresh, setRefresh ] = useState( 0 );
+	const { search, type, tag, page } = query;
 
-	const load = useCallback( () => {
-		setLoading( true );
-		const query = { page, per_page: PER_PAGE };
-		if ( search ) {
-			query.search = search;
-		}
-		fetchCustomers( query )
-			.then( ( { items, total: t } ) => {
-				setRows( Array.isArray( items ) ? items : [] );
-				setTotal( t );
+	useEffect( () => {
+		let active = true;
+		fetchTags()
+			.then( ( items ) => {
+				if ( active ) {
+					setTags( items );
+				}
 			} )
 			.catch( () => {
-				setRows( [] );
-				setTotal( 0 );
-			} )
-			.finally( () => setLoading( false ) );
-	}, [ page, search ] );
+				if ( active ) {
+					setError(
+						__( 'Customer tags could not be loaded.', 'storesuite' )
+					);
+				}
+			} );
+		return () => {
+			active = false;
+		};
+	}, [ refresh ] );
 
-	useEffect( load, [ load ] );
+	useEffect( () => {
+		let active = true;
+		setLoading( true );
+		const timer = setTimeout( async () => {
+			try {
+				const data = await fetchCustomers( {
+					search,
+					type,
+					tag: tag || undefined,
+					page,
+					per_page: perPage,
+				} );
+				if ( active ) {
+					setResult( data );
+				}
+			} catch ( failure ) {
+				if ( active ) {
+					setError(
+						failure.message ||
+							__( 'Customers could not be loaded.', 'storesuite' )
+					);
+				}
+			} finally {
+				if ( active ) {
+					setLoading( false );
+				}
+			}
+		}, 250 );
+		return () => {
+			active = false;
+			clearTimeout( timer );
+		};
+	}, [ search, type, tag, page, refresh ] );
 
-	// Debounce the search input so we don't fetch on every keystroke.
-	const timer = useRef( null );
-	const onSearchInput = ( e ) => {
-		const value = e.target.value;
-		if ( timer.current ) {
-			clearTimeout( timer.current );
+	function update( key, value ) {
+		setError( '' );
+		onQueryChange( {
+			...query,
+			[ key ]: value,
+			page: key === 'page' ? value : 1,
+		} );
+	}
+
+	async function sendExport() {
+		setExporting( true );
+		setError( '' );
+		try {
+			await downloadCustomers( { search, type, tag: tag || undefined } );
+		} catch ( failure ) {
+			setError(
+				failure.message ||
+					__(
+						'The customer CSV could not be downloaded.',
+						'storesuite'
+					)
+			);
+		} finally {
+			setExporting( false );
 		}
-		timer.current = setTimeout( () => {
-			setPage( 1 );
-			setSearch( value );
-		}, 400 );
-	};
-
-	const tableRows = rows.map( ( c ) => {
-		const name = c.name || c.email || __( 'Guest', 'storesuite' );
-		return [
-			{
-				display: (
-					<button
-						type="button"
-						className="storesuite-linklike"
-						onClick={ () => onOpenProfile( c.id ) }
-					>
-						{ name }
-					</button>
-				),
-				value: name,
-			},
-			{ display: c.email, value: c.email },
-			{ display: c.orders_count, value: c.orders_count },
-			{ display: formatMoney( c.total_spend ), value: c.total_spend },
-			{ display: formatMoney( c.avg_order_value ), value: c.avg_order_value },
-			{ display: c.country, value: c.country },
-			{ display: formatDate( c.date_last_active ), value: c.date_last_active },
-		];
-	} );
+	}
 
 	return (
-		<div className="storesuite-customers-list">
-			<div className="storesuite-customers-toolbar">
-				<input
-					type="search"
-					className="storesuite-customers-search"
-					placeholder={ __( 'Search customers…', 'storesuite' ) }
-					onChange={ onSearchInput }
-				/>
+		<section className="storesuite-crm">
+			<div className="storesuite-table-header-part storesuite-crm-toolbar">
+				<div className="storesuite-table-search-input">
+					<span className="storesuite-table-search-icon">
+						<svg
+							viewBox="0 0 24 24"
+							aria-hidden="true"
+							focusable="false"
+						>
+							<path d="M23.707 22.293 17.745 16.331a10 10 0 1 0-1.414 1.414l5.962 5.962a1 1 0 0 0 1.414-1.414ZM2 10a8 8 0 1 1 16 0 8 8 0 0 1-16 0Z" />
+						</svg>
+					</span>
+					<input
+						type="search"
+						aria-label={ __( 'Search customers', 'storesuite' ) }
+						placeholder={ __(
+							'Search by name or email',
+							'storesuite'
+						) }
+						value={ search }
+						onChange={ ( event ) =>
+							update( 'search', event.target.value )
+						}
+					/>
+				</div>
+				<div className="storesuite-crm-filters">
+					{ config.settings.show_guest_customers && (
+						<select
+							className="storesuite-form-control"
+							aria-label={ __( 'Customer type', 'storesuite' ) }
+							value={ type }
+							onChange={ ( event ) =>
+								update( 'type', event.target.value )
+							}
+						>
+							<option value="">
+								{ __( 'All customer types', 'storesuite' ) }
+							</option>
+							<option value="registered">
+								{ __( 'Registered', 'storesuite' ) }
+							</option>
+							<option value="guest">
+								{ __( 'Guest', 'storesuite' ) }
+							</option>
+						</select>
+					) }
+					<select
+						className="storesuite-form-control"
+						aria-label={ __( 'Tag', 'storesuite' ) }
+						value={ tag }
+						onChange={ ( event ) =>
+							update( 'tag', event.target.value )
+						}
+					>
+						<option value="">
+							{ __( 'All tags', 'storesuite' ) }
+						</option>
+						{ tags.map( ( item ) => (
+							<option key={ item.id } value={ item.id }>
+								{ item.name }
+							</option>
+						) ) }
+					</select>
+				</div>
+				<div className="storesuite-crm-actions">
+					{ config.canExport && (
+						<button
+							type="button"
+							className="my-storesuite-button my-storesuite-button-light"
+							onClick={ sendExport }
+							disabled={ exporting }
+						>
+							{ exporting
+								? __( 'Exporting…', 'storesuite' )
+								: __( 'Export CSV', 'storesuite' ) }
+						</button>
+					) }
+					<button
+						type="button"
+						className="my-storesuite-button"
+						onClick={ () => setAdding( true ) }
+					>
+						<svg
+							viewBox="0 0 24 24"
+							aria-hidden="true"
+							focusable="false"
+						>
+							<path d="M11 1h2v10h10v2H13v10h-2V13H1v-2h10z" />
+						</svg>
+						{ __( 'Add customer', 'storesuite' ) }
+					</button>
+				</div>
 			</div>
-			<TableCard
-				title={ __( 'Customers', 'storesuite' ) }
-				isLoading={ loading }
-				rows={ tableRows }
-				headers={ HEADERS }
-				rowsPerPage={ PER_PAGE }
-				totalRows={ total }
-				showMenu={ false }
-				query={ { page } }
-				onPageChange={ ( newPage ) => setPage( newPage ) }
+			{ error && (
+				<Notice
+					status="error"
+					onRemove={ () => setError( '' ) }
+					actions={ [
+						{
+							label: __( 'Retry', 'storesuite' ),
+							onClick: () => {
+								setError( '' );
+								setRefresh( refresh + 1 );
+							},
+						},
+					] }
+				>
+					{ error }
+				</Notice>
+			) }
+			<div
+				className="storesuite-table-responsive storesuite-crm-table-region"
+				aria-busy={ loading }
+				tabIndex={ 0 }
+				aria-label={ __( 'Customer directory', 'storesuite' ) }
+				role="region"
+			>
+				<table
+					className="my-storesuite-tbl storesuite-list-table"
+					role="table"
+				>
+					<thead>
+						<tr>
+							{ headings.map( ( label ) => (
+								<th key={ label } scope="col">
+									{ label }
+								</th>
+							) ) }
+						</tr>
+					</thead>
+					<tbody>
+						{ result.items.map( ( item ) => (
+							<tr key={ item.id } className="storesuite-list-row">
+								<td data-title={ headings[ 0 ] }>
+									<a
+										href={ profileUrl( item.id ) }
+										onClick={ ( event ) => {
+											if (
+												! event.metaKey &&
+												! event.ctrlKey &&
+												! event.shiftKey &&
+												! event.altKey
+											) {
+												event.preventDefault();
+												onOpenProfile( item.id );
+											}
+										} }
+									>
+										{ item.name || item.email }
+									</a>
+								</td>
+								<td data-title={ headings[ 1 ] }>
+									{ item.email }
+								</td>
+								<td data-title={ headings[ 2 ] }>
+									<span
+										className={
+											item.type === 'guest'
+												? 'storesuite-badge'
+												: 'storesuite-badge storesuite-badge-info'
+										}
+									>
+										{ item.type === 'guest'
+											? __( 'Guest', 'storesuite' )
+											: __( 'Registered', 'storesuite' ) }
+									</span>
+								</td>
+								<td data-title={ headings[ 3 ] }>
+									{ item.orders_count }
+								</td>
+								<td data-title={ headings[ 4 ] }>
+									{ formatMoney( item.total_spend ) }
+								</td>
+								<td data-title={ headings[ 5 ] }>
+									{ formatMoney( item.avg_order_value ) }
+								</td>
+								<td data-title={ headings[ 6 ] }>
+									{ formatDate( item.date_last_active ) }
+								</td>
+							</tr>
+						) ) }
+						{ ! result.items.length && (
+							<tr className="storesuite-list-row">
+								<td colSpan={ headings.length }>
+									{ loading ? (
+										<Spinner />
+									) : (
+										__(
+											'No matching customers.',
+											'storesuite'
+										)
+									) }
+								</td>
+							</tr>
+						) }
+					</tbody>
+				</table>
+			</div>
+			<Pagination
+				page={ page }
+				perPage={ perPage }
+				total={ result.total }
+				onChange={ ( value ) => update( 'page', value ) }
+				label={ __( 'Customer pages', 'storesuite' ) }
+				summary={
+					loading
+						? __( 'Loading customers…', 'storesuite' )
+						: sprintf(
+								/* translators: %d: number of matching customers. */
+								_n(
+									'%d customer',
+									'%d customers',
+									result.total,
+									'storesuite'
+								),
+								result.total
+						  )
+				}
 			/>
-		</div>
+			{ adding && (
+				<CustomerForm
+					onCancel={ () => setAdding( false ) }
+					onSave={ ( customer ) => onCreate( customer.id ) }
+				/>
+			) }
+		</section>
 	);
-};
-
-export default CustomerList;
+}

@@ -1,52 +1,46 @@
-/**
- * Customer CRM — root component.
- *
- * Switches between the customer list and a customer profile based on the
- * `customer` URL query param, so the profile is a shareable/bookmarkable URL and
- * the browser back button works.
- */
-import { useState, useEffect, useCallback } from '@wordpress/element';
-import { getQueryArg } from '@wordpress/url';
+import { useEffect, useState } from '@wordpress/element';
 import CustomerList from './components/customer-list';
 import CustomerProfile from './components/customer-profile';
+import { profileUrl } from './util/navigation';
 
-const readCustomerId = () => {
-	const raw = getQueryArg( window.location.href, 'customer' );
-	const id = parseInt( raw, 10 );
-	return Number.isNaN( id ) ? 0 : id;
-};
+const emptyQuery = { search: '', type: '', tag: '', page: 1 };
 
-const App = () => {
-	const [ customerId, setCustomerId ] = useState( readCustomerId() );
+function readCustomerId() {
+	const id = new URL( window.location.href ).searchParams.get( 'customer' );
+	return /^(r-[1-9]\d*|g-[a-f0-9]{64}|[1-9]\d*)$/.test( id ) ? id : '';
+}
 
-	// Keep state in sync with browser navigation (back/forward).
+export default function App() {
+	const [ id, setId ] = useState( readCustomerId );
+	const [ query, setQuery ] = useState( emptyQuery );
+
 	useEffect( () => {
-		const onPop = () => setCustomerId( readCustomerId() );
+		const onPop = () => setId( readCustomerId() );
 		window.addEventListener( 'popstate', onPop );
 		return () => window.removeEventListener( 'popstate', onPop );
 	}, [] );
 
-	const openProfile = useCallback( ( id ) => {
-		const url = new URL( window.location.href );
-		url.searchParams.set( 'customer', String( id ) );
-		window.history.pushState( {}, '', url.toString() );
-		setCustomerId( id );
-	}, [] );
-
-	const backToList = useCallback( () => {
-		const url = new URL( window.location.href );
-		url.searchParams.delete( 'customer' );
-		window.history.pushState( {}, '', url.toString() );
-		setCustomerId( 0 );
-	}, [] );
-
-	if ( customerId ) {
-		return (
-			<CustomerProfile customerId={ customerId } onBack={ backToList } />
-		);
+	function navigate( customerId ) {
+		window.history.pushState( {}, '', profileUrl( customerId ) );
+		setId( customerId );
+		window.scrollTo( 0, 0 );
 	}
 
-	return <CustomerList onOpenProfile={ openProfile } />;
-};
-
-export default App;
+	return id ? (
+		<CustomerProfile
+			key={ id }
+			customerId={ id }
+			onBack={ () => navigate( '' ) }
+		/>
+	) : (
+		<CustomerList
+			query={ query }
+			onQueryChange={ setQuery }
+			onOpenProfile={ navigate }
+			onCreate={ ( createdId ) => {
+				setQuery( emptyQuery );
+				navigate( createdId );
+			} }
+		/>
+	);
+}

@@ -1,156 +1,334 @@
-/**
- * Customer CRM — app styles. Uses the shared StoreSuite CSS variables that
- * style.css exposes on the dashboard.
- */
+.storesuite-crm {
+	min-width: 0;
 
-.storesuite-customers-wrapper {
-	.storesuite-linklike {
-		background: none;
+	.components-notice {
+		margin: 0 0 16px;
+	}
+}
+
+.storesuite-crm-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+
+	.storesuite-table-search-input {
+		flex: 1 1 230px;
+		min-width: 0;
+
+		&:focus-within {
+			border-color: var(--storesuite-primary-bg);
+		}
+
+		input {
+			font: inherit;
+			height: 38px;
+		}
+	}
+}
+
+.storesuite-crm-actions,
+.storesuite-crm-profile-meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.storesuite-crm-filters {
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: clamp(130px, 12vw, 180px);
+	gap: 8px;
+}
+
+.storesuite-crm-toolbar .storesuite-crm-actions {
+	margin-inline-start: auto;
+}
+
+.storesuite-crm-filters .storesuite-form-control {
+	min-width: 0;
+	background-color: #fff;
+}
+
+.storesuite-crm-table-region {
+	overflow-wrap: anywhere;
+
+	a:focus-visible {
+		text-decoration: underline !important;
+	}
+}
+
+.storesuite-crm-pagination {
+	gap: 12px;
+
+	.page-numbers {
+		width: 32px;
+		height: 32px;
+		padding: 0;
 		border: 0;
-		padding: 0;
-		color: var( --storesuite-primary-bg, #2d5bdb );
-		cursor: pointer;
-		font: inherit;
-		text-align: left;
-
-		&:hover {
-			text-decoration: underline;
-		}
-	}
-
-	.storesuite-customers-toolbar {
-		margin-bottom: 16px;
-	}
-
-	.storesuite-customers-search {
-		width: 100%;
-		max-width: 320px;
-		height: 40px;
-		padding: 8px 12px;
-		border: 1px solid var( --storesuite-border-color, #e2e8f0 );
-		border-radius: 6px;
-	}
-
-	.storesuite-customers-loading {
-		display: flex;
-		justify-content: center;
-		padding: 64px 0;
-	}
-
-	.storesuite-stat-row {
-		display: grid;
-		grid-template-columns: repeat( 4, 1fr );
-		gap: 16px;
-		margin: 16px 0;
-
-		@media ( max-width: 767px ) {
-			grid-template-columns: repeat( 2, 1fr );
-		}
-	}
-
-	.storesuite-stat-tile {
-		display: flex;
-		flex-direction: column;
-		gap: 4px;
-		padding: 16px;
+		border-radius: 5px;
 		background: #fff;
-		border: 1px solid var( --storesuite-border-color, #e2e8f0 );
-		border-radius: 6px;
+		color: var(--storesuite-text-color);
+		font: inherit;
+		cursor: pointer;
 
-		.storesuite-stat-value {
-			font-size: 20px;
-			font-weight: 600;
-			color: var( --storesuite-text-black, #334155 );
-		}
-
-		.storesuite-stat-label {
-			font-size: 13px;
-			color: var( --storesuite-text-color-light, #828282 );
+		&:hover,
+		&:focus-visible {
+			background: var(--storesuite-primary-bg);
+			color: var(--storesuite-button-text-color);
 		}
 	}
+}
 
-	.storesuite-profile-columns {
-		display: grid;
-		grid-template-columns: 2fr 1fr;
-		gap: 16px;
+.storesuite-crm-page-gap {
+	margin-inline-end: 8px;
+}
 
-		@media ( max-width: 1024px ) {
-			grid-template-columns: 1fr;
-		}
+.storesuite-crm-profile-header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	margin-bottom: 24px;
+
+	h2 {
+		margin: 0 0 6px;
+		color: var(--storesuite-text-black);
+		font-size: 20px;
+		font-weight: 600;
+	}
+}
+
+.storesuite-crm-profile-meta {
+	overflow-wrap: anywhere;
+}
+
+.storesuite-crm-stats {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	margin: 0 0 24px;
+
+	.storesuite-kpi-card {
+		border-bottom: 0;
 	}
 
-	.storesuite-profile-orders {
-		width: 100%;
-		border-collapse: collapse;
-
-		th,
-		td {
-			padding: 10px 8px;
-			text-align: left;
-			border-top: 1px solid var( --storesuite-border-color, #e2e8f0 );
-		}
+	.storesuite-kpi-card + .storesuite-kpi-card {
+		border-inline-start: 1px solid var(--storesuite-border-color);
 	}
 
-	.storesuite-tags-editor {
-		margin-top: 12px;
+	dd {
+		margin: 0;
+		overflow-wrap: anywhere;
+	}
+}
 
-		.storesuite-tags-list {
-			display: flex;
-			flex-wrap: wrap;
-			gap: 6px;
-			margin-bottom: 8px;
-		}
+.storesuite-profile-columns {
+	display: grid;
+	grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+	gap: 24px;
+}
 
-		.storesuite-tag-pill {
-			display: inline-flex;
-			align-items: center;
-			gap: 6px;
-			padding: 4px 10px;
-			background: var( --storesuite-bg-color-light, #f7f7f7 );
-			border-radius: 6px;
-			font-size: 12px;
+.storesuite-crm-stack {
+	min-width: 0;
 
-			button {
-				background: none;
-				border: 0;
-				cursor: pointer;
-				font-size: 14px;
-				line-height: 1;
-			}
-		}
+	> .storesuite-card:last-child {
+		margin-bottom: 0;
+	}
+}
 
-		.storesuite-tag-input {
-			height: 36px;
-			padding: 6px 10px;
-			border: 1px solid var( --storesuite-border-color, #e2e8f0 );
-			border-radius: 6px;
-		}
+.storesuite-crm-card-content {
+
+	p {
+		margin: 0;
 	}
 
-	.storesuite-notes-list {
-		margin: 12px 0 0;
-		list-style: none;
+	.storesuite-list-table {
+		min-width: 0;
+	}
+
+	.storesuite-crm-pagination .page-numbers {
+		border: 1px solid var(--storesuite-border-color);
+	}
+}
+
+.storesuite-crm-address {
+
+	h4 {
+		margin: 0 0 6px;
+		color: var(--storesuite-text-black);
+		font-size: 14px;
+		font-weight: 600;
+	}
+
+	address {
+		margin: 0;
+		font-style: normal;
+		overflow-wrap: anywhere;
+	}
+}
+
+.storesuite-crm-address + .storesuite-crm-address {
+	margin-top: 16px;
+	padding-top: 16px;
+	border-top: 1px solid var(--storesuite-border-color);
+}
+
+.storesuite-tags-list,
+.storesuite-notes-list {
+	list-style: none;
+	padding: 0;
+	margin: 16px 0 0;
+}
+
+.storesuite-tags-list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 0 0 16px;
+
+	&:empty {
+		margin: 0;
+	}
+}
+
+.storesuite-badge.storesuite-tag-pill {
+	max-width: 100%;
+	gap: 6px;
+	text-transform: none;
+	overflow-wrap: anywhere;
+
+	button {
 		padding: 0;
+		background: none;
+		color: inherit;
+		border: 0;
+		cursor: pointer;
+		font-size: 16px;
+	}
+}
 
-		li {
-			padding: 10px 0;
-			border-top: 1px solid var( --storesuite-border-color, #e2e8f0 );
-		}
+.storesuite-crm-note-form {
+	margin-bottom: 16px;
+}
 
-		.storesuite-note-meta {
-			margin-top: 4px;
-			font-size: 12px;
-			color: var( --storesuite-text-color-light, #828282 );
-			display: flex;
-			gap: 8px;
-		}
+.storesuite-notes-list li {
+	border-block-start: 1px solid var(--storesuite-border-color);
+	padding: 12px 0;
+}
+
+.storesuite-note-meta {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 8px 12px;
+	color: var(--storesuite-text-color-light);
+	font-size: 12px;
+	margin-top: 6px;
+}
+
+.storesuite-crm-delete-note {
+	color: #be123c;
+	cursor: pointer;
+
+	&:hover,
+	&:focus-visible {
+		text-decoration: underline;
+	}
+}
+
+.storesuite-note-body {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+.storesuite-crm-modal {
+	width: calc(100% - 32px);
+	margin: auto;
+	padding: 0;
+	border: 0;
+	color: var(--storesuite-text-color);
+
+	&:not([open]) {
+		display: none;
 	}
 
-	.storesuite-address-block {
-		margin-bottom: 16px;
-
-		h4 {
-			margin: 0 0 6px;
-		}
+	&::backdrop {
+		background: rgb(15 23 42 / 55%);
 	}
+
+	fieldset {
+		min-width: 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+
+	legend {
+		margin-bottom: 12px;
+		color: var(--storesuite-text-black);
+		font-weight: 600;
+	}
+
+	.storesuite-crm-form-grid .storesuite-form-group {
+		margin: 0;
+		min-width: 0;
+	}
+
+	.components-notice {
+		margin: 0 0 16px;
+	}
+}
+
+.storesuite-product-bulk-modal-dialog.storesuite-crm-modal-edit {
+	max-width: 940px;
+}
+
+.storesuite-crm-form-grid,
+.storesuite-crm-address-fields {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 16px;
+}
+
+.storesuite-crm-account-fields > :last-child {
+	grid-column: 1 / -1;
+}
+
+.storesuite-crm-address-fields {
+	margin-top: 20px;
+	padding-top: 20px;
+	border-top: 1px solid var(--storesuite-border-color);
+}
+
+.storesuite-crm-invitation {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: fit-content;
+	margin-top: 16px;
+}
+
+.storesuite-crm-invitation-control {
+	accent-color: var(--storesuite-primary-bg);
+}
+
+.storesuite-crm-field-label {
+	display: flex;
+	align-items: baseline;
+	gap: 4px;
+
+	.req {
+		color: #e74c3c;
+	}
+}
+
+.storesuite-crm .storesuite-crm-note-form .storesuite-form-group,
+.storesuite-crm .storesuite-crm-tag-form .storesuite-form-group {
+	margin-bottom: 12px;
+}
+
+.my-storesuite-page-content:has(> .storesuite-customers-wrapper) .storesuite-dashboard-braedcrumb li:nth-child(2) {
+	display: none;
 }

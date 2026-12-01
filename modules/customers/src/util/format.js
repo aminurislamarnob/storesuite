@@ -1,47 +1,20 @@
-/**
- * Formatting helpers shared by the CRM components.
- */
-import CurrencyFactory from '@woocommerce/currency';
 import { dateI18n } from '@wordpress/date';
+import config from '../config';
 
-let currency;
-
-/**
- * A configured WooCommerce currency instance (uses wcSettings on the frontend).
- *
- * @return {Object} Currency instance.
- */
-function getCurrency() {
-	if ( ! currency ) {
-		const config =
-			( window.wcSettings && window.wcSettings.currency ) || {};
-		currency = CurrencyFactory( config );
-	}
-	return currency;
+export function formatMoney( amount, currency = config.currency ) {
+	return new Intl.NumberFormat( document.documentElement.lang || undefined, {
+		style: 'currency',
+		currency: currency || 'USD',
+		...( currency === config.currency &&
+		Number.isInteger( config.currencyDecimals )
+			? {
+					minimumFractionDigits: config.currencyDecimals,
+					maximumFractionDigits: config.currencyDecimals,
+			  }
+			: {} ),
+	} ).format( amount || 0 );
 }
 
-/**
- * Format a monetary amount using the store currency.
- *
- * @param {number|string} amount Amount.
- * @return {string} Formatted price.
- */
-export function formatMoney( amount ) {
-	return getCurrency().formatAmount( amount || 0 );
-}
-
-/**
- * Format an ISO date for display, or an em dash when empty.
- *
- * @param {string} value ISO date string.
- * @return {string} Localised date.
- */
 export function formatDate( value ) {
-	if ( ! value ) {
-		return '—';
-	}
-	return dateI18n(
-		( window.wcSettings && window.wcSettings.dateFormat ) || 'F j, Y',
-		value
-	);
+	return value ? dateI18n( config.dateFormat || 'F j, Y', value ) : '—';
 }

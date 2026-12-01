@@ -22,7 +22,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 	</aside>
 	<div class="my-storesuite-wrapper">
 		<?php do_action( 'storesuite_dashboard_content_before' ); ?>
-		<main class="my-storesuite-page-content storesuite-main-dashboard">
+		<main class="my-storesuite-page-content">
 			<?php do_action( 'storesuite_dashboard_before_main_content' ); ?>
 			<?php do_action( 'storesuite_before_customers_app' ); ?>
 			<div id="storesuite-customers-app" class="storesuite-customers-wrapper"></div>

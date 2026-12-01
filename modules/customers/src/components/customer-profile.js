@@ -1,222 +1,395 @@
-/**
- * Customer CRM — customer profile.
- *
- * Header + lifetime stats + billing/shipping + order history, plus the module's
- * own notes and tags. Works for guests (no WP user id) using the analytics
- * customer record.
- */
-import { useState, useEffect } from '@wordpress/element';
+import { useEffect, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { Card, CardBody, Button, Spinner } from '@wordpress/components';
-import {
-	fetchCustomer,
-	fetchCustomerOrders,
-	fetchWcCustomer,
-} from '../api';
-import { formatMoney, formatDate } from '../util/format';
-import NotesPanel from './notes-panel';
-import TagsEditor from './tags-editor';
+import { Notice, Spinner } from '@wordpress/components';
+import { fetchCustomer, fetchCustomerOrders } from '../api';
+import { formatDate, formatMoney } from '../util/format';
 import config from '../config';
+import Card from './card';
+import CustomerForm from './customer-form';
+import NotesPanel from './notes-panel';
+import Pagination from './pagination';
+import TagsEditor from './tags-editor';
 
-const StatTile = ( { label, value } ) => (
-	<div className="storesuite-stat-tile">
-		<span className="storesuite-stat-value">{ value }</span>
-		<span className="storesuite-stat-label">{ label }</span>
-	</div>
-);
-
-const AddressBlock = ( { title, address } ) => {
-	if ( ! address ) {
-		return null;
-	}
-	const lines = [
-		`${ address.first_name || '' } ${ address.last_name || '' }`.trim(),
-		address.company,
-		address.address_1,
-		address.address_2,
-		`${ address.city || '' } ${ address.state || '' } ${ address.postcode || '' }`.trim(),
-		address.country,
-		address.phone,
-		address.email,
-	].filter( Boolean );
-
+function Address( { title, address = {} } ) {
+	const location = [
+		address.city,
+		config.states[ address.country ]?.[ address.state ] || address.state,
+		address.postcode,
+	]
+		.filter( Boolean )
+		.join( ', ' );
 	return (
-		<div className="storesuite-address-block">
+		<section className="storesuite-crm-address">
 			<h4>{ title }</h4>
-			{ lines.map( ( line, i ) => (
-				<div key={ i }>{ line }</div>
-			) ) }
-		</div>
+			{ Object.values( address ).some( Boolean ) ? (
+				<address>
+					{ [
+						[ address.first_name, address.last_name ]
+							.filter( Boolean )
+							.join( ' ' ),
+						address.company,
+						address.address_1,
+						address.address_2,
+						location,
+						config.countries[ address.country ] || address.country,
+						address.email,
+						address.phone,
+					]
+						.filter( Boolean )
+						.map( ( line, index ) => (
+							<div key={ `${ index }-${ line }` }>{ line }</div>
+						) ) }
+				</address>
+			) : (
+				<p>{ __( 'No address on file.', 'storesuite' ) }</p>
+			) }
+		</section>
 	);
-};
+}
 
-const CustomerProfile = ( { customerId, onBack } ) => {
-	const [ customer, setCustomer ] = useState( null );
-	const [ orders, setOrders ] = useState( [] );
-	const [ wcCustomer, setWcCustomer ] = useState( null );
+function OrderHistory( { customerId } ) {
+	const [ page, setPage ] = useState( 1 );
+	const [ history, setHistory ] = useState( { items: [], total: 0 } );
 	const [ loading, setLoading ] = useState( true );
+	const [ error, setError ] = useState( '' );
+	const [ retry, setRetry ] = useState( 0 );
 
 	useEffect( () => {
 		let active = true;
 		setLoading( true );
-
-		fetchCustomer( customerId )
-			.then( async ( record ) => {
-				if ( ! active ) {
-					return;
+		setError( '' );
+		fetchCustomerOrders( customerId, page )
+			.then( ( result ) => {
+				if ( active ) {
+					setHistory( result );
 				}
-				setCustomer( record );
-				const [ ordersData, wc ] = await Promise.all( [
-					fetchCustomerOrders( customerId ).catch( () => [] ),
-					record && record.user_id
-						? fetchWcCustomer( record.user_id )
-						: Promise.resolve( null ),
-				] );
-				if ( ! active ) {
-					return;
-				}
-				setOrders( Array.isArray( ordersData ) ? ordersData : [] );
-				setWcCustomer( wc );
 			} )
-			.catch( () => setCustomer( null ) )
-			.finally( () => active && setLoading( false ) );
-
+			.catch( ( failure ) => {
+				if ( active ) {
+					setError(
+						failure.message ||
+							__(
+								'Order history could not be loaded.',
+								'storesuite'
+							)
+					);
+				}
+			} )
+			.finally( () => {
+				if ( active ) {
+					setLoading( false );
+				}
+			} );
 		return () => {
 			active = false;
 		};
-	}, [ customerId ] );
-
-	if ( loading ) {
-		return (
-			<div className="storesuite-customers-loading">
-				<Spinner />
-			</div>
-		);
-	}
-
-	if ( ! customer ) {
-		return (
-			<Card>
-				<CardBody>
-					<Button variant="secondary" onClick={ onBack }>
-						{ __( '← Back to customers', 'storesuite' ) }
-					</Button>
-					<p>{ __( 'Customer not found.', 'storesuite' ) }</p>
-				</CardBody>
-			</Card>
-		);
-	}
-
-	const name = customer.name || customer.email || __( 'Guest customer', 'storesuite' );
+	}, [ customerId, page, retry ] );
 
 	return (
-		<div className="storesuite-customer-profile">
-			<Button variant="tertiary" onClick={ onBack }>
-				{ __( '← Back to customers', 'storesuite' ) }
-			</Button>
-
-			<Card className="storesuite-profile-header">
-				<CardBody>
-					<h2>{ name }</h2>
-					<p>{ customer.email }</p>
-					<p>
-						{ customer.country }
-						{ customer.date_registered
-							? ` · ${ __( 'Since', 'storesuite' ) } ${ formatDate(
-									customer.date_registered
-							  ) }`
-							: ` · ${ __( 'Guest', 'storesuite' ) }` }
-					</p>
-					<TagsEditor customerId={ customerId } />
-				</CardBody>
-			</Card>
-
-			<div className="storesuite-stat-row">
-				<StatTile
-					label={ __( 'Orders', 'storesuite' ) }
-					value={ customer.orders_count || 0 }
-				/>
-				<StatTile
-					label={ __( 'Total spent', 'storesuite' ) }
-					value={ formatMoney( customer.total_spend ) }
-				/>
-				<StatTile
-					label={ __( 'Avg. order value', 'storesuite' ) }
-					value={ formatMoney( customer.avg_order_value ) }
-				/>
-				<StatTile
-					label={ __( 'Last order', 'storesuite' ) }
-					value={ formatDate( customer.date_last_order ) }
-				/>
-			</div>
-
-			<div className="storesuite-profile-columns">
-				<div className="storesuite-profile-main">
-					<Card>
-						<CardBody>
-							<h3>{ __( 'Order history', 'storesuite' ) }</h3>
-							{ orders.length === 0 && (
-								<p>{ __( 'No orders yet.', 'storesuite' ) }</p>
-							) }
-							{ orders.length > 0 && (
-								<table className="storesuite-profile-orders">
-									<thead>
-										<tr>
-											<th>{ __( 'Order', 'storesuite' ) }</th>
-											<th>{ __( 'Date', 'storesuite' ) }</th>
-											<th>{ __( 'Status', 'storesuite' ) }</th>
-											<th>{ __( 'Total', 'storesuite' ) }</th>
-										</tr>
-									</thead>
-									<tbody>
-										{ orders.map( ( o ) => (
-											<tr key={ o.order_id }>
-												<td>
-													<a
-														href={ `${ config.orderDetailsPath || '' }?order-details=${ o.order_id }` }
-													>
-														#{ o.order_number || o.order_id }
-													</a>
-												</td>
-												<td>{ formatDate( o.date_created ) }</td>
-												<td>{ o.status }</td>
-												<td>{ formatMoney( o.total_sales ?? o.net_total ) }</td>
-											</tr>
-										) ) }
-									</tbody>
-								</table>
-							) }
-						</CardBody>
-					</Card>
-
-					<NotesPanel customerId={ customerId } />
+		<Card title={ __( 'Order history', 'storesuite' ) }>
+			{ error && (
+				<Notice
+					status="error"
+					isDismissible={ false }
+					actions={ [
+						{
+							label: __( 'Retry', 'storesuite' ),
+							onClick: () => setRetry( retry + 1 ),
+						},
+					] }
+				>
+					{ error }
+				</Notice>
+			) }
+			{ loading && <Spinner /> }
+			{ ! error && ! loading && ! history.items.length && (
+				<p>{ __( 'No orders yet.', 'storesuite' ) }</p>
+			) }
+			{ history.items.length > 0 && ! error && (
+				<div
+					className="storesuite-table-responsive storesuite-crm-table-region"
+					aria-busy={ loading }
+					tabIndex={ 0 }
+					aria-label={ __( 'Customer orders', 'storesuite' ) }
+					role="region"
+				>
+					<table
+						className="my-storesuite-tbl storesuite-list-table"
+						role="table"
+					>
+						<thead>
+							<tr>
+								<th scope="col">
+									{ __( 'Order', 'storesuite' ) }
+								</th>
+								<th scope="col">
+									{ __( 'Date', 'storesuite' ) }
+								</th>
+								<th scope="col">
+									{ __( 'Status', 'storesuite' ) }
+								</th>
+								<th scope="col">
+									{ __( 'Total', 'storesuite' ) }
+								</th>
+							</tr>
+						</thead>
+						<tbody>
+							{ history.items.map( ( order ) => (
+								<tr
+									key={ order.id }
+									className="storesuite-list-row"
+								>
+									<td
+										data-title={ __(
+											'Order',
+											'storesuite'
+										) }
+									>
+										{ order.url ? (
+											<a href={ order.url }>
+												#{ order.number }
+											</a>
+										) : (
+											`#${ order.number }`
+										) }
+									</td>
+									<td
+										data-title={ __(
+											'Date',
+											'storesuite'
+										) }
+									>
+										{ formatDate( order.date ) }
+									</td>
+									<td
+										data-title={ __(
+											'Status',
+											'storesuite'
+										) }
+									>
+										<span
+											className={ `storesuite-badge storesuite-badge-${ order.status_class }` }
+										>
+											{ order.status }
+										</span>
+									</td>
+									<td
+										data-title={ __(
+											'Total',
+											'storesuite'
+										) }
+									>
+										{ formatMoney(
+											order.total,
+											order.currency
+										) }
+									</td>
+								</tr>
+							) ) }
+						</tbody>
+					</table>
 				</div>
+			) }
+			<Pagination
+				page={ page }
+				perPage={ 10 }
+				total={ history.total }
+				onChange={ setPage }
+				label={ __( 'Order history pages', 'storesuite' ) }
+			/>
+		</Card>
+	);
+}
 
-				<div className="storesuite-profile-side">
-					<Card>
-						<CardBody>
-							<AddressBlock
-								title={ __( 'Billing', 'storesuite' ) }
-								address={ wcCustomer ? wcCustomer.billing : null }
-							/>
-							<AddressBlock
-								title={ __( 'Shipping', 'storesuite' ) }
-								address={ wcCustomer ? wcCustomer.shipping : null }
-							/>
-							{ ! wcCustomer && (
-								<p>
-									{ __(
-										'Address details are available for registered customers.',
+export default function CustomerProfile( { customerId, onBack } ) {
+	const [ customer, setCustomer ] = useState( null );
+	const [ error, setError ] = useState( '' );
+	const [ retry, setRetry ] = useState( 0 );
+	const [ editing, setEditing ] = useState( false );
+	const [ updated, setUpdated ] = useState( false );
+
+	useEffect( () => {
+		let active = true;
+		setError( '' );
+		fetchCustomer( customerId )
+			.then( ( data ) => {
+				if ( active ) {
+					setCustomer( data );
+				}
+			} )
+			.catch( ( failure ) => {
+				if ( active ) {
+					setError(
+						failure.message ||
+							__(
+								'The customer could not be loaded.',
+								'storesuite'
+							)
+					);
+				}
+			} );
+		return () => {
+			active = false;
+		};
+	}, [ customerId, retry ] );
+
+	const guest = customer?.type === 'guest';
+	const metrics = customer
+		? [
+				[
+					__( 'Total spent', 'storesuite' ),
+					formatMoney( customer.total_spend ),
+				],
+				[ __( 'Order count', 'storesuite' ), customer.orders_count ],
+				[
+					__( 'Average order value', 'storesuite' ),
+					formatMoney( customer.avg_order_value ),
+				],
+				[
+					__( 'Last order', 'storesuite' ),
+					formatDate( customer.date_last_order ),
+				],
+		  ]
+		: [];
+
+	return (
+		<section className="storesuite-crm">
+			{ error && (
+				<Notice
+					status="error"
+					isDismissible={ false }
+					actions={ [
+						{
+							label: __( 'Retry', 'storesuite' ),
+							onClick: () => setRetry( retry + 1 ),
+						},
+					] }
+				>
+					{ error }
+				</Notice>
+			) }
+			{ ! customer && ! error && <Spinner /> }
+			{ ! customer && error && (
+				<button
+					type="button"
+					className="my-storesuite-button my-storesuite-button-light"
+					onClick={ onBack }
+				>
+					{ __( 'Back to customers', 'storesuite' ) }
+				</button>
+			) }
+			{ customer && (
+				<>
+					<header className="storesuite-card storesuite-crm-profile-header">
+						<div>
+							<h2>{ customer.name || customer.email }</h2>
+							<div className="storesuite-crm-profile-meta">
+								<span>{ customer.email }</span>
+								<span
+									className={
+										guest
+											? 'storesuite-badge'
+											: 'storesuite-badge storesuite-badge-info'
+									}
+								>
+									{ guest
+										? __( 'Guest', 'storesuite' )
+										: __( 'Registered', 'storesuite' ) }
+								</span>
+							</div>
+						</div>
+						<div className="storesuite-crm-actions">
+							<button
+								type="button"
+								className="my-storesuite-button my-storesuite-button-light"
+								onClick={ onBack }
+							>
+								{ __( 'Back to customers', 'storesuite' ) }
+							</button>
+							{ customer.can_edit && (
+								<button
+									type="button"
+									className="my-storesuite-button"
+									onClick={ () => {
+										setUpdated( false );
+										setEditing( true );
+									} }
+								>
+									{ __( 'Edit customer', 'storesuite' ) }
+								</button>
+							) }
+						</div>
+					</header>
+					{ updated && (
+						<Notice
+							status="success"
+							onRemove={ () => setUpdated( false ) }
+						>
+							{ __( 'Customer updated.', 'storesuite' ) }
+						</Notice>
+					) }
+					<dl
+						className="storesuite-kpi-summary storesuite-crm-stats"
+						aria-label={ __( 'Lifetime metrics', 'storesuite' ) }
+					>
+						{ metrics.map( ( [ label, value ] ) => (
+							<div key={ label } className="storesuite-kpi-card">
+								<dt className="storesuite-kpi-label">
+									{ label }
+								</dt>
+								<dd className="storesuite-kpi-value">
+									{ value }
+								</dd>
+							</div>
+						) ) }
+					</dl>
+					<div className="storesuite-profile-columns">
+						<div className="storesuite-crm-stack">
+							<OrderHistory customerId={ customer.id } />
+							<NotesPanel customerId={ customer.id } />
+						</div>
+						<div className="storesuite-crm-stack">
+							<Card
+								title={
+									guest
+										? __(
+												'Latest checkout addresses',
+												'storesuite'
+										  )
+										: __( 'Saved addresses', 'storesuite' )
+								}
+							>
+								<Address
+									title={ __(
+										'Billing address',
 										'storesuite'
 									) }
-								</p>
-							) }
-						</CardBody>
-					</Card>
-				</div>
-			</div>
-		</div>
+									address={ customer.billing }
+								/>
+								<Address
+									title={ __(
+										'Shipping address',
+										'storesuite'
+									) }
+									address={ customer.shipping }
+								/>
+							</Card>
+							<TagsEditor customerId={ customer.id } />
+						</div>
+					</div>
+					{ editing && (
+						<CustomerForm
+							customer={ customer }
+							onCancel={ () => setEditing( false ) }
+							onSave={ ( data ) => {
+								setCustomer( data );
+								setUpdated( true );
+								setEditing( false );
+							} }
+						/>
+					) }
+				</>
+			) }
+		</section>
 	);
-};
-
-export default CustomerProfile;
+}

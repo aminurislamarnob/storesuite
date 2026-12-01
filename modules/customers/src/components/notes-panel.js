@@ -1,80 +1,119 @@
-/**
- * Customer CRM — internal notes panel.
- */
-import { useState, useEffect } from '@wordpress/element';
+import { useEffect, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
-import { Card, CardBody, Button, TextareaControl } from '@wordpress/components';
-import { fetchNotes, addNote, deleteNote } from '../api';
+import { Notice, Spinner } from '@wordpress/components';
+import Card from './card';
+import Field from './field';
+import { addNote, deleteNote, fetchNotes } from '../api';
 
-const NotesPanel = ( { customerId } ) => {
-	const [ notes, setNotes ] = useState( [] );
+export default function NotesPanel( { customerId } ) {
+	const [ notes, setNotes ] = useState( null );
 	const [ draft, setDraft ] = useState( '' );
-	const [ saving, setSaving ] = useState( false );
+	const [ busy, setBusy ] = useState( false );
+	const [ error, setError ] = useState( '' );
 
-	const load = () => {
+	useEffect( () => {
+		let active = true;
 		fetchNotes( customerId )
-			.then( ( data ) => setNotes( Array.isArray( data ) ? data : [] ) )
-			.catch( () => setNotes( [] ) );
-	};
-
-	useEffect( load, [ customerId ] );
-
-	const submit = () => {
-		if ( ! draft.trim() ) {
-			return;
-		}
-		setSaving( true );
-		addNote( customerId, draft )
-			.then( () => {
-				setDraft( '' );
-				load();
+			.then( ( data ) => {
+				if ( active ) {
+					setNotes( data );
+				}
 			} )
-			.finally( () => setSaving( false ) );
-	};
+			.catch( () => {
+				if ( active ) {
+					setNotes( [] );
+					setError(
+						__( 'Notes could not be loaded.', 'storesuite' )
+					);
+				}
+			} );
+		return () => {
+			active = false;
+		};
+	}, [ customerId ] );
 
-	const remove = ( id ) => {
-		deleteNote( id ).then( load );
-	};
+	async function save( action ) {
+		setBusy( true );
+		setError( '' );
+		try {
+			await action();
+			setNotes( await fetchNotes( customerId ) );
+		} catch ( failure ) {
+			setError(
+				failure.message ||
+					__(
+						'The note change could not be completed.',
+						'storesuite'
+					)
+			);
+		} finally {
+			setBusy( false );
+		}
+	}
 
 	return (
-		<Card className="storesuite-notes-panel">
-			<CardBody>
-				<h3>{ __( 'Internal notes', 'storesuite' ) }</h3>
-				<TextareaControl
+		<Card title={ __( 'Internal notes', 'storesuite' ) }>
+			{ error && (
+				<Notice status="error" onRemove={ () => setError( '' ) }>
+					{ error }
+				</Notice>
+			) }
+			<form
+				className="storesuite-crm-note-form"
+				onSubmit={ ( event ) => {
+					event.preventDefault();
+					save( async () => {
+						await addNote( customerId, draft );
+						setDraft( '' );
+					} );
+				} }
+			>
+				<Field
+					as="textarea"
+					rows={ 3 }
+					label={ __( 'Private note', 'storesuite' ) }
 					value={ draft }
 					onChange={ setDraft }
-					placeholder={ __( 'Add a private note about this customer…', 'storesuite' ) }
-					__nextHasNoMarginBottom
+					maxLength={ 5000 }
 				/>
-				<Button variant="primary" onClick={ submit } isBusy={ saving } disabled={ saving }>
+				<button
+					className="my-storesuite-button"
+					type="submit"
+					disabled={ busy || ! draft.trim() }
+				>
 					{ __( 'Add note', 'storesuite' ) }
-				</Button>
-
+				</button>
+			</form>
+			{ ! notes && <Spinner /> }
+			{ notes?.length === 0 && (
+				<p>{ __( 'No notes yet.', 'storesuite' ) }</p>
+			) }
+			{ notes?.length > 0 && (
 				<ul className="storesuite-notes-list">
 					{ notes.map( ( note ) => (
 						<li key={ note.id }>
-							<div className="storesuite-note-body">{ note.note }</div>
+							<div className="storesuite-note-body">
+								{ note.note }
+							</div>
 							<div className="storesuite-note-meta">
-								{ note.author } · { note.created_h }
+								<span>
+									{ note.author } · { note.created_h }
+								</span>
 								<button
 									type="button"
-									className="storesuite-linklike"
-									onClick={ () => remove( note.id ) }
+									className="inline-button storesuite-crm-delete-note"
+									disabled={ busy }
+									onClick={ () =>
+										save( () => deleteNote( note.id ) )
+									}
 								>
-									{ __( 'Delete', 'storesuite' ) }
+									{ __( 'Delete note', 'storesuite' ) }
 								</button>
 							</div>
 						</li>
 					) ) }
-					{ notes.length === 0 && (
-						<li className="storesuite-notes-empty">
-							{ __( 'No notes yet.', 'storesuite' ) }
-						</li>
-					) }
 				</ul>
-			</CardBody>
+			) }
 		</Card>
 	);
-};
-
-export default NotesPanel;
+}

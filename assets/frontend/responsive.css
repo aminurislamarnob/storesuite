@@ -79,6 +79,10 @@
 		display: none;
 	}
 
+	.storesuite-crm .storesuite-profile-columns {
+		grid-template-columns: minmax( 0, 1fr );
+	}
+
 	/* Primary "Add" action moves up beside the page title */
 	.storesuite-title-action {
 		display: inline-flex;
@@ -309,6 +313,68 @@
 		position: static;
 		width: 100%;
 		box-shadow: none;
+	}
+
+	.storesuite-crm-toolbar .storesuite-table-search-input {
+		flex-basis: 100%;
+		max-width: none;
+	}
+
+	.storesuite-crm-toolbar .storesuite-crm-filters {
+		flex: 1 1 100%;
+		grid-auto-columns: minmax( 0, 1fr );
+	}
+
+	.storesuite-crm-table-region .storesuite-list-row td:first-child {
+		border-top: 0 !important;
+	}
+
+	.storesuite-crm-toolbar .storesuite-crm-actions {
+		margin-inline-start: 0;
+	}
+
+	.storesuite-crm-pagination {
+		flex-wrap: wrap;
+	}
+
+	.storesuite-crm .storesuite-crm-stats {
+		grid-template-columns: repeat( 2, minmax( 0, 1fr ) );
+	}
+
+	.storesuite-crm .storesuite-crm-stats .storesuite-kpi-card:nth-child(3) {
+		border-inline-start: 0;
+	}
+
+	.storesuite-crm .storesuite-crm-stats .storesuite-kpi-card:nth-child(n+3) {
+		border-top: 1px solid var( --storesuite-border-color );
+	}
+
+	.storesuite-crm .storesuite-profile-columns,
+	.storesuite-crm-modal .storesuite-crm-address-fields {
+		grid-template-columns: minmax( 0, 1fr );
+	}
+
+	.storesuite-crm .storesuite-crm-profile-header,
+	.storesuite-crm .storesuite-crm-card-content,
+	.storesuite-crm .storesuite-card-title {
+		padding-inline: 16px;
+	}
+
+	.storesuite-crm-table-region .storesuite-list-table thead {
+		display: table-header-group;
+		position: absolute;
+		clip-path: inset( 50% );
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+	}
+
+	.storesuite-crm-table-region .storesuite-list-row td[data-title]::before {
+		flex: 0 1 auto;
+	}
+
+	.storesuite-crm .storesuite-crm-card-content .storesuite-list-row:last-child {
+		margin-bottom: 0;
 	}
 
 	/* Product form: sticky save bar spans the viewport (sidebar is off-canvas) */

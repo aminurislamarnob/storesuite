@@ -16,9 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Exposes per-customer notes and tags to the CRM React app under
- * `storesuite/v1/customers/*`. All rows key on the WooCommerce Analytics
- * customer id so guests are supported.
+ * Exposes per-customer notes and tags to the CRM React app.
  */
 class RestController extends WP_REST_Controller {
 
@@ -38,7 +36,7 @@ class RestController extends WP_REST_Controller {
 	public function register_routes() {
 		register_rest_route(
 			$this->namespace,
-			'/' . $this->rest_base . '/(?P<id>\d+)/notes',
+			'/' . $this->rest_base . '/(?P<id>' . CustomerDirectory::KEY_PATTERN . ')/notes',
 			array(
 				array(
 					'methods'             => WP_REST_Server::READABLE,
@@ -49,6 +47,13 @@ class RestController extends WP_REST_Controller {
 					'methods'             => WP_REST_Server::CREATABLE,
 					'callback'            => array( $this, 'create_note' ),
 					'permission_callback' => array( $this, 'permissions_check' ),
+					'args'                => array(
+						'note' => array(
+							'type' => 'string',
+							'required' => true,
+							'maxLength' => 5000,
+						),
+					),
 				),
 			)
 		);
@@ -67,7 +72,7 @@ class RestController extends WP_REST_Controller {
 
 		register_rest_route(
 			$this->namespace,
-			'/' . $this->rest_base . '/(?P<id>\d+)/tags',
+			'/' . $this->rest_base . '/(?P<id>' . CustomerDirectory::KEY_PATTERN . ')/tags',
 			array(
 				array(
 					'methods'             => WP_REST_Server::READABLE,
@@ -78,6 +83,17 @@ class RestController extends WP_REST_Controller {
 					'methods'             => WP_REST_Server::EDITABLE,
 					'callback'            => array( $this, 'set_customer_tags' ),
 					'permission_callback' => array( $this, 'permissions_check' ),
+					'args'                => array(
+						'tags' => array(
+							'type'     => 'array',
+							'required' => true,
+							'maxItems' => 100,
+							'items'    => array(
+								'type' => 'string',
+								'maxLength' => 100,
+							),
+						),
+					),
 				),
 			)
 		);
@@ -102,7 +118,7 @@ class RestController extends WP_REST_Controller {
 	 */
 	public function permissions_check( $request ) {
 		unset( $request );
-		return storesuite_current_user_can( 'manage_customers' );
+		return storesuite_current_user_can( Module::AREA );
 	}
 
 	/* -----------------------------------------------------------------
@@ -117,7 +133,11 @@ class RestController extends WP_REST_Controller {
 	 */
 	public function get_notes( $request ) {
 		global $wpdb;
-		$customer_id = (int) $request['id'];
+		$customer = ( new CustomerDirectory() )->find( $request->get_url_params()['id'] );
+		if ( ! $customer ) {
+			return CustomerDirectory::missing();
+		}
+		$customer_id = CustomerDirectory::identity_id( $customer['id'] );
 		$table       = Installer::notes_table();
 
 		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
@@ -146,15 +166,23 @@ class RestController extends WP_REST_Controller {
 	 */
 	public function create_note( $request ) {
 		global $wpdb;
-		$customer_id = (int) $request['id'];
-		$note        = sanitize_textarea_field( (string) $request->get_param( 'note' ) );
+		$customer = ( new CustomerDirectory() )->find( $request->get_url_params()['id'] );
+		if ( ! $customer ) {
+			return CustomerDirectory::missing();
+		}
+		$note = sanitize_textarea_field( $request['note'] );
 
 		if ( '' === trim( $note ) ) {
 			return new WP_Error( 'storesuite_empty_note', __( 'The note cannot be empty.', 'storesuite' ), array( 'status' => 400 ) );
 		}
 
+		$customer_id = CustomerDirectory::identity_id( $customer['id'], true );
+		if ( ! $customer_id ) {
+			return self::write_error();
+		}
+
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$wpdb->insert(
+		$saved = $wpdb->insert(
 			Installer::notes_table(),
 			array(
 				'customer_id' => $customer_id,
@@ -165,7 +193,7 @@ class RestController extends WP_REST_Controller {
 			array( '%d', '%d', '%s', '%s' )
 		);
 
-		return rest_ensure_response( array( 'id' => (int) $wpdb->insert_id ) );
+		return $saved ? new \WP_REST_Response( array( 'id' => (int) $wpdb->insert_id ), 201 ) : self::write_error();
 	}
 
 	/**
@@ -176,9 +204,16 @@ class RestController extends WP_REST_Controller {
 	 */
 	public function delete_note( $request ) {
 		global $wpdb;
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$wpdb->delete( Installer::notes_table(), array( 'id' => (int) $request['note_id'] ), array( '%d' ) );
-		return rest_ensure_response( array( 'deleted' => true ) );
+		$notes      = Installer::notes_table();
+		$identities = Installer::identity_table();
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- These are internal table names.
+		$key = $wpdb->get_var( $wpdb->prepare( "SELECT i.customer_key FROM {$notes} n INNER JOIN {$identities} i ON i.id = n.customer_id WHERE n.id = %d", $request->get_url_params()['note_id'] ) );
+		if ( ! $key || ! ( new CustomerDirectory() )->find( $key ) ) {
+			return new WP_Error( 'storesuite_note_not_found', __( 'Note not found.', 'storesuite' ), array( 'status' => 404 ) );
+		}
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Delete the visible note.
+		$deleted = $wpdb->delete( $notes, array( 'id' => (int) $request->get_url_params()['note_id'] ), array( '%d' ) );
+		return false !== $deleted ? rest_ensure_response( array( 'deleted' => true ) ) : self::write_error();
 	}
 
 	/* -----------------------------------------------------------------
@@ -202,7 +237,11 @@ class RestController extends WP_REST_Controller {
 	 */
 	public function get_customer_tags( $request ) {
 		global $wpdb;
-		$customer_id = (int) $request['id'];
+		$customer = ( new CustomerDirectory() )->find( $request->get_url_params()['id'] );
+		if ( ! $customer ) {
+			return CustomerDirectory::missing();
+		}
+		$customer_id = CustomerDirectory::identity_id( $customer['id'] );
 		$tags        = Installer::tags_table();
 		$rel         = Installer::tag_rel_table();
 
@@ -220,8 +259,15 @@ class RestController extends WP_REST_Controller {
 	 */
 	public function set_customer_tags( $request ) {
 		global $wpdb;
-		$customer_id = (int) $request['id'];
-		$names       = (array) $request->get_param( 'tags' );
+		$customer = ( new CustomerDirectory() )->find( $request->get_url_params()['id'] );
+		if ( ! $customer ) {
+			return CustomerDirectory::missing();
+		}
+		$customer_id = CustomerDirectory::identity_id( $customer['id'], true );
+		if ( ! $customer_id ) {
+			return self::write_error();
+		}
+		$names       = $request['tags'];
 		$rel         = Installer::tag_rel_table();
 
 		$tag_ids = array();
@@ -230,17 +276,32 @@ class RestController extends WP_REST_Controller {
 			if ( '' === trim( $name ) ) {
 				continue;
 			}
-			$tag_ids[] = self::ensure_tag( $name );
+			$tag_id = self::ensure_tag( $name );
+			if ( ! $tag_id ) {
+				return self::write_error();
+			}
+			$tag_ids[] = $tag_id;
 		}
-		$tag_ids = array_values( array_unique( array_filter( $tag_ids ) ) );
-
-		// Replace the relation set for this customer.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$wpdb->delete( $rel, array( 'customer_id' => $customer_id ), array( '%d' ) );
-		foreach ( $tag_ids as $tag_id ) {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-			$wpdb->insert( $rel, array( 'customer_id' => $customer_id, 'tag_id' => $tag_id ), array( '%d', '%d' ) );
+		$identities = Installer::identity_table();
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- Serialize changes to this customer's tags.
+		if ( false === $wpdb->query( 'START TRANSACTION' ) ) {
+			return self::write_error();
 		}
+		$locked = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$identities} WHERE id = %d FOR UPDATE", $customer_id ) );
+		$saved  = $locked && false !== $wpdb->delete( $rel, array( 'customer_id' => $customer_id ), array( '%d' ) );
+		foreach ( array_unique( $tag_ids ) as $tag_id ) {
+			$saved = $saved && false !== $wpdb->insert(
+				$rel, array(
+					'customer_id' => $customer_id,
+					'tag_id' => $tag_id,
+				), array( '%d', '%d' )
+			);
+		}
+		if ( ! $saved || false === $wpdb->query( 'COMMIT' ) ) {
+			$wpdb->query( 'ROLLBACK' );
+			return self::write_error();
+		}
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
 
 		return $this->get_customer_tags( $request );
 	}
@@ -272,16 +333,29 @@ class RestController extends WP_REST_Controller {
 		global $wpdb;
 		$tags = Installer::tags_table();
 		$slug = sanitize_title( $name );
-
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$existing = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tags} WHERE slug = %s", $slug ) );
-		if ( $existing ) {
-			return (int) $existing;
+		if ( '' === $slug || strlen( $slug ) > 100 ) {
+			$slug = 'tag-' . hash( 'sha256', $name );
 		}
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$wpdb->insert( $tags, array( 'name' => $name, 'slug' => $slug ), array( '%s', '%s' ) );
-		return (int) $wpdb->insert_id;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Reuse the tag under concurrent requests.
+		$result = $wpdb->query(
+			$wpdb->prepare(
+				'INSERT INTO %i (name, slug) VALUES (%s, %s) ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)',
+				$tags,
+				$name,
+				$slug
+			)
+		);
+		return false !== $result ? (int) $wpdb->insert_id : 0;
+	}
+
+	/**
+	 * Return a failed metadata write.
+	 *
+	 * @return WP_Error
+	 */
+	private static function write_error() {
+		return new WP_Error( 'storesuite_customer_write_failed', __( 'Your change could not be saved. Try again.', 'storesuite' ), array( 'status' => 500 ) );
 	}
 
 	/**
