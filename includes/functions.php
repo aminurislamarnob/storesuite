@@ -227,6 +227,49 @@ function storesuite_get_option_by_key( $key ) {
 }
 
 /**
+ * Give integrations a chance to refuse a category, tag or brand form save
+ * before the term is created or updated.
+ *
+ * Runs after the form's nonce, capability and required-field checks. A
+ * WP_Error returned by the filter ends the request with every error message,
+ * so nothing is written.
+ *
+ * @param string $taxonomy Taxonomy of the form's term.
+ * @param string $context  'add' or 'edit'.
+ * @param int    $term_id  Term being edited, 0 on the add form.
+ *
+ * @return void
+ */
+function storesuite_abort_if_invalid_term( $taxonomy, $context, $term_id = 0 ) {
+	/**
+	 * Filters the pre-save validation result for the category, tag and brand forms.
+	 *
+	 * Return a WP_Error to abort the save. Add one message per failing field.
+	 *
+	 * @param \WP_Error|null $error    Null to allow the save.
+	 * @param string         $taxonomy Taxonomy of the form's term.
+	 * @param string         $context  'add' or 'edit'.
+	 * @param int            $term_id  Term being edited, 0 on the add form.
+	 */
+	$error = apply_filters( 'storesuite_term_pre_save_validation', null, (string) $taxonomy, (string) $context, absint( $term_id ) );
+
+	if ( ! is_wp_error( $error ) || ! $error->has_errors() ) {
+		return;
+	}
+
+	$messages = $error->get_error_messages();
+
+	wp_send_json_error(
+		array(
+			// The term forms show this one text; it lists every problem.
+			'error'   => implode( ' ', $messages ),
+			'errors'  => $messages,
+			'context' => $context,
+		)
+	);
+}
+
+/**
  * Whether AI generation is enabled for a given product form field.
  *
  * Controlled from the admin "AI" settings page. Each field defaults to enabled
@@ -252,6 +295,30 @@ function storesuite_is_ai_field_enabled( $field ) {
 	}
 
 	return 'no' !== storesuite_get_option_by_key( $option_map[ $field ] );
+}
+
+/**
+ * Whether dashboard notifications are enabled for a given event type.
+ *
+ * Controlled from the admin "Notifications" settings page. Each event
+ * defaults to enabled until a merchant explicitly turns it off. Checked at
+ * insert time, so disabled events are never recorded.
+ *
+ * @param string $type Event type: new_order, new_customer, or product_review.
+ * @return bool
+ */
+function storesuite_is_notification_enabled( $type ) {
+	$option_map = array(
+		'new_order'      => 'storesuite_notification_new_order',
+		'new_customer'   => 'storesuite_notification_new_customer',
+		'product_review' => 'storesuite_notification_product_review',
+	);
+
+	if ( ! isset( $option_map[ $type ] ) ) {
+		return false;
+	}
+
+	return 'no' !== storesuite_get_option_by_key( $option_map[ $type ] );
 }
 
 
@@ -290,6 +357,30 @@ function storesuite_get_navigation_url( $name = '' ) {
 	return apply_filters( 'storesuite_get_navigation_url', esc_url( $url ), $name );
 }
 
+/**
+ * Whether WooCommerce's Point of Sale feature is enabled.
+ *
+ * WooCommerce 11 made the feature always-on and deprecated querying it through
+ * FeaturesUtil, so the flag is only read on older versions.
+ *
+ * The flag is older than the class that stores a product's POS visibility
+ * (missing on WooCommerce 10.4, for example). Without that class the
+ * "Available for POS" switch cannot be saved, so the feature counts as off.
+ *
+ * @return bool
+ */
+function storesuite_is_pos_feature_enabled() {
+	if ( ! class_exists( '\Automattic\WooCommerce\Internal\ProductFeed\Integrations\POSCatalog\POSProductVisibilitySync' ) ) {
+		return false;
+	}
+
+	if ( defined( 'WC_VERSION' ) && version_compare( WC_VERSION, '11.0', '>=' ) ) {
+		return true;
+	}
+
+	return class_exists( '\Automattic\WooCommerce\Utilities\FeaturesUtil' )
+		&& \Automattic\WooCommerce\Utilities\FeaturesUtil::feature_is_enabled( 'point_of_sale' );
+}
 
 /**
  * Check if it's a store suite dashboard page
@@ -369,10 +460,14 @@ function storesuite_log( $message, $level = 'debug' ) {
  * Check whether the current user may access a StoreSuite dashboard area.
  *
  * The dashboard was historically gated on the single `manage_woocommerce`
- * capability. This helper keeps that behaviour (admins and shop managers pass
- * every area) while adding a granular escape hatch: a user who holds the
- * area-specific `storesuite_{$area}` capability also passes. Modules (e.g. a
- * staff/role manager) grant those granular capabilities to custom roles.
+ * capability. This helper keeps that behaviour intact: users who can
+ * `manage_woocommerce` (admins and shop managers) pass every area
+ * unconditionally and are never affected by the `storesuite_user_can` filter,
+ * preserving the guarantee that they never lose a dashboard area. For everyone
+ * else it adds a granular escape hatch: a user who holds the area-specific
+ * `storesuite_{$area}` capability passes, and the filter has the final say —
+ * so modules (e.g. a staff/role manager) can grant or restrict individual
+ * areas per custom role.
  *
  * Area names are plain identifiers such as `access_dashboard`, `products`,
  * `orders`, `coupons`, `taxonomies`, `analytics`.
@@ -384,10 +479,18 @@ function storesuite_log( $message, $level = 'debug' ) {
  * @return bool
  */
 function storesuite_current_user_can( $area, $object_id = 0 ) {
-	$allowed = current_user_can( 'manage_woocommerce' ) || current_user_can( 'storesuite_' . $area );
+	// Managers are all-powerful and always pass, regardless of the filter.
+	if ( current_user_can( 'manage_woocommerce' ) ) {
+		return true;
+	}
+
+	$allowed = current_user_can( 'storesuite_' . $area );
 
 	/**
 	 * Filter the result of a StoreSuite area permission check.
+	 *
+	 * Only runs for non-`manage_woocommerce` users; managers short-circuit
+	 * above and cannot be restricted through this filter.
 	 *
 	 * @param bool   $allowed   Whether the current user may access the area.
 	 * @param string $area      Area identifier (e.g. `products`, `orders`).

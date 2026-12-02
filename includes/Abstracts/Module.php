@@ -25,6 +25,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 abstract class Module {
 
+	const ADMIN_SCRIPT_ENTRY = 'assets/build/admin';
+
 	/**
 	 * Absolute path to the module's bootstrap file.
 	 *
@@ -108,8 +110,8 @@ abstract class Module {
 
 	/**
 	 * Register hooks and services. Called by ModuleManager when the module is
-	 * active. Runs on the `storesuite_loaded` action so WordPress, WooCommerce
-	 * and the StoreSuite container are all ready.
+	 * runnable. During normal startup this runs on `storesuite_loaded` before
+	 * StoreSuite creates its classes on `init` priority 4.
 	 *
 	 * @return void
 	 */
@@ -140,11 +142,8 @@ abstract class Module {
 	 * This is where a module drops its tables and deletes its options — the
 	 * one place data removal is expected.
 	 *
-	 * Only BUNDLED modules (under the plugin's own `modules/` directory) are
-	 * uninstalled this way. Modules shipped by third-party plugins via the
-	 * `storesuite_register_modules` filter are skipped — those plugins remain
-	 * installed after StoreSuite is deleted and must run their own
-	 * `uninstall.php` teardown.
+	 * StoreSuite tears down modules from its own `modules/` directory.
+	 * Companion plugins own teardown for the modules they contribute.
 	 *
 	 * @return void
 	 */
@@ -227,36 +226,33 @@ abstract class Module {
 	/**
 	 * Enqueue the module's admin React bundle on the StoreSuite settings page.
 	 *
-	 * Default behaviour: if `modules/<slug>/assets/build/script.js` exists,
-	 * enqueue it declaring `storesuite-admin-page` as a dependency so the
-	 * `storesuite_admin_routes` hooks filter is wired before the module bundle
-	 * runs `addFilter`. The build artifact lives inside the module's own
-	 * directory (not under the top-level `assets/build/`) so a module is
-	 * portable as a standalone unit — matches Dokan Pro's distribution model.
+	 * The admin entry is `assets/build/admin.js` relative to the module's
+	 * bootstrap file. A matching `admin.asset.php` supplies dependencies
+	 * and a version. Older bundled modules can still use `script.js`.
 	 *
-	 * Subclasses can override to add CSS, change handles, or skip when the
-	 * module has no admin React surface. The Assets class invokes this on
-	 * `admin_enqueue_scripts` only when the StoreSuite settings page is the
-	 * current screen AND the module is active.
+	 * StoreSuite only calls this for runnable modules on its settings page.
 	 *
 	 * @return void
 	 */
 	public function enqueue_admin_assets() {
-		$relative   = 'modules/' . $this->get_slug() . '/assets/build/script.js';
-		$file       = STORESUITE_DIR . '/' . $relative;
-		$asset_file = STORESUITE_DIR . '/modules/' . $this->get_slug() . '/assets/build/script.asset.php';
+		$slug         = $this->get_slug();
+		$bundled_dir  = 'modules/' . $slug;
+		$bundled_path = STORESUITE_DIR . '/' . $bundled_dir;
+		$path         = '' === $this->file ? $bundled_path : $this->get_path();
+		$entry        = self::ADMIN_SCRIPT_ENTRY;
 
-		if ( ! file_exists( $file ) ) {
+		if ( $path === $bundled_path && ! is_file( $path . '/' . $entry . '.js' ) ) {
+			$entry = 'assets/build/script';
+		}
+
+		$file = $path . '/' . $entry . '.js';
+		if ( ! is_file( $file ) ) {
 			return;
 		}
 
-		$asset = file_exists( $asset_file )
-			? include $asset_file
-			: array(
-				'dependencies' => array(),
-				'version'      => filemtime( $file ),
-			);
-
+		$url        = '' === $this->file ? STORESUITE_PLUGIN_URL . $bundled_dir : $this->get_url();
+		$asset_file = $path . '/' . $entry . '.asset.php';
+		$asset      = is_file( $asset_file ) ? include $asset_file : array();
 		$deps = array_values(
 			array_unique(
 				array_merge(
@@ -267,10 +263,10 @@ abstract class Module {
 		);
 
 		wp_enqueue_script(
-			'storesuite-module-' . $this->get_slug(),
-			STORESUITE_PLUGIN_URL . $relative,
+			'storesuite-module-' . $slug,
+			$url . '/' . $entry . '.js',
 			$deps,
-			$asset['version'] ?? null,
+			$asset['version'] ?? filemtime( $file ),
 			true
 		);
 	}

@@ -2,10 +2,13 @@
 
 This document is a build-by-numbers guide for an AI agent (or human developer)
 to add a new opt-in module to StoreSuite, mirroring every feature shipped by
-`modules/staff-manager`.
+the `staff-manager` sample.
 
-Treat `modules/staff-manager/` as the canonical reference. Read it before
-starting — every pattern in this doc is implemented there.
+Treat `docs/sample-module/staff-manager/` as the canonical reference. It is a
+worked example kept for reference (not a live, discoverable module — it lives
+outside `modules/`). Read it before starting — every pattern in this doc is
+implemented there. To turn it into a live module, copy it back to
+`modules/staff-manager/`.
 
 ---
 
@@ -461,8 +464,15 @@ discovers every `modules/<slug>/src/index.js` at build time and emits a
 separate bundle to `modules/<slug>/assets/build/script.js` — the build
 artifact lives in the module's own directory so the module is portable as a
 standalone unit (Dokan Pro convention). The abstract
-`Module::enqueue_admin_assets()` enqueues it when the module is active and
-the StoreSuite settings page is the current screen.
+`Module::enqueue_admin_assets()` supports this bundled entry when the
+module can run and the StoreSuite settings page is the current screen.
+
+For a module in an extension plugin, pass its bootstrap file to the
+base constructor and ship `assets/build/admin.js` relative to that file.
+Place dependencies and a version in an adjacent `admin.asset.php`. The
+shared loader adds `storesuite-admin-page` and `wp-hooks` and uses URLs
+from the extension plugin. Frontend dashboard scripts keep their own
+enqueue hooks.
 
 **Layout on disk:**
 
@@ -503,7 +513,7 @@ addFilter(
 ```
 
 **`modules/customer-manager/src/admin/CustomerManagerAdmin.js`** —
-standard React component. See `modules/staff-manager/src/admin/StaffManagerAdmin.js`
+standard React component. See `docs/sample-module/staff-manager/src/admin/StaffManagerAdmin.js`
 for a complete reference (fetch on mount, form, snackbar on save).
 
 **Imports the module bundle may use freely** (all externalized to
@@ -605,7 +615,8 @@ PHP actions and filters the module commonly hooks:
 | `storesuite_module_<slug>_loaded` | action | Other modules can react to yours booting. |
 | `storesuite_module_activated` / `_deactivated` | action | Audit logs, cache busts. |
 | `storesuite_modules_dir` | filter | Override modules root path. |
-| `storesuite_register_modules` | filter | Inject extra modules from an add-on plugin. |
+| `storesuite_collect_modules` | action | Receives a callable. Pass it a module instance during the action. The first valid contribution for an available slug is registered. |
+| `storesuite_register_modules` | filter | Legacy hook for adding modules with unclaimed slugs after the collection action. |
 
 Module abstract methods to override (all optional unless noted):
 

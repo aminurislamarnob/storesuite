@@ -1,5 +1,7 @@
 node_modules
 build
+!tests/fixtures/module-assets/*/assets/build/
+!docs/storesuite-pro/modules/*/assets/build/
 npm-debug.log
 .DS_Store
 *.DS_Store
@@ -8,4 +10,9 @@ debug.log
 vendor
 phpcs-report.txt
 .phpunit.result.cache
+phpunit.xml
 .gitkeep
+# Playwright E2E
+tests/e2e/.auth/
+test-results/
+playwright-report/

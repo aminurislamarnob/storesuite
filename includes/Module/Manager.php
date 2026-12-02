@@ -18,13 +18,14 @@ if ( ! defined( 'ABSPATH' ) ) {
  * site administrator has activated, and boots them after StoreSuite is loaded.
  *
  * Active module slugs are persisted in the `storesuite_active_modules` option
- * (a plain array of slugs). Other code can query state via `is_active()` and
- * `get_active()`, or react to the per-module `storesuite_module_{slug}_loaded`
- * action.
+ * (a plain array of slugs). Use `is_active()` and `get_active()` to read
+ * selections for discovered modules, and `get_runnable()` for runtime work.
  */
 class Manager {
 
 	const ACTIVE_OPTION = 'storesuite_active_modules';
+
+	const REGISTRATION_ACTION = 'storesuite_collect_modules';
 
 	/**
 	 * Map of slug => Module instance for every module discovered on disk.
@@ -44,9 +45,7 @@ class Manager {
 	 * Wire the manager into the StoreSuite lifecycle.
 	 */
 	public function __construct() {
-		// Boot active modules after the rest of StoreSuite has registered its
-		// services and helpers — modules can then safely call into them.
-		// Discovery itself is lazy (see `get_all()`).
+		// Discover and boot modules before StoreSuite creates its init-time classes.
 		add_action( 'storesuite_loaded', array( $this, 'boot_active' ) );
 	}
 
@@ -69,9 +68,8 @@ class Manager {
 	 * Scan the modules directory and build the registry.
 	 *
 	 * Each subdirectory containing a `module.php` is loaded; the bootstrap is
-	 * expected to `return` an instance of `Abstracts\Module`. Third-party code
-	 * can register additional modules via the `storesuite_register_modules`
-	 * filter (receives the slug => instance map).
+	 * expected to return a Module instance. Third-party code can contribute
+	 * modules through the collection action or the legacy registration filter.
 	 *
 	 * @return void
 	 */
@@ -83,10 +81,7 @@ class Manager {
 
 		$dir = $this->get_modules_dir();
 
-		// Only scan the bundled directory when it exists — but always run the
-		// registration filter below so third-party modules can register even
-		// when the bundled `modules/` directory is absent (custom builds,
-		// filtered directory).
+		// Collect extension modules even when the bundled directory is absent.
 		if ( is_dir( $dir ) ) {
 			foreach ( (array) glob( $dir . '/*/module.php' ) as $bootstrap ) {
 				// `include_once` returns the file's return value only the first
@@ -99,19 +94,36 @@ class Manager {
 			}
 		}
 
+		$contributions = array();
+		$collect       = static function ( $module ) use ( &$contributions ) {
+			$contributions[] = $module;
+		};
+
 		/**
-		 * Register additional modules from outside the bundled directory.
+		 * Collect extension modules after bundled discovery, before module boot.
+		 *
+		 * Call the collector during this action to contribute a Module instance.
+		 * A slug already registered by StoreSuite or an earlier contribution wins.
+		 *
+		 * @param callable $collect Receives a Module instance.
+		 */
+		do_action( self::REGISTRATION_ACTION, $collect );
+
+		foreach ( $contributions as $module ) {
+			$this->register_module( $module );
+		}
+
+		/**
+		 * Contribute additional modules through the legacy registration filter.
+		 *
+		 * The registry keeps bundled modules and modules added by the collection
+		 * action even if the returned array omits or replaces those entries.
 		 *
 		 * @param Module[] $modules Map of slug => Module instance.
 		 */
 		$registered = apply_filters( 'storesuite_register_modules', $this->modules );
 
-		// Re-validate after the filter: third-party callers can return anything,
-		// and an invalid entry would fatal later when `boot_active()` calls
-		// `->boot()` on it. Rebuild the registry from scratch so only valid
-		// Module instances survive.
 		if ( is_array( $registered ) && $registered !== $this->modules ) {
-			$this->modules = array();
 			foreach ( $registered as $module ) {
 				$this->register_module( $module );
 			}
@@ -147,14 +159,7 @@ class Manager {
 	 * @return void
 	 */
 	public function boot_active() {
-		foreach ( $this->get_active() as $module ) {
-			// A required plugin may have been deactivated after this module was
-			// activated. Skip booting rather than fataling on a missing
-			// dependency; the Modules screen still shows it as active.
-			if ( $this->get_missing_requirements( $module->get_slug() ) ) {
-				continue;
-			}
-
+		foreach ( $this->get_runnable() as $module ) {
 			$module->boot();
 
 			/**
@@ -184,7 +189,7 @@ class Manager {
 	}
 
 	/**
-	 * Active modules only, keyed by slug.
+	 * Discovered modules selected by the administrator, keyed by slug.
 	 *
 	 * @return Module[]
 	 */
@@ -194,14 +199,35 @@ class Manager {
 	}
 
 	/**
-	 * Slugs persisted in the active-modules option, filtered to ones that
-	 * actually exist on disk.
+	 * Selected modules whose requirements are currently met, keyed by slug.
+	 *
+	 * @return Module[]
+	 */
+	public function get_runnable() {
+		return array_filter(
+			$this->get_active(),
+			function ( $module ) {
+				return ! $this->get_missing_requirements( $module->get_slug() );
+			}
+		);
+	}
+
+	/**
+	 * Read the full selection, including modules from absent providers.
+	 *
+	 * @return string[]
+	 */
+	private function get_saved_slugs() {
+		return (array) get_option( self::ACTIVE_OPTION, array() );
+	}
+
+	/**
+	 * Selected slugs that are currently registered.
 	 *
 	 * @return string[]
 	 */
 	public function get_active_slugs() {
-		$stored = (array) get_option( self::ACTIVE_OPTION, array() );
-		return array_values( array_intersect( $stored, array_keys( $this->get_all() ) ) );
+		return array_values( array_intersect( $this->get_saved_slugs(), array_keys( $this->get_all() ) ) );
 	}
 
 	/**
@@ -218,9 +244,7 @@ class Manager {
 	 * Activate a module: persist the slug and run its `activate()` hook.
 	 *
 	 * @param string $slug Module slug.
-	 * @return bool True if the module is now active; false if the slug is
-	 *              unknown or a required plugin (see `Module::get_requires()`)
-	 *              is not active.
+	 * @return bool True if the module is selected, false on failure.
 	 */
 	public function activate( $slug ) {
 		$modules = $this->get_all();
@@ -233,10 +257,12 @@ class Manager {
 			return false;
 		}
 
-		if ( ! $this->is_active( $slug ) ) {
-			$active   = $this->get_active_slugs();
-			$active[] = $slug;
-			update_option( self::ACTIVE_OPTION, array_values( array_unique( $active ) ) );
+		$saved = $this->get_saved_slugs();
+		if ( ! in_array( $slug, $saved, true ) ) {
+			$saved[] = $slug;
+			if ( ! update_option( self::ACTIVE_OPTION, array_values( $saved ) ) ) {
+				return false;
+			}
 
 			$modules[ $slug ]->activate();
 			$this->flag_rewrite_flush();
@@ -301,7 +327,7 @@ class Manager {
 	 * Deactivate a module: remove the slug and run its `deactivate()` hook.
 	 *
 	 * @param string $slug Module slug.
-	 * @return bool True on success, false if the slug is unknown.
+	 * @return bool True on success, false on failure.
 	 */
 	public function deactivate( $slug ) {
 		$modules = $this->get_all();
@@ -309,9 +335,11 @@ class Manager {
 			return false;
 		}
 
-		if ( $this->is_active( $slug ) ) {
-			$active = array_diff( $this->get_active_slugs(), array( $slug ) );
-			update_option( self::ACTIVE_OPTION, array_values( $active ) );
+		$saved = $this->get_saved_slugs();
+		if ( in_array( $slug, $saved, true ) ) {
+			if ( ! update_option( self::ACTIVE_OPTION, array_values( array_diff( $saved, array( $slug ) ) ) ) ) {
+				return false;
+			}
 
 			$modules[ $slug ]->deactivate();
 			$this->flag_rewrite_flush();

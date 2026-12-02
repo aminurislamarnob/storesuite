@@ -192,6 +192,18 @@ const ModulesSettings = () => {
 				<div className="storesuite-modules-grid">
 					{ modules.map( ( module ) => {
 						const isBusy = busySlug === module.slug;
+						const missing = module.missing_requirements ?? [];
+						const isBlocked = missing.length > 0;
+						const help = isBlocked
+							? sprintf(
+									// translators: %s is a comma-separated list of required plugins.
+									__(
+										'Missing required plugins: %s',
+										'storesuite'
+									),
+									missing.join( ', ' )
+							  )
+							: undefined;
 						return (
 							<Card
 								key={ module.slug }
@@ -243,29 +255,34 @@ const ModulesSettings = () => {
 													  )
 											}
 											checked={ !! module.active }
-											disabled={ isBusy }
+											disabled={
+												isBusy ||
+												( isBlocked && ! module.active )
+											}
+											help={ help }
 											onChange={ () => toggle( module ) }
 											__nextHasNoMarginBottom
 										/>
 										<div className="storesuite-module-card__actions">
 											{ isBusy && <Spinner /> }
-											{ module.has_settings && (
-												<Link
-													to={ `/modules/${ module.slug }` }
-												>
-													<Button
-														variant="secondary"
-														disabled={
-															! module.active
-														}
+											{ module.has_settings &&
+												! isBlocked && (
+													<Link
+														to={ `/modules/${ module.slug }` }
 													>
-														{ __(
-															'Configure',
-															'storesuite'
-														) }
-													</Button>
-												</Link>
-											) }
+														<Button
+															variant="secondary"
+															disabled={
+																! module.active
+															}
+														>
+															{ __(
+																'Configure',
+																'storesuite'
+															) }
+														</Button>
+													</Link>
+												) }
 										</div>
 									</div>
 								</CardBody>
