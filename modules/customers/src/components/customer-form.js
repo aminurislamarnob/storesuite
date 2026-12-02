@@ -196,10 +196,15 @@ export default function CustomerForm( { customer, onCancel, onSave } ) {
 	useLayoutEffect( () => {
 		const dialog = dialogRef.current;
 		const opener = dialog.ownerDocument.activeElement;
+		const { body, documentElement } = dialog.ownerDocument;
+		body.classList.add( 'storesuite-crm-modal-open' );
+		documentElement.classList.add( 'storesuite-crm-modal-open' );
 		dialog.showModal();
 		titleRef.current.focus( { preventScroll: true } );
 		return () => {
 			dialog.close();
+			body.classList.remove( 'storesuite-crm-modal-open' );
+			documentElement.classList.remove( 'storesuite-crm-modal-open' );
 			if ( opener?.isConnected ) {
 				opener.focus( { preventScroll: true } );
 			}

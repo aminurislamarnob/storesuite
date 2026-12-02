@@ -827,16 +827,6 @@
 		white-space: nowrap;
 	}
 
-	@container storesuite-customers (width < 850px) {
-
-		.storesuite-crm .storesuite-crm-table-scroll-hint {
-			display: block;
-			margin: 0 0 8px;
-			color: var(--storesuite-text-color);
-			font-size: 13px;
-		}
-	}
-
 	@container storesuite-customers (width < 640px) {
 
 		.storesuite-crm .storesuite-profile-columns {

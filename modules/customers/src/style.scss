@@ -140,8 +140,37 @@
 	}
 }
 
+
+@container storesuite-customers (width >= 850px) {
+
+	.storesuite-crm-directory-table {
+
+		.storesuite-list-table {
+			min-width: 980px;
+		}
+
+		th {
+			overflow-wrap: normal;
+		}
+
+		.storesuite-badge {
+			white-space: nowrap;
+		}
+	}
+}
+
 .storesuite-crm-table-scroll-hint {
 	display: none;
+}
+
+@container storesuite-customers (width >= 640px) and (width < 980px) {
+
+	.storesuite-crm-table-scroll-hint {
+		display: block;
+		margin: 0 0 8px;
+		color: var(--storesuite-text-color);
+		font-size: 13px;
+	}
 }
 
 .storesuite-crm-pagination {
@@ -426,13 +455,13 @@
 	overflow-wrap: anywhere;
 }
 
-html:has(.storesuite-crm-modal[open]),
-body:has(.storesuite-crm-modal[open]) {
+html.storesuite-crm-modal-open,
+body.storesuite-crm-modal-open {
 	overflow: hidden;
 	overscroll-behavior: none;
 }
 
-html:has(.storesuite-crm-modal[open]) {
+html.storesuite-crm-modal-open {
 	scrollbar-gutter: stable;
 }
 
