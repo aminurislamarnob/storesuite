@@ -113,10 +113,10 @@ function Row( { item, checked, onToggle, onSaved } ) {
 			<TableCell className="ss:w-10">
 				<Checkbox checked={ checked } onCheckedChange={ () => onToggle( item.id ) } />
 			</TableCell>
-			<TableCell className="ss:text-foreground">
+			<TableCell>
 				<a
 					href={ item.edit_url }
-					className="ss:text-primary ss:hover:underline"
+					className="storesuite-stock-product-link"
 				>
 					{ item.name }
 				</a>

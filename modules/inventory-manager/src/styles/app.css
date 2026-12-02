@@ -1,8 +1,8 @@
 /**
  * Inventory Manager — Tailwind theme + scoped reset.
  *
- * This is the ONLY hand-written CSS in the module. Everything else is styled
- * with prefixed Tailwind utilities in JSX.
+ * Module-specific CSS lives here alongside the prefixed Tailwind utilities
+ * used in JSX.
  *
  * Isolation strategy (the app mounts inside the StoreSuite dashboard shell, so
  * nothing here may leak out):
@@ -50,6 +50,11 @@
 	--input: var( --storesuite-border-color, rgb( 226 232 240 ) );
 	--ring: var( --storesuite-primary-bg, #2d5bdb );
 	--radius: 6px;
+}
+
+/* Unlayered so WordPress theme link colors cannot override the table text. */
+.ss-ui a.storesuite-stock-product-link {
+	color: var( --foreground );
 }
 
 /* Expose the tokens to Tailwind so `ss:bg-primary`, `ss:rounded-md`, etc. work.
