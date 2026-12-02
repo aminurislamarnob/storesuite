@@ -7,6 +7,63 @@
 	}
 }
 
+.storesuite-crm,
+.storesuite-crm-modal {
+	--storesuite-crm-control-border: #78869a;
+}
+
+.my-storesuite-container :is(.storesuite-crm, .storesuite-crm-modal) :is(button, a, input, textarea, select, [tabindex]):focus-visible {
+	outline: 2px solid var(--storesuite-text-black);
+	outline-offset: 2px;
+}
+
+.my-storesuite-container :is(.storesuite-crm, .storesuite-crm-modal) .storesuite-form-control,
+.storesuite-crm .storesuite-table-search-input,
+.storesuite-crm .my-storesuite-button.my-storesuite-button-light {
+	border-color: var(--storesuite-crm-control-border);
+}
+
+.storesuite-crm .my-storesuite-button.my-storesuite-button-light {
+	color: var(--storesuite-text-color);
+}
+
+.storesuite-crm .my-storesuite-button.my-storesuite-button-light:hover {
+	color: var(--storesuite-button-text-hover-color);
+}
+
+.storesuite-crm button[aria-disabled="true"] {
+	cursor: wait;
+}
+
+.storesuite-crm input::placeholder {
+	color: var(--storesuite-text-color);
+}
+
+.storesuite-crm .storesuite-kpi-label,
+.storesuite-crm .storesuite-result-text {
+	color: var(--storesuite-text-color);
+}
+
+.storesuite-crm .storesuite-badge {
+	color: #4b5563;
+}
+
+.storesuite-crm .storesuite-badge.storesuite-badge-info {
+	color: #4338ca;
+}
+
+.storesuite-crm .storesuite-badge.storesuite-badge-success {
+	color: #065f46;
+}
+
+.storesuite-crm .storesuite-badge.storesuite-badge-warning {
+	color: #854d0e;
+}
+
+.storesuite-crm .storesuite-badge.storesuite-badge-danger {
+	color: #9f1239;
+}
+
 .storesuite-crm-toolbar {
 	display: flex;
 	flex-wrap: wrap;
@@ -77,8 +134,9 @@
 .storesuite-crm-table-region {
 	overflow-wrap: anywhere;
 
-	a:focus-visible {
+	a {
 		text-decoration: underline !important;
+		text-underline-offset: 0.15em;
 	}
 }
 
@@ -322,6 +380,8 @@
 	overflow-wrap: anywhere;
 
 	button {
+		min-width: 24px;
+		min-height: 24px;
 		padding: 0;
 		background: none;
 		color: inherit;
@@ -345,7 +405,7 @@
 	flex-wrap: wrap;
 	justify-content: space-between;
 	gap: 8px 12px;
-	color: var(--storesuite-text-color-light);
+	color: var(--storesuite-text-color);
 	font-size: 12px;
 	margin-top: 6px;
 }
@@ -353,6 +413,7 @@
 .storesuite-crm-delete-note {
 	color: #be123c;
 	cursor: pointer;
+	min-height: 24px;
 
 	&:hover,
 	&:focus-visible {
@@ -363,6 +424,16 @@
 .storesuite-note-body {
 	white-space: pre-wrap;
 	overflow-wrap: anywhere;
+}
+
+html:has(.storesuite-crm-modal[open]),
+body:has(.storesuite-crm-modal[open]) {
+	overflow: hidden;
+	overscroll-behavior: none;
+}
+
+html:has(.storesuite-crm-modal[open]) {
+	scrollbar-gutter: stable;
 }
 
 .storesuite-crm-modal {
@@ -378,6 +449,10 @@
 
 	&::backdrop {
 		background: rgb(15 23 42 / 55%);
+	}
+
+	.storesuite-product-bulk-edit-scroll {
+		overscroll-behavior: contain;
 	}
 
 	fieldset {
@@ -401,6 +476,20 @@
 	.components-notice {
 		margin: 0 0 16px;
 	}
+
+	.storesuite-product-bulk-modal-close.my-storesuite-button {
+		color: #9f1239;
+	}
+
+	.storesuite-crm-field-error {
+		margin: 6px 0 0;
+		color: #9f1239;
+		font-size: 13px;
+	}
+
+	.storesuite-form-control[aria-invalid="true"] {
+		border-color: #9f1239;
+	}
 }
 
 .storesuite-product-bulk-modal-dialog.storesuite-crm-modal-edit {
@@ -421,16 +510,11 @@
 		position: relative;
 		height: 40px;
 		margin: 0;
-		border-color: var(--storesuite-border-color);
+		border-color: var(--storesuite-crm-control-border) !important;
 		border-radius: 6px;
 	}
 
 	.storesuite-crm-select .select2-selection--single {
-
-		&:focus-visible {
-			outline: 2px solid var(--storesuite-primary-bg);
-			outline-offset: -2px;
-		}
 
 		.select2-selection__rendered {
 			padding-inline: 12px 26px;
@@ -488,6 +572,12 @@
 
 	.my-storesuite-checkbox {
 		flex: 0 0 auto;
+	}
+
+	label {
+		min-height: 24px;
+		align-content: center;
+		cursor: pointer;
 	}
 
 	.my-storesuite-tick {

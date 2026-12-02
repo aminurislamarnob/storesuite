@@ -1,4 +1,4 @@
-import { useEffect, useState } from '@wordpress/element';
+import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { Notice } from '@wordpress/components';
 import { downloadCustomers, fetchCustomers, fetchTags } from '../api';
@@ -25,15 +25,27 @@ export default function CustomerList( {
 	onQueryChange,
 	onOpenProfile,
 	onCreate,
+	returnCustomerId,
 } ) {
 	const [ result, setResult ] = useState( { items: [], total: 0 } );
 	const [ tags, setTags ] = useState( [] );
 	const [ loading, setLoading ] = useState( true );
 	const [ exporting, setExporting ] = useState( false );
+	const [ exportComplete, setExportComplete ] = useState( false );
 	const [ adding, setAdding ] = useState( false );
 	const [ error, setError ] = useState( '' );
 	const [ refresh, setRefresh ] = useState( 0 );
 	const { search, type, tag, page } = query;
+	const searchRef = useRef( null );
+	const returnLink = useRef( null );
+	const restoreFocus = useRef( Boolean( returnCustomerId ) );
+
+	useEffect( () => {
+		if ( ! loading && restoreFocus.current ) {
+			restoreFocus.current = false;
+			( returnLink.current || searchRef.current )?.focus();
+		}
+	}, [ loading ] );
 
 	useEffect( () => {
 		let active = true;
@@ -99,10 +111,15 @@ export default function CustomerList( {
 	}
 
 	async function sendExport() {
+		if ( exporting ) {
+			return;
+		}
 		setExporting( true );
+		setExportComplete( false );
 		setError( '' );
 		try {
 			await downloadCustomers( { search, type, tag: tag || undefined } );
+			setExportComplete( true );
 		} catch ( failure ) {
 			setError(
 				failure.message ||
@@ -130,6 +147,7 @@ export default function CustomerList( {
 						</svg>
 					</span>
 					<input
+						ref={ searchRef }
 						type="search"
 						aria-label={ __( 'Search customers', 'storesuite' ) }
 						placeholder={ __(
@@ -194,7 +212,7 @@ export default function CustomerList( {
 							type="button"
 							className="my-storesuite-button my-storesuite-button-light"
 							onClick={ sendExport }
-							disabled={ exporting }
+							aria-disabled={ exporting }
 						>
 							{ exporting
 								? __( 'Exporting…', 'storesuite' )
@@ -217,6 +235,11 @@ export default function CustomerList( {
 					</button>
 				</div>
 			</div>
+			<span className="screen-reader-text" role="status">
+				{ exporting && __( 'Preparing CSV download…', 'storesuite' ) }
+				{ exportComplete &&
+					__( 'CSV download started.', 'storesuite' ) }
+			</span>
 			{ error && (
 				<Notice
 					status="error"
@@ -276,6 +299,11 @@ export default function CustomerList( {
 								>
 									<td data-title={ headings[ 0 ] }>
 										<a
+											ref={
+												item.id === returnCustomerId
+													? returnLink
+													: undefined
+											}
 											href={ profileUrl( item.id ) }
 											onClick={ ( event ) => {
 												if (

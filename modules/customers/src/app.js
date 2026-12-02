@@ -12,15 +12,25 @@ function readCustomerId() {
 
 export default function App() {
 	const [ id, setId ] = useState( readCustomerId );
+	const [ returnCustomerId, setReturnCustomerId ] = useState( '' );
 	const [ query, setQuery ] = useState( emptyQuery );
 
 	useEffect( () => {
-		const onPop = () => setId( readCustomerId() );
+		const onPop = () => {
+			const customerId = readCustomerId();
+			if ( ! customerId ) {
+				setReturnCustomerId( id );
+			}
+			setId( customerId );
+		};
 		window.addEventListener( 'popstate', onPop );
 		return () => window.removeEventListener( 'popstate', onPop );
-	}, [] );
+	}, [ id ] );
 
 	function navigate( customerId ) {
+		if ( ! customerId ) {
+			setReturnCustomerId( id );
+		}
 		window.history.pushState( {}, '', profileUrl( customerId ) );
 		setId( customerId );
 		window.scrollTo( 0, 0 );
@@ -34,6 +44,7 @@ export default function App() {
 		/>
 	) : (
 		<CustomerList
+			returnCustomerId={ returnCustomerId }
 			query={ query }
 			onQueryChange={ setQuery }
 			onOpenProfile={ navigate }

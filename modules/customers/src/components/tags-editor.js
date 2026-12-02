@@ -1,4 +1,4 @@
-import { useEffect, useState } from '@wordpress/element';
+import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { Notice, Spinner } from '@wordpress/components';
 import Card from './card';
@@ -11,6 +11,8 @@ export default function TagsEditor( { customerId } ) {
 	const [ saving, setSaving ] = useState( false );
 	const [ error, setError ] = useState( '' );
 	const [ retry, setRetry ] = useState( 0 );
+	const [ status, setStatus ] = useState( '' );
+	const form = useRef( null );
 
 	useEffect( () => {
 		let active = true;
@@ -30,11 +32,13 @@ export default function TagsEditor( { customerId } ) {
 		};
 	}, [ customerId, retry ] );
 
-	async function save( names ) {
+	async function save( names, message ) {
 		setError( '' );
+		setStatus( '' );
 		setSaving( true );
 		try {
 			setTags( await setCustomerTags( customerId, names ) );
+			setStatus( message );
 			return true;
 		} catch ( failure ) {
 			setError(
@@ -44,6 +48,7 @@ export default function TagsEditor( { customerId } ) {
 			return false;
 		} finally {
 			setSaving( false );
+			form.current?.elements.namedItem( 'tag' )?.focus();
 		}
 	}
 
@@ -55,7 +60,10 @@ export default function TagsEditor( { customerId } ) {
 			name &&
 			! saving &&
 			( existing.includes( name ) ||
-				( await save( [ ...existing, name ] ) ) )
+				( await save(
+					[ ...existing, name ],
+					__( 'Tag added.', 'storesuite' )
+				) ) )
 		) {
 			setInput( '' );
 		}
@@ -63,6 +71,11 @@ export default function TagsEditor( { customerId } ) {
 
 	return (
 		<Card title={ __( 'Manual tags', 'storesuite' ) }>
+			<span className="screen-reader-text" role="status">
+				{ ! tags && ! error
+					? __( 'Loading tags…', 'storesuite' )
+					: status }
+			</span>
 			{ error && (
 				<Notice
 					status="error"
@@ -84,7 +97,11 @@ export default function TagsEditor( { customerId } ) {
 					{ error }
 				</Notice>
 			) }
-			{ ! tags && ! error && <Spinner /> }
+			{ ! tags && ! error && (
+				<span aria-hidden="true">
+					<Spinner />
+				</span>
+			) }
 			{ tags && (
 				<>
 					<ul className="storesuite-tags-list">
@@ -109,7 +126,8 @@ export default function TagsEditor( { customerId } ) {
 													( item ) =>
 														item.id !== tag.id
 												)
-												.map( ( item ) => item.name )
+												.map( ( item ) => item.name ),
+											__( 'Tag removed.', 'storesuite' )
 										)
 									}
 								>
@@ -118,9 +136,14 @@ export default function TagsEditor( { customerId } ) {
 							</li>
 						) ) }
 					</ul>
-					<form className="storesuite-crm-tag-form" onSubmit={ add }>
+					<form
+						ref={ form }
+						className="storesuite-crm-tag-form"
+						onSubmit={ add }
+					>
 						<Field
 							label={ __( 'New tag', 'storesuite' ) }
+							name="tag"
 							value={ input }
 							onChange={ setInput }
 							maxLength={ 100 }

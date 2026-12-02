@@ -7,6 +7,7 @@ export default function Field( {
 	onChange,
 	as: Control = 'input',
 	children,
+	error,
 	...props
 } ) {
 	const id = useId();
@@ -36,6 +37,8 @@ export default function Field( {
 			width: '100%',
 		} );
 		selectRef.current = $select;
+		const selection =
+			control.nextElementSibling?.querySelector( '[role="combobox"]' );
 		$select.on( 'change.storesuiteCustomer', () => {
 			changeRef.current( control.value );
 		} );
@@ -48,6 +51,13 @@ export default function Field( {
 			const search = dialog.querySelector(
 				'.select2-search--dropdown input'
 			);
+			const results = dialog.querySelector( '.select2-results__options' );
+			if ( results ) {
+				for ( const combobox of [ selection, search ] ) {
+					combobox?.setAttribute( 'aria-controls', results.id );
+					combobox?.removeAttribute( 'aria-owns' );
+				}
+			}
 			search?.setAttribute(
 				'aria-label',
 				__( 'Search options', 'storesuite' )
@@ -59,6 +69,9 @@ export default function Field( {
 					search.focus( { preventScroll: true } );
 				}
 			}, 20 );
+		} );
+		$select.on( 'select2:close.storesuiteCustomer', () => {
+			selection?.removeAttribute( 'aria-controls' );
 		} );
 
 		return () => {
@@ -76,6 +89,12 @@ export default function Field( {
 			{ ...props }
 			ref={ controlRef }
 			id={ id }
+			aria-invalid={ error ? true : undefined }
+			aria-describedby={
+				[ props[ 'aria-describedby' ], error && `${ id }-error` ]
+					.filter( Boolean )
+					.join( ' ' ) || undefined
+			}
 			className="storesuite-form-control"
 			value={ value }
 			onChange={ ( event ) => onChange( event.target.value ) }
@@ -98,6 +117,14 @@ export default function Field( {
 				<div className="storesuite-crm-select">{ control }</div>
 			) : (
 				control
+			) }
+			{ error && (
+				<p
+					className="storesuite-crm-field-error"
+					id={ `${ id }-error` }
+				>
+					{ error }
+				</p>
 			) }
 		</div>
 	);

@@ -1,5 +1,5 @@
-import { useEffect, useState } from '@wordpress/element';
-import { __ } from '@wordpress/i18n';
+import { useEffect, useRef, useState } from '@wordpress/element';
+import { __, sprintf } from '@wordpress/i18n';
 import { Notice, Spinner } from '@wordpress/components';
 import Card from './card';
 import Field from './field';
@@ -10,6 +10,8 @@ export default function NotesPanel( { customerId } ) {
 	const [ draft, setDraft ] = useState( '' );
 	const [ busy, setBusy ] = useState( false );
 	const [ error, setError ] = useState( '' );
+	const [ status, setStatus ] = useState( '' );
+	const form = useRef( null );
 
 	useEffect( () => {
 		let active = true;
@@ -32,12 +34,14 @@ export default function NotesPanel( { customerId } ) {
 		};
 	}, [ customerId ] );
 
-	async function save( action ) {
+	async function save( action, message ) {
 		setBusy( true );
 		setError( '' );
+		setStatus( '' );
 		try {
 			await action();
 			setNotes( await fetchNotes( customerId ) );
+			setStatus( message );
 		} catch ( failure ) {
 			setError(
 				failure.message ||
@@ -48,28 +52,37 @@ export default function NotesPanel( { customerId } ) {
 			);
 		} finally {
 			setBusy( false );
+			form.current?.elements.namedItem( 'note' )?.focus();
 		}
 	}
 
 	return (
 		<Card title={ __( 'Internal notes', 'storesuite' ) }>
+			<span className="screen-reader-text" role="status">
+				{ ! notes ? __( 'Loading notes…', 'storesuite' ) : status }
+			</span>
 			{ error && (
 				<Notice status="error" onRemove={ () => setError( '' ) }>
 					{ error }
 				</Notice>
 			) }
 			<form
+				ref={ form }
 				className="storesuite-crm-note-form"
 				onSubmit={ ( event ) => {
 					event.preventDefault();
-					save( async () => {
-						await addNote( customerId, draft );
-						setDraft( '' );
-					} );
+					save(
+						async () => {
+							await addNote( customerId, draft );
+							setDraft( '' );
+						},
+						__( 'Note added.', 'storesuite' )
+					);
 				} }
 			>
 				<Field
 					as="textarea"
+					name="note"
 					rows={ 3 }
 					label={ __( 'Private note', 'storesuite' ) }
 					value={ draft }
@@ -84,7 +97,11 @@ export default function NotesPanel( { customerId } ) {
 					{ __( 'Add note', 'storesuite' ) }
 				</button>
 			</form>
-			{ ! notes && <Spinner /> }
+			{ ! notes && (
+				<span aria-hidden="true">
+					<Spinner />
+				</span>
+			) }
 			{ notes?.length === 0 && (
 				<p>{ __( 'No notes yet.', 'storesuite' ) }</p>
 			) }
@@ -102,9 +119,17 @@ export default function NotesPanel( { customerId } ) {
 								<button
 									type="button"
 									className="inline-button storesuite-crm-delete-note"
+									aria-label={ sprintf(
+										/* translators: %s: excerpt from the note. */
+										__( 'Delete note “%s”', 'storesuite' ),
+										note.note.trim().slice( 0, 60 )
+									) }
 									disabled={ busy }
 									onClick={ () =>
-										save( () => deleteNote( note.id ) )
+										save(
+											() => deleteNote( note.id ),
+											__( 'Note deleted.', 'storesuite' )
+										)
 									}
 								>
 									{ __( 'Delete note', 'storesuite' ) }

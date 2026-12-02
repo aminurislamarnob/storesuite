@@ -31,7 +31,7 @@ function Options( { values } ) {
 	);
 }
 
-function AddressFields( { type, address, onChange, disabled } ) {
+function AddressFields( { type, address, onChange, disabled, emailError } ) {
 	const labels =
 		type === 'billing'
 			? [
@@ -89,6 +89,8 @@ function AddressFields( { type, address, onChange, disabled } ) {
 					return (
 						<Field
 							key={ key }
+							name={ `${ type }_${ key }` }
+							error={ key === 'email' ? emailError : undefined }
 							label={ label }
 							value={ value }
 							type={ inputType || 'text' }
@@ -116,9 +118,42 @@ export default function CustomerForm( { customer, onCancel, onSave } ) {
 			: { invite: false } ),
 	} );
 	const [ saving, setSaving ] = useState( false );
-	const [ error, setError ] = useState( '' );
+	const [ error, setError ] = useState( null );
+	const errorSummary = useRef( null );
+	const formRef = useRef( null );
+	const titleRef = useRef( null );
 	const set = ( key ) => ( value ) =>
 		setValues( ( previous ) => ( { ...previous, [ key ]: value } ) );
+
+	function validateEmail( event ) {
+		const field = event.target;
+		if ( field.type !== 'email' ) {
+			return;
+		}
+
+		event.preventDefault();
+		if (
+			field !==
+			formRef.current.querySelector( 'input[type="email"]:invalid' )
+		) {
+			return;
+		}
+		setError( {
+			field: field.name,
+			message: field.validity.valueMissing
+				? __( 'Enter an account email address.', 'storesuite' )
+				: __( 'Enter a valid email address.', 'storesuite' ),
+		} );
+	}
+
+	useLayoutEffect( () => {
+		if ( error ) {
+			const target = error.field
+				? formRef.current.elements.namedItem( error.field )
+				: errorSummary.current;
+			target?.focus();
+		}
+	}, [ error ] );
 
 	async function submit( event ) {
 		event.preventDefault();
@@ -127,17 +162,23 @@ export default function CustomerForm( { customer, onCancel, onSave } ) {
 		}
 
 		setSaving( true );
-		setError( '' );
+		setError( null );
 		try {
 			const result = customer
 				? await updateCustomer( customer.id, values )
 				: await createCustomer( values );
 			onSave( result );
 		} catch ( failure ) {
-			setError(
-				failure.message ||
-					__( 'The customer could not be saved.', 'storesuite' )
-			);
+			const field = {
+				storesuite_customer_email_exists: 'email',
+				storesuite_invalid_billing_email: 'billing_email',
+			}[ failure.code ];
+			setError( {
+				field,
+				message:
+					failure.message ||
+					__( 'The customer could not be saved.', 'storesuite' ),
+			} );
 		} finally {
 			setSaving( false );
 		}
@@ -156,10 +197,11 @@ export default function CustomerForm( { customer, onCancel, onSave } ) {
 		const dialog = dialogRef.current;
 		const opener = dialog.ownerDocument.activeElement;
 		dialog.showModal();
+		titleRef.current.focus( { preventScroll: true } );
 		return () => {
 			dialog.close();
 			if ( opener?.isConnected ) {
-				opener.focus();
+				opener.focus( { preventScroll: true } );
 			}
 		};
 	}, [] );
@@ -180,6 +222,8 @@ export default function CustomerForm( { customer, onCancel, onSave } ) {
 		>
 			<div className="storesuite-product-bulk-modal-header">
 				<h2
+					ref={ titleRef }
+					tabIndex={ -1 }
 					id="storesuite-crm-form-title"
 					className="storesuite-product-bulk-modal-title"
 				>
@@ -201,15 +245,22 @@ export default function CustomerForm( { customer, onCancel, onSave } ) {
 					</svg>
 				</button>
 			</div>
+			<span className="screen-reader-text" role="status">
+				{ saving && __( 'Saving customer…', 'storesuite' ) }
+			</span>
 			<form
+				ref={ formRef }
 				className="storesuite-product-bulk-edit-form"
+				onInvalid={ validateEmail }
 				onSubmit={ submit }
 			>
 				<div className="storesuite-product-bulk-edit-scroll">
-					{ error && (
-						<Notice status="error" isDismissible={ false }>
-							{ error }
-						</Notice>
+					{ error && ! error.field && (
+						<div tabIndex={ -1 } ref={ errorSummary }>
+							<Notice status="error" isDismissible={ false }>
+								{ error.message }
+							</Notice>
+						</div>
 					) }
 					<div>
 						<fieldset disabled={ saving }>
@@ -235,9 +286,20 @@ export default function CustomerForm( { customer, onCancel, onSave } ) {
 										'storesuite'
 									) }
 									type="email"
+									name="email"
 									required
+									error={
+										error?.field === 'email'
+											? error.message
+											: undefined
+									}
 									value={ values.email }
-									onChange={ set( 'email' ) }
+									onChange={ ( email ) => {
+										if ( error?.field === 'email' ) {
+											setError( null );
+										}
+										set( 'email' )( email );
+									} }
 								/>
 							</div>
 						</fieldset>
@@ -248,7 +310,22 @@ export default function CustomerForm( { customer, onCancel, onSave } ) {
 										type="billing"
 										address={ values.billing }
 										disabled={ saving }
-										onChange={ set( 'billing' ) }
+										emailError={
+											error?.field === 'billing_email'
+												? error.message
+												: undefined
+										}
+										onChange={ ( billing ) => {
+											if (
+												error?.field ===
+													'billing_email' &&
+												billing.email !==
+													values.billing.email
+											) {
+												setError( null );
+											}
+											set( 'billing' )( billing );
+										} }
 									/>
 									<AddressFields
 										type="shipping"

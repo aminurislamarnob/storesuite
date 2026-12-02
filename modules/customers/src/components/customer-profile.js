@@ -1,4 +1,4 @@
-import { useEffect, useState } from '@wordpress/element';
+import { useEffect, useRef, useState } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Notice } from '@wordpress/components';
 import { fetchCustomer, fetchCustomerOrders } from '../api';
@@ -206,6 +206,7 @@ function OrderHistory( { customerId } ) {
 				</OrderTable>
 			) }
 			<Pagination
+				loading={ loading }
 				page={ page }
 				perPage={ perPage }
 				total={ history.total }
@@ -271,6 +272,15 @@ export default function CustomerProfile( { customerId, onBack } ) {
 	const [ retry, setRetry ] = useState( 0 );
 	const [ editing, setEditing ] = useState( false );
 	const [ updated, setUpdated ] = useState( false );
+	const headingRef = useRef( null );
+	const headingFocused = useRef( false );
+
+	useEffect( () => {
+		if ( customer && ! headingFocused.current ) {
+			headingFocused.current = true;
+			headingRef.current.focus();
+		}
+	}, [ customer ] );
 
 	useEffect( () => {
 		let active = true;
@@ -351,7 +361,9 @@ export default function CustomerProfile( { customerId, onBack } ) {
 				<>
 					<header className="storesuite-card storesuite-crm-profile-header">
 						<div>
-							<h2>{ customer.name || customer.email }</h2>
+							<h2 ref={ headingRef } tabIndex={ -1 }>
+								{ customer.name || customer.email }
+							</h2>
 							<div className="storesuite-crm-profile-meta">
 								<span>{ customer.email }</span>
 								<span

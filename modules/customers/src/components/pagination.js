@@ -1,4 +1,5 @@
 import { __, sprintf } from '@wordpress/i18n';
+import { useLayoutEffect, useRef } from '@wordpress/element';
 
 export default function Pagination( {
 	page,
@@ -10,6 +11,20 @@ export default function Pagination( {
 	loading,
 } ) {
 	const pages = Math.ceil( total / perPage );
+	const currentPage = useRef( null );
+	const focusPage = useRef( false );
+
+	useLayoutEffect( () => {
+		if ( focusPage.current ) {
+			focusPage.current = false;
+			currentPage.current?.focus();
+		}
+	}, [ page ] );
+
+	function goToPage( next ) {
+		focusPage.current = true;
+		onChange( next );
+	}
 
 	if ( pages <= 1 && ! summary ) {
 		return null;
@@ -49,19 +64,22 @@ export default function Pagination( {
 									type="button"
 									className="page-numbers"
 									aria-label={ __(
-										'Previous',
+										'Previous page',
 										'storesuite'
 									) }
-									onClick={ () => onChange( page - 1 ) }
+									onClick={ () => goToPage( page - 1 ) }
 								>
-									←
+									<span aria-hidden="true">←</span>
 								</button>
 							</li>
 						) }
 						{ pageNumbers.map( ( number, index ) => (
 							<li key={ number }>
 								{ number - pageNumbers[ index - 1 ] > 1 && (
-									<span className="storesuite-crm-page-gap">
+									<span
+										className="storesuite-crm-page-gap"
+										aria-hidden="true"
+									>
 										…
 									</span>
 								) }
@@ -69,6 +87,8 @@ export default function Pagination( {
 									<span
 										className="current"
 										aria-current="page"
+										ref={ currentPage }
+										tabIndex={ -1 }
 									>
 										{ number }
 									</span>
@@ -76,7 +96,12 @@ export default function Pagination( {
 									<button
 										type="button"
 										className="page-numbers"
-										onClick={ () => onChange( number ) }
+										aria-label={ sprintf(
+											/* translators: %d: page number. */
+											__( 'Page %d', 'storesuite' ),
+											number
+										) }
+										onClick={ () => goToPage( number ) }
 									>
 										{ number }
 									</button>
@@ -88,10 +113,13 @@ export default function Pagination( {
 								<button
 									type="button"
 									className="page-numbers"
-									aria-label={ __( 'Next', 'storesuite' ) }
-									onClick={ () => onChange( page + 1 ) }
+									aria-label={ __(
+										'Next page',
+										'storesuite'
+									) }
+									onClick={ () => goToPage( page + 1 ) }
 								>
-									→
+									<span aria-hidden="true">→</span>
 								</button>
 							</li>
 						) }

@@ -832,7 +832,7 @@
 		.storesuite-crm .storesuite-crm-table-scroll-hint {
 			display: block;
 			margin: 0 0 8px;
-			color: var(--storesuite-text-color-light);
+			color: var(--storesuite-text-color);
 			font-size: 13px;
 		}
 	}
