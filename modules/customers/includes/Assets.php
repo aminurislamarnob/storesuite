@@ -46,11 +46,11 @@ class Assets {
 		$build_url  = STORESUITE_PLUGIN_URL . 'modules/customers/assets/build';
 		$asset_file = $build_dir . '/script.asset.php';
 		$asset      = file_exists( $asset_file ) ? include $asset_file : array();
-		$deps       = $asset['dependencies'] ?? array();
+		$deps       = array_merge( $asset['dependencies'] ?? array(), array( 'selectWoo' ) );
 		$version    = $asset['version'] ?? STORESUITE_PLUGIN_VERSION;
 
 		wp_register_script( self::HANDLE, $build_url . '/script.js', $deps, $version, true );
-		wp_register_style( self::HANDLE, $build_url . '/style-script.css', array( 'wp-components' ), $version );
+		wp_register_style( self::HANDLE, $build_url . '/style-script.css', array( 'wp-components', 'select2' ), $version );
 
 		wp_enqueue_script( self::HANDLE );
 		if ( file_exists( $build_dir . '/style-script.css' ) ) {

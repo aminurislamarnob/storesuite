@@ -144,7 +144,7 @@ export default function CustomerList( {
 				</div>
 				<div className="storesuite-crm-filters">
 					{ config.settings.show_guest_customers && (
-						<div className="storesuite-crm-filter">
+						<div className="storesuite-crm-select">
 							<select
 								className="storesuite-form-control"
 								aria-label={ __(
@@ -168,7 +168,7 @@ export default function CustomerList( {
 							</select>
 						</div>
 					) }
-					<div className="storesuite-crm-filter">
+					<div className="storesuite-crm-select">
 						<select
 							className="storesuite-form-control"
 							aria-label={ __( 'Tag', 'storesuite' ) }
@@ -234,8 +234,14 @@ export default function CustomerList( {
 					{ error }
 				</Notice>
 			) }
+			<p className="storesuite-crm-table-scroll-hint">
+				{ __(
+					'Scroll horizontally to see all columns.',
+					'storesuite'
+				) }
+			</p>
 			<div
-				className="storesuite-table-responsive storesuite-crm-table-region"
+				className="storesuite-table-responsive storesuite-crm-table-region storesuite-crm-directory-table"
 				aria-busy={ loading }
 				tabIndex={ 0 }
 				aria-label={ __( 'Customer directory', 'storesuite' ) }

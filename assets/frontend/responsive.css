@@ -79,10 +79,6 @@
 		display: none;
 	}
 
-	.storesuite-crm .storesuite-profile-columns {
-		grid-template-columns: minmax( 0, 1fr );
-	}
-
 	/* Primary "Add" action moves up beside the page title */
 	.storesuite-title-action {
 		display: inline-flex;
@@ -332,6 +328,21 @@
 
 	.storesuite-crm-toolbar .storesuite-crm-actions {
 		margin-inline-start: 0;
+	}
+
+	.storesuite-crm-profile-header .storesuite-crm-actions {
+		width: 100%;
+		align-items: stretch;
+	}
+
+	:where(.storesuite-crm-profile-header) .storesuite-crm-actions .my-storesuite-button {
+		flex: 1 1 0;
+		min-width: 0;
+		min-height: 44px;
+		justify-content: center;
+		padding-inline: 10px;
+		text-align: center;
+		white-space: normal;
 	}
 
 	.storesuite-crm-pagination {
@@ -730,6 +741,18 @@
 		width: 100%;
 		justify-content: center;
 	}
+
+	.storesuite-crm-modal .storesuite-product-bulk-modal-footer {
+		flex-direction: row;
+	}
+
+	.storesuite-crm-modal .storesuite-product-bulk-modal-footer .my-storesuite-button {
+		flex: 1 1 0;
+		width: auto;
+		min-height: 44px;
+		padding-inline: 10px;
+	}
+
 	.storesuite-kpi-summary .col .storesuite-kpi-card {
 		border-right: none;
 	}
@@ -785,6 +808,52 @@
 	.my-storesuite-product-list-table:not( .my-storesuite-tags-table ):not( .my-storesuite-attributes-table ):not( .storesuite-attribute-terms-table ),
 	.my-storesuite-coupon-list-table {
 		min-width: 900px;
+	}
+
+	.storesuite-crm-toolbar .storesuite-table-search-input {
+		flex-basis: 150px;
+		max-width: none;
+	}
+
+	.storesuite-crm-directory-table table.storesuite-list-table {
+		min-width: 850px;
+	}
+
+	.storesuite-crm-directory-table th {
+		overflow-wrap: normal;
+	}
+
+	.storesuite-crm-directory-table .storesuite-badge {
+		white-space: nowrap;
+	}
+
+	@container storesuite-customers (width < 850px) {
+
+		.storesuite-crm .storesuite-crm-table-scroll-hint {
+			display: block;
+			margin: 0 0 8px;
+			color: var(--storesuite-text-color-light);
+			font-size: 13px;
+		}
+	}
+
+	@container storesuite-customers (width < 640px) {
+
+		.storesuite-crm .storesuite-profile-columns {
+			grid-template-columns: minmax(0, 1fr);
+		}
+
+		.storesuite-crm .storesuite-crm-stats {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+
+		.storesuite-crm .storesuite-crm-stats .storesuite-kpi-card:nth-child(3) {
+			border-inline-start: 0;
+		}
+
+		.storesuite-crm .storesuite-crm-stats .storesuite-kpi-card:nth-child(n+3) {
+			border-top: 1px solid var(--storesuite-border-color);
+		}
 	}
 
 	table.my-storesuite-product-list-table tbody tr td.tbl-product-name {

@@ -31,7 +31,7 @@ function Options( { values } ) {
 	);
 }
 
-function AddressFields( { type, address, onChange } ) {
+function AddressFields( { type, address, onChange, disabled } ) {
 	const labels =
 		type === 'billing'
 			? [
@@ -55,6 +55,7 @@ function AddressFields( { type, address, onChange } ) {
 							<Field
 								key={ key }
 								as="select"
+								disabled={ disabled }
 								label={ label }
 								value={ value }
 								onChange={ ( country ) =>
@@ -72,8 +73,9 @@ function AddressFields( { type, address, onChange } ) {
 					if ( key === 'state' && Object.keys( states ).length ) {
 						return (
 							<Field
-								key={ key }
+								key={ `${ key }-${ address.country }` }
 								as="select"
+								disabled={ disabled }
 								label={ label }
 								value={ value }
 								onChange={ ( state ) =>
@@ -245,27 +247,49 @@ export default function CustomerForm( { customer, onCancel, onSave } ) {
 									<AddressFields
 										type="billing"
 										address={ values.billing }
+										disabled={ saving }
 										onChange={ set( 'billing' ) }
 									/>
 									<AddressFields
 										type="shipping"
 										address={ values.shipping }
+										disabled={ saving }
 										onChange={ set( 'shipping' ) }
 									/>
 								</div>
 							) : (
 								<div className="storesuite-crm-invitation">
-									<input
-										id="storesuite-crm-invite"
-										className="storesuite-crm-invitation-control"
-										type="checkbox"
-										checked={ values.invite }
-										onChange={ ( event ) =>
-											set( 'invite' )(
-												event.target.checked
-											)
-										}
-									/>
+									<span className="my-storesuite-checkbox">
+										<input
+											id="storesuite-crm-invite"
+											className="my-storesuite-checkbox-input"
+											type="checkbox"
+											checked={ values.invite }
+											onChange={ ( event ) =>
+												set( 'invite' )(
+													event.target.checked
+												)
+											}
+										/>
+										<span
+											className="my-storesuite-checkbox-back"
+											aria-hidden="true"
+										/>
+										<span
+											className="my-storesuite-tick"
+											aria-hidden="true"
+										>
+											<svg
+												width="16"
+												height="16"
+												viewBox="0 0 16 16"
+												fill="currentColor"
+												focusable="false"
+											>
+												<path d="M10.97 4.97a.75.75 0 0 1 1.07 1.05l-3.99 4.99a.75.75 0 0 1-1.08.02L4.324 8.384a.75.75 0 1 1 1.06-1.06l2.094 2.093 3.473-4.425z" />
+											</svg>
+										</span>
+									</span>
 									<label htmlFor="storesuite-crm-invite">
 										{ __(
 											'Send account invitation',
@@ -295,6 +319,7 @@ export default function CustomerForm( { customer, onCancel, onSave } ) {
 					</button>
 				</div>
 			</form>
+			{ customer && <div className="storesuite-crm-select-layer" /> }
 		</dialog>
 	);
 }
