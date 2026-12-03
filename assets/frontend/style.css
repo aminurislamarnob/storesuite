@@ -19,6 +19,7 @@
   --storesuite-text-black: #334155;
   --storesuite-text-color: rgb(71 85 105);
   --storesuite-text-color-light: rgb(130 130 130);
+  --storesuite-field-error-color: #b42332;
   --storesuite-icon-color: rgb(148 163 184);
   --storesuite-bg-color-light: #f7f7f7;
   --storesuite-bg-color-muted: #f8f9fa;
@@ -58,6 +59,7 @@
   --storesuite-text-black: #f1f5f9;
   --storesuite-text-color: rgb(203 213 225);
   --storesuite-text-color-light: rgb(148 163 184);
+  --storesuite-field-error-color: #fca5a5;
   --storesuite-icon-color: rgb(148 163 184);
   --storesuite-bg-color-light: #1e293b;
   --storesuite-bg-color-muted: #172033;
@@ -669,7 +671,7 @@ template {
 
 .my-storesuite-container .storesuite-field-error {
   display: block;
-  color: #dc3545;
+  color: var(--storesuite-field-error-color);
   font-size: 13px;
   margin-top: 5px;
   font-weight: 400;
