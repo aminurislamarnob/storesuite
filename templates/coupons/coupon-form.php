@@ -147,15 +147,15 @@ $discount_types = wc_get_coupon_types();
 						<div class="col-md-6">
 							<div class="storesuite-form-group">
 								<label for="minimum_amount"><?php esc_html_e( 'Minimum Spend', 'storesuite' ); ?></label>
-								<input type="number" step="0.01" min="0" class="storesuite-form-control" id="minimum_amount" name="minimum_amount" placeholder="<?php echo esc_attr__( 'No minimum', 'storesuite' ); ?>" value="<?php echo esc_attr( $minimum_amount ); ?>">
-								<small class="storesuite-form-text"><?php esc_html_e( 'Minimum spend (subtotal) required to use the coupon.', 'storesuite' ); ?></small>
+								<input type="number" step="0.01" min="0" class="storesuite-form-control" id="minimum_amount" name="minimum_amount" aria-describedby="minimum_amount_help" placeholder="<?php echo esc_attr__( 'No minimum', 'storesuite' ); ?>" value="<?php echo esc_attr( $minimum_amount ); ?>">
+								<small class="storesuite-form-text" id="minimum_amount_help"><?php esc_html_e( 'Minimum spend (subtotal) required to use the coupon.', 'storesuite' ); ?></small>
 							</div>
 						</div>
 						<div class="col-md-6">
 							<div class="storesuite-form-group">
 								<label for="maximum_amount"><?php esc_html_e( 'Maximum Spend', 'storesuite' ); ?></label>
-								<input type="number" step="0.01" min="0" class="storesuite-form-control" id="maximum_amount" name="maximum_amount" placeholder="<?php echo esc_attr__( 'No maximum', 'storesuite' ); ?>" value="<?php echo esc_attr( $maximum_amount ); ?>">
-								<small class="storesuite-form-text"><?php esc_html_e( 'Maximum spend (subtotal) allowed when using the coupon.', 'storesuite' ); ?></small>
+								<input type="number" step="0.01" min="0" class="storesuite-form-control" id="maximum_amount" name="maximum_amount" aria-describedby="maximum_amount_help" placeholder="<?php echo esc_attr__( 'No maximum', 'storesuite' ); ?>" value="<?php echo esc_attr( $maximum_amount ); ?>">
+								<small class="storesuite-form-text" id="maximum_amount_help"><?php esc_html_e( 'Maximum spend (subtotal) allowed when using the coupon.', 'storesuite' ); ?></small>
 							</div>
 						</div>
 					</div>

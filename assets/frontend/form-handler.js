@@ -3,8 +3,9 @@
 
 	var StoreFrontFormHandler = {
 		init: function () {
-			$( '#storesuite-add-coupon, #storesuite-edit-coupon, #storesuite-edit-account-form' )
-				.prop( 'noValidate', true );
+			$(
+				'#storesuite-add-coupon, #storesuite-edit-coupon, #storesuite-edit-account-form'
+			).prop( 'noValidate', true );
 			this.bindEvents();
 			this.initDatePicker();
 			this.initProductSearch();
@@ -97,9 +98,9 @@
 				);
 		},
 
-		validateRequiredFields: function ( $form, fields ) {
-			var validation = window.StoreSuiteFormValidation;
-			var isValid = validation.validate( $form, fields );
+		validateRequiredFields( $form, fields ) {
+			const validation = window.StoreSuiteFormValidation;
+			const isValid = validation.validate( $form, fields );
 
 			if ( ! isValid ) {
 				validation.focusFirstError( $form );
@@ -127,7 +128,7 @@
 			var newPasswordValue = $newPassword.val() || '';
 			var confirmPasswordValue = $confirmPassword.val() || '';
 
-			var validation = window.StoreSuiteFormValidation;
+			const validation = window.StoreSuiteFormValidation;
 			validation.clearError( $confirmPassword );
 			if (
 				( newPasswordValue || confirmPasswordValue ) &&

@@ -18,7 +18,9 @@ test( 'coupon save focuses the first error and retains amount instructions as er
 	await create.click();
 	await expect( code ).toBeFocused();
 	await expect( code ).toHaveAttribute( 'aria-invalid', 'true' );
-	await expect( code ).toHaveAccessibleDescription( /Coupon code is required/ );
+	await expect( code ).toHaveAccessibleDescription(
+		/Coupon code is required/
+	);
 	await expect( page.getByText( 'Coupon code is required.' ) ).toBeVisible();
 	await expect( amount ).toHaveAccessibleDescription(
 		/Value of the coupon.*Coupon amount is required/
@@ -28,7 +30,9 @@ test( 'coupon save focuses the first error and retains amount instructions as er
 	await expect( code ).toHaveAttribute( 'aria-invalid', 'true' );
 	await page.getByRole( 'link', { name: 'Generate coupon code' } ).click();
 	await expect( code ).not.toHaveAttribute( 'aria-invalid' );
-	await expect( page.getByText( 'Coupon code is required.' ) ).toHaveCount( 0 );
+	await expect( page.getByText( 'Coupon code is required.' ) ).toHaveCount(
+		0
+	);
 
 	await amount.fill( '-1' );
 	await save.click();
@@ -40,5 +44,7 @@ test( 'coupon save focuses the first error and retains amount instructions as er
 
 	await amount.fill( '5' );
 	await expect( amount ).not.toHaveAttribute( 'aria-invalid' );
-	await expect( amount ).toHaveAccessibleDescription( 'Value of the coupon.' );
+	await expect( amount ).toHaveAccessibleDescription(
+		'Value of the coupon.'
+	);
 } );

@@ -487,15 +487,15 @@ $pos_feature_enabled = storesuite_is_pos_feature_enabled();
 							<div class="col-md-6">
 								<div class="storesuite-form-group">
 									<label for="_download_limit"><?php esc_html_e( 'Download limit', 'storesuite' ); ?></label>
-									<input type="number" class="storesuite-form-control" id="_download_limit" name="_download_limit" min="0" step="1" placeholder="<?php esc_attr_e( 'Unlimited', 'storesuite' ); ?>" value="<?php echo esc_attr( -1 === $download_limit ? '' : $download_limit ); ?>">
-									<small class="storesuite-form-text"><?php esc_html_e( 'Leave blank for unlimited re-downloads.', 'storesuite' ); ?></small>
+									<input type="number" class="storesuite-form-control" id="_download_limit" name="_download_limit" aria-describedby="_download_limit_help" min="0" step="1" placeholder="<?php esc_attr_e( 'Unlimited', 'storesuite' ); ?>" value="<?php echo esc_attr( -1 === $download_limit ? '' : $download_limit ); ?>">
+									<small class="storesuite-form-text" id="_download_limit_help"><?php esc_html_e( 'Leave blank for unlimited re-downloads.', 'storesuite' ); ?></small>
 								</div>
 							</div>
 							<div class="col-md-6">
 								<div class="storesuite-form-group">
 									<label for="_download_expiry"><?php esc_html_e( 'Download expiry', 'storesuite' ); ?></label>
-									<input type="number" class="storesuite-form-control" id="_download_expiry" name="_download_expiry" min="0" step="1" placeholder="<?php esc_attr_e( 'Never', 'storesuite' ); ?>" value="<?php echo esc_attr( -1 === $download_expiry ? '' : $download_expiry ); ?>">
-									<small class="storesuite-form-text"><?php esc_html_e( 'Enter the number of days before a download link expires, or leave blank.', 'storesuite' ); ?></small>
+									<input type="number" class="storesuite-form-control" id="_download_expiry" name="_download_expiry" aria-describedby="_download_expiry_help" min="0" step="1" placeholder="<?php esc_attr_e( 'Never', 'storesuite' ); ?>" value="<?php echo esc_attr( -1 === $download_expiry ? '' : $download_expiry ); ?>">
+									<small class="storesuite-form-text" id="_download_expiry_help"><?php esc_html_e( 'Enter the number of days before a download link expires, or leave blank.', 'storesuite' ); ?></small>
 								</div>
 							</div>
 						</div>
