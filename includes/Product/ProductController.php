@@ -75,9 +75,27 @@ class ProductController {
 	 * @return void
 	 */
 	public function load_product_edit_form( $query_vars ) {
+		$product_id = absint( $query_vars['edit-product'] ?? 0 );
+		$product    = $product_id ? wc_get_product( $product_id ) : false;
+
+		if ( ! $product ) {
+			storesuite_get_template_part(
+				'not-found',
+				'',
+				array(
+					'title'        => __( 'Product unavailable', 'storesuite' ),
+					'desc'         => __( 'This product could not be found.', 'storesuite' ),
+					'action_url'   => storesuite_get_navigation_url( 'products' ),
+					'action_label' => __( 'Back to Product List', 'storesuite' ),
+				)
+			);
+			return;
+		}
+
 		$template_args = array(
 			'query_vars'    => $query_vars,
 			'template_type' => 'edit-product',
+			'product'       => $product,
 		);
 		storesuite_get_template_part( 'products/product-form', '', $template_args );
 	}
