@@ -161,7 +161,10 @@ const Layout = () => {
 				<div className="storesuite-content-body">
 					{ isLoading ? (
 						<>
-							<div className="storesuite-hash-nav">
+							<div
+								className="storesuite-hash-nav"
+								aria-hidden="true"
+							>
 								{ SKELETON_WIDTHS.map( ( width ) => (
 									<div
 										key={ width }
@@ -182,20 +185,32 @@ const Layout = () => {
 						</>
 					) : (
 						<>
-							<div className="storesuite-hash-nav">
+							<nav
+								className="storesuite-hash-nav"
+								aria-label={ __(
+									'StoreSuite settings',
+									'storesuite'
+								) }
+							>
 								{ tabs.map( ( { to, icon: Icon, label } ) => (
 									<Link
 										key={ to }
 										to={ to }
+										aria-current={
+											pathname === to ? 'page' : undefined
+										}
 										className={
 											pathname === to ? 'is-active' : ''
 										}
 									>
-										<Icon />
+										<Icon
+											aria-hidden="true"
+											focusable="false"
+										/>
 										{ label }
 									</Link>
 								) ) }
-							</div>
+							</nav>
 							<Outlet />
 						</>
 					) }
