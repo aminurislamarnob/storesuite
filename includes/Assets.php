@@ -338,9 +338,9 @@ class Assets {
 		$is_products = storesuite_is_endpoint_url( 'products' )
 			|| storesuite_is_endpoint_url( 'add-new-product' )
 			|| storesuite_is_endpoint_url( 'edit-product' );
+		$is_order_form = storesuite_is_endpoint_url( 'add-new-order' ) || storesuite_is_endpoint_url( 'edit-order' );
 		$is_orders = storesuite_is_endpoint_url( 'orders' )
-			|| storesuite_is_endpoint_url( 'add-new-order' )
-			|| storesuite_is_endpoint_url( 'edit-order' )
+			|| $is_order_form
 			|| storesuite_is_endpoint_url( 'order-details' );
 		$is_coupons = storesuite_is_endpoint_url( 'coupons' )
 			|| storesuite_is_endpoint_url( 'add-new-coupon' )
@@ -400,7 +400,7 @@ class Assets {
 		}
 
 		wp_enqueue_script( 'storesuite_script' );
-		if ( storesuite_is_endpoint_url( 'add-new-product' ) || storesuite_is_endpoint_url( 'edit-product' ) || storesuite_is_endpoint_url( 'add-new-coupon' ) || storesuite_is_endpoint_url( 'edit-coupon' ) ) {
+		if ( $is_order_form || storesuite_is_endpoint_url( 'add-new-product' ) || storesuite_is_endpoint_url( 'edit-product' ) || storesuite_is_endpoint_url( 'add-new-coupon' ) || storesuite_is_endpoint_url( 'edit-coupon' ) ) {
 			wp_enqueue_script( 'storesuite_dirty_form_actions_script' );
 		}
 		wp_localize_script(
