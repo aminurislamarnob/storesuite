@@ -150,8 +150,8 @@
 	 * Render all field errors before the caller focuses the first. Product
 	 * integrations may add their own errors before focus is moved.
 	 *
-	 * @param {Object} $form The jQuery form object.
-	 * @param {Array} requiredFields Required field selectors and messages.
+	 * @param {Object} $form          The jQuery form object.
+	 * @param {Array}  requiredFields Required field selectors and messages.
 	 * @return {boolean} Whether the form is valid.
 	 */
 	function validate( $form, requiredFields = [] ) {
