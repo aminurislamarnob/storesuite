@@ -75,26 +75,36 @@ if ( empty( $storesuite_wfm_thumb ) ) {
 		<?php storesuite_get_product_type( $product ); ?>
 	</td>
 	<td class="text-right" data-title="<?php esc_attr_e( 'Actions', 'storesuite' ); ?>">
-		<div class="storesuite-dropdown">
-			<span class="storesuite-dropdown-icon">
-				<svg width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><use href="#storesuite-icon-three-dots"></use></svg>
-			</span>
-			<ul class="storesuite-dropdown-menu">
-				<li>
-					<a href="<?php echo esc_url( get_permalink( $product_id ) ); ?>" target="_blank" class="dropdown-link"><?php esc_html_e( 'View', 'storesuite' ); ?></a>
-				</li>
-				<li>
-					<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-product' ) . '%s', $product_id ) ); ?>" class="dropdown-link"><?php esc_html_e( 'Edit', 'storesuite' ); ?></a>
-				</li>
-				<?php if ( current_user_can( 'edit_post', $product_id ) ) : ?>
-				<li>
-					<button type="button" class="inline-button dropdown-link storesuite-item-inline-edit" data-product-id="<?php echo esc_attr( (string) $product_id ); ?>"><?php esc_html_e( 'Quick edit', 'storesuite' ); ?></button>
-				</li>
-				<?php endif; ?>
-				<li>
-					<button type="button" class="inline-button dropdown-link storesuite-delete-product" data-product-id="<?php echo esc_attr( (string) $product_id ); ?>"><?php esc_html_e( 'Delete', 'storesuite' ); ?></button>
-				</li>
-			</ul>
-		</div>
+		<?php
+		$storesuite_product_title = get_the_title( $product_id );
+		$storesuite_render_actions = static function () use ( $product_id ) {
+			?>
+			<li>
+				<a href="<?php echo esc_url( get_permalink( $product_id ) ); ?>" target="_blank" class="dropdown-link"><?php esc_html_e( 'View', 'storesuite' ); ?></a>
+			</li>
+			<li>
+				<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-product' ) . '%s', $product_id ) ); ?>" class="dropdown-link"><?php esc_html_e( 'Edit', 'storesuite' ); ?></a>
+			</li>
+			<?php if ( current_user_can( 'edit_post', $product_id ) ) : ?>
+			<li>
+				<button type="button" class="inline-button dropdown-link storesuite-item-inline-edit" data-product-id="<?php echo esc_attr( (string) $product_id ); ?>"><?php esc_html_e( 'Quick edit', 'storesuite' ); ?></button>
+			</li>
+			<?php endif; ?>
+			<li>
+				<button type="button" class="inline-button dropdown-link storesuite-delete-product" data-product-id="<?php echo esc_attr( (string) $product_id ); ?>"><?php esc_html_e( 'Delete', 'storesuite' ); ?></button>
+			</li>
+			<?php
+		};
+
+		storesuite_get_template_part(
+			'shared/row-actions',
+			'',
+			array(
+				'row_key'        => 'product-' . $product_id,
+				'row_label'      => '' !== $storesuite_product_title ? $storesuite_product_title : '#' . $product_id,
+				'render_actions' => $storesuite_render_actions,
+			)
+		);
+		?>
 	</td>
 </tr>

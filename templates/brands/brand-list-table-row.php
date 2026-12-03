@@ -51,28 +51,37 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<?php echo esc_html( $brand->count ); ?>
 	</td>
 	<td class="text-right" data-title="<?php esc_attr_e( 'Actions', 'storesuite' ); ?>">
-		<div class="storesuite-dropdown">
-			<span class="storesuite-dropdown-icon">
-				<svg width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><use href="#storesuite-icon-three-dots"></use></svg>
-			</span>
-			<ul class="storesuite-dropdown-menu">
-				<li>
-					<a href="<?php echo esc_url( get_category_link( $brand->term_id ) ); ?>" class="dropdown-link">
-						<?php echo esc_html__( 'View', 'storesuite' ); ?>
-					</a>
-				</li>
-				<li>
-					<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-brand' ) . '%s', $brand->term_id ) ); ?>" class="dropdown-link"><?php echo esc_html__( 'Edit', 'storesuite' ); ?></a>
-				</li>
-				<li>
-					<button type="button" class="inline-button dropdown-link storesuite-item-quick-edit" data-object-type="brand" data-id="<?php echo esc_attr( $brand->term_id ); ?>"><?php echo esc_html__( 'Quick edit', 'storesuite' ); ?></button>
-				</li>
-				<li>
-					<button type="button" class="inline-button dropdown-link storesuite-delete-brand" data-brand-id="<?php echo esc_attr( $brand->term_id ); ?>">
-						<?php echo esc_html__( 'Delete', 'storesuite' ); ?>
-					</button>
-				</li>
-			</ul>
-		</div>
+		<?php
+		$storesuite_render_actions = static function () use ( $brand ) {
+			?>
+			<li>
+				<a href="<?php echo esc_url( get_category_link( $brand->term_id ) ); ?>" class="dropdown-link">
+					<?php echo esc_html__( 'View', 'storesuite' ); ?>
+				</a>
+			</li>
+			<li>
+				<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-brand' ) . '%s', $brand->term_id ) ); ?>" class="dropdown-link"><?php echo esc_html__( 'Edit', 'storesuite' ); ?></a>
+			</li>
+			<li>
+				<button type="button" class="inline-button dropdown-link storesuite-item-quick-edit" data-object-type="brand" data-id="<?php echo esc_attr( $brand->term_id ); ?>"><?php echo esc_html__( 'Quick edit', 'storesuite' ); ?></button>
+			</li>
+			<li>
+				<button type="button" class="inline-button dropdown-link storesuite-delete-brand" data-brand-id="<?php echo esc_attr( $brand->term_id ); ?>">
+					<?php echo esc_html__( 'Delete', 'storesuite' ); ?>
+				</button>
+			</li>
+			<?php
+		};
+
+		storesuite_get_template_part(
+			'shared/row-actions',
+			'',
+			array(
+				'row_key'        => 'brand-' . $brand->term_id,
+				'row_label'      => $brand->name,
+				'render_actions' => $storesuite_render_actions,
+			)
+		);
+		?>
 	</td>
 </tr> 
