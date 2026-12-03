@@ -225,6 +225,9 @@
 							$formStatus
 								.val( response.data.order_status )
 								.trigger( 'change' );
+							$formStatus
+								.closest( 'form' )
+								.trigger( 'storesuite:form-saved', [ $formStatus[ 0 ] ] );
 						} else {
 							// The badge and status-dependent UI are stale.
 							window.location.reload();

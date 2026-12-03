@@ -67,7 +67,7 @@ $is_pos_supported      = true;
 // Check if this is edit mode.
 if ( array_key_exists( 'edit-product', $query_vars ) && ! empty( $query_vars['edit-product'] ) ) {
 	$product_id   = absint( $query_vars['edit-product'] );
-	$product      = wc_get_product( $product_id );
+	$product      = $args['product'] ?? wc_get_product( $product_id );
 	$is_edit_mode = true;
 
 	if ( $product ) {
