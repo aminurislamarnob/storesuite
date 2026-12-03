@@ -24,7 +24,7 @@ test( 'a shop manager can discard and save coupon edits on a phone', async ( {
 	await expect( discard ).toBeInViewport( { ratio: 1 } );
 	await save.click();
 	await expect( page.getByText( 'Coupon amount is required' ) ).toBeVisible();
-	await discard.click();
+	await Promise.all( [ page.waitForEvent( 'load' ), discard.click() ] );
 	await expect( code ).toHaveValue( '' );
 	await expect( discard ).toBeHidden();
 

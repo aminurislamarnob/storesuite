@@ -30,7 +30,7 @@ test.describe( 'product form sticky save bar', () => {
 		await expect(
 			page.getByText( 'Please enter product title.' )
 		).toBeVisible();
-		await discard.click();
+		await Promise.all( [ page.waitForEvent( 'load' ), discard.click() ] );
 		await expect( description ).toHaveValue( '' );
 		await expect( save ).toBeHidden();
 
