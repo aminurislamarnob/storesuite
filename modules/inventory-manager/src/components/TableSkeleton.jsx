@@ -8,7 +8,7 @@ import { Skeleton } from './ui/skeleton';
 
 export default function TableSkeleton( { rows = 6, columns } ) {
 	return Array.from( { length: rows } ).map( ( _, rowIndex ) => (
-		<TableRow key={ `skeleton-${ rowIndex }` }>
+		<TableRow aria-hidden="true" key={ `skeleton-${ rowIndex }` }>
 			{ columns.map( ( className, colIndex ) => (
 				<TableCell key={ colIndex }>
 					<Skeleton className={ className } />
