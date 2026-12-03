@@ -109,20 +109,29 @@
 		 * @param {jQuery} $overlay
 		 * @param {object} [options]
 		 * @param {string} [options.dialogSelector]
+		 * @param {HTMLElement} [options.expandedTrigger] Trigger whose expanded state and focus follow the dialog.
 		 */
 		open: function ( $overlay, options ) {
 			options = options || {};
 			var dialogSelector = options.dialogSelector || '[role="dialog"]';
 			var self = this;
 			var fade = $overlay.data( 'storesuite-modal-fade' );
+			const expandedTrigger = options.expandedTrigger;
 
 			this.clearCloseTransition( $overlay );
 			$overlay.removeData( 'storesuite-modal-closing' );
 
 			$overlay.data(
 				'storesuite-modal-prev-focus',
-				document.activeElement
+				expandedTrigger || document.activeElement
 			);
+			if ( expandedTrigger ) {
+				$overlay.data(
+					'storesuite-modal-expanded-trigger',
+					expandedTrigger
+				);
+				expandedTrigger.setAttribute( 'aria-expanded', 'true' );
+			}
 			$overlay.prop( 'hidden', false ).attr( 'aria-hidden', 'false' );
 
 			var focusFirst = function () {
@@ -151,6 +160,13 @@
 		close: function ( $overlay ) {
 			var fade = $overlay.data( 'storesuite-modal-fade' );
 			var prev = $overlay.data( 'storesuite-modal-prev-focus' );
+			const expandedTrigger = $overlay.data(
+				'storesuite-modal-expanded-trigger'
+			);
+			if ( expandedTrigger ) {
+				expandedTrigger.setAttribute( 'aria-expanded', 'false' );
+				$overlay.removeData( 'storesuite-modal-expanded-trigger' );
+			}
 			var self = this;
 
 			var restoreAndCleanup = function () {
@@ -301,8 +317,16 @@
 			this.removeGalleryImage(); // Remove gallery image
 			this.uploadCategoryImage(); // Upload category image
 			this.uploadBrandImage(); // Upload brand image
-			this.handleFilterOffcanvas(); // Handle filter off-canvas
-			this.handleOrderFilterOffcanvas(); // Handle order filter off-canvas
+			this.handleFilterOffcanvas(
+				'#storesuite-filter-toggle',
+				'storesuite-filter-offcanvas',
+				'#storesuite-filter-overlay'
+			);
+			this.handleFilterOffcanvas(
+				'#storesuite-order-filter-toggle, #storesuite-order-filter-toggle-title',
+				'storesuite-order-filter-offcanvas',
+				'#storesuite-order-filter-overlay'
+			);
 			this.handleBulkActionCheckbox(); // Handle bulk action checkbox
 			this.handlePrintDocument(); // Print PDF-invoice plugin documents
 		},
@@ -860,83 +884,34 @@
 				}
 			} );
 		},
-		handleFilterOffcanvas: function () {
-			var filterToggle = $( '#storesuite-filter-toggle' );
-			var filterOffcanvas = $( '#storesuite-filter-offcanvas' );
-			var filterClose = $( '#storesuite-filter-close' );
-			var filterOverlay = $( '#storesuite-filter-overlay' );
+		handleFilterOffcanvas( toggleSelector, drawerId, overlaySelector ) {
+			const dialogSelector = '#' + drawerId;
+			const $overlay = $( overlaySelector );
+			const $drawer = $( dialogSelector );
+			if ( ! $overlay.length || ! $drawer.length ) {
+				return;
+			}
 
-			// Open off-canvas when filter button is clicked
-			filterToggle.on( 'click', function ( event ) {
-				event.preventDefault();
-				filterOffcanvas.addClass( 'active' );
-				filterOverlay.addClass( 'active' );
-				$( 'body' ).css( 'overflow', 'hidden' );
+			// Older theme overrides render the drawer next to its backdrop.
+			if ( ! $drawer.parent().is( $overlay ) ) {
+				$overlay.prop( 'hidden', true ).attr( 'aria-hidden', 'true' );
+				$drawer.appendTo( $overlay );
+			}
+
+			storeSuiteModal.initOverlay( $overlay, {
+				dialogSelector,
+				closeSelector: '.storesuite-filter-close',
 			} );
 
-			// Close off-canvas when close button is clicked
-			filterClose.on( 'click', function ( event ) {
-				event.preventDefault();
-				filterOffcanvas.removeClass( 'active' );
-				filterOverlay.removeClass( 'active' );
-				$( 'body' ).css( 'overflow', 'auto' );
-			} );
-
-			// Close off-canvas when overlay is clicked
-			filterOverlay.on( 'click', function () {
-				filterOffcanvas.removeClass( 'active' );
-				filterOverlay.removeClass( 'active' );
-				$( 'body' ).css( 'overflow', 'auto' );
-			} );
-
-			// Close off-canvas on Escape key
-			$( document ).on( 'keydown', function ( event ) {
-				if ( event.key === 'Escape' ) {
-					filterOffcanvas.removeClass( 'active' );
-					filterOverlay.removeClass( 'active' );
-					$( 'body' ).css( 'overflow', 'auto' );
-				}
-			} );
-		},
-		handleOrderFilterOffcanvas: function () {
-			var orderFilterToggle = $( '#storesuite-order-filter-toggle, #storesuite-order-filter-toggle-title' );
-			var orderFilterOffcanvas = $(
-				'#storesuite-order-filter-offcanvas'
-			);
-			var orderFilterClose = $( '#storesuite-order-filter-close' );
-			var orderFilterOverlay = $( '#storesuite-order-filter-overlay' );
-
-			// Open off-canvas when filter button is clicked
-			orderFilterToggle.on( 'click', function ( event ) {
-				event.preventDefault();
-				orderFilterOffcanvas.addClass( 'active' );
-				orderFilterOverlay.addClass( 'active' );
-				$( 'body' ).css( 'overflow', 'hidden' );
-			} );
-
-			// Close off-canvas when close button is clicked
-			orderFilterClose.on( 'click', function ( event ) {
-				event.preventDefault();
-				orderFilterOffcanvas.removeClass( 'active' );
-				orderFilterOverlay.removeClass( 'active' );
-				$( 'body' ).css( 'overflow', 'auto' );
-			} );
-
-			// Close off-canvas when overlay is clicked
-			orderFilterOverlay.on( 'click', function () {
-				orderFilterOffcanvas.removeClass( 'active' );
-				orderFilterOverlay.removeClass( 'active' );
-				$( 'body' ).css( 'overflow', 'auto' );
-			} );
-
-			// Close off-canvas on Escape key
-			$( document ).on( 'keydown', function ( event ) {
-				if ( event.key === 'Escape' ) {
-					orderFilterOffcanvas.removeClass( 'active' );
-					orderFilterOverlay.removeClass( 'active' );
-					$( 'body' ).css( 'overflow', 'auto' );
-				}
-			} );
+			$( toggleSelector )
+				.attr( { 'aria-controls': drawerId, 'aria-expanded': 'false' } )
+				.on( 'click', function ( event ) {
+					event.preventDefault();
+					storeSuiteModal.open( $overlay, {
+						dialogSelector,
+						expandedTrigger: this,
+					} );
+				} );
 		},
 	};
 	StoreFrontCommonConfig.init();

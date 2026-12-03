@@ -4559,41 +4559,40 @@ table.storesuite-table.order-items .wc-order-item-thumbnail img {
 
 /* Off-Canvas Filter Styles */
 .storesuite-filter-offcanvas-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background-color: rgba(0, 0, 0, 0.5);
-  display: none;
-  z-index: 999;
-  transition: opacity 0.3s ease;
-  opacity: 0;
+	position: fixed;
+	inset: 0;
+	z-index: 100050;
+	background-color: rgba(0, 0, 0, 0.5);
 }
 
-.storesuite-filter-offcanvas-overlay.active {
-  display: block;
-  opacity: 1;
+body:has(.storesuite-filter-offcanvas-overlay:not([hidden])) {
+	overflow: hidden;
 }
 
 .storesuite-filter-offcanvas {
-  position: fixed;
-  top: 0;
-  right: -100vw;
-  width: 100vw;
-  max-width: 400px;
-  height: 100vh;
-  background-color: #fff;
-  display: flex;
-  flex-direction: column;
-  z-index: 1000;
-  transition: right 0.3s ease;
-  box-shadow: -2px 0 8px rgba(0, 0, 0, 0.15);
-  overflow: hidden;
+	position: absolute;
+	inset: 0 0 0 auto;
+	width: 100vw;
+	max-width: 400px;
+	background-color: var(--storesuite-surface-bg);
+	display: flex;
+	flex-direction: column;
+	box-shadow: -2px 0 8px rgba(0, 0, 0, 0.15);
+	overflow: hidden;
 }
 
-.storesuite-filter-offcanvas.active {
-  right: 0;
+@media (prefers-reduced-motion: no-preference) {
+
+	.storesuite-filter-offcanvas-overlay:not([hidden]) .storesuite-filter-offcanvas {
+		animation: storesuite-filter-slide-in 0.3s ease;
+	}
+}
+
+@keyframes storesuite-filter-slide-in {
+
+	from {
+		transform: translateX(100%);
+	}
 }
 
 .storesuite-filter-offcanvas-header {
@@ -7302,18 +7301,6 @@ body,
   color: var(--storesuite-text-black);
 }
 
-/*
- * Filter offcanvas panel (orders + products) hardcodes a white surface; its
- * title/close use text-black (light in dark) so they read once the panel is
- * dark. The close icon's <path> has no fill (defaults to black), so point it
- * at the text color too.
- */
-[data-theme="dark"] .storesuite-filter-offcanvas {
-  background-color: var(--storesuite-surface-bg);
-}
-[data-theme="dark"] .storesuite-filter-close svg {
-  fill: var(--storesuite-text-black);
-}
 /* Filter reset button uses a light neutral fill; darken the resting state
  * (hover already goes primary, so leave it untouched). */
 [data-theme="dark"] .my-storesuite-button.storesuite-button-neutral-panel:not(:hover):not(:focus-visible) {
