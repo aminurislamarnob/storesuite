@@ -3,7 +3,7 @@
 The browser suite covers dashboard access, orders, coupons, categories, the
 account form, the Inventory Stock list and Movement log, and wp-admin
 settings. HTTP-level REST contract tests live in `tests/api`. The provisioner
-activates Inventory Manager for its browser specs.
+activates Inventory Manager and Customer CRM for their browser specs.
 
 ## Layout
 
