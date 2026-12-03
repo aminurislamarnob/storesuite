@@ -33,27 +33,36 @@ $storesuite_term_url = esc_url(
 	<td data-title="<?php esc_attr_e( 'Slug', 'storesuite' ); ?>"><?php echo esc_html( $term->slug ); ?></td>
 	<td data-title="<?php esc_attr_e( 'Count', 'storesuite' ); ?>"><?php echo esc_html( $term->count ); ?></td>
 	<td class="text-right" data-title="<?php esc_attr_e( 'Action', 'storesuite' ); ?>">
-		<div class="storesuite-dropdown">
-			<span class="storesuite-dropdown-icon">
-				<svg width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><use href="#storesuite-icon-three-dots"></use></svg>
-			</span>
-			<ul class="storesuite-dropdown-menu">
-				<li>
-					<a href="<?php echo $storesuite_term_url; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above. ?>" class="dropdown-link">
-						<?php esc_html_e( 'Edit', 'storesuite' ); ?>
-					</a>
-				</li>
-				<li>
-					<button type="button" class="inline-button dropdown-link storesuite-item-quick-edit" data-object-type="attribute_term" data-id="<?php echo esc_attr( $term->term_id ); ?>" data-taxonomy="<?php echo esc_attr( $taxonomy ); ?>">
-						<?php esc_html_e( 'Quick edit', 'storesuite' ); ?>
-					</button>
-				</li>
-				<li>
-					<button type="button" class="inline-button dropdown-link storesuite-delete-attribute-term" data-term-id="<?php echo esc_attr( $term->term_id ); ?>" data-taxonomy="<?php echo esc_attr( $taxonomy ); ?>">
-						<?php esc_html_e( 'Delete', 'storesuite' ); ?>
-					</button>
-				</li>
-			</ul>
-		</div>
+		<?php
+		$storesuite_render_actions = static function () use ( $storesuite_term_url, $term, $taxonomy ) {
+			?>
+			<li>
+				<a href="<?php echo $storesuite_term_url; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Escaped above. ?>" class="dropdown-link">
+					<?php esc_html_e( 'Edit', 'storesuite' ); ?>
+				</a>
+			</li>
+			<li>
+				<button type="button" class="inline-button dropdown-link storesuite-item-quick-edit" data-object-type="attribute_term" data-id="<?php echo esc_attr( $term->term_id ); ?>" data-taxonomy="<?php echo esc_attr( $taxonomy ); ?>">
+					<?php esc_html_e( 'Quick edit', 'storesuite' ); ?>
+				</button>
+			</li>
+			<li>
+				<button type="button" class="inline-button dropdown-link storesuite-delete-attribute-term" data-term-id="<?php echo esc_attr( $term->term_id ); ?>" data-taxonomy="<?php echo esc_attr( $taxonomy ); ?>">
+					<?php esc_html_e( 'Delete', 'storesuite' ); ?>
+				</button>
+			</li>
+			<?php
+		};
+
+		storesuite_get_template_part(
+			'shared/row-actions',
+			'',
+			array(
+				'row_key'        => 'attribute-term-' . $term->term_id,
+				'row_label'      => $term->name,
+				'render_actions' => $storesuite_render_actions,
+			)
+		);
+		?>
 	</td>
 </tr>

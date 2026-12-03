@@ -170,19 +170,28 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 									</span>
 								</td>
 								<td class="text-right" data-title="<?php esc_attr_e( 'Actions', 'storesuite' ); ?>">
-									<div class="storesuite-dropdown">
-										<span class="storesuite-dropdown-icon">
-											<svg width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><use href="#storesuite-icon-three-dots"></use></svg>
-										</span>
-										<ul class="storesuite-dropdown-menu">
-											<li>
-												<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-coupon' ) . '%s', $coupon_id ) ); ?>" class="dropdown-link"><?php esc_html_e( 'Edit', 'storesuite' ); ?></a>
-											</li>
-											<li>
-												<button type="button" class="inline-button dropdown-link storesuite-delete-coupon" data-coupon-id="<?php echo esc_attr( $coupon_id ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( '_storesuite_delete_coupon_' ) ); ?>"><?php esc_html_e( 'Delete', 'storesuite' ); ?></button>
-											</li>
-										</ul>
-									</div>
+									<?php
+									$storesuite_render_actions = static function () use ( $coupon_id ) {
+										?>
+										<li>
+											<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-coupon' ) . '%s', $coupon_id ) ); ?>" class="dropdown-link"><?php esc_html_e( 'Edit', 'storesuite' ); ?></a>
+										</li>
+										<li>
+											<button type="button" class="inline-button dropdown-link storesuite-delete-coupon" data-coupon-id="<?php echo esc_attr( $coupon_id ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( '_storesuite_delete_coupon_' ) ); ?>"><?php esc_html_e( 'Delete', 'storesuite' ); ?></button>
+										</li>
+										<?php
+									};
+
+									storesuite_get_template_part(
+										'shared/row-actions',
+										'',
+										array(
+											'row_key'        => 'coupon-' . $coupon_id,
+											'row_label'      => $coupon->get_code(),
+											'render_actions' => $storesuite_render_actions,
+										)
+									);
+							?>
 								</td>
 							</tr>
 							<?php
