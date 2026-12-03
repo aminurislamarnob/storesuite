@@ -13,7 +13,6 @@
 			this.initDownloadableFilesSortable();
 			this.salePriceDatesPicker();
 			this.handleProductSubmit();
-			this.handleStickyActions();
 			this.handleProductBulkEditSubmit();
 			this.handleProductDelete();
 			this.initProductBulkEditModal();
@@ -289,12 +288,6 @@
 										storeSuiteFormHandler.i18n.ok_button,
 								} );
 
-								// Changes saved — hide the unsaved-changes bar
-								// after any form-reset change triggers settle.
-								setTimeout( function () {
-									self.hideStickyActions();
-								}, 0 );
-
 								// Also persist any unsaved variation row changes.
 								if (
 									window.StoreSuiteVariations &&
@@ -342,6 +335,8 @@
 										$slugField.val( response.data.slug );
 									}
 								}
+
+								$form.trigger( 'storesuite:form-saved' );
 							} else {
 								self.showError(
 									response.data.error || response.data,
@@ -395,78 +390,6 @@
 			$( '.product-gallery-images-wrapper' ).addClass(
 				'gallery-has-no-image'
 			);
-		},
-
-		/**
-		 * Floating "Unsaved Changes" bar — visible only when the form is dirty
-		 * and the in-form Update button is scrolled out of view.
-		 */
-		handleStickyActions: function () {
-			var self = this;
-			var $bar = $( '#storesuite-product-sticky-actions' );
-			var btn = document.getElementById( 'storesuite-product-actions' );
-			if ( ! $bar.length ) {
-				return;
-			}
-
-			self._dirty = false;
-
-			// Single source of truth for the bar's visibility.
-			self.refreshStickyBar = function () {
-				var inView = false;
-				if ( btn ) {
-					var rect = btn.getBoundingClientRect();
-					inView = rect.top < window.innerHeight && rect.bottom > 0;
-				}
-				var show = self._dirty && ! inView;
-				$bar.toggleClass( 'is-visible', show ).attr(
-					'aria-hidden',
-					show ? 'false' : 'true'
-				);
-			};
-
-			$( document ).on(
-				'change input',
-				'#storesuite-add-product :input',
-				function ( e ) {
-					if (
-						$( e.target ).closest( '.storesuite-sticky-actions' )
-							.length
-					) {
-						return;
-					}
-					// These pickers are UI controls, not saved fields, so
-					// changing them must not mark the form dirty.
-					if (
-						$( e.target ).is(
-							'#storesuite-bulk-action-select, #storesuite-add-attribute-select'
-						)
-					) {
-						return;
-					}
-					self._dirty = true;
-					self.refreshStickyBar();
-				}
-			);
-
-			$( document ).on(
-				'click',
-				'.storesuite-sticky-discard',
-				function ( e ) {
-					e.preventDefault();
-					window.location.reload();
-				}
-			);
-
-			$( window ).on( 'scroll resize', self.refreshStickyBar );
-			self.refreshStickyBar();
-		},
-
-		hideStickyActions: function () {
-			this._dirty = false;
-			if ( this.refreshStickyBar ) {
-				this.refreshStickyBar();
-			}
 		},
 
 		showError: function ( message, errors ) {
@@ -617,6 +540,9 @@
 				forcePlaceholderSize: true,
 				helper: 'clone',
 				opacity: 0.65,
+				update: function () {
+					$tbody.trigger( 'change' );
+				},
 			} );
 		},
 
@@ -629,12 +555,16 @@
 			$( this )
 				.closest( '.storesuite-downloadable-files' )
 				.find( 'tbody' )
-				.append( row );
+				.append( row )
+				.trigger( 'change' );
 		},
 
 		removeDownloadableFileRow: function ( e ) {
 			e.preventDefault();
-			$( this ).closest( 'tr' ).remove();
+			var $row = $( this ).closest( 'tr' );
+			var $tbody = $row.parent();
+			$row.remove();
+			$tbody.trigger( 'change' );
 		},
 
 		openDownloadableFileMedia: function ( e ) {
@@ -662,7 +592,7 @@
 					.get( 'selection' )
 					.first()
 					.toJSON();
-				$input.val( attachment.url );
+				$input.val( attachment.url ).trigger( 'change' );
 			} );
 
 			frame.open();
@@ -838,7 +768,11 @@
 			$( this ).hide();
 			$( '.sale_schedule' ).show();
 			$( '.sale_price_dates_fields' ).slideUp();
-			$( '.sale_price_dates_fields' ).find( 'input' ).val( '' );
+			$( '.sale_price_dates_fields' )
+				.find( 'input' )
+				.val( '' )
+				.first()
+				.trigger( 'change' );
 
 			return false;
 		},
