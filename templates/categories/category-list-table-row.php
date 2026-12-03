@@ -44,28 +44,37 @@ if ( ! defined( 'ABSPATH' ) ) {
 	<td data-title="<?php esc_attr_e( 'Slug', 'storesuite' ); ?>"><?php echo esc_html( $category->slug ); ?></td>
 	<td data-title="<?php esc_attr_e( 'Count', 'storesuite' ); ?>"><?php echo esc_html( $category->count ); ?></td>
 	<td class="text-right" data-title="<?php esc_attr_e( 'Actions', 'storesuite' ); ?>">
-		<div class="storesuite-dropdown">
-			<span class="storesuite-dropdown-icon">
-				<svg width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><use href="#storesuite-icon-three-dots"></use></svg>
-			</span>
-			<ul class="storesuite-dropdown-menu">
-				<li>
-					<a href="<?php echo esc_url( get_category_link( $category->term_id ) ); ?>" class="dropdown-link">
-						<?php echo esc_html__( 'View', 'storesuite' ); ?>
-					</a>
-				</li>
-				<li>
-					<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-category' ) . '%s', $category->term_id ) ); ?>" class="dropdown-link"><?php echo esc_html__( 'Edit', 'storesuite' ); ?></a>
-				</li>
-				<li>
-					<button type="button" class="inline-button dropdown-link storesuite-item-quick-edit" data-object-type="category" data-id="<?php echo esc_attr( $category->term_id ); ?>"><?php echo esc_html__( 'Quick edit', 'storesuite' ); ?></button>
-				</li>
-				<li>
-					<button type="button" class="inline-button dropdown-link storesuite-delete-category" data-category-id="<?php echo esc_attr( $category->term_id ); ?>">
-						<?php echo esc_html__( 'Delete', 'storesuite' ); ?>
-					</button>
-				</li>
-			</ul>
-		</div>
+		<?php
+		$storesuite_render_actions = static function () use ( $category ) {
+			?>
+			<li>
+				<a href="<?php echo esc_url( get_category_link( $category->term_id ) ); ?>" class="dropdown-link">
+					<?php echo esc_html__( 'View', 'storesuite' ); ?>
+				</a>
+			</li>
+			<li>
+				<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-category' ) . '%s', $category->term_id ) ); ?>" class="dropdown-link"><?php echo esc_html__( 'Edit', 'storesuite' ); ?></a>
+			</li>
+			<li>
+				<button type="button" class="inline-button dropdown-link storesuite-item-quick-edit" data-object-type="category" data-id="<?php echo esc_attr( $category->term_id ); ?>"><?php echo esc_html__( 'Quick edit', 'storesuite' ); ?></button>
+			</li>
+			<li>
+				<button type="button" class="inline-button dropdown-link storesuite-delete-category" data-category-id="<?php echo esc_attr( $category->term_id ); ?>">
+					<?php echo esc_html__( 'Delete', 'storesuite' ); ?>
+				</button>
+			</li>
+			<?php
+		};
+
+		storesuite_get_template_part(
+			'shared/row-actions',
+			'',
+			array(
+				'row_key'        => 'category-' . $category->term_id,
+				'row_label'      => $category->name,
+				'render_actions' => $storesuite_render_actions,
+			)
+		);
+		?>
 	</td>
 </tr>

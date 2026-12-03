@@ -110,7 +110,12 @@
 			}
 
 			// Close the row-actions dropdown the trigger may sit in.
-			$trigger.closest( '.storesuite-dropdown-menu' ).hide();
+			var $rowActions = $trigger.closest( '.storesuite-row-actions' );
+			if ( $rowActions.length ) {
+				$rowActions.trigger( 'storesuite:close-row-actions' );
+			} else {
+				$trigger.closest( '.storesuite-dropdown-menu' ).hide();
+			}
 
 			this.resetForm();
 

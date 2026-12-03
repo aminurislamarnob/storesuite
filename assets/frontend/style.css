@@ -931,6 +931,35 @@ form.storesuite-filters-form .row {
   fill: #fff;
 }
 
+.storesuite-row-actions-trigger {
+  display: inline-flex;
+  padding: 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+}
+
+.storesuite-row-actions .storesuite-dropdown-menu:not([hidden]) {
+  display: block;
+}
+
+/* Short tables lack space above the last rows for a floating disclosure. */
+.my-storesuite-tbl tbody > tr:first-child:nth-last-child(-n+2) .storesuite-row-actions .storesuite-dropdown-menu,
+.my-storesuite-tbl tbody > tr:first-child:nth-last-child(2) + tr .storesuite-row-actions .storesuite-dropdown-menu {
+  position: static;
+  margin-left: auto;
+}
+
+.storesuite-row-actions-trigger:focus-visible,
+.storesuite-row-actions .dropdown-link:focus-visible {
+  outline: 2px solid var(--storesuite-primary-bg);
+  outline-offset: 2px;
+}
+
+.storesuite-row-actions .dropdown-link:focus-visible {
+  outline-offset: -2px;
+}
+
 /*Stock Badge*/
 .storesuite-badge {
   display: inline-flex;
