@@ -30,7 +30,7 @@ test.describe( 'product form sticky save bar', () => {
 		await expect(
 			page.getByText( 'Please enter product title.' )
 		).toBeVisible();
-		await discard.click();
+		await Promise.all( [ page.waitForEvent( 'load' ), discard.click() ] );
 		await expect( description ).toHaveValue( '' );
 		await expect( save ).toBeHidden();
 
@@ -41,7 +41,9 @@ test.describe( 'product form sticky save bar', () => {
 		await expect( save ).toBeHidden();
 		await title.fill( name );
 		await save.click();
-		await expect( page.getByRole( 'dialog' ) ).toContainText( /success/i );
+		const confirmation = page.getByRole( 'dialog' );
+		await expect( confirmation ).toContainText( /success/i );
+		await confirmation.getByRole( 'button', { name: 'OK' } ).click();
 		await expect( title ).toHaveValue( '' );
 		await expect( save ).toBeHidden();
 

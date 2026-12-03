@@ -88,7 +88,7 @@
 			$( ':input.wc-customer-search' )
 				.filter( ':not(.enhanced)' )
 				.each( function () {
-					var select2_args = {
+					var selectArgs = {
 						allowClear: $( this ).data( 'allow_clear' )
 							? true
 							: false,
@@ -132,12 +132,17 @@
 						},
 					};
 
-					select2_args = $.extend(
-						select2_args,
+					selectArgs = $.extend(
+						selectArgs,
 						StoreFrontOrderConfig.getEnhancedSelectFormatString()
 					);
 
-					$( this ).selectWoo( select2_args ).addClass( 'enhanced' );
+					const $drawer = $( this ).closest( '.storesuite-filter-offcanvas' );
+					if ( $drawer.length ) {
+						selectArgs.dropdownParent = $drawer;
+					}
+
+					$( this ).selectWoo( selectArgs ).addClass( 'enhanced' );
 
 					if ( $( this ).data( 'sortable' ) ) {
 						var $select = $( this );

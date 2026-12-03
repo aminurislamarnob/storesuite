@@ -1,7 +1,17 @@
+import type { Locator } from '@playwright/test';
 import { test, expect } from '../../../utils/test';
 import { ADMIN_STATE } from '../../../utils/authStates';
 
 test.use( { storageState: ADMIN_STATE } );
+
+async function expectReachable( control: Locator ) {
+	await control.click( { trial: true } );
+	const fitsHorizontally = await control.evaluate( ( element ) => {
+		const { left, right } = element.getBoundingClientRect();
+		return left >= 0 && right <= document.documentElement.clientWidth;
+	} );
+	expect( fitsHorizontally ).toBe( true );
+}
 
 /**
  * The wp-admin settings React app (hash-routed, mounted on
@@ -21,6 +31,90 @@ test.describe( 'admin settings app', () => {
 			).toBeVisible();
 		}
 	} );
+
+	for ( const [ width, height ] of [ [ 320, 720 ], [ 390, 844 ], [ 834, 900 ], [ 1440, 900 ] ] ) {
+		test( `settings navigation and fields fit at ${ width }px`, async ( { page } ) => {
+			await page.setViewportSize( { width, height } );
+			await page.goto( '/wp-admin/admin.php?page=storesuite' );
+
+			const expectNoSideScroll = async () => {
+				const widths = await page.evaluate( () => ( {
+					document: document.documentElement.scrollWidth,
+					viewport: document.documentElement.clientWidth,
+				} ) );
+				expect( widths.document ).toBe( widths.viewport );
+			};
+
+			const main = page.getByRole( 'main' );
+			const save = main.getByRole( 'button', { name: 'Save Changes' } );
+			await expect( main.getByRole( 'heading', { name: 'General Settings' } ) ).toBeVisible();
+			await expectNoSideScroll();
+
+			const tabs = main.getByRole( 'navigation', { name: 'StoreSuite settings' } );
+			await expect( tabs.getByRole( 'link', { name: 'General', exact: true } ) )
+				.toHaveAttribute( 'aria-current', 'page' );
+
+			if ( width === 1440 ) {
+				expect( ( await tabs.boundingBox() )?.width ).toBe( 800 );
+				const formWidth = await save.evaluate(
+					( button: HTMLButtonElement ) => button.form?.getBoundingClientRect().width
+				);
+				expect( formWidth ).toBe( 800 );
+			}
+
+			await expectReachable( main.getByRole( 'combobox', { name: 'Select Dashboard Page' } ) );
+			await expectReachable( save );
+
+			for ( const [ tab, title ] of [
+				[ 'Appearance', 'Appearance Settings' ],
+				[ 'Pagination', 'Pagination Settings' ],
+				[ 'Notifications', 'Notification Settings' ],
+				[ 'Changelog', 'Changelog' ],
+			] ) {
+				const link = tabs.getByRole( 'link', { name: tab, exact: true } );
+				await link.click();
+				await expect( link ).toHaveAttribute( 'aria-current', 'page' );
+				await expect( main.getByRole( 'heading', { name: title, exact: true } ) ).toBeVisible();
+				if ( tab === 'Appearance' ) {
+					await expectNoSideScroll();
+					const darkMode = main.getByRole( 'tab', { name: 'Dark Mode' } );
+					await darkMode.click();
+					await expect( darkMode ).toHaveAttribute( 'aria-selected', 'true' );
+				} else if ( tab === 'Pagination' ) {
+					await expectReachable( main.getByRole( 'textbox', { name: 'Products per page' } ) );
+				}
+				if ( tab !== 'Changelog' ) {
+					await expectReachable( save );
+				}
+				await expectNoSideScroll();
+			}
+
+			await tabs.getByRole( 'link', { name: 'AI', exact: true } ).click();
+			await expect(
+				main.getByRole( 'heading', { name: 'AI Settings' } ).or(
+					main.getByRole( 'link', { name: 'Connect a provider on the Connectors page' } )
+				)
+			).toBeVisible();
+			await expectNoSideScroll();
+
+			for ( const [ slug, name, field ] of [
+				[ 'customers', 'Customer CRM', 'Customers per page' ],
+				[ 'inventory-manager', 'Inventory Manager', 'Default low-stock threshold' ],
+			] ) {
+				await tabs.getByRole( 'link', { name: 'Modules', exact: true } ).click();
+				await expect( main.getByRole( 'heading', { name, exact: true } ) ).toBeVisible();
+				await expectNoSideScroll();
+				await main.getByRole( 'link', { name: 'Configure' } )
+					.and( page.locator( `a[href="#/modules/${ slug }"]` ) )
+					.click();
+				await expect( main.getByRole( 'heading', { name: `${ name } Settings` } ) ).toBeVisible();
+				await expectReachable( main.getByRole( 'spinbutton', { name: field } ) );
+				await expectReachable( save );
+				await expect( save ).toBeEnabled();
+				await expectNoSideScroll();
+			}
+		} );
+	}
 
 	test( 'pagination settings save and persist', async ( { page } ) => {
 		await page.goto( '/wp-admin/admin.php?page=storesuite#/pagination-settings' );

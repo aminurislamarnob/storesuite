@@ -88,7 +88,7 @@
 
 /* ========== Content body ========== */
 .storesuite-content-body {
-    padding: 40px;
+    padding: clamp(16px, 4vw, 40px);
     max-width: 1200px;
     margin: 0 auto;
     display: flex;
@@ -96,13 +96,19 @@
     align-items: center;
 }
 
+.storesuite-hash-nav,
+.storesuite-section {
+	width: 100%;
+	max-width: 800px;
+}
+
 /* ========== Horizontal tab navigation ========== */
 .storesuite-hash-nav {
     display: flex;
-    gap: 24px;
+    flex-wrap: wrap;
+    gap: 8px 24px;
     margin-bottom: 24px;
     border-bottom: 1px solid #dcdcde;
-    width: 800px;
 }
 
 .storesuite-hash-nav a {
@@ -126,11 +132,6 @@
 
 .storesuite-hash-nav a:hover {
     color: #1d2327;
-}
-
-.storesuite-hash-nav a:focus {
-    outline: 0;
-    box-shadow: none;
 }
 
 .storesuite-hash-nav a.is-active {
@@ -168,16 +169,6 @@
 /* ========== Section wrappers ========== */
 .storesuite-section {
     margin-bottom: 24px;
-    max-width: 800px;
-    width: 800px;
-}
-
-.storesuite-section--narrow {
-    min-width: 600px;
-}
-
-.storesuite-section--medium {
-    min-width: 600px;
 }
 
 .storesuite-pagination-grid {
@@ -959,7 +950,7 @@
 /* ========== Modules grid ========== */
 .storesuite-modules-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
     gap: 16px;
     margin-top: 16px;
 }
@@ -1032,6 +1023,7 @@
 
 .storesuite-module-card__footer {
     display: flex;
+	flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
@@ -1217,4 +1209,31 @@
     display: flex;
     justify-content: center;
     margin-top: 24px;
+}
+
+/* WordPress switches to its mobile admin menu at this width. */
+@media screen and (max-width: 782px) {
+
+	.storesuite-settings-header {
+		padding: 16px;
+	}
+
+	.storesuite-settings-header-inner,
+	.storesuite-color-mode-selector,
+	.storesuite-colors-layout {
+		flex-direction: column;
+	}
+
+	.storesuite-settings-header-inner {
+		align-items: flex-start;
+		gap: 16px;
+	}
+
+	.storesuite-header-actions {
+		flex-wrap: wrap;
+	}
+
+	.storesuite-pagination-grid {
+		grid-template-columns: 1fr;
+	}
 }
