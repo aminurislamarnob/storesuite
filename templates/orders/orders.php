@@ -53,7 +53,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 									<option value="<?php echo esc_attr( $storesuite_action_value ); ?>"><?php echo esc_html( $storesuite_action_label ); ?></option>
 								<?php endforeach; ?>
 							</select>
-							<button type="submit" id="doaction" class="my-storesuite-button" form="storesuite-order-bulk-actions"><?php esc_html_e( 'Apply', 'storesuite' ); ?></button>
+							<button type="submit" id="doaction" class="my-storesuite-button" form="storesuite-order-bulk-actions" disabled><?php esc_html_e( 'Apply', 'storesuite' ); ?></button>
 						</div>
 					</div>
 					<div class="col-md storesuite-toolbar-search">
@@ -138,15 +138,16 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 					<thead>
 						<tr>
 							<th class="check-column">
-								<label class="my-storesuite-checkbox">
-									<input type="checkbox" id="cb-select-all-orders" class="my-storesuite-checkbox-input">
-									<span class="my-storesuite-checkbox-back"></span>
-									<span class="my-storesuite-tick">
-										<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-check" viewBox="0 0 16 16">
-											<path d="M10.97 4.97a.75.75 0 0 1 1.07 1.05l-3.99 4.99a.75.75 0 0 1-1.08.02L4.324 8.384a.75.75 0 1 1 1.06-1.06l2.094 2.093 3.473-4.425z"></path>
-										</svg>
-									</span>
-								</label>
+								<?php
+								storesuite_get_template_part(
+									'shared/list-bulk-checkbox',
+									'',
+									array(
+										'is_all'   => true,
+										'input_id' => 'cb-select-all-orders',
+									)
+								);
+								?>
 							</th>
 							<th><?php echo esc_html__( 'Order', 'storesuite' ); ?></th>
 							<th><?php echo esc_html__( 'Status', 'storesuite' ); ?></th>

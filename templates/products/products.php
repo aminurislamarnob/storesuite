@@ -111,7 +111,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 								<option value="trash"><?php esc_html_e( 'Move to Trash', 'storesuite' ); ?></option>
 								<option value="export"><?php esc_html_e( 'Export', 'storesuite' ); ?></option>
 							</select>
-							<button type="submit" id="storesuite-product-doaction" class="my-storesuite-button" form="storesuite-product-bulk-actions"><?php esc_html_e( 'Apply', 'storesuite' ); ?></button>
+							<button type="submit" id="storesuite-product-doaction" class="my-storesuite-button" form="storesuite-product-bulk-actions" disabled><?php esc_html_e( 'Apply', 'storesuite' ); ?></button>
 						</div>
 					</div>
 					<div class="col-md storesuite-toolbar-search">

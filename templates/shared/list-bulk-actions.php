@@ -19,5 +19,5 @@ $storesuite_bulk_taxonomy = isset( $taxonomy ) ? $taxonomy : '';
 		<option value="-1"><?php esc_html_e( 'Bulk actions', 'storesuite' ); ?></option>
 		<option value="delete"><?php esc_html_e( 'Delete', 'storesuite' ); ?></option>
 	</select>
-	<button type="button" class="my-storesuite-button storesuite-bulk-apply"><?php esc_html_e( 'Apply', 'storesuite' ); ?></button>
+	<button type="button" class="my-storesuite-button storesuite-bulk-apply" disabled><?php esc_html_e( 'Apply', 'storesuite' ); ?></button>
 </div>
