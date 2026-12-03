@@ -2,23 +2,62 @@
  * Table — matches StoreSuite `.my-storesuite-tbl .storesuite-list-table`
  * (uppercase 600 headers, 10px cell padding, row borders).
  */
+import { useEffect, useId, useRef, useState } from '@wordpress/element';
+import { __ } from '@wordpress/i18n';
 import { cn } from '../../lib/utils';
 
-function Table( { className, ...props } ) {
+function Table( { className, containerClassName, scrollLabel, ...props } ) {
+	const containerRef = useRef( null );
+	const hintId = useId();
+	const [ overflowing, setOverflowing ] = useState( false );
+
+	useEffect( () => {
+		if ( ! scrollLabel ) {
+			return;
+		}
+
+		const container = containerRef.current;
+		const checkOverflow = () =>
+			setOverflowing( container.scrollWidth > container.clientWidth );
+		const observer = new ResizeObserver( checkOverflow );
+
+		checkOverflow();
+		observer.observe( container );
+		observer.observe( container.firstElementChild );
+		return () => observer.disconnect();
+	}, [ scrollLabel ] );
+
+	const showScrollHint = scrollLabel && overflowing;
+
 	return (
-		<div
-			data-slot="table-container"
-			className="ss:w-full ss:overflow-x-auto ss:rounded ss:border ss:border-border ss:bg-background"
-		>
-			<table
-				data-slot="table"
+		<>
+			{ showScrollHint && (
+				<p id={ hintId } className="storesuite-inventory-scroll-hint">
+					{ __( 'Scroll horizontally to see all columns.', 'storesuite' ) }
+				</p>
+			) }
+			<div
+				ref={ containerRef }
+				data-slot="table-container"
+				role={ showScrollHint ? 'region' : undefined }
+				aria-label={ showScrollHint ? scrollLabel : undefined }
+				aria-describedby={ showScrollHint ? hintId : undefined }
+				tabIndex={ showScrollHint ? 0 : undefined }
 				className={ cn(
-					'ss:w-full ss:border-collapse ss:bg-background ss:text-sm',
-					className
+					'storesuite-table-responsive ss:w-full ss:border ss:border-border ss:bg-background',
+					containerClassName
 				) }
-				{ ...props }
-			/>
-		</div>
+			>
+				<table
+					data-slot="table"
+					className={ cn(
+						'ss:w-full ss:border-collapse ss:bg-background ss:text-sm',
+						className
+					) }
+					{ ...props }
+				/>
+			</div>
+		</>
 	);
 }
 

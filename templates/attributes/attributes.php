@@ -122,33 +122,42 @@ $attributes = wc_get_attribute_taxonomies();
 										</div>
 									</td>
 									<td class="text-right" data-title="<?php esc_attr_e( 'Action', 'storesuite' ); ?>">
-										<div class="storesuite-dropdown">
-											<span class="storesuite-dropdown-icon">
-												<svg width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><use href="#storesuite-icon-three-dots"></use></svg>
-											</span>
-											<ul class="storesuite-dropdown-menu">
-												<li>
-													<a href="<?php echo esc_url( add_query_arg( array( 'taxonomy' => $taxonomy ), storesuite_get_navigation_url( 'attribute-terms' ) ) ); ?>" class="dropdown-link">
-														<?php esc_html_e( 'Configure terms', 'storesuite' ); ?>
-													</a>
-												</li>
-												<li>
-													<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-attribute' ) . '%s', $attribute->attribute_id ) ); ?>" class="dropdown-link">
-														<?php esc_html_e( 'Edit', 'storesuite' ); ?>
-													</a>
-												</li>
-												<li>
-													<button type="button" class="inline-button dropdown-link storesuite-item-quick-edit" data-object-type="attribute" data-id="<?php echo esc_attr( $attribute->attribute_id ); ?>">
-														<?php esc_html_e( 'Quick edit', 'storesuite' ); ?>
-													</button>
-												</li>
-												<li>
-													<button type="button" class="inline-button dropdown-link storesuite-delete-attribute" data-attribute-id="<?php echo esc_attr( $attribute->attribute_id ); ?>">
-														<?php esc_html_e( 'Delete', 'storesuite' ); ?>
-													</button>
-												</li>
-											</ul>
-										</div>
+										<?php
+										$storesuite_render_actions = static function () use ( $attribute, $taxonomy ) {
+											?>
+											<li>
+												<a href="<?php echo esc_url( add_query_arg( array( 'taxonomy' => $taxonomy ), storesuite_get_navigation_url( 'attribute-terms' ) ) ); ?>" class="dropdown-link">
+													<?php esc_html_e( 'Configure terms', 'storesuite' ); ?>
+												</a>
+											</li>
+											<li>
+												<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-attribute' ) . '%s', $attribute->attribute_id ) ); ?>" class="dropdown-link">
+													<?php esc_html_e( 'Edit', 'storesuite' ); ?>
+												</a>
+											</li>
+											<li>
+												<button type="button" class="inline-button dropdown-link storesuite-item-quick-edit" data-object-type="attribute" data-id="<?php echo esc_attr( $attribute->attribute_id ); ?>">
+													<?php esc_html_e( 'Quick edit', 'storesuite' ); ?>
+												</button>
+											</li>
+											<li>
+												<button type="button" class="inline-button dropdown-link storesuite-delete-attribute" data-attribute-id="<?php echo esc_attr( $attribute->attribute_id ); ?>">
+													<?php esc_html_e( 'Delete', 'storesuite' ); ?>
+												</button>
+											</li>
+											<?php
+										};
+
+										storesuite_get_template_part(
+											'shared/row-actions',
+											'',
+											array(
+												'row_key'        => 'attribute-' . $attribute->attribute_id,
+												'row_label' => $attribute->attribute_label,
+												'render_actions' => $storesuite_render_actions,
+											)
+										);
+								?>
 									</td>
 								</tr>
 							<?php endforeach; ?>
