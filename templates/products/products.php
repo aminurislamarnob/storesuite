@@ -250,12 +250,13 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 						);
 					}
 				} else {
+					$has_filters = '' !== $search_term || array_filter( $filters );
 					storesuite_get_template_part(
 						'not-found',
 						'',
 						array(
-							'title' => esc_html__( 'No product found!', 'storesuite' ),
-							'desc'  => esc_html__( 'There is nothing to display at the moment. Please try adding a product.', 'storesuite' ),
+							'title' => $has_filters ? __( 'No matching products.', 'storesuite' ) : __( 'No products yet.', 'storesuite' ),
+							'desc'  => $has_filters ? __( 'Try a different search or change the filters.', 'storesuite' ) : __( 'Add a product to see it here.', 'storesuite' ),
 						)
 					);
 				}

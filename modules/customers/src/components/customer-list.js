@@ -35,7 +35,11 @@ export default function CustomerList( {
 	const [ adding, setAdding ] = useState( false );
 	const [ error, setError ] = useState( '' );
 	const [ refresh, setRefresh ] = useState( 0 );
+	const [ listError, setListError ] = useState( '' );
+	const [ listRetry, setListRetry ] = useState( 0 );
 	const { search, type, tag, page } = query;
+	const hasFilters = search.trim() || type || tag;
+	const showResult = ! loading && ! listError;
 	const searchRef = useRef( null );
 	const returnLink = useRef( null );
 	const restoreFocus = useRef( Boolean( returnCustomerId ) );
@@ -70,6 +74,7 @@ export default function CustomerList( {
 	useEffect( () => {
 		let active = true;
 		setLoading( true );
+		setListError( '' );
 		const timer = setTimeout( async () => {
 			try {
 				const data = await fetchCustomers( {
@@ -84,7 +89,7 @@ export default function CustomerList( {
 				}
 			} catch ( failure ) {
 				if ( active ) {
-					setError(
+					setListError(
 						failure.message ||
 							__( 'Customers could not be loaded.', 'storesuite' )
 					);
@@ -99,7 +104,7 @@ export default function CustomerList( {
 			active = false;
 			clearTimeout( timer );
 		};
-	}, [ search, type, tag, page, refresh ] );
+	}, [ search, type, tag, page, refresh, listRetry ] );
 
 	function update( key, value ) {
 		setError( '' );
@@ -240,21 +245,26 @@ export default function CustomerList( {
 				{ exportComplete &&
 					__( 'CSV download started.', 'storesuite' ) }
 			</span>
-			{ error && (
+			{ ( listError || error ) && (
 				<Notice
 					status="error"
+					isDismissible={ ! listError }
 					onRemove={ () => setError( '' ) }
 					actions={ [
 						{
 							label: __( 'Retry', 'storesuite' ),
 							onClick: () => {
-								setError( '' );
-								setRefresh( refresh + 1 );
+								if ( listError ) {
+									setListRetry( ( value ) => value + 1 );
+								} else {
+									setError( '' );
+									setRefresh( ( value ) => value + 1 );
+								}
 							},
 						},
 					] }
 				>
-					{ error }
+					{ listError || error }
 				</Notice>
 			) }
 			<p className="storesuite-crm-table-scroll-hint">
@@ -291,7 +301,7 @@ export default function CustomerList( {
 								rowClass="storesuite-crm-directory-placeholder"
 							/>
 						) }
-						{ ! loading &&
+						{ showResult &&
 							result.items.map( ( item ) => (
 								<tr
 									key={ item.id }
@@ -353,45 +363,52 @@ export default function CustomerList( {
 									</td>
 								</tr>
 							) ) }
-						{ ! loading && ! result.items.length && (
-							<tr className="storesuite-list-row">
+						{ showResult && ! result.items.length && (
+							<tr>
 								<td colSpan={ headings.length }>
-									{ __(
-										'No matching customers.',
-										'storesuite'
-									) }
+									{ hasFilters
+										? __(
+												'No matching customers.',
+												'storesuite'
+										  )
+										: __(
+												'No customers yet.',
+												'storesuite'
+										  ) }
 								</td>
 							</tr>
 						) }
 					</tbody>
 				</table>
 			</div>
-			<Pagination
-				loading={ loading }
-				page={ page }
-				perPage={ perPage }
-				total={ result.total }
-				onChange={ ( value ) => update( 'page', value ) }
-				label={ __( 'Customer pages', 'storesuite' ) }
-				summary={
-					loading ? (
-						<span className="screen-reader-text">
-							{ __( 'Loading customers…', 'storesuite' ) }
-						</span>
-					) : (
-						sprintf(
-							/* translators: %d: number of matching customers. */
-							_n(
-								'%d customer',
-								'%d customers',
-								result.total,
-								'storesuite'
-							),
-							result.total
+			{ ! listError && (
+				<Pagination
+					loading={ loading }
+					page={ page }
+					perPage={ perPage }
+					total={ result.total }
+					onChange={ ( value ) => update( 'page', value ) }
+					label={ __( 'Customer pages', 'storesuite' ) }
+					summary={
+						loading ? (
+							<span className="screen-reader-text">
+								{ __( 'Loading customers…', 'storesuite' ) }
+							</span>
+						) : (
+							sprintf(
+								/* translators: %d: number of matching customers. */
+								_n(
+									'%d customer',
+									'%d customers',
+									result.total,
+									'storesuite'
+								),
+								result.total
+							)
 						)
-					)
-				}
-			/>
+					}
+				/>
+			) }
 			{ adding && (
 				<CustomerForm
 					onCancel={ () => setAdding( false ) }

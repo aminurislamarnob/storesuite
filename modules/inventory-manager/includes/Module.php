@@ -256,7 +256,7 @@ class Module extends BaseModule {
 			wp_enqueue_style(
 				$handle,
 				$build_url . '/script.css',
-				array(),
+				array( 'wp-components' ),
 				$asset['version']
 			);
 		}
