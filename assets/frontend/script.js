@@ -327,7 +327,7 @@
 				'storesuite-order-filter-offcanvas',
 				'#storesuite-order-filter-overlay'
 			);
-			this.handleBulkActionCheckbox(); // Handle bulk action checkbox
+			this.handleBulkActions();
 			this.handlePrintDocument(); // Print PDF-invoice plugin documents
 		},
 		/**
@@ -386,20 +386,77 @@
 				}
 			);
 		},
-		handleBulkActionCheckbox: function () {
-			$( '#cb-select-all-orders' ).on( 'click', function () {
-				var isChecked = $( this ).prop( 'checked' );
-				$( 'input[name="bulk_order_ids[]"]' ).prop(
-					'checked',
-					isChecked
-				);
-			} );
+		handleBulkActions() {
+			const selectAllSelector =
+				'thead .check-column input[type="checkbox"]';
+			const rowCheckboxSelector =
+				'tbody .check-column input[type="checkbox"]';
 
-			$( '#cb-select-all-products' ).on( 'change', function () {
-				var checked = $( this ).prop( 'checked' );
-				$( '#storesuite-product-bulk-actions' )
-					.find( 'input[name="bulk_product_ids[]"]' )
-					.prop( 'checked', checked );
+			$( '.storesuite-toolbar-bulk' ).each( function () {
+				const $toolbar = $( this );
+				const $apply = $toolbar.find( 'button' ).first();
+				const $action = $toolbar.find( 'select' ).first();
+				if ( ! $apply.length || ! $action.length ) {
+					return;
+				}
+
+				const form = $apply[ 0 ].form;
+				let $scope = form
+					? $( form )
+					: $toolbar
+							.closest( '.storesuite-table-header-part' )
+							.parent();
+
+				if ( ! $scope.length ) {
+					$scope = $toolbar.closest(
+						'main, .my-storesuite-page-content'
+					);
+				}
+				if ( ! $scope.length ) {
+					return;
+				}
+
+				function update() {
+					const action = $action.val();
+					const $rows = $scope.find( rowCheckboxSelector );
+					const checked = $rows.filter( ':checked' ).length;
+
+					$scope
+						.find( selectAllSelector )
+						.prop(
+							'checked',
+							checked > 0 && checked === $rows.length
+						);
+					$apply.prop(
+						'disabled',
+						! checked || ! action || action === '-1'
+					);
+				}
+
+				$scope.on( 'change', selectAllSelector, function () {
+					$scope
+						.find( rowCheckboxSelector )
+						.prop( 'checked', this.checked );
+					update();
+				} );
+				$scope.on( 'change', rowCheckboxSelector, update );
+				$action.on( 'change', update );
+				if ( form ) {
+					$scope.on( 'reset', function () {
+						window.setTimeout( update, 0 );
+					} );
+				}
+
+				if ( typeof window.MutationObserver === 'function' ) {
+					const observer = new window.MutationObserver( update );
+					observer.observe( $scope[ 0 ], {
+						childList: true,
+						subtree: true,
+					} );
+				}
+
+				$( window ).on( 'pageshow', update );
+				update();
 			} );
 		},
 		uploadProductImage: function () {

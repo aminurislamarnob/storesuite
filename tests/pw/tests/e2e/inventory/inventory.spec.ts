@@ -36,6 +36,43 @@ for ( const width of [ 320, 390, 834, 1440 ] ) {
 	} );
 }
 
+test( 'Bulk stock updates require a selected row, an action, and a valid quantity', async ( { page } ) => {
+	await page.goto( `${ inventoryPath }?search_by=${ seed.products.hoodie.sku }` );
+
+	const apply = page.getByRole( 'button', { name: 'Apply', exact: true } );
+	const row = page.getByRole( 'checkbox', { name: 'Select stock row', exact: true } );
+
+	await expect( apply ).toBeDisabled();
+	await row.check();
+	await expect( apply ).toBeDisabled();
+
+	const action = page.getByRole( 'combobox', { name: 'Bulk action' } );
+	const quantity = page.getByRole( 'spinbutton', { name: 'Bulk quantity' } );
+	await action.click();
+	await page.getByRole( 'option', { name: 'Set stock to' } ).click();
+	await expect( apply ).toBeDisabled();
+
+	await quantity.fill( '0' );
+	await expect( apply ).toBeEnabled();
+	await quantity.fill( '-1' );
+	await expect( apply ).toBeDisabled();
+	await quantity.fill( '1.5' );
+	await expect( apply ).toBeDisabled();
+
+	await quantity.fill( '0' );
+	for ( const operation of [ 'Increase by', 'Decrease by' ] ) {
+		await action.click();
+		await page.getByRole( 'option', { name: operation } ).click();
+		await expect( apply ).toBeDisabled();
+	}
+
+	await quantity.fill( '2' );
+	await expect( apply ).toBeEnabled();
+	await action.click();
+	await page.getByRole( 'option', { name: 'Bulk actions' } ).click();
+	await expect( apply ).toBeDisabled();
+} );
+
 test( 'Movement log keeps its columns and hints when horizontal scrolling is needed', async ( { page } ) => {
 	await page.setViewportSize( { width: 1440, height: 900 } );
 	await page.goto( `${ inventoryPath }?view=log` );

@@ -961,9 +961,8 @@
 						return;
 					}
 
-					var $bulkActionsForm = $( this );
-					var $bulkActionsSubmitButton = $bulkActionsForm.find(
-						'button[type="submit"]'
+					const $bulkActionsSubmitButton = $(
+						'#storesuite-product-doaction'
 					);
 					var bulkTrashFormData = new FormData();
 					var productIndex;
@@ -1028,7 +1027,9 @@
 							self.showError( self.getXhrErrorMessage( xhr ) );
 						},
 						complete: function () {
-							$bulkActionsSubmitButton.prop( 'disabled', false );
+							$( '#bulk-action-selector-products' ).trigger(
+								'change'
+							);
 							window.StoreSuite.storeSuiteLoader.unblock(
 								$( '.my-storesuite-wrapper' )
 							);
