@@ -82,7 +82,7 @@ if ( isset( $query_vars['edit-coupon'] ) && ! empty( $query_vars['edit-coupon'] 
 
 $discount_types = wc_get_coupon_types();
 ?>
-<form id="<?php echo esc_attr( $is_edit_mode ? 'storesuite-edit-coupon' : 'storesuite-add-coupon' ); ?>">
+<form id="<?php echo esc_attr( $is_edit_mode ? 'storesuite-edit-coupon' : 'storesuite-add-coupon' ); ?>" data-storesuite-dirty-form>
 	<div class="row">
 		<div class="col-md-8">
 			<div class="storesuite-card storesuite-card-with-header storesuite-mb-24">
@@ -297,10 +297,11 @@ $discount_types = wc_get_coupon_types();
 
 			<div class="storesuite-form-submission-group">
 				<div class="storesuite-button-group">
-					<button class="my-storesuite-button" type="submit"><?php echo $is_edit_mode ? esc_html__( 'Update Coupon', 'storesuite' ) : esc_html__( 'Create Coupon', 'storesuite' ); ?></button>
+					<button class="my-storesuite-button" type="submit" data-storesuite-form-submit><?php echo $is_edit_mode ? esc_html__( 'Update Coupon', 'storesuite' ) : esc_html__( 'Create Coupon', 'storesuite' ); ?></button>
 					<a href="<?php echo esc_url( storesuite_get_navigation_url( 'coupons' ) ); ?>" class="my-storesuite-button my-storesuite-button-light"><?php esc_html_e( 'Back', 'storesuite' ); ?></a>
 				</div>
 			</div>
 		</div>
 	</div>
+	<?php storesuite_get_template_part( 'shared/dirty-form-actions' ); ?>
 </form>

@@ -371,16 +371,20 @@
 		margin-bottom: 0;
 	}
 
-	/* Keep the product save bar clear of the mobile header. */
+	/* Keep sticky form actions clear of the mobile header and focused fields. */
+	html:has(.storesuite-sticky-actions:not([hidden])) {
+		scroll-padding-top: 0;
+		scroll-padding-bottom: calc(114px + max(16px, env(safe-area-inset-bottom)));
+	}
+
 	.storesuite-sticky-actions {
 		left: 0;
 		top: auto;
 		bottom: max(16px, env(safe-area-inset-bottom));
 		padding: 0 16px;
-		transform: translateY(20px);
 	}
 
-	.my-storesuite-page-content:has(.storesuite-sticky-actions.is-visible) {
+	.my-storesuite-page-content:has(.storesuite-sticky-actions:not([hidden])) {
 		padding-bottom: calc(114px + max(16px, env(safe-area-inset-bottom)));
 	}
 
@@ -403,10 +407,6 @@
 	.storesuite-sticky-actions-buttons .my-storesuite-button {
 		flex: 1 1 0;
 		justify-content: center;
-	}
-
-	.storesuite-sticky-save .storesuite-sticky-save-label {
-		display: none;
 	}
 
 	/* Variations card title: stack the heading above the "Set Default Values" link */
