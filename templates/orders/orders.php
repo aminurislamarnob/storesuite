@@ -23,8 +23,8 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 		<main class="my-storesuite-page-content">
 			<?php do_action( 'storesuite_dashboard_before_main_content' ); ?>
 			<div class="storesuite-table-header-part">
-				<div class="row g-2">
-					<div class="col-md-auto storesuite-orders-toolbar-bulk">
+				<div class="row align-items-center g-2">
+					<div class="col-md-auto storesuite-toolbar-bulk">
 						<div class="storesuite-form-group d-flex align-items-center storesuite-bulk-order-actions mb-0">
 							<?php
 							/**
@@ -56,18 +56,10 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 							<button type="submit" id="doaction" class="my-storesuite-button" form="storesuite-order-bulk-actions"><?php esc_html_e( 'Apply', 'storesuite' ); ?></button>
 						</div>
 					</div>
-					<div class="col-md-auto storesuite-orders-toolbar-search">
-						<form action="" method="get" class="storesuite-search-form storesuite-order-search-form">
-							<div class="storesuite-table-search-input storesuite-form-group">
-								<div class="storesuite-table-search-icon">
-									<svg xmlns="http://www.w3.org/2000/svg" id="Outline" viewBox="0 0 24 24" width="24" height="24">
-										<path d="M23.707,22.293l-5.969-5.969a10.016,10.016,0,1,0-1.414,1.414l5.969,5.969a1,1,0,0,0,1.414-1.414ZM10,18a8,8,0,1,1,8-8A8.009,8.009,0,0,1,10,18Z"/>
-									</svg>
-								</div>
-								<input type="text" name="search_by" id="search_by" placeholder="<?php esc_attr_e( 'Search Order', 'storesuite' ); ?>" value="<?php echo esc_attr( isset( $_GET['search_by'] ) ? sanitize_text_field( wp_unslash( $_GET['search_by'] ) ) : '' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only search; no state change. ?>" />
-							</div>
+					<div class="col-md storesuite-toolbar-search">
+						<form action="" method="get" role="search" class="storesuite-search-form storesuite-order-search-form">
+							<?php storesuite_get_template_part( 'shared/list-search-input', '', array( 'label' => __( 'Search Order', 'storesuite' ) ) ); ?>
 							<div class="storesuite-order-search-filters">
-							<div class="storesuite-form-group">
 								<?php
 								$options = array(
 									'order_id'       => __( 'Order ID', 'storesuite' ),
@@ -90,38 +82,34 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 									set_user_setting( 'wc-search-filter-hpos-admin', $selected );
 								}
 								?>
-								<select name="search-filter" id="order-search-filter" class="storesuite-form-control">
+								<select name="search-filter" id="order-search-filter" class="storesuite-form-control" aria-label="<?php esc_attr_e( 'Search By', 'storesuite' ); ?>">
 									<?php foreach ( $options as $value => $label ) { ?>
 										<option value="<?php echo esc_attr( wp_unslash( sanitize_text_field( $value ) ) ); ?>" <?php selected( $value, sanitize_text_field( wp_unslash( $selected ) ) ); ?>><?php echo esc_html( $label ); ?></option>
 									<?php } ?>
 								</select>
-							</div>
-							<div class="storesuite-form-group">
 								<button type="submit" class="my-storesuite-button">
-									<div class="storesuite-table-search-icon">
-										<svg xmlns="http://www.w3.org/2000/svg" id="Outline" viewBox="0 0 24 24" width="24" height="24">
-											<path d="M23.707,22.293l-5.969-5.969a10.016,10.016,0,1,0-1.414,1.414l5.969,5.969a1,1,0,0,0,1.414-1.414ZM10,18a8,8,0,1,1,8-8A8.009,8.009,0,0,1,10,18Z"/>
-										</svg>
-									</div>
 									<?php esc_html_e( 'Search', 'storesuite' ); ?>
 								</button>
 							</div>
-							</div><!-- .storesuite-order-search-filters -->
 						</form>
 					</div>
-					<div class="col-md text-right storesuite-toolbar-add">
+					<div class="col-md-auto text-md-end storesuite-toolbar-add storesuite-toolbar-actions">
 						<div class="row justify-content-end">
 							<div class="col-md-auto">
-								<a href="<?php echo esc_url( storesuite_get_navigation_url( 'add-new-order' ) ); ?>" class="my-storesuite-button">
-									<svg xmlns="http://www.w3.org/2000/svg" id="Outline" viewBox="0 0 24 24" width="24" height="24">
-										<path d="M23,11H13V1a1,1,0,0,0-1-1h0a1,1,0,0,0-1,1V11H1a1,1,0,0,0-1,1H0a1,1,0,0,0,1,1H11V23a1,1,0,0,0,1,1h0a1,1,0,0,0,1-1V13H23a1,1,0,0,0,1-1h0A1,1,0,0,0,23,11Z"/>
-									</svg>
-									<?php esc_html_e( 'Add Order', 'storesuite' ); ?>
-								</a>
+								<?php
+								storesuite_get_template_part(
+									'shared/list-add-button',
+									'',
+									array(
+										'url'   => storesuite_get_navigation_url( 'add-new-order' ),
+										'label' => __( 'Add Order', 'storesuite' ),
+									)
+								);
+								?>
 							</div>
 							<div class="col-md-auto">
-								<button type="button" class="my-storesuite-button storesuite-filter-toggle" id="storesuite-order-filter-toggle">
-									<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-funnel" viewBox="0 0 16 16">
+								<button type="button" class="my-storesuite-button storesuite-filter-toggle" id="storesuite-order-filter-toggle" aria-label="<?php esc_attr_e( 'Filter', 'storesuite' ); ?>">
+									<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
 										<path d="M1.5 1.5A.5.5 0 0 1 2 1h12a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-.128.334L10 8.692V13.5a.5.5 0 0 1-.342.474l-3 1A.5.5 0 0 1 6 14.5V8.692L1.628 3.834A.5.5 0 0 1 1.5 3.5zm1 .5v1.308l4.372 4.858A.5.5 0 0 1 7 8.5v5.306l2-.666V8.5a.5.5 0 0 1 .128-.334L13.5 3.308V2z"/>
 									</svg>
 									<span class="storesuite-button-label"><?php esc_html_e( 'Filter', 'storesuite' ); ?></span>
