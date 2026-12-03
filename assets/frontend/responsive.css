@@ -301,6 +301,52 @@
 		flex-wrap: wrap;
 	}
 
+	table.storesuite-stock-list thead {
+		display: block;
+	}
+
+	table.storesuite-stock-list {
+		overflow-wrap: anywhere;
+	}
+
+	.storesuite-stock-list-region,
+	table.storesuite-stock-list,
+	.storesuite-stock-list-region table.storesuite-stock-list > thead,
+	.storesuite-stock-list-region table.storesuite-stock-list > tbody {
+		border: 0;
+		background: transparent;
+	}
+
+	.storesuite-stock-list thead th:first-child {
+		display: block;
+		width: 100%;
+	}
+
+	.storesuite-stock-list thead th:not(:first-child) {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		padding: 0 !important;
+		overflow: hidden;
+		clip-path: inset(50%);
+	}
+
+	.storesuite-stock-list .storesuite-stock-select-all-label {
+		display: inline;
+	}
+
+	.storesuite-stock-list tr.storesuite-list-row {
+		background: var(--storesuite-surface-bg);
+	}
+
+	.storesuite-stock-list tr.storesuite-list-row td[data-title]::before {
+		flex-shrink: 1;
+	}
+
+	.storesuite-stock-list tr.storesuite-list-row td.storesuite-stock-quantity-cell {
+		flex-wrap: wrap;
+	}
+
 	.storesuite-list-table .storesuite-dropdown {
 		display: contents;
 	}

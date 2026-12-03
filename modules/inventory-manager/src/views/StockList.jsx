@@ -54,6 +54,15 @@ const SKELETON_COLUMNS = [
 	'ss:h-5 ss:w-8',
 ];
 
+const HEADINGS = [
+	__( 'Product', 'storesuite' ),
+	__( 'SKU', 'storesuite' ),
+	__( 'Status', 'storesuite' ),
+	__( 'Stock', 'storesuite' ),
+	__( 'Low threshold', 'storesuite' ),
+];
+const SELECT_ALL_LABEL = __( 'Select all stock rows', 'storesuite' );
+
 // Map a WC stock status to a badge variant + label.
 const STATUS = {
 	instock: { variant: 'success', label: __( 'In stock', 'storesuite' ) },
@@ -109,11 +118,18 @@ function Row( { item, checked, onToggle, onSaved } ) {
 	}
 
 	return (
-		<TableRow className={ item.is_low ? 'ss:bg-warning-bg/40' : '' }>
-			<TableCell className="ss:w-10">
-				<Checkbox checked={ checked } onCheckedChange={ () => onToggle( item.id ) } />
+		<TableRow
+			role="row"
+			className={ `storesuite-list-row${ item.is_low ? ' ss:bg-warning-bg/40!' : '' }` }
+		>
+			<TableCell role="cell" className="check-column ss:w-10">
+				<Checkbox
+					aria-label={ __( 'Select stock row', 'storesuite' ) }
+					checked={ checked }
+					onCheckedChange={ () => onToggle( item.id ) }
+				/>
 			</TableCell>
-			<TableCell>
+			<TableCell role="cell" data-title={ HEADINGS[ 0 ] }>
 				<a
 					href={ item.edit_url }
 					className="storesuite-stock-product-link"
@@ -121,17 +137,18 @@ function Row( { item, checked, onToggle, onSaved } ) {
 					{ item.name }
 				</a>
 			</TableCell>
-			<TableCell>{ item.sku || '—' }</TableCell>
-			<TableCell>
+			<TableCell role="cell" data-title={ HEADINGS[ 1 ] }>{ item.sku || '—' }</TableCell>
+			<TableCell role="cell" data-title={ HEADINGS[ 2 ] }>
 				<Badge variant={ status.variant }>{ status.label }</Badge>
 			</TableCell>
-			<TableCell>
-				<div className="ss:flex ss:items-center ss:gap-2">
+			<TableCell role="cell" data-title={ HEADINGS[ 3 ] } className="storesuite-stock-quantity-cell">
+				<div className="ss:flex ss:max-w-full ss:items-center ss:gap-2">
 					<Input
 						type="number"
+						aria-label={ __( 'Stock quantity', 'storesuite' ) }
 						value={ qty }
 						onChange={ ( e ) => setQty( e.target.value ) }
-						className="ss:h-9 ss:w-24"
+						className="ss:h-9 ss:w-24 ss:min-w-0"
 					/>
 					<Button
 						size="sm"
@@ -143,7 +160,7 @@ function Row( { item, checked, onToggle, onSaved } ) {
 					</Button>
 				</div>
 			</TableCell>
-			<TableCell>{ item.low_stock }</TableCell>
+			<TableCell role="cell" data-title={ HEADINGS[ 4 ] }>{ item.low_stock }</TableCell>
 		</TableRow>
 	);
 }
@@ -334,20 +351,29 @@ export default function StockList() {
 			</div>
 
 			{ /* Table */ }
-			<Table>
-				<TableHeader>
-					<TableRow>
-						<TableHead className="ss:w-10">
-							<Checkbox checked={ allChecked } onCheckedChange={ toggleAll } />
+			<Table
+				role="table"
+				className="my-storesuite-tbl storesuite-list-table storesuite-stock-list"
+				containerClassName="storesuite-stock-list-region"
+			>
+				<TableHeader role="rowgroup">
+					<TableRow role="row">
+						<TableHead role="columnheader" scope="col" className="ss:w-10">
+							<label className="ss:flex ss:items-center ss:gap-2">
+								<Checkbox
+									aria-label={ SELECT_ALL_LABEL }
+									checked={ allChecked }
+									onCheckedChange={ toggleAll }
+								/>
+								<span className="storesuite-stock-select-all-label">{ SELECT_ALL_LABEL }</span>
+							</label>
 						</TableHead>
-						<TableHead>{ __( 'Product', 'storesuite' ) }</TableHead>
-						<TableHead>{ __( 'SKU', 'storesuite' ) }</TableHead>
-						<TableHead>{ __( 'Status', 'storesuite' ) }</TableHead>
-						<TableHead>{ __( 'Stock', 'storesuite' ) }</TableHead>
-						<TableHead>{ __( 'Low threshold', 'storesuite' ) }</TableHead>
+						{ HEADINGS.map( ( heading ) => (
+							<TableHead key={ heading } role="columnheader" scope="col">{ heading }</TableHead>
+						) ) }
 					</TableRow>
 				</TableHeader>
-				<TableBody>
+				<TableBody role="rowgroup">
 					{ loading ? (
 						<TableSkeleton rows={ 8 } columns={ SKELETON_COLUMNS } />
 					) : data.items.length === 0 ? (
