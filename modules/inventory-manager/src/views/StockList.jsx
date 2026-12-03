@@ -4,6 +4,7 @@
  */
 import { useState, useEffect, useRef } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
+import { Notice } from '@wordpress/components';
 import { Search } from 'lucide-react';
 import { getStock, setStock, bulkUpdate } from '../lib/api';
 import { toast } from '../components/ui/sonner';
@@ -170,6 +171,7 @@ export default function StockList() {
 	const [ searchInput, setSearchInput ] = useState( filters.search );
 	const [ data, setData ] = useState( { items: [], total: 0, total_pages: 0, low: 0 } );
 	const [ loading, setLoading ] = useState( true );
+	const [ error, setError ] = useState( '' );
 	const [ selected, setSelected ] = useState( [] );
 	const [ bulkOp, setBulkOp ] = useState( 'set' );
 	const [ bulkQty, setBulkQty ] = useState( 0 );
@@ -195,6 +197,7 @@ export default function StockList() {
 	useEffect( () => {
 		let active = true;
 		setLoading( true );
+		setError( '' );
 		syncUrl( filters );
 		getStock( {
 			search: filters.search,
@@ -215,9 +218,14 @@ export default function StockList() {
 				} );
 				setSelected( [] );
 			} )
-			.catch( ( e ) =>
-				toast.error( e.message || __( 'Something went wrong', 'storesuite' ) )
-			)
+			.catch( ( failure ) => {
+				if ( active ) {
+					setError(
+						failure.message ||
+							__( 'Inventory stock could not be loaded.', 'storesuite' )
+					);
+				}
+			} )
 			.finally( () => active && setLoading( false ) );
 		return () => {
 			active = false;
@@ -258,13 +266,16 @@ export default function StockList() {
 		}
 	}
 
+	const showResult = ! loading && ! error;
+	const hasFilters =
+		filters.search.trim() || filters.stock_status || filters.low_only;
 	const allChecked =
 		data.items.length > 0 && selected.length === data.items.length;
 
 	return (
 		<div>
 			{ /* Low-stock banner */ }
-			{ ! filters.low_only && data.low > 0 && (
+			{ showResult && ! filters.low_only && data.low > 0 && (
 				<div className="ss:mb-4 ss:flex ss:items-center ss:gap-2 ss:rounded-md ss:border ss:border-border ss:bg-warning-bg/50 ss:px-4 ss:py-3 ss:text-sm">
 					<Badge variant="warning">{ data.low }</Badge>
 					<span className="ss:text-foreground">
@@ -304,7 +315,7 @@ export default function StockList() {
 					className="ss:w-20"
 				/>
 				<Button
-					disabled={ selected.length === 0 }
+					disabled={ ! showResult || selected.length === 0 }
 					onClick={ () => setConfirmOpen( true ) }
 				>
 					{ __( 'Apply', 'storesuite' ) }
@@ -350,9 +361,28 @@ export default function StockList() {
 				</div>
 			</div>
 
-			{ /* Table */ }
+			<span className="screen-reader-text" role="status">
+				{ loading && __( 'Loading stock…', 'storesuite' ) }
+			</span>
+			{ error && (
+				<Notice
+					className="storesuite-inventory-read-notice"
+					status="error"
+					isDismissible={ false }
+					actions={ [
+						{
+							label: __( 'Retry', 'storesuite' ),
+							onClick: () => update( {} ),
+						},
+					] }
+				>
+					{ error }
+				</Notice>
+			) }
 			<Table
 				role="table"
+				aria-label={ __( 'Inventory stock', 'storesuite' ) }
+				aria-busy={ loading }
 				className="my-storesuite-tbl storesuite-list-table storesuite-stock-list"
 				containerClassName="storesuite-stock-list-region"
 			>
@@ -362,7 +392,8 @@ export default function StockList() {
 							<label className="ss:flex ss:items-center ss:gap-2">
 								<Checkbox
 									aria-label={ SELECT_ALL_LABEL }
-									checked={ allChecked }
+									checked={ showResult && allChecked }
+									disabled={ ! showResult || ! data.items.length }
 									onCheckedChange={ toggleAll }
 								/>
 								<span className="storesuite-stock-select-all-label">{ SELECT_ALL_LABEL }</span>
@@ -374,21 +405,28 @@ export default function StockList() {
 					</TableRow>
 				</TableHeader>
 				<TableBody role="rowgroup">
-					{ loading ? (
+					{ loading && (
 						<TableSkeleton rows={ 8 } columns={ SKELETON_COLUMNS } />
-					) : data.items.length === 0 ? (
+					) }
+					{ showResult && ! data.items.length && (
 						<TableRow>
 							<TableCell colSpan={ 6 }>
 								<EmptyState
-									title={ __( 'No stock-managed products found!', 'storesuite' ) }
-									description={ __(
-										'There is nothing to display at the moment. Enable stock management on a product to see it here.',
-										'storesuite'
-									) }
+									title={
+										hasFilters
+											? __( 'No matching stock-managed products.', 'storesuite' )
+											: __( 'No stock-managed products yet.', 'storesuite' )
+									}
+									description={
+										hasFilters
+											? __( 'Try a different search or change the filters.', 'storesuite' )
+											: __( 'Enable stock management on a product to see it here.', 'storesuite' )
+									}
 								/>
 							</TableCell>
 						</TableRow>
-					) : (
+					) }
+					{ showResult &&
 						data.items.map( ( item ) => (
 							<Row
 								// Include qty so the row remounts (resetting its
@@ -399,18 +437,19 @@ export default function StockList() {
 								onToggle={ toggle }
 								onSaved={ patchRow }
 							/>
-						) )
-					) }
+						) ) }
 				</TableBody>
 			</Table>
 
-			<Pagination
-				total={ data.total }
-				totalPages={ data.total_pages }
-				page={ filters.page }
-				perPage={ PER_PAGE }
-				onChange={ ( p ) => update( { page: p } ) }
-			/>
+			{ showResult && (
+				<Pagination
+					total={ data.total }
+					totalPages={ data.total_pages }
+					page={ filters.page }
+					perPage={ PER_PAGE }
+					onChange={ ( p ) => update( { page: p } ) }
+				/>
+			) }
 
 			{ /* Bulk confirm */ }
 			<AlertDialog open={ confirmOpen } onOpenChange={ setConfirmOpen }>

@@ -78,6 +78,10 @@ table.storesuite-stock-list thead th {
 	font-size: 13px;
 }
 
+.ss-ui .storesuite-inventory-read-notice {
+	margin: 0 0 16px;
+}
+
 .ss-ui .storesuite-table-responsive[tabindex="0"]:focus-visible {
 	outline: 2px solid var(--storesuite-primary-bg);
 	outline-offset: 2px;
