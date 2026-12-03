@@ -57,6 +57,32 @@
 	color: var( --foreground );
 }
 
+table.storesuite-stock-list {
+	font-size: inherit;
+	line-height: inherit;
+}
+
+table.storesuite-stock-list thead th {
+	font-size: inherit;
+	line-height: inherit;
+	letter-spacing: normal;
+}
+
+.storesuite-stock-select-all-label {
+	display: none;
+}
+
+.ss-ui .storesuite-inventory-scroll-hint {
+	margin-block-end: 8px;
+	color: var(--storesuite-text-color);
+	font-size: 13px;
+}
+
+.ss-ui .storesuite-table-responsive[tabindex="0"]:focus-visible {
+	outline: 2px solid var(--storesuite-primary-bg);
+	outline-offset: 2px;
+}
+
 /* Expose the tokens to Tailwind so `ss:bg-primary`, `ss:rounded-md`, etc. work.
    `inline` makes utilities emit the referenced value directly. */
 @theme inline {
