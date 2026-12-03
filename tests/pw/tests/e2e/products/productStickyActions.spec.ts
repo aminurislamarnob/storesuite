@@ -41,7 +41,9 @@ test.describe( 'product form sticky save bar', () => {
 		await expect( save ).toBeHidden();
 		await title.fill( name );
 		await save.click();
-		await expect( page.getByRole( 'dialog' ) ).toContainText( /success/i );
+		const confirmation = page.getByRole( 'dialog' );
+		await expect( confirmation ).toContainText( /success/i );
+		await confirmation.getByRole( 'button', { name: 'OK' } ).click();
 		await expect( title ).toHaveValue( '' );
 		await expect( save ).toBeHidden();
 

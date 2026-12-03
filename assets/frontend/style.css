@@ -6140,11 +6140,15 @@ a.my-storesuite-button.storesuite-add-downloadable-file {
 html:has(.storesuite-sticky-actions:not([hidden])) {
   scroll-padding-top: 110px;
 }
+body.admin-bar .my-storesuite-container {
+  --storesuite-sticky-top: calc(24px + var(--wp-admin--admin-bar--height, 32px));
+}
+
 .storesuite-sticky-actions {
   position: fixed;
   left: var(--storesuite-sidebar-current-width, 0);
   right: 0;
-  top: 24px;
+  top: var(--storesuite-sticky-top, 24px);
   z-index: 120;
   padding: 0 24px;
   pointer-events: none;
