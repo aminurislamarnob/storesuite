@@ -91,9 +91,9 @@ $discount_types = wc_get_coupon_types();
 					<div class="storesuite-form-group">
 						<label for="coupon_code"><?php esc_html_e( 'Coupon Code', 'storesuite' ); ?> <span class="req"><?php esc_html_e( '*', 'storesuite' ); ?></span></label>
 						<div class="storesuite-coupon-code-wrapper">
-							<input type="text" class="storesuite-form-control" id="coupon_code" name="coupon_code" placeholder="<?php echo esc_attr__( 'Enter coupon code', 'storesuite' ); ?>" value="<?php echo esc_attr( $coupon_code ); ?>">
+							<input type="text" class="storesuite-form-control" id="coupon_code" name="coupon_code" aria-describedby="coupon_code_help" placeholder="<?php echo esc_attr__( 'Enter coupon code', 'storesuite' ); ?>" value="<?php echo esc_attr( $coupon_code ); ?>">
 						</div>
-						<small class="storesuite-form-text"><a href="#" class="button generate-coupon-code"><?php esc_html_e( 'Generate coupon code', 'storesuite' ); ?></a></small>
+						<small class="storesuite-form-text" id="coupon_code_help"><a href="#" class="button generate-coupon-code"><?php esc_html_e( 'Generate coupon code', 'storesuite' ); ?></a></small>
 					</div>
 
 					<div class="storesuite-form-group">
@@ -107,8 +107,8 @@ $discount_types = wc_get_coupon_types();
 
 					<div class="storesuite-form-group">
 						<label for="coupon_amount"><?php esc_html_e( 'Coupon Amount', 'storesuite' ); ?> <span class="req"><?php esc_html_e( '*', 'storesuite' ); ?></span></label>
-						<input type="number" step="0.01" min="0" class="storesuite-form-control" id="coupon_amount" name="coupon_amount" placeholder="<?php echo esc_attr__( '0.00', 'storesuite' ); ?>" value="<?php echo esc_attr( $coupon_amount ); ?>">
-						<small class="storesuite-form-text"><?php esc_html_e( 'Value of the coupon.', 'storesuite' ); ?></small>
+						<input type="number" step="0.01" min="0" class="storesuite-form-control" id="coupon_amount" name="coupon_amount" aria-describedby="coupon_amount_help" placeholder="<?php echo esc_attr__( '0.00', 'storesuite' ); ?>" value="<?php echo esc_attr( $coupon_amount ); ?>">
+						<small class="storesuite-form-text" id="coupon_amount_help"><?php esc_html_e( 'Value of the coupon.', 'storesuite' ); ?></small>
 					</div>
 
 					<div class="storesuite-form-group">

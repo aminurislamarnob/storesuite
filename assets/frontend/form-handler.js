@@ -3,6 +3,8 @@
 
 	var StoreFrontFormHandler = {
 		init: function () {
+			$( '#storesuite-add-coupon, #storesuite-edit-coupon, #storesuite-edit-account-form' )
+				.prop( 'noValidate', true );
 			this.bindEvents();
 			this.initDatePicker();
 			this.initProductSearch();
@@ -95,88 +97,15 @@
 				);
 		},
 
-		/**
-		 * Common validation function for required fields
-		 * Makes field border red and shows error message below invalid field
-		 *
-		 * @param {jQuery} $form - The form element
-		 * @param {Array} fields - Array of objects with selector and message properties
-		 * @return {boolean} - Returns true if all fields are valid, false otherwise
-		 */
 		validateRequiredFields: function ( $form, fields ) {
-			var isValid = true;
-			var self = this;
+			var validation = window.StoreSuiteFormValidation;
+			var isValid = validation.validate( $form, fields );
 
-			// Clear all previous errors
-			$form.find( '.storesuite-field-error' ).remove();
-			$form
-				.find( '.storesuite-form-control' )
-				.removeClass( 'storesuite-field-invalid' );
-
-			// Validate each field
-			$.each( fields, function ( index, field ) {
-				var $field = $form.find( field.selector );
-				var value = $field.val();
-
-				// Check if field is empty or invalid
-				var isEmpty = false;
-				if ( $field.is( 'select' ) ) {
-					isEmpty = ! value || value === '';
-				} else if ( field.type === 'number' ) {
-					isEmpty =
-						! value ||
-						value.trim() === '' ||
-						parseFloat( value ) < 0;
-				} else {
-					isEmpty = ! value || value.trim() === '';
-				}
-
-				if ( isEmpty ) {
-					isValid = false;
-					self.markFieldAsInvalid( $field, field.message );
-				}
-			} );
-
-			return isValid;
-		},
-
-		/**
-		 * Mark a field as invalid by adding red border and error message
-		 *
-		 * @param {jQuery} $field - The field element
-		 * @param {string} message - Error message to display
-		 */
-		markFieldAsInvalid: function ( $field, message ) {
-			// Add invalid class to field
-			$field.addClass( 'storesuite-field-invalid' );
-
-			// Create error message element
-			var $errorMsg = $(
-				'<span class="storesuite-field-error">' + message + '</span>'
-			);
-
-			// Insert error message after the field or its wrapper
-			if (
-				$field.parent().hasClass( 'storesuite-coupon-code-wrapper' )
-			) {
-				$field.parent().after( $errorMsg );
-			} else if (
-				$field.parent().hasClass( 'storesuite-password-field' )
-			) {
-				$field.parent().after( $errorMsg );
-			} else {
-				$field.after( $errorMsg );
+			if ( ! isValid ) {
+				validation.focusFirstError( $form );
 			}
 
-			// Remove error on field change
-			$field.one( 'input change', function () {
-				$( this ).removeClass( 'storesuite-field-invalid' );
-				$( this ).siblings( '.storesuite-field-error' ).remove();
-				$( this )
-					.parent()
-					.siblings( '.storesuite-field-error' )
-					.remove();
-			} );
+			return isValid;
 		},
 
 		/**
@@ -198,25 +127,13 @@
 			var newPasswordValue = $newPassword.val() || '';
 			var confirmPasswordValue = $confirmPassword.val() || '';
 
-			// Clear previous mismatch UI.
-			$newPassword.removeClass( 'storesuite-field-invalid' );
-			$confirmPassword.removeClass( 'storesuite-field-invalid' );
-			$newPassword.siblings( '.storesuite-field-error' ).remove();
-			$confirmPassword.siblings( '.storesuite-field-error' ).remove();
-			$newPassword
-				.parent()
-				.siblings( '.storesuite-field-error' )
-				.remove();
-			$confirmPassword
-				.parent()
-				.siblings( '.storesuite-field-error' )
-				.remove();
-
+			var validation = window.StoreSuiteFormValidation;
+			validation.clearError( $confirmPassword );
 			if (
 				( newPasswordValue || confirmPasswordValue ) &&
 				newPasswordValue !== confirmPasswordValue
 			) {
-				this.markFieldAsInvalid( $confirmPassword, mismatchMessage );
+				validation.showError( $confirmPassword, mismatchMessage );
 				return false;
 			}
 
@@ -1642,7 +1559,6 @@
 							message:
 								storeSuiteFormHandler.i18n
 									.coupon_amount_required,
-							type: 'number',
 						},
 					];
 
@@ -1732,7 +1648,6 @@
 							message:
 								storeSuiteFormHandler.i18n
 									.coupon_amount_required,
-							type: 'number',
 						},
 					];
 
@@ -1914,6 +1829,7 @@
 					}
 
 					if ( ! self.validateEditAccountPasswordMatch( $form ) ) {
+						window.StoreSuiteFormValidation.focusFirstError( $form );
 						$form.find( '#password_2' ).trigger( 'focus' );
 						return;
 					}
