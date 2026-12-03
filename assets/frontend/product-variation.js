@@ -1352,6 +1352,7 @@
 
 						// Reset the selector back to the placeholder.
 						$( '#storesuite-add-attribute-select' ).val( '' );
+						$( '#storesuite-attributes-list' ).trigger( 'change' );
 					}
 				},
 				complete: function () {

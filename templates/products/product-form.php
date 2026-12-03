@@ -175,7 +175,7 @@ if ( $cogs_is_enabled ) {
 // Point of Sale feature availability.
 $pos_feature_enabled = storesuite_is_pos_feature_enabled();
 ?>
-<form id="storesuite-add-product" method="POST">
+<form id="storesuite-add-product" method="POST" data-storesuite-dirty-form>
 		<div class="row">
 			<div class="col-md-8">
 				<div class="storesuite-card storesuite-mb-24">
@@ -869,7 +869,7 @@ $pos_feature_enabled = storesuite_is_pos_feature_enabled();
 						<input type="hidden" name="action" value="storesuite_add_product_action">
 					<?php endif; ?>
 					<div class="storesuite-button-group" id="storesuite-product-actions">
-						<button class="my-storesuite-button" name="save_product" type="submit">
+						<button class="my-storesuite-button" name="save_product" type="submit" data-storesuite-form-submit>
 							<?php echo $is_edit_mode ? esc_html__( 'Update Product', 'storesuite' ) : esc_html__( 'Add Product', 'storesuite' ); ?>
 						</button>
 						<a href="<?php echo esc_url( storesuite_get_navigation_url( 'products' ) ); ?>" class="my-storesuite-button my-storesuite-button-light"><?php esc_html_e( 'Back', 'storesuite' ); ?></a>
@@ -878,18 +878,7 @@ $pos_feature_enabled = storesuite_is_pos_feature_enabled();
 			</div>
 		</div>
 
-		<!-- Floating sticky save bar (shown when there are unsaved changes) -->
-		<div class="storesuite-sticky-actions" id="storesuite-product-sticky-actions" aria-hidden="true">
-			<div class="storesuite-sticky-actions-inner">
-				<span class="storesuite-sticky-actions-label"><?php esc_html_e( 'Unsaved Changes?', 'storesuite' ); ?></span>
-				<div class="storesuite-sticky-actions-buttons">
-					<button type="button" class="my-storesuite-button storesuite-sticky-discard"><?php esc_html_e( 'Discard', 'storesuite' ); ?></button>
-					<button type="submit" name="save_product" class="my-storesuite-button storesuite-sticky-save">
-						<?php echo $is_edit_mode ? esc_html__( 'Update', 'storesuite' ) : esc_html__( 'Add', 'storesuite' ); ?> <span class="storesuite-sticky-save-label"><?php esc_html_e( 'Product', 'storesuite' ); ?></span>
-					</button>
-				</div>
-			</div>
-		</div>
+		<?php storesuite_get_template_part( 'shared/dirty-form-actions' ); ?>
 	</form>
 
 	<?php

@@ -1671,6 +1671,7 @@
 							Swal.close();
 
 							if ( response.success ) {
+								$form.trigger( 'storesuite:form-saved' );
 								self.showSuccess( response.data.message );
 								setTimeout( function () {
 									window.location.href =
@@ -1761,6 +1762,7 @@
 							Swal.close();
 
 							if ( response.success ) {
+								$form.trigger( 'storesuite:form-saved' );
 								self.showSuccess( response.data.message );
 								setTimeout( function () {
 									window.location.href =

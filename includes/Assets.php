@@ -102,6 +102,7 @@ class Assets {
 
 		// Dashboard scripts.
 		wp_register_script( 'storesuite_form_handler_script', $frontend_form_handler_script, array( 'storesuite_selectWoo', 'jquery-ui-datepicker' ), STORESUITE_PLUGIN_VERSION, true );
+		wp_register_script( 'storesuite_dirty_form_actions_script', STORESUITE_PLUGIN_ASSET . '/frontend/dirty-form-actions.js', array( 'jquery' ), self::asset_version( STORESUITE_DIR . '/assets/frontend/dirty-form-actions.js' ), true );
 		wp_register_script( 'storesuite_sweetalert2_script', $frontend_sweetalert2, array(), '11.14.5', true );
 
 		// Order scripts.
@@ -398,6 +399,9 @@ class Assets {
 		}
 
 		wp_enqueue_script( 'storesuite_script' );
+		if ( storesuite_is_endpoint_url( 'add-new-product' ) || storesuite_is_endpoint_url( 'edit-product' ) || storesuite_is_endpoint_url( 'add-new-coupon' ) || storesuite_is_endpoint_url( 'edit-coupon' ) ) {
+			wp_enqueue_script( 'storesuite_dirty_form_actions_script' );
+		}
 		wp_localize_script(
 			'storesuite_script',
 			'storeSuiteFrontScript',

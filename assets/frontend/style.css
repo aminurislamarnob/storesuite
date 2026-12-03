@@ -6135,31 +6135,29 @@ a.my-storesuite-button.storesuite-add-downloadable-file {
   appearance: textfield;
 }
 
-/* Floating sticky save bar on the product add/edit form */
+/* Sticky actions for long, dirty forms. */
+html:has(.storesuite-sticky-actions:not([hidden])) {
+  scroll-padding-top: 110px;
+}
+body.admin-bar .my-storesuite-container {
+  --storesuite-sticky-top: calc(24px + var(--wp-admin--admin-bar--height, 32px));
+}
+
 .storesuite-sticky-actions {
   position: fixed;
   left: var(--storesuite-sidebar-current-width, 0);
   right: 0;
-  top: 24px;
+  top: var(--storesuite-sticky-top, 24px);
   z-index: 120;
   padding: 0 24px;
   pointer-events: none;
-  opacity: 0;
-  transform: translateY(-20px);
-  transition: opacity 0.2s ease, transform 0.2s ease;
 }
-.storesuite-sticky-actions.is-visible {
-  opacity: 1;
-  transform: translateY(0);
+.storesuite-sticky-actions[hidden] {
+  display: none;
 }
-/* The wrapper spans the whole content width; only the bar itself takes clicks,
-   so the form under the empty sides stays usable. */
-.storesuite-sticky-actions.is-visible .storesuite-sticky-actions-inner {
+/* Only the bar itself takes clicks, so controls beside it stay usable. */
+.storesuite-sticky-actions-inner {
   pointer-events: auto;
-}
-/* The save button is a flex container, which drops the space before its label span. */
-.storesuite-sticky-save {
-  gap: 0.3em;
 }
 .storesuite-sticky-actions-inner {
   max-width: 600px;
@@ -6184,16 +6182,6 @@ a.my-storesuite-button.storesuite-add-downloadable-file {
   display: flex;
   align-items: center;
   gap: 10px;
-}
-.storesuite-sticky-actions .storesuite-sticky-discard {
-  background: transparent;
-  color: var(--storesuite-sidebar-menu-text);
-  border: 1px solid var(--storesuite-sidebar-border-color, var(--storesuite-border-color));
-}
-.storesuite-sticky-actions .storesuite-sticky-discard:hover {
-  background: var(--storesuite-primary-bg);
-  border-color: var(--storesuite-primary-bg);
-  color: #fff;
 }
 /* ---------------------------------------------------------------
  * SweetAlert2 — modern flat theme
