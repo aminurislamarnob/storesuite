@@ -3,7 +3,8 @@
  * Save and discard controls for an opted-in long form.
  *
  * Render inside a form with data-storesuite-dirty-form and mark the form's
- * existing primary button with data-storesuite-form-submit.
+ * existing primary button with data-storesuite-form-submit. Forms with separate
+ * actions can mark groups of fields for tracking with data-storesuite-dirty-fields.
  *
  * @package StoreSuite
  */

@@ -11,16 +11,31 @@
 
 		var save = actions.querySelector( '[data-storesuite-save]' );
 		var discard = actions.querySelector( '[data-storesuite-discard]' );
-		var baseline = $form.serialize();
+		var $fieldGroups = $form.find( '[data-storesuite-dirty-fields]' );
+
+		function fields() {
+			return $fieldGroups.length ? $fieldGroups.find( ':input' ) : $form;
+		}
+
+		var baseline = fields().serializeArray();
 
 		function refresh() {
-			actions.hidden = $form.serialize() === baseline;
+			actions.hidden = fields().serialize() === $.param( baseline );
 		}
 
 		$form.on( 'input change', refresh );
 		// AJAX forms emit this after a successful save and any field updates.
-		$form.on( 'storesuite:form-saved', function () {
-			baseline = $form.serialize();
+		$form.on( 'storesuite:form-saved', function ( event, field ) {
+			if ( field ) {
+				// An independent AJAX operation may persist one field, such as order status.
+				baseline.forEach( function ( entry ) {
+					if ( entry.name === field.name ) {
+						entry.value = field.value;
+					}
+				} );
+			} else {
+				baseline = fields().serializeArray();
+			}
 			refresh();
 		} );
 
@@ -42,10 +57,13 @@
 		discard.addEventListener( 'click', function () {
 			// Reloading also restores complex controls such as media and dynamic rows.
 			var event = $.Event( 'storesuite:form-discard' );
-			$form.trigger( event );
+			$form.trigger( event, [ baseline ] );
 			if ( ! event.isDefaultPrevented() ) {
 				window.location.reload();
+				return;
 			}
+			refresh();
+			submit.focus();
 		} );
 
 		function monitorEditor( editor ) {
