@@ -35,6 +35,9 @@
   --storesuite-page-bg: #f3f4f6;
   --storesuite-surface-bg: #ffffff;
   --storesuite-surface-elevated: #ffffff;
+  --storesuite-control-radius: 6px;
+  --storesuite-control-focus-ring: 0 0 0 3px color-mix(in srgb, var(--storesuite-primary-bg) 28%, transparent);
+  --storesuite-toolbar-gap: 0.5rem;
 }
 
 /*
@@ -551,10 +554,9 @@ template {
   width: 100%;
 }
 .my-storesuite-container .storesuite-form-control, .woocommerce_order_items_wrapper input[type="text"], .woocommerce_order_items_wrapper input[type="number"], .woocommerce_order_items_wrapper select, .woocommerce_order_items_wrapper textarea, .wc-order-refund-items input[type="text"]{
-  border-radius: 0px;
   font-size: 14px;
   border: 1px solid var(--storesuite-border-color);
-  border-radius: 6px;
+  border-radius: var(--storesuite-control-radius);
   padding: 8px 12px;
   height: 40px;
   color: var(--storesuite-text-color);
@@ -736,19 +738,18 @@ nav.my-storesuite-left-navigation ul li:last-child a:hover, nav.my-storesuite-le
   align-items: center;
   background: #fff;
   max-width: 290px;
-  border-radius: 6px;
+  min-height: 40px;
+  border-radius: var(--storesuite-control-radius);
   border: 1px solid var(--storesuite-border-color);
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
 }
 
 .storesuite-table-search-input input {
+  flex: 1;
+  min-width: 0;
   border: none;
-  width: calc(100% - 40px);
-  padding: 11px 0;
-  border-radius: 6px;
-  -webkit-border-radius: 6px;
-  -moz-border-radius: 6px;
-  -ms-border-radius: 6px;
-  -o-border-radius: 6px;
+  padding: 8px 8px 8px 0;
+  border-radius: var(--storesuite-control-radius);
 }
 
 .storesuite-table-search-icon svg {
@@ -758,7 +759,7 @@ nav.my-storesuite-left-navigation ul li:last-child a:hover, nav.my-storesuite-le
 }
 
 .storesuite-table-search-icon {
-  width: 40px;
+  flex: 0 0 40px;
   text-align: center;
   display: flex;
   align-items: center;
@@ -769,9 +770,23 @@ nav.my-storesuite-left-navigation ul li:last-child a:hover, nav.my-storesuite-le
   margin-bottom: 15px;
 }
 
-.my-storesuite-wrapper .storesuite-form-group.storesuite-bulk-product-actions {
+.storesuite-toolbar-actions > .row {
+  --bs-gutter-x: var(--storesuite-toolbar-gap);
+  --bs-gutter-y: var(--storesuite-toolbar-gap);
+}
+
+.my-storesuite-wrapper .storesuite-form-group.storesuite-bulk-product-actions,
+.my-storesuite-wrapper .storesuite-form-group.storesuite-bulk-order-actions {
   margin-bottom: 0;
-  gap: 5px;
+  gap: var(--storesuite-toolbar-gap);
+}
+
+.storesuite-toolbar-bulk .storesuite-form-control {
+  min-width: 0;
+}
+
+.storesuite-toolbar-search {
+  min-width: min(100%, 12rem);
 }
 
 .storesuite-table-search-input input:focus, .storesuite-table-search-input input:focus-within {
@@ -2664,10 +2679,11 @@ span.select2-selection__clear {
   background-color: #fff;
 }
 
-.my-storesuite-wrapper .storesuite-form-control:focus, .woocommerce_order_items_wrapper input[type="text"]:focus, .woocommerce_order_items_wrapper input[type="number"], .woocommerce_order_items_wrapper select:focus, .woocommerce_order_items_wrapper textarea:focus, .wc-order-refund-items input[type="text"]:focus {
+.my-storesuite-wrapper .storesuite-form-control:focus, .woocommerce_order_items_wrapper input[type="text"]:focus, .woocommerce_order_items_wrapper input[type="number"], .woocommerce_order_items_wrapper select:focus, .woocommerce_order_items_wrapper textarea:focus, .wc-order-refund-items input[type="text"]:focus,
+.storesuite-toolbar-search .storesuite-table-search-input:focus-within {
   outline: none;
   border-color: var(--storesuite-primary-bg);
-  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.1);
+  box-shadow: var(--storesuite-control-focus-ring);
 }
 
 .storesuite-dashboard-order-details .search-group {
@@ -4143,9 +4159,6 @@ table.storesuite-table.order-items .wc-order-item-thumbnail img {
   height: 38px;
   border-radius: 4px;
 }
-.my-storesuite-wrapper .storesuite-form-group.storesuite-bulk-order-actions {
-    gap: 10px;
-}
 .storesuite-bulk-order-actions{
   max-width: 250px;
 }
@@ -4668,51 +4681,33 @@ table.storesuite-table.order-items .wc-order-item-thumbnail img {
   background: #94a3b8;
 }
 
-/* Order Search Form Styles */
-.storesuite-search-form.storesuite-order-search-form {
+/* Orders has a search criterion and an explicit submit action. */
+.storesuite-order-search-form,
+.storesuite-order-search-filters {
   display: flex;
-  gap: 10px;
   align-items: center;
+  gap: var(--storesuite-toolbar-gap);
 }
 
-.storesuite-search-form.storesuite-order-search-form .storesuite-form-group{
-  margin-bottom: 0;
+.storesuite-order-search-form {
+  flex-wrap: wrap;
 }
 
-.storesuite-search-form.storesuite-order-search-form .storesuite-table-search-input {
-  min-width: 290px;
+.storesuite-order-search-form .storesuite-table-search-input {
+  flex: 1 1 12rem;
 }
 
-.storesuite-search-form.storesuite-order-search-form #order-search-filter {
-  width: 170px;
-  padding: 8px 12px;
-  border: 1px solid var(--storesuite-border-color);
-  border-radius: 4px;
-  background-color: #fff;
-  font-size: 14px;
-  color: var(--storesuite-text-color);
-  cursor: pointer;
-  transition: border-color 0.2s ease;
+.storesuite-order-search-filters {
+  flex: 0 1 16rem;
+  min-width: 0;
 }
 
-.storesuite-search-form.storesuite-order-search-form #order-search-filter:focus {
-  outline: none;
-  border-color: var(--storesuite-primary-bg);
-  box-shadow: 0 0 0 3px rgba(45, 91, 219, 0.1);
-}
-form.storesuite-search-form.storesuite-order-search-form .my-storesuite-button {
-    max-width: 100px;
+.storesuite-order-search-filters .storesuite-form-control {
+  min-width: 0;
 }
 
-@media (max-width: 768px) {
-  .storesuite-search-form.storesuite-order-search-form {
-    flex-direction: column;
-  }
-
-  .storesuite-search-form.storesuite-order-search-form #order-search-filter {
-    width: 100%;
-    min-width: unset;
-  }
+.storesuite-order-search-filters .my-storesuite-button {
+  flex-shrink: 0;
 }
 
 .storesuite-filter-offcanvas-body::-webkit-scrollbar-thumb:hover {
@@ -7119,7 +7114,6 @@ body,
 [data-theme="dark"] .storesuite-main-dashboard .select2-dropdown,
 [data-theme="dark"] .storesuite-table-search-input,
 [data-theme="dark"] .storesuite-table-search-input input,
-[data-theme="dark"] .storesuite-search-form.storesuite-order-search-form .storesuite-table-search-input,
 [data-theme="dark"] select#customer_user,
 [data-theme="dark"] select#storesuite_product_search {
   background-color: var(--storesuite-surface-elevated);
@@ -7318,11 +7312,6 @@ body,
 [data-theme="dark"] .storesuite-account-nav-link.is-active {
   background: color-mix(in srgb, var(--storesuite-primary-bg) 12%, transparent);
   color: var(--storesuite-text-black);
-}
-
-/* Order list "All" filter select hardcodes a white background. */
-[data-theme="dark"] .storesuite-search-form.storesuite-order-search-form #order-search-filter {
-  background-color: var(--storesuite-surface-elevated);
 }
 
 /*
