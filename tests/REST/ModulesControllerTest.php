@@ -75,6 +75,21 @@ class ModulesControllerTest extends ModuleRestTestCase {
 		$this->assertSame( array(), $by_slug['active-mod']['admin_tabs'] );
 	}
 
+	public function test_get_items_reports_each_module_icon() {
+		$crm         = new FixtureModule( 'crm' );
+		$crm->icon   = 'users';
+		$plain       = new FixtureModule( 'plain' );
+		$blank       = new FixtureModule( 'blank' );
+		$blank->icon = '';
+		$this->install_fixtures( array( $crm, $plain, $blank ) );
+
+		$by_slug = array_column( $this->dispatch( 'GET', '/modules' )->get_data(), null, 'slug' );
+
+		$this->assertSame( 'users', $by_slug['crm']['icon'] );
+		$this->assertSame( 'puzzle', $by_slug['plain']['icon'], 'Modules without an icon get the puzzle.' );
+		$this->assertSame( 'puzzle', $by_slug['blank']['icon'], 'An empty key falls back to the puzzle.' );
+	}
+
 	public function test_get_items_sanitizes_module_admin_tabs() {
 		$module             = new FixtureModule( 'tabbed' );
 		$module->admin_tabs = array(

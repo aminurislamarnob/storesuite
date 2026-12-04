@@ -303,6 +303,7 @@ class SettingsRegistry {
 				'label'       => $name,
 				'title'       => self::get_default_title( $name ),
 				'description' => (string) $module->get_description(),
+				'icon'        => $module->get_icon(),
 			),
 			$meta,
 			array(
@@ -343,7 +344,7 @@ class SettingsRegistry {
 				'label'       => $label,
 				'title'       => isset( $section['title'] ) && '' !== (string) $section['title'] ? (string) $section['title'] : self::get_default_title( $label ),
 				'description' => '' !== $description ? $description : __( 'Configure how this feature behaves on your store.', 'storesuite' ),
-				'icon'        => isset( $section['icon'] ) && '' !== sanitize_key( $section['icon'] ) ? sanitize_key( $section['icon'] ) : self::DEFAULT_ICON,
+				'icon'        => self::sanitize_icon( isset( $section['icon'] ) ? $section['icon'] : '' ),
 				'priority'    => isset( $section['priority'] ) && is_numeric( $section['priority'] ) ? (int) $section['priority'] : self::DEFAULT_PRIORITY,
 				'route'       => '/settings/' . $slug,
 			);
@@ -554,6 +555,18 @@ class SettingsRegistry {
 	private static function get_default_title( $label ) {
 		/* translators: %s: settings section label or module name */
 		return sprintf( __( '%s Settings', 'storesuite' ), $label );
+	}
+
+	/**
+	 * Clean an admin icon key; an empty key becomes the puzzle icon.
+	 *
+	 * @param mixed $icon Icon key from a module or section.
+	 * @return string
+	 */
+	public static function sanitize_icon( $icon ) {
+		$icon = is_string( $icon ) ? sanitize_key( $icon ) : '';
+
+		return '' !== $icon ? $icon : self::DEFAULT_ICON;
 	}
 
 	/**

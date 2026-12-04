@@ -95,6 +95,13 @@ class FixtureModule extends Module {
 	public $settings_section = array();
 
 	/**
+	 * Admin icon key returned by get_icon().
+	 *
+	 * @var string
+	 */
+	public $icon = 'puzzle';
+
+	/**
 	 * Number of times update_settings() ran.
 	 *
 	 * @var int
@@ -205,5 +212,12 @@ class FixtureModule extends Module {
 	 */
 	public function get_settings_section() {
 		return $this->settings_section;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function get_icon() {
+		return $this->icon;
 	}
 }

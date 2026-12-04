@@ -138,6 +138,7 @@ class ModulesController extends WP_REST_Controller {
 			'name'                 => $module->get_name(),
 			'description'          => $module->get_description(),
 			'version'              => $module->get_version(),
+			'icon'                 => SettingsRegistry::sanitize_icon( $module->get_icon() ),
 			'active'               => $manager->is_active( $slug ),
 			'missing_requirements' => $missing,
 			'has_settings'         => (bool) $module->has_settings(),

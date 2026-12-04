@@ -45,6 +45,15 @@ class Module extends BaseModule {
 	}
 
 	/**
+	 * Icon on the Modules screen card (keys: `src/Components/sectionIcons.js`).
+	 *
+	 * @return string
+	 */
+	public function get_icon() {
+		return 'users';
+	}
+
+	/**
 	 * Create the staff table on first activation. The Manager already flags
 	 * a rewrite flush after this returns, so the `/staff` endpoint registered
 	 * in `boot()` will be routable on the next request.

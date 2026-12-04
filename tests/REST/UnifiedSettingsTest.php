@@ -98,6 +98,18 @@ class UnifiedSettingsTest extends ModuleRestTestCase {
 	}
 
 	/**
+	 * The icon key GET /modules reports for a module.
+	 *
+	 * @param string $slug Module slug.
+	 * @return string
+	 */
+	private function module_icon( $slug ) {
+		$entry = wp_list_filter( $this->dispatch( 'GET', '/modules' )->get_data(), array( 'slug' => $slug ) );
+
+		return reset( $entry )['icon'];
+	}
+
+	/**
 	 * Index a list of sections by slug.
 	 *
 	 * @param array $sections Section list.
@@ -206,6 +218,22 @@ class UnifiedSettingsTest extends ModuleRestTestCase {
 		$this->assertSame( 'Customer Settings', $by_slug['alpha']['title'] );
 		$this->assertSame( 'Customer list defaults.', $by_slug['alpha']['description'] );
 		$this->assertSame( 'users', $by_slug['alpha']['icon'] );
+	}
+
+	public function test_a_section_uses_the_module_icon_unless_it_names_its_own() {
+		$inherits       = $this->make_mixed_module( 'crm' );
+		$inherits->icon = 'users';
+
+		$overrides                   = $this->make_mixed_module( 'stock' );
+		$overrides->icon             = 'inventory';
+		$overrides->settings_section = array( 'icon' => 'archive' );
+
+		$this->install_fixtures( array( $inherits, $overrides ), array( 'crm', 'stock' ) );
+
+		$sections = $this->sections_by_slug( $this->dispatch( 'GET', '/settings/sections' )->get_data()['module_sections'] );
+
+		$this->assertSame( 'users', $sections['crm']['icon'] );
+		$this->assertSame( 'archive', $sections['stock']['icon'] );
 	}
 
 	public function test_a_module_whose_fields_all_target_a_built_in_section_gets_no_section_of_its_own() {
@@ -504,6 +532,7 @@ class UnifiedSettingsTest extends ModuleRestTestCase {
 
 		$this->assertSame( 'Customers', $sections['customers']['label'] );
 		$this->assertSame( 'users', $sections['customers']['icon'] );
+		$this->assertSame( 'users', $this->module_icon( 'customers' ), 'The Modules card uses the same icon.' );
 		$this->assertSame( array( 'default_sort', 'show_guest_customers' ), array_column( $sections['customers']['fields'], 'key' ) );
 		$this->assertSame( array( 'per_page' ), array_column( $data['injected_fields']['pagination'], 'key' ) );
 
@@ -643,6 +672,7 @@ class UnifiedSettingsTest extends ModuleRestTestCase {
 
 		$this->assertSame( 'Inventory', $sections['inventory-manager']['label'] );
 		$this->assertSame( 'inventory', $sections['inventory-manager']['icon'] );
+		$this->assertSame( 'inventory', $this->module_icon( 'inventory-manager' ), 'The Modules card uses the same icon.' );
 		$this->assertCount( 5, $sections['inventory-manager']['fields'] );
 	}
 
@@ -662,6 +692,7 @@ class UnifiedSettingsTest extends ModuleRestTestCase {
 		$entry = reset( $entry );
 		$this->assertSame( '/settings/' . $slug, $entry['settings_route'] );
 		$this->assertSame( array(), $entry['admin_tabs'], 'Store Note needs no custom admin screen.' );
+		$this->assertSame( 'document', $entry['icon'] );
 		$this->assertFalse( is_file( $module->get_path() . '/assets/build/admin.js' ) );
 
 		$section = wp_list_filter( $this->dispatch( 'GET', '/settings/sections' )->get_data()['module_sections'], array( 'slug' => $slug ) );

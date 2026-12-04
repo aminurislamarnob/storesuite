@@ -72,6 +72,20 @@ abstract class Module {
 	}
 
 	/**
+	 * Admin icon key for the module's card on the Modules screen. Its
+	 * Settings section uses the same icon unless `get_settings_section()`
+	 * names another one.
+	 *
+	 * Keys are listed in `src/Components/sectionIcons.js` (`users`,
+	 * `inventory`, `document`, …). Unknown keys render the puzzle icon.
+	 *
+	 * @return string
+	 */
+	public function get_icon() {
+		return 'puzzle';
+	}
+
+	/**
 	 * Module version.
 	 *
 	 * @return string
@@ -171,12 +185,9 @@ abstract class Module {
 	 *       'label'       => get_name(),               // Settings sidebar label
 	 *       'title'       => '{Module name} Settings', // form header heading
 	 *       'description' => get_description(),        // form header subtitle
-	 *       'icon'        => 'puzzle',                 // admin icon key
+	 *       'icon'        => get_icon(),               // admin icon key
 	 *       'priority'    => 50,                       // order after built-in sections
 	 *   )
-	 *
-	 * Icon keys are listed in `src/Components/sectionIcons.js` (`users`,
-	 * `inventory`, `document`, …). Unknown keys render the puzzle icon.
 	 *
 	 * The section is only added when at least one schema field belongs to it
 	 * (see the `section` key in `get_settings_schema()`).

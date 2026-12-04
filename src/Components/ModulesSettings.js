@@ -17,12 +17,8 @@ import { store as noticesStore } from '@wordpress/notices';
 /**
  * Internal dependencies
  */
-import {
-	CheckBadgeIcon,
-	ExclamationCircleIcon,
-	GearIcon,
-	PuzzlePieceIcon,
-} from './icons';
+import { CheckBadgeIcon, ExclamationCircleIcon, GearIcon } from './icons';
+import { getSectionIcon } from './sectionIcons';
 import {
 	MODULES_CHANGED_EVENT,
 	MODULES_PATH,
@@ -202,6 +198,7 @@ const ModulesSettings = () => {
 									missing.join( ', ' )
 							  )
 							: undefined;
+						const ModuleIcon = getSectionIcon( module.icon );
 						return (
 							<Card
 								key={ module.slug }
@@ -212,7 +209,10 @@ const ModulesSettings = () => {
 								<CardBody className="storesuite-module-card__body">
 									<div className="storesuite-module-card__head">
 										<div className="storesuite-module-card__icon">
-											<PuzzlePieceIcon />
+											<ModuleIcon
+												aria-hidden="true"
+												focusable="false"
+											/>
 										</div>
 										<div className="storesuite-module-card__heading">
 											<h4 className="storesuite-module-card__title">

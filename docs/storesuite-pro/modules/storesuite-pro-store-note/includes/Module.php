@@ -58,6 +58,13 @@ final class Module extends BaseModule {
 	}
 
 	/**
+	 * {@inheritDoc}
+	 */
+	public function get_icon() {
+		return 'document';
+	}
+
+	/**
 	 * Sidebar entry for the Settings screen.
 	 *
 	 * @return array
@@ -67,7 +74,6 @@ final class Module extends BaseModule {
 			'label'       => __( 'Store Note', 'storesuite-pro' ),
 			'title'       => __( 'Store Note', 'storesuite-pro' ),
 			'description' => __( 'Leave a handoff note that every store administrator can read here.', 'storesuite-pro' ),
-			'icon'        => 'document',
 		);
 	}
 
