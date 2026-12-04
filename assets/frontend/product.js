@@ -133,80 +133,13 @@
 			);
 		},
 		/**
-		 * Common validation function for required fields
-		 * Makes field border red and shows error message below invalid field
-		 *
-		 * @param {jQuery} $form - The form element
-		 * @param {Array} fields - Array of objects with selector and message properties
-		 * @return {boolean} - Returns true if all fields are valid, false otherwise
-		 */
-		validateRequiredFields: function ( $form, fields ) {
-			var isValid = true;
-			var self = this;
-
-			// Clear all previous errors
-			$form.find( '.storesuite-field-error' ).remove();
-			$form
-				.find( '.storesuite-form-control' )
-				.removeClass( 'storesuite-field-invalid' );
-
-			// Validate each field
-			$.each( fields, function ( index, field ) {
-				var $field = $form.find( field.selector );
-				var value = $field.val();
-
-				// Check if field is empty or invalid
-				var isEmpty = false;
-				if ( $field.is( 'select' ) ) {
-					isEmpty = ! value || value === '';
-				} else if ( field.type === 'number' ) {
-					isEmpty =
-						! value ||
-						value.trim() === '' ||
-						parseFloat( value ) < 0;
-				} else {
-					isEmpty = ! value || value.trim() === '';
-				}
-
-				if ( isEmpty ) {
-					isValid = false;
-					self.markFieldAsInvalid( $field, field.message );
-				}
-			} );
-
-			return isValid;
-		},
-
-		/**
-		 * Mark a field as invalid by adding red border and error message
-		 *
-		 * @param {jQuery} $field - The field element
-		 * @param {string} message - Error message to display
-		 */
-		markFieldAsInvalid: function ( $field, message ) {
-			// Add invalid class to field
-			$field.addClass( 'storesuite-field-invalid' );
-
-			// Create error message element
-			var $errorMsg = $(
-				'<span class="storesuite-field-error">' + message + '</span>'
-			);
-
-			// Insert error message after the field
-			$field.after( $errorMsg );
-
-			// Remove error on field change
-			$field.one( 'input change', function () {
-				$( this ).removeClass( 'storesuite-field-invalid' );
-				$( this ).siblings( '.storesuite-field-error' ).remove();
-			} );
-		},
-		/**
 		 * Handle Product Submit (Add/Edit)
 		 */
 		handleProductSubmit: function () {
 			var self = this;
+			const validator = window.StoreSuiteFormValidation;
 
+			$( '#storesuite-add-product' ).prop( 'noValidate', true );
 			$( document ).on(
 				'submit',
 				'#storesuite-add-product',
@@ -238,10 +171,7 @@
 					];
 
 					// Validate required fields
-					var isValid = self.validateRequiredFields(
-						$form,
-						requiredFields
-					);
+					var isValid = validator.validate( $form, requiredFields );
 
 					// Integrations mark their own invalid fields the same way
 					// and call preventDefault() on the event to stop the save.
@@ -251,6 +181,7 @@
 					$form.trigger( validation, [ isValid ] );
 
 					if ( ! isValid || validation.isDefaultPrevented() ) {
+						validator.focusFirstError( $form );
 						return;
 					}
 
@@ -961,9 +892,8 @@
 						return;
 					}
 
-					var $bulkActionsForm = $( this );
-					var $bulkActionsSubmitButton = $bulkActionsForm.find(
-						'button[type="submit"]'
+					const $bulkActionsSubmitButton = $(
+						'#storesuite-product-doaction'
 					);
 					var bulkTrashFormData = new FormData();
 					var productIndex;
@@ -1028,7 +958,9 @@
 							self.showError( self.getXhrErrorMessage( xhr ) );
 						},
 						complete: function () {
-							$bulkActionsSubmitButton.prop( 'disabled', false );
+							$( '#bulk-action-selector-products' ).trigger(
+								'change'
+							);
 							window.StoreSuite.storeSuiteLoader.unblock(
 								$( '.my-storesuite-wrapper' )
 							);

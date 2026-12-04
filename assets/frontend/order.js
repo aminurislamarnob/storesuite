@@ -1631,9 +1631,25 @@
 			return false;
 		},
 
-		createOrder: function () {
-			$( document ).on( 'click', '.create-order-btn', function ( e ) {
+		createOrder() {
+			const formSelector = '.storesuite-dashboard-order-details > form';
+			const validator = window.StoreSuiteFormValidation;
+
+			$( formSelector ).prop( 'noValidate', true );
+			$( document ).on( 'submit', formSelector, function ( e ) {
 				e.preventDefault();
+				const $form = $( this );
+				const $submit = $form.find( '.create-order-btn' );
+
+				if ( $submit.prop( 'disabled' ) ) {
+					return;
+				}
+
+				if ( ! validator.validate( $form ) ) {
+					validator.focusFirstError( $form );
+					return;
+				}
+
 				var data = {
 					action: 'storesuite_create_order',
 					order_id: StoreSuite_Order.post_id,
@@ -1691,8 +1707,6 @@
 				};
 
 				var container = $( '.storesuite-dashboard-order-details' );
-				var $form = $( e.target ).closest( 'form' );
-				var $submit = $form.find( '.create-order-btn' );
 				$submit.prop( 'disabled', true );
 
 				// Show premium loader

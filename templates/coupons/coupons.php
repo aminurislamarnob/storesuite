@@ -27,7 +27,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 								<option value="edit"><?php esc_html_e( 'Edit', 'storesuite' ); ?></option>
 								<option value="trash"><?php esc_html_e( 'Move to Trash', 'storesuite' ); ?></option>
 							</select>
-							<button type="submit" id="storesuite-coupon-doaction" class="my-storesuite-button" form="storesuite-coupon-bulk-actions"><?php esc_html_e( 'Apply', 'storesuite' ); ?></button>
+							<button type="submit" id="storesuite-coupon-doaction" class="my-storesuite-button" form="storesuite-coupon-bulk-actions" disabled><?php esc_html_e( 'Apply', 'storesuite' ); ?></button>
 						</div>
 					</div>
 					<div class="col-md storesuite-toolbar-search">

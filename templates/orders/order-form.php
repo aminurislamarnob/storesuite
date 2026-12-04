@@ -265,7 +265,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 									<div class="col-md-6">
 										<div class="storesuite-form-group">
 											<label for="_billing_email"><?php esc_html_e( 'Email Address', 'storesuite' ); ?></label>
-											<input type="text" class="storesuite-form-control" id="_billing_email" name="_billing_email" value="<?php echo esc_attr( $order->get_billing_email() ); ?>">
+											<input type="email" class="storesuite-form-control" id="_billing_email" autocomplete="email" name="_billing_email" value="<?php echo esc_attr( $order->get_billing_email() ); ?>">
 										</div>
 									</div>
 									<div class="col-md-6">
@@ -516,7 +516,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 								}
 							}
 							?>
-							<label for="date_created"><?php esc_html_e( 'Customer', 'storesuite' ); ?></label>
+							<label for="customer_user"><?php esc_html_e( 'Customer', 'storesuite' ); ?></label>
 							<select class="wc-customer-search" id="customer_user" name="customer_user" data-placeholder="<?php esc_attr_e( 'Guest', 'storesuite' ); ?>" data-allow_clear="true">
 								<option value="<?php echo $user_id ? esc_attr( $user_id ) : ''; ?>"><?php echo $user_id ? esc_html( htmlspecialchars( wp_kses_post( $user_string ), ENT_QUOTES ) ) : esc_html__( 'Guest', 'storesuite' ); ?></option>
 							</select>
@@ -527,10 +527,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 								<?php
 								$order_date_created_localised = ! is_null( $order->get_date_created() ) ? $order->get_date_created()->getOffsetTimestamp() : '';
 								?>
-								<input type="text" class="date-picker storesuite-form-control date-input" name="order_date" maxlength="10" autocomplete="off" placeholder="<?php esc_attr_e( 'YYYY-MM-DD', 'storesuite' ); ?>" value="<?php echo esc_attr( date_i18n( 'Y-m-d', $order_date_created_localised ) ); ?>" pattern="<?php echo esc_attr( apply_filters( 'woocommerce_date_input_html_pattern', '[0-9]{4}-(0[1-9]|1[012])-(0[1-9]|1[0-9]|2[0-9]|3[01])' ) ); // phpcs:ignore WooCommerce.Commenting.CommentHooks.MissingHookComment ?>" />@
+								<input type="text" class="date-picker storesuite-form-control date-input" id="date_created" name="order_date" maxlength="10" autocomplete="off" placeholder="<?php esc_attr_e( 'YYYY-MM-DD', 'storesuite' ); ?>" value="<?php echo esc_attr( date_i18n( 'Y-m-d', $order_date_created_localised ) ); ?>" pattern="<?php echo esc_attr( apply_filters( 'woocommerce_date_input_html_pattern', '[0-9]{4}-(0[1-9]|1[012])-(0[1-9]|1[0-9]|2[0-9]|3[01])' ) ); // phpcs:ignore WooCommerce.Commenting.CommentHooks.MissingHookComment ?>" />@
 								&lrm;
-								<input type="number" class="hour storesuite-form-control time-input" placeholder="<?php esc_attr_e( 'h', 'storesuite' ); ?>" name="order_date_hour" min="0" max="23" step="1" value="<?php echo esc_attr( date_i18n( 'H', $order_date_created_localised ) ); ?>" pattern="([01]?[0-9]{1}|2[0-3]{1})" />:
-								<input type="number" class="minute storesuite-form-control time-input" placeholder="<?php esc_attr_e( 'm', 'storesuite' ); ?>" name="order_date_minute" min="0" max="59" step="1" value="<?php echo esc_attr( date_i18n( 'i', $order_date_created_localised ) ); ?>" pattern="[0-5]{1}[0-9]{1}" />
+								<input type="number" class="hour storesuite-form-control time-input" placeholder="<?php esc_attr_e( 'h', 'storesuite' ); ?>" name="order_date_hour" aria-label="<?php esc_attr_e( 'Order hour', 'storesuite' ); ?>" data-storesuite-validation-message="<?php esc_attr_e( 'Enter an hour from 0 to 23.', 'storesuite' ); ?>" min="0" max="23" step="1" value="<?php echo esc_attr( date_i18n( 'H', $order_date_created_localised ) ); ?>" pattern="([01]?[0-9]{1}|2[0-3]{1})" />:
+								<input type="number" class="minute storesuite-form-control time-input" placeholder="<?php esc_attr_e( 'm', 'storesuite' ); ?>" name="order_date_minute" aria-label="<?php esc_attr_e( 'Order minute', 'storesuite' ); ?>" data-storesuite-validation-message="<?php esc_attr_e( 'Enter a minute from 0 to 59.', 'storesuite' ); ?>" min="0" max="59" step="1" value="<?php echo esc_attr( date_i18n( 'i', $order_date_created_localised ) ); ?>" pattern="[0-5]{1}[0-9]{1}" />
 								<input type="hidden" name="order_date_second" value="<?php echo esc_attr( date_i18n( 's', $order_date_created_localised ) ); ?>" />
 							</div>
 						</div>

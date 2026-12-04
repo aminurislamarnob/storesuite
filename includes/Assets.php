@@ -101,12 +101,13 @@ class Assets {
 		wp_register_script( 'storesuite_script', $frontend_script, array( 'jquery' ), STORESUITE_PLUGIN_VERSION, true );
 
 		// Dashboard scripts.
-		wp_register_script( 'storesuite_form_handler_script', $frontend_form_handler_script, array( 'storesuite_selectWoo', 'jquery-ui-datepicker' ), STORESUITE_PLUGIN_VERSION, true );
+		wp_register_script( 'storesuite_form_validation_script', STORESUITE_PLUGIN_ASSET . '/frontend/form-validation.js', array( 'jquery' ), self::asset_version( STORESUITE_DIR . '/assets/frontend/form-validation.js' ), true );
+		wp_register_script( 'storesuite_form_handler_script', $frontend_form_handler_script, array( 'storesuite_form_validation_script', 'storesuite_selectWoo', 'jquery-ui-datepicker' ), STORESUITE_PLUGIN_VERSION, true );
 		wp_register_script( 'storesuite_dirty_form_actions_script', STORESUITE_PLUGIN_ASSET . '/frontend/dirty-form-actions.js', array( 'jquery' ), self::asset_version( STORESUITE_DIR . '/assets/frontend/dirty-form-actions.js' ), true );
 		wp_register_script( 'storesuite_sweetalert2_script', $frontend_sweetalert2, array(), '11.14.5', true );
 
 		// Order scripts.
-		wp_register_script( 'storesuite_order_script', $frontend_order_script, array( 'storesuite_selectWoo', 'jquery-ui-datepicker' ), STORESUITE_PLUGIN_VERSION, true );
+		wp_register_script( 'storesuite_order_script', $frontend_order_script, array( 'storesuite_form_validation_script', 'storesuite_selectWoo', 'jquery-ui-datepicker' ), STORESUITE_PLUGIN_VERSION, true );
 		wp_register_script( 'storesuite_product_script', $frontend_product_script, array( 'storesuite_script', 'storesuite_form_handler_script', 'storesuite_selectWoo', 'jquery-ui-datepicker', 'jquery-ui-sortable', 'storesuite_sweetalert2_script' ), STORESUITE_PLUGIN_VERSION, true );
 		// AI copy generation, split from product.js. Depends on the product
 		// script so the localized StoreSuite_Product global is available.

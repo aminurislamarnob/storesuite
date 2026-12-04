@@ -173,8 +173,8 @@ export default function StockList() {
 	const [ loading, setLoading ] = useState( true );
 	const [ error, setError ] = useState( '' );
 	const [ selected, setSelected ] = useState( [] );
-	const [ bulkOp, setBulkOp ] = useState( 'set' );
-	const [ bulkQty, setBulkQty ] = useState( 0 );
+	const [ bulkOp, setBulkOp ] = useState( 'none' );
+	const [ bulkQty, setBulkQty ] = useState( '' );
 	const [ confirmOpen, setConfirmOpen ] = useState( false );
 
 	// Debounce the search box into the applied filters. Skip the very first
@@ -256,9 +256,12 @@ export default function StockList() {
 	}
 
 	async function applyBulk() {
+		if ( ! canApplyBulk ) {
+			return;
+		}
 		setConfirmOpen( false );
 		try {
-			const res = await bulkUpdate( selected, bulkOp, parseInt( bulkQty, 10 ) || 0 );
+			const res = await bulkUpdate( selected, bulkOp, quantity );
 			toast.success( res.message );
 			update( {} ); // trigger a refetch
 		} catch ( e ) {
@@ -267,6 +270,15 @@ export default function StockList() {
 	}
 
 	const showResult = ! loading && ! error;
+	const quantity = Number( bulkQty );
+	const minQuantity = bulkOp === 'increase' || bulkOp === 'decrease' ? 1 : 0;
+	const canApplyBulk =
+		showResult &&
+		selected.length > 0 &&
+		bulkOp !== 'none' &&
+		bulkQty !== '' &&
+		Number.isSafeInteger( quantity ) &&
+		quantity >= minQuantity;
 	const hasFilters =
 		filters.search.trim() || filters.stock_status || filters.low_only;
 	const allChecked =
@@ -299,10 +311,11 @@ export default function StockList() {
 			<div className="ss:mb-4 ss:flex ss:flex-wrap ss:items-center ss:gap-3">
 				{ /* Bulk update group */ }
 				<Select value={ bulkOp } onValueChange={ setBulkOp }>
-					<SelectTrigger className="ss:w-40">
+					<SelectTrigger aria-label={ __( 'Bulk action', 'storesuite' ) } className="ss:w-40">
 						<SelectValue />
 					</SelectTrigger>
 					<SelectContent>
+						<SelectItem value="none">{ __( 'Bulk actions', 'storesuite' ) }</SelectItem>
 						<SelectItem value="set">{ __( 'Set stock to', 'storesuite' ) }</SelectItem>
 						<SelectItem value="increase">{ __( 'Increase by', 'storesuite' ) }</SelectItem>
 						<SelectItem value="decrease">{ __( 'Decrease by', 'storesuite' ) }</SelectItem>
@@ -310,12 +323,15 @@ export default function StockList() {
 				</Select>
 				<Input
 					type="number"
+					aria-label={ __( 'Bulk quantity', 'storesuite' ) }
+					min={ minQuantity }
+					step={ 1 }
 					value={ bulkQty }
 					onChange={ ( e ) => setBulkQty( e.target.value ) }
 					className="ss:w-20"
 				/>
 				<Button
-					disabled={ ! showResult || selected.length === 0 }
+					disabled={ ! canApplyBulk }
 					onClick={ () => setConfirmOpen( true ) }
 				>
 					{ __( 'Apply', 'storesuite' ) }
@@ -467,7 +483,7 @@ export default function StockList() {
 					</AlertDialogHeader>
 					<AlertDialogFooter>
 						<AlertDialogCancel>{ __( 'Cancel', 'storesuite' ) }</AlertDialogCancel>
-						<AlertDialogAction onClick={ applyBulk }>
+						<AlertDialogAction disabled={ ! canApplyBulk } onClick={ applyBulk }>
 							{ __( 'Apply', 'storesuite' ) }
 						</AlertDialogAction>
 					</AlertDialogFooter>
