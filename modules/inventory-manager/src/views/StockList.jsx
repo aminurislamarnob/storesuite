@@ -210,6 +210,14 @@ export default function StockList() {
 				if ( ! active ) {
 					return;
 				}
+				if ( res.total_pages > 0 && filters.page > res.total_pages ) {
+					active = false;
+					setFilters( ( current ) => ( {
+						...current,
+						page: res.total_pages,
+					} ) );
+					return;
+				}
 				setData( {
 					items: res.items,
 					total: res.total,

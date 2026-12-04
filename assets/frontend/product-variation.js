@@ -1119,6 +1119,33 @@
 			} );
 		},
 
+		revealInvalidFields( $form ) {
+			$form
+				.find( '.variation-needs-update .storesuite-variation-body' )
+				.each( function () {
+					const $body = $( this );
+					const $invalid = $body.find(
+						'input:invalid, select:invalid, textarea:invalid'
+					);
+					if ( $body.hasClass( 'is-open' ) || ! $invalid.length ) {
+						return;
+					}
+
+					$body.stop( true, true ).show();
+					if ( ! $invalid.filter( ':visible' ).length ) {
+						// Fields for inactive variation options should remain hidden.
+						$body.hide();
+						return;
+					}
+
+					$body.addClass( 'is-open' );
+					$body
+						.closest( '.storesuite-variation-row' )
+						.find( '.storesuite-toggle-variation' )
+						.addClass( 'is-open' );
+				} );
+		},
+
 		toggleVariation: function ( e ) {
 			e.preventDefault();
 			var $row = $( this ).closest( '.storesuite-variation-row' );

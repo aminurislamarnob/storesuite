@@ -170,6 +170,7 @@
 						},
 					];
 
+					window.StoreSuiteVariations?.revealInvalidFields?.( $form );
 					// Validate required fields
 					const isValid = validator.validate( $form, requiredFields );
 

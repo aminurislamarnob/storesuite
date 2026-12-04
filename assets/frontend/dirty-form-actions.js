@@ -3,19 +3,40 @@
 	'use strict';
 
 	function setupForm( form ) {
-		const actions = form.querySelector( '[data-storesuite-dirty-actions]' );
-		const submit = form.querySelector( '[data-storesuite-form-submit]' );
+		const legacyActions = form.querySelector(
+			'#storesuite-product-sticky-actions'
+		);
+		const actions =
+			form.querySelector( '[data-storesuite-dirty-actions]' ) ||
+			legacyActions;
+		const submit = form.querySelector(
+			'[data-storesuite-form-submit], #storesuite-product-actions button[type="submit"]'
+		);
 		if ( ! actions || ! submit ) {
 			return;
 		}
 
-		const $form = $( form );
-		const save = actions.querySelector( '[data-storesuite-save]' );
-		const discard = actions.querySelector( '[data-storesuite-discard]' );
-		const $fieldGroups = $form.find( '[data-storesuite-dirty-fields]' );
-		const separateFields = form.getAttribute(
-			'data-storesuite-dirty-exclude'
+		const save = actions.querySelector(
+			'[data-storesuite-save], .storesuite-sticky-save'
 		);
+		const discard = actions.querySelector(
+			'[data-storesuite-discard], .storesuite-sticky-discard'
+		);
+		if ( ! save || ! discard ) {
+			return;
+		}
+
+		// Older Product theme overrides use a submit button and aria-hidden.
+		if ( actions === legacyActions ) {
+			actions.hidden = true;
+			actions.removeAttribute( 'aria-hidden' );
+			save.type = 'button';
+		}
+		const $form = $( form );
+		const $fieldGroups = $form.find( '[data-storesuite-dirty-fields]' );
+		const separateFields =
+			form.getAttribute( 'data-storesuite-dirty-exclude' ) ||
+			( legacyActions ? '#storesuite-variations-container' : '' );
 		let hasSeparateChanges = false;
 
 		function fields() {
@@ -43,20 +64,26 @@
 			hasSeparateChanges = isDirty;
 			refresh();
 		} );
-		// AJAX forms emit this after a successful save and any field updates.
-		$form.on( 'storesuite:form-saved', function ( event, field ) {
-			if ( field ) {
-				// An independent AJAX operation may persist one field, such as order status.
-				baseline.forEach( function ( entry ) {
-					if ( entry.name === field.name ) {
-						entry.value = field.value;
-					}
-				} );
-			} else {
-				baseline = fields().serializeArray();
-			}
-			refresh();
+		$form.on( 'storesuite:form-snapshot', function () {
+			return fields().serializeArray();
 		} );
+		// AJAX forms emit this after a successful save and any field updates.
+		$form.on(
+			'storesuite:form-saved',
+			function ( event, { field, savedFields } = {} ) {
+				if ( field ) {
+					// An independent AJAX operation may persist one field, such as order status.
+					baseline.forEach( function ( entry ) {
+						if ( entry.name === field.name ) {
+							entry.value = field.value;
+						}
+					} );
+				} else {
+					baseline = savedFields || fields().serializeArray();
+				}
+				refresh();
+			}
+		);
 
 		save.addEventListener( 'click', function () {
 			// Use the regular submitter, including any click handlers and form validation.
@@ -106,7 +133,9 @@
 
 	$( function () {
 		document
-			.querySelectorAll( 'form[data-storesuite-dirty-form]' )
+			.querySelectorAll(
+				'form[data-storesuite-dirty-form], form#storesuite-add-product'
+			)
 			.forEach( setupForm );
 	} );
 } )( jQuery );

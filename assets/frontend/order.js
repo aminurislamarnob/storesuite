@@ -38,7 +38,7 @@
 			$form.on( 'storesuite:form-discard', function ( event, baseline ) {
 				// Keep the existing auto-draft and any items already added to it.
 				event.preventDefault();
-				StoreFrontOrderConfig.abortAddressRequests();
+				StoreFrontOrderConfig.abortAddressRequest();
 
 				$addresses.find( '.js_field-country' ).each( function () {
 					const $country = $( this );
@@ -247,130 +247,62 @@
 			};
 		},
 
-		changeCustomerUser: function () {
+		changeCustomerUser() {
+			const config = StoreFrontOrderConfig;
+			const $form = $( this.form );
+			const $addressEditors = $form.find( 'div.edit_address' );
 			$( 'a.edit_address' ).trigger( 'click' );
-			StoreFrontOrderConfig.abortAddressRequests();
-			StoreFrontOrderConfig.addressRequests = [
-				StoreFrontOrderConfig.loadBilling( true ),
-				StoreFrontOrderConfig.loadShipping( true ),
-			];
-		},
+			config.abortAddressRequest();
+			const loader = window.StoreSuite.storeSuiteLoader;
+			const settings = window.StoreSuite_Order;
+			loader.block( $addressEditors );
 
-		abortAddressRequests: function () {
-			( this.addressRequests || [] ).forEach( function ( request ) {
-				request.abort();
+			config.addressRequest = $.ajax( {
+				url: settings.ajax_url,
+				type: 'POST',
+				data: {
+					user_id: this.value,
+					action: 'woocommerce_get_customer_details',
+					security: settings.get_customer_details_nonce,
+				},
+				success( response ) {
+					if (
+						! response ||
+						( ! response.billing && ! response.shipping )
+					) {
+						return;
+					}
+
+					config.showShippingAddress();
+					[ 'billing', 'shipping' ].forEach( function ( type ) {
+						$.each(
+							response[ type ] || {},
+							function ( key, value ) {
+								const name = '_' + type + '_' + key;
+								$form
+									.find( ':input#' + name )
+									.val( value )
+									.trigger( 'change' );
+								const $summary = $form.find( 'li.' + name );
+								$summary
+									.toggle( Boolean( value ) )
+									.find( 'span' )
+									.text( value );
+							}
+						);
+					} );
+				},
+				complete() {
+					config.addressRequest = null;
+					loader.unblock( $addressEditors );
+				},
 			} );
 		},
 
-		loadBilling: function ( force ) {
-			if (
-				true === force ||
-				window.confirm( StoreSuite_Order.load_billing )
-			) {
-				// Get user ID to load data for
-				var user_id = $( '#customer_user' ).val();
-
-				// if ( ! user_id ) {
-				// 	window.alert( StoreSuite_Order.no_customer_selected );
-				// 	return false;
-				// }
-
-				var data = {
-					user_id: user_id,
-					action: 'woocommerce_get_customer_details',
-					security: StoreSuite_Order.get_customer_details_nonce,
-				};
-
-				window.StoreSuite.storeSuiteLoader.block(
-					$( this ).closest( 'div.edit_address' )
-				);
-
-				return $.ajax( {
-					url: StoreSuite_Order.ajax_url,
-					data: data,
-					type: 'POST',
-					success: function ( response ) {
-						if ( response && response.billing ) {
-							StoreFrontOrderConfig.showShippingAddress();
-							$.each( response.billing, function ( key, data ) {
-								$( ':input#_billing_' + key )
-									.val( data )
-									.trigger( 'change' );
-
-								if ( data ) {
-									$( 'li._billing_' + key + ' span' ).text(
-										data
-									);
-								} else {
-									$( 'li._billing_' + key ).hide();
-								}
-							} );
-						}
-					},
-					complete: function () {
-						window.StoreSuite.storeSuiteLoader.unblock(
-							$( 'div.edit_address' )
-						);
-					},
-				} );
-			}
-			return false;
+		abortAddressRequest() {
+			this.addressRequest?.abort();
 		},
 
-		loadShipping: function ( force ) {
-			if (
-				true === force ||
-				window.confirm( StoreSuite_Order.load_shipping )
-			) {
-				// Get user ID to load data for
-				var user_id = $( '#customer_user' ).val();
-
-				// if ( ! user_id ) {
-				// 	window.alert( StoreSuite_Order.no_customer_selected );
-				// 	return false;
-				// }
-
-				var data = {
-					user_id: user_id,
-					action: 'woocommerce_get_customer_details',
-					security: StoreSuite_Order.get_customer_details_nonce,
-				};
-
-				window.StoreSuite.storeSuiteLoader.block(
-					$( this ).closest( 'div.edit_address' )
-				);
-
-				return $.ajax( {
-					url: StoreSuite_Order.ajax_url,
-					data: data,
-					type: 'POST',
-					success: function ( response ) {
-						if ( response && response.shipping ) {
-							StoreFrontOrderConfig.showShippingAddress();
-							$.each( response.shipping, function ( key, data ) {
-								$( ':input#_shipping_' + key )
-									.val( data )
-									.trigger( 'change' );
-
-								if ( data ) {
-									$( 'li._shipping_' + key + ' span' ).text(
-										data
-									);
-								} else {
-									$( 'li._shipping_' + key ).hide();
-								}
-							} );
-						}
-					},
-					complete: function () {
-						window.StoreSuite.storeSuiteLoader.unblock(
-							$( 'div.edit_address' )
-						);
-					},
-				} );
-			}
-			return false;
-		},
 		showShippingAddress: function () {
 			$( '.customer-address-box' ).addClass( 'show-address' );
 			$( '.customer-address-box' ).removeClass( 'hide-address' );
@@ -1676,6 +1608,9 @@
 					return;
 				}
 
+				const savedFields = $form.triggerHandler(
+					'storesuite:form-snapshot'
+				);
 				var data = {
 					action: 'storesuite_create_order',
 					order_id: StoreSuite_Order.post_id,
@@ -1759,7 +1694,9 @@
 								);
 							}
 
-							$form.trigger( 'storesuite:form-saved' );
+							$form.trigger( 'storesuite:form-saved', [
+								{ savedFields },
+							] );
 
 							// Show success message
 							if ( response.data.context === 'add' ) {

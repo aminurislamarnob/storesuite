@@ -1,7 +1,11 @@
 import { test, expect } from '../../../utils/test';
 import { MANAGER_STATE } from '../../../utils/authStates';
-import { createOrderViaApi } from '../../../utils/apiUtils';
-import { dashboardPath, seed } from '../../../utils/testData';
+import {
+	adminAuth,
+	apiContext,
+	createOrderViaApi,
+} from '../../../utils/apiUtils';
+import { dashboardPath, seed, users } from '../../../utils/testData';
 
 test.use( { storageState: MANAGER_STATE } );
 
@@ -88,4 +92,89 @@ test( 'a shop manager can discard and save billing address edits on desktop', as
 	await page.reload();
 	await editBilling.click();
 	await expect( firstName ).toHaveValue( 'Updated' );
+} );
+
+test( 'an address loaded after submission remains unsaved', async ( {
+	page,
+} ) => {
+	const orderId = await createOrderViaApi( 'on-hold' );
+	let deliverAddress!: () => void;
+	let completeSave!: () => void;
+	const pendingAddress = new Promise< void >( ( resolve ) => {
+		deliverAddress = resolve;
+	} );
+	const pendingSave = new Promise< void >( ( resolve ) => {
+		completeSave = resolve;
+	} );
+	await page.route( '**/wp-admin/admin-ajax.php', async ( route ) => {
+		const data = new URLSearchParams( route.request().postData() || '' );
+		switch ( data.get( 'action' ) ) {
+			case 'woocommerce_get_customer_details':
+				await pendingAddress;
+				await route.fulfill( {
+					json: { billing: { first_name: 'Loaded address' } },
+				} );
+				break;
+			case 'storesuite_create_order':
+				await pendingSave;
+				await route.fulfill( {
+					json: {
+						success: true,
+						data: {
+							context: 'edit',
+							message: 'Order updated successfully!',
+							is_order_editable: true,
+						},
+					},
+				} );
+				break;
+			default:
+				await route.continue();
+		}
+	} );
+
+	try {
+		await page.goto( `${ dashboardPath }/edit-order/${ orderId }/` );
+		await page
+			.locator( '#customer_user + .select2 .select2-selection' )
+			.click();
+		await page
+			.locator( 'input.select2-search__field:focus' )
+			.fill( users.customer.username );
+		await page
+			.getByRole( 'listbox' )
+			.getByRole( 'option', {
+				name: new RegExp( users.customer.username, 'i' ),
+			} )
+			.click();
+		const actions = page.getByRole( 'group', { name: 'Unsaved changes' } );
+		const submitted = page.waitForRequest(
+			( request ) =>
+				request
+					.postData()
+					?.includes( 'action=storesuite_create_order' ) ?? false
+		);
+		await actions.getByRole( 'button', { name: 'Save' } ).click();
+		expect(
+			new URLSearchParams( ( await submitted ).postData() || '' ).get(
+				'_billing_first_name'
+			)
+		).toBe( 'Api' );
+		deliverAddress();
+		await expect( page.locator( '#_billing_first_name' ) ).toHaveValue(
+			'Loaded address'
+		);
+		completeSave();
+		await page
+			.getByRole( 'dialog' )
+			.getByRole( 'button', { name: 'OK' } )
+			.click();
+		await expect( actions ).toBeVisible();
+	} finally {
+		deliverAddress();
+		completeSave();
+		const api = await apiContext( adminAuth() );
+		await api.delete( `/wp-json/wc/v3/orders/${ orderId }?force=true` );
+		await api.dispose();
+	}
 } );

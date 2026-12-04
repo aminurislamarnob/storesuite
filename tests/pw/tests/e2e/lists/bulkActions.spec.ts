@@ -15,7 +15,7 @@ for ( const { list, option } of [
 		await page.goto( `${ dashboardPath }/${ list }/` );
 
 		const main = page.getByRole( 'main' );
-		const action = main.getByRole( 'combobox' );
+		const action = main.getByRole( 'combobox', { name: 'Bulk actions' } );
 		const apply = main.getByRole( 'button', { name: 'Apply', exact: true } );
 		const selectAll = main.getByRole( 'checkbox', { name: 'Select all' } );
 		const row = main.getByRole( 'checkbox', { name: 'Select item' } ).first();
@@ -51,7 +51,9 @@ test( 'bulk controls work with an existing category template override', async ( 
 	const main = page.getByRole( 'main' );
 	const apply = main.getByRole( 'button', { name: 'Apply', exact: true } );
 	await expect( apply ).toBeDisabled();
-	await main.getByRole( 'combobox' ).selectOption( { label: 'Delete' } );
+	await main
+		.getByRole( 'combobox', { name: 'Bulk actions' } )
+		.selectOption( { label: 'Delete' } );
 	await main.getByRole( 'checkbox', { name: 'Select all' } ).check();
 	await expect( main.getByRole( 'checkbox', { name: 'Select item' } ).first() ).toBeChecked();
 	await expect( apply ).toBeEnabled();

@@ -47,7 +47,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 								)
 							);
 							?>
-							<select name="action" id="bulk-action-selector-top" class="storesuite-form-control" form="storesuite-order-bulk-actions">
+							<select name="action" id="bulk-action-selector-top" class="storesuite-form-control" form="storesuite-order-bulk-actions" aria-label="<?php esc_attr_e( 'Bulk actions', 'storesuite' ); ?>">
 								<option value="-1"><?php esc_html_e( 'Bulk actions', 'storesuite' ); ?></option>
 								<?php foreach ( $storesuite_order_bulk_actions as $storesuite_action_value => $storesuite_action_label ) : ?>
 									<option value="<?php echo esc_attr( $storesuite_action_value ); ?>"><?php echo esc_html( $storesuite_action_label ); ?></option>

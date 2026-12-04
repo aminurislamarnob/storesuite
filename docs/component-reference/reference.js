@@ -257,9 +257,6 @@
 		const $bulkSelect = $categorySection.find(
 			'.storesuite-bulk-action-select'
 		);
-		if ( ! $bulkSelect.attr( 'aria-label' ) ) {
-			$bulkSelect.attr( 'aria-label', 'Bulk actions' );
-		}
 
 		const $results = $( '#reference-results' );
 		const $table = $results.find( 'table' );

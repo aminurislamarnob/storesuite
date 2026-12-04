@@ -228,7 +228,7 @@
 							$formStatus
 								.closest( 'form' )
 								.trigger( 'storesuite:form-saved', [
-									$formStatus[ 0 ],
+									{ field: $formStatus[ 0 ] },
 								] );
 						} else {
 							// The badge and status-dependent UI are stale.

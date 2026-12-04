@@ -39,6 +39,8 @@
   --storesuite-control-radius: 6px;
   --storesuite-control-focus-ring: 0 0 0 3px color-mix(in srgb, var(--storesuite-primary-bg) 28%, transparent);
   --storesuite-toolbar-gap: 0.5rem;
+	--storesuite-dialog-backdrop: rgba(15, 23, 42, 0.45);
+	--storesuite-drawer-shadow: -2px 0 8px rgba(0, 0, 0, 0.15);
 }
 
 /*
@@ -4537,7 +4539,7 @@ table.storesuite-table.order-items .wc-order-item-thumbnail img {
 	position: fixed;
 	inset: 0;
 	z-index: 100050;
-	background-color: rgba(0, 0, 0, 0.5);
+	background-color: var(--storesuite-dialog-backdrop);
 }
 
 body:has(.storesuite-filter-offcanvas-overlay:not([hidden])) {
@@ -4552,15 +4554,9 @@ body:has(.storesuite-filter-offcanvas-overlay:not([hidden])) {
 	background-color: var(--storesuite-surface-bg);
 	display: flex;
 	flex-direction: column;
-	box-shadow: -2px 0 8px rgba(0, 0, 0, 0.15);
+	box-shadow: var(--storesuite-drawer-shadow);
 	overflow: hidden;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-
-	.storesuite-filter-offcanvas-overlay:not([hidden]) .storesuite-filter-offcanvas {
-		animation: storesuite-filter-slide-in 0.3s ease;
-	}
+	animation: storesuite-filter-slide-in 0.3s ease;
 }
 
 @keyframes storesuite-filter-slide-in {
@@ -4795,7 +4791,7 @@ form.storesuite-dashboard-date-range-form button.my-storesuite-button.storesuite
   align-items: center;
   justify-content: center;
   padding: 1.5rem;
-  background: rgba(15, 23, 42, 0.45);
+	background: var(--storesuite-dialog-backdrop);
   overflow-y: auto;
 }
 
@@ -4822,6 +4818,11 @@ form.storesuite-dashboard-date-range-form button.my-storesuite-button.storesuite
 }
 
 @media (prefers-reduced-motion: reduce) {
+
+	.storesuite-filter-offcanvas {
+		animation: none;
+	}
+
   .storesuite-modal-fade {
     transition-duration: 0.01ms !important;
   }
@@ -6111,7 +6112,7 @@ a.my-storesuite-button.storesuite-add-downloadable-file {
 }
 
 /* Sticky actions for long, dirty forms. */
-html:has(.storesuite-sticky-actions:not([hidden])) {
+html:has(.storesuite-sticky-actions:not([hidden], [aria-hidden="true"])) {
   scroll-padding-top: 110px;
 }
 body.admin-bar .my-storesuite-container {
@@ -6127,7 +6128,9 @@ body.admin-bar .my-storesuite-container {
   padding: 0 24px;
   pointer-events: none;
 }
-.storesuite-sticky-actions[hidden] {
+
+.storesuite-sticky-actions[hidden],
+.storesuite-sticky-actions[aria-hidden="true"] {
   display: none;
 }
 /* Only the bar itself takes clicks, so controls beside it stay usable. */

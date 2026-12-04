@@ -4,6 +4,57 @@ import { dashboardPath, seed, users } from '../../../utils/testData';
 
 test.use( { storageState: MANAGER_STATE } );
 
+test( 'the Customer directory returns to the last available page after records are removed', async ( {
+	page,
+} ) => {
+	let visitedPageTwo = false;
+	await page.route(
+		( url ) => url.pathname.endsWith( '/storesuite/v1/customers' ),
+		async ( route ) => {
+			const query = new URL( route.request().url() ).searchParams;
+			if ( query.get( 'page' ) === '2' ) {
+				visitedPageTwo = true;
+				await route.fulfill( { json: { items: [], total: 1 } } );
+				return;
+			}
+			if ( visitedPageTwo ) {
+				await route.continue();
+				return;
+			}
+			const response = await route.fetch();
+			const data = await response.json();
+			await route.fulfill( {
+				response,
+				json: { ...data, total: Number( query.get( 'per_page' ) ) + 1 },
+			} );
+		}
+	);
+	await page.goto( `${ dashboardPath }/customers/` );
+	await page.getByRole( 'button', { name: 'Page 2', exact: true } ).click();
+	await expect.poll( () => visitedPageTwo ).toBe( true );
+	const region = page.getByRole( 'region', { name: 'Customer directory' } );
+	await expect( region.getByRole( 'link' ).first() ).toBeVisible();
+	await expect( region.getByText( 'No customers yet.' ) ).toBeHidden();
+} );
+
+test( 'a stale Inventory page returns to available rows without dropping the search', async ( {
+	page,
+} ) => {
+	const product = seed.products.hoodie;
+	await page.goto(
+		`${ dashboardPath }/inventory/?search_by=${ product.sku }&paged=2`
+	);
+	const table = page.getByRole( 'table', { name: 'Inventory stock' } );
+	await expect(
+		table.getByRole( 'link', { name: product.name } )
+	).toBeVisible();
+	await expect( page ).toHaveURL(
+		( url ) =>
+			url.searchParams.get( 'search_by' ) === product.sku &&
+			! url.searchParams.has( 'paged' )
+	);
+} );
+
 test( 'the Customer directory can retry a failed search without losing the query', async ( {
 	page,
 } ) => {

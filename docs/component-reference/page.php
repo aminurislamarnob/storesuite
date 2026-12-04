@@ -432,16 +432,17 @@ $storesuite_reference_orders = array(
 						<p id="reference-note-status" role="status"></p>
 					</form>
 				</section>
-				<div class="storesuite-filter-offcanvas-overlay" id="storesuite-filter-overlay" hidden aria-hidden="true">
-					<div class="storesuite-filter-offcanvas" id="storesuite-filter-offcanvas" role="dialog" aria-modal="true" aria-labelledby="reference-filter-title" tabindex="-1">
-						<div class="storesuite-filter-offcanvas-header">
-							<h3 id="reference-filter-title">Filter categories</h3>
-							<button type="button" class="storesuite-filter-close" aria-label="Close">
-								<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" /></svg>
-							</button>
-						</div>
-						<div class="storesuite-filter-offcanvas-body">
-							<form id="reference-filter" class="storesuite-filters-form-offcanvas">
+				<?php
+				storesuite_get_template_part(
+					'shared/filter-drawer',
+					'',
+					array(
+						'id_prefix'     => 'storesuite-filter',
+						'title'         => __( 'Filter categories', 'storesuite' ),
+						'apply_label'   => __( 'Apply filters', 'storesuite' ),
+						'form_id'       => 'reference-filter',
+						'render_fields' => static function () use ( $storesuite_reference_rows ) {
+							?>
 								<div class="storesuite-form-group">
 									<label for="reference-category">Category</label>
 									<select id="reference-category" class="storesuite-form-control">
@@ -451,15 +452,12 @@ $storesuite_reference_orders = array(
 										<?php endforeach; ?>
 									</select>
 								</div>
-								<div class="storesuite-filter-offcanvas-footer">
-									<button type="submit" class="my-storesuite-button">Apply filters</button>
-									<button type="reset" class="my-storesuite-button storesuite-button-neutral-panel">Reset</button>
-								</div>
-							</form>
-						</div>
-					</div>
-				</div>
-				<?php storesuite_get_template_part( 'shared/list-quick-edit-modal' ); ?>
+							<?php
+						},
+					)
+				);
+				?>
+			<?php storesuite_get_template_part( 'shared/list-quick-edit-modal' ); ?>
 			</main>
 		</div>
 	</div>

@@ -25,9 +25,16 @@ test.describe( 'product form sticky save bar', () => {
 		expect( productResponse.ok() ).toBe( true );
 		const { id } = await parseJson< { id: number } >( productResponse );
 		try {
-			const variationResponse = await api.post( `/wp-json/wc/v3/products/${ id }/variations`, {
-				data: { regular_price: '10', attributes: [ { name: 'Color', option: 'Blue' } ] },
-			} );
+			const variationResponse = await api.post(
+				`/wp-json/wc/v3/products/${ id }/variations`,
+				{
+					data: {
+						regular_price: '10',
+						downloadable: true,
+						attributes: [ { name: 'Color', option: 'Blue' } ],
+					},
+				}
+			);
 			expect( variationResponse.ok() ).toBe( true );
 
 			await page.goto( `${ dashboardPath }/edit-product/${ id }/` );
@@ -45,6 +52,24 @@ test.describe( 'product form sticky save bar', () => {
 			await expect( actions ).toBeVisible();
 			await title.fill( originalTitle );
 			await expect( actions ).toBeHidden();
+
+			const downloadLimit = row.getByRole( 'spinbutton', {
+				name: 'Download limit',
+			} );
+			await downloadLimit.fill( '-2' );
+			await row.getByRole( 'link', { name: 'Edit variation' } ).click();
+			await expect( downloadLimit ).toBeHidden();
+			await save.click();
+			await expect( downloadLimit ).toBeFocused();
+			await expect( downloadLimit ).toHaveAttribute(
+				'aria-invalid',
+				'true'
+			);
+			await downloadLimit.clear();
+			await expect( downloadLimit ).not.toHaveAttribute(
+				'aria-invalid',
+				'true'
+			);
 
 			let rejectVariationSave = true;
 			await page.route( '**/wp-admin/admin-ajax.php', async ( route ) => {
@@ -132,6 +157,47 @@ test.describe( 'product form sticky save bar', () => {
 			}
 			await api.dispose();
 		}
+	} );
+
+	test( 'older Product form overrides still toggle the sticky bar and discard edits', async ( {
+		page,
+	} ) => {
+		await page.addInitScript( () => {
+			document.addEventListener( 'DOMContentLoaded', () => {
+				const form = document.querySelector( '#storesuite-add-product' )!;
+				const actions = form.querySelector< HTMLElement >(
+					'[data-storesuite-dirty-actions]'
+				)!;
+				const save = actions.querySelector< HTMLButtonElement >(
+					'[data-storesuite-save]'
+				)!;
+				const discard = actions.querySelector(
+					'[data-storesuite-discard]'
+				)!;
+				form.removeAttribute( 'data-storesuite-dirty-form' );
+				form.removeAttribute( 'data-storesuite-dirty-exclude' );
+				form.querySelector( '[data-storesuite-form-submit]' )!.removeAttribute( 'data-storesuite-form-submit' );
+				actions.id = 'storesuite-product-sticky-actions';
+				actions.removeAttribute( 'data-storesuite-dirty-actions' );
+				actions.setAttribute( 'aria-hidden', 'true' );
+				actions.hidden = false;
+				save.removeAttribute( 'data-storesuite-save' );
+				save.classList.add( 'storesuite-sticky-save' );
+				save.type = 'submit';
+				discard.removeAttribute( 'data-storesuite-discard' );
+				discard.classList.add( 'storesuite-sticky-discard' );
+			} );
+		} );
+
+		await page.goto( `${ dashboardPath }/add-new-product/` );
+		const title = page.getByRole( 'textbox', { name: 'Product Title' } );
+		const actions = page.locator( '#storesuite-product-sticky-actions' );
+		await expect( actions ).toHaveAttribute( 'hidden', '' );
+		await title.fill( 'Unsaved legacy form change' );
+		await expect( actions ).toBeVisible();
+		await actions.getByRole( 'button', { name: 'Discard' } ).click();
+		await expect( title ).toHaveValue( '' );
+		await expect( actions ).toBeHidden();
 	} );
 
 	for ( const viewport of [

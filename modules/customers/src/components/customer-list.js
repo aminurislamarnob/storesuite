@@ -84,9 +84,16 @@ export default function CustomerList( {
 					page,
 					per_page: perPage,
 				} );
-				if ( active ) {
-					setResult( data );
+				if ( ! active ) {
+					return;
 				}
+				const lastPage = Math.ceil( data.total / perPage );
+				if ( lastPage > 0 && page > lastPage ) {
+					active = false;
+					onQueryChange( { search, type, tag, page: lastPage } );
+					return;
+				}
+				setResult( data );
 			} catch ( failure ) {
 				if ( active ) {
 					setListError(
@@ -104,7 +111,7 @@ export default function CustomerList( {
 			active = false;
 			clearTimeout( timer );
 		};
-	}, [ search, type, tag, page, refresh, listRetry ] );
+	}, [ search, type, tag, page, refresh, listRetry, onQueryChange ] );
 
 	function update( key, value ) {
 		setError( '' );

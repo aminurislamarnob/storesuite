@@ -57,7 +57,7 @@
 				'#storesuite-export-toggle',
 				function ( event ) {
 					event.preventDefault();
-					self.openModal( [] );
+					self.openModal( [], this );
 				}
 			);
 
@@ -155,7 +155,7 @@
 			} );
 		},
 
-		openModal: function ( selectedProductIds ) {
+		openModal( selectedProductIds, expandedTrigger ) {
 			var ids = Array.isArray( selectedProductIds )
 				? selectedProductIds
 				: [];
@@ -170,7 +170,7 @@
 
 			var suiteModal = this.suiteModal();
 			if ( suiteModal ) {
-				suiteModal.open( this.$modal );
+				suiteModal.open( this.$modal, { expandedTrigger } );
 			}
 		},
 

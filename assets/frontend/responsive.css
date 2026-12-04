@@ -372,7 +372,7 @@
 	}
 
 	/* Keep sticky form actions clear of the mobile header and focused fields. */
-	html:has(.storesuite-sticky-actions:not([hidden])) {
+	html:has(.storesuite-sticky-actions:not([hidden], [aria-hidden="true"])) {
 		scroll-padding-top: 0;
 		scroll-padding-bottom: calc(114px + max(16px, env(safe-area-inset-bottom)));
 	}
@@ -384,7 +384,7 @@
 		padding: 0 16px;
 	}
 
-	.my-storesuite-page-content:has(.storesuite-sticky-actions:not([hidden])) {
+	.my-storesuite-page-content:has(.storesuite-sticky-actions:not([hidden], [aria-hidden="true"])) {
 		padding-bottom: calc(114px + max(16px, env(safe-area-inset-bottom)));
 	}
 

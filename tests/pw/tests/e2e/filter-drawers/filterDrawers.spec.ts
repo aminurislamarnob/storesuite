@@ -74,7 +74,8 @@ for ( const { width, height, colorScheme } of [
 
 for ( const list of lists ) {
 	test( `${ list.endpoint } filter drawer applies and resets filters`, async ( { page } ) => {
-		await page.goto( `${ dashboardPath }/${ list.endpoint }/` );
+		const search = list.endpoint === 'products' ? '?search_by=0' : '';
+		await page.goto( `${ dashboardPath }/${ list.endpoint }/${ search }` );
 
 		const filter = page.getByRole( 'button', { name: 'Filter', exact: true } );
 		const drawer = page.getByRole( 'dialog', { name: list.drawerName, exact: true } );
@@ -84,6 +85,11 @@ for ( const list of lists ) {
 		await field.selectOption( list.value );
 		await drawer.getByRole( 'button', { name: list.apply } ).click();
 		await expect( page ).toHaveURL( ( url ) => url.searchParams.get( list.parameter ) === list.value );
+		if ( search ) {
+			await expect(
+				page.getByRole( 'textbox', { name: 'Search Product' } )
+			).toHaveValue( '0' );
+		}
 
 		await filter.click();
 		await expect( field ).toHaveValue( list.value );
@@ -94,3 +100,24 @@ for ( const list of lists ) {
 		await expect( field ).toHaveValue( '' );
 	} );
 }
+
+test( 'Product Export announces its dialog and restores focus when dismissed', async ( {
+	page,
+} ) => {
+	await page.goto( `${ dashboardPath }/products/` );
+	const exportButton = page.getByRole( 'button', {
+		name: 'Export',
+		exact: true,
+	} );
+	await expect( exportButton ).toHaveAttribute(
+		'aria-controls',
+		'storesuite-product-export-modal'
+	);
+	await expect( exportButton ).toHaveAttribute( 'aria-expanded', 'false' );
+	await exportButton.press( 'Enter' );
+	await expect( exportButton ).toHaveAttribute( 'aria-expanded', 'true' );
+	await expect( page.getByRole( 'dialog' ) ).toBeVisible();
+	await page.keyboard.press( 'Escape' );
+	await expect( exportButton ).toHaveAttribute( 'aria-expanded', 'false' );
+	await expect( exportButton ).toBeFocused();
+} );
