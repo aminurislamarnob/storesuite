@@ -96,9 +96,11 @@
     align-items: center;
 }
 
-.storesuite-hash-nav,
 .storesuite-section {
 	width: 100%;
+}
+
+.storesuite-section--narrow {
 	max-width: 800px;
 }
 
@@ -107,6 +109,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 8px 24px;
+    width: 100%;
     margin-bottom: 24px;
     border-bottom: 1px solid #dcdcde;
 }
@@ -137,6 +140,83 @@
 .storesuite-hash-nav a.is-active {
     color: #5539FD;
     border-bottom: 3px solid #5539FD;
+}
+
+/* ========== Settings section navigation ========== */
+.storesuite-settings-layout {
+	display: grid;
+	grid-template-columns: 220px minmax(0, 800px);
+	align-items: start;
+	gap: 24px;
+	width: 100%;
+}
+
+.storesuite-settings-nav {
+	display: grid;
+	gap: 4px;
+}
+
+.storesuite-settings-nav a {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 10px 12px;
+	border-radius: 4px;
+	color: #3c434a;
+	font-size: 14px;
+	font-weight: 500;
+	text-decoration: none;
+}
+
+.storesuite-settings-nav a svg {
+	width: 16px;
+	height: 16px;
+	flex: none;
+}
+
+.storesuite-settings-nav a:hover {
+	background: #fff;
+	color: #1d2327;
+}
+
+.storesuite-settings-nav a[aria-current="page"] {
+	background: #ede9ff;
+	color: #4027ce;
+}
+
+.storesuite-settings-switcher {
+	display: none;
+}
+
+.storesuite-settings-content {
+	min-width: 0;
+	container-type: inline-size;
+}
+
+@media screen and (max-width: 781px) {
+	.storesuite-settings-layout {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 16px;
+	}
+
+	.storesuite-settings-nav {
+		display: none;
+	}
+
+	.storesuite-settings-switcher {
+		display: block;
+	}
+}
+
+@container (max-width: 600px) {
+	.storesuite-color-mode-selector,
+	.storesuite-colors-layout {
+		flex-direction: column;
+	}
+
+	.storesuite-pagination-grid {
+		grid-template-columns: 1fr;
+	}
 }
 
 /* ========== Skeleton loader ========== */
@@ -245,6 +325,11 @@
     font-size: 13px;
     color: #646970;
     margin-top: 6px;
+}
+
+/* Plain text in a section body starts flush with the card padding. */
+.storesuite-form-section-body > p:first-child {
+    margin-top: 0;
 }
 
 .storesuite-settings-field-link {
@@ -956,7 +1041,16 @@
 }
 
 .storesuite-module-card {
+    display: flex;
+    flex-direction: column;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+/* Stretch the card's inner wrapper so every footer sits on the card's bottom edge. */
+.storesuite-module-card > :first-child {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
 }
 
 .storesuite-module-card.is-active {
@@ -966,6 +1060,7 @@
 
 .storesuite-module-card__body {
     display: flex;
+    flex: 1 1 auto;
     flex-direction: column;
     gap: 12px;
 }
@@ -1027,7 +1122,9 @@
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding-top: 4px;
+    margin-top: auto;
+    padding-top: 12px;
+    min-height: 40px;
     border-top: 1px solid #f0f0f1;
 }
 
@@ -1042,30 +1139,18 @@
     text-decoration: none;
 }
 
-.storesuite-module-settings-back {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 22px;
-    height: 22px;
-    margin-right: 6px;
-    border-radius: 6px;
-    background: #f0f0f1;
-    color: #1d2327;
-    text-decoration: none;
-    transition: background-color 0.15s ease;
-    vertical-align: middle;
+/* Heroicons are outline icons; WordPress buttons fill SVGs by default. */
+.storesuite-module-card__actions .components-button svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
 }
 
-.storesuite-module-settings-back:hover,
-.storesuite-module-settings-back:focus {
-    background: #dcdcde;
-    color: #1d2327;
-}
-
-.storesuite-module-settings-back svg {
-    width: 14px;
-    height: 14px;
+/* Buttons side by side that wrap on narrow screens. */
+.storesuite-button-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
 }
 
 /* ========== Changelog ========== */

@@ -1,6 +1,6 @@
 <?php
 /**
- * Store Note integration with the StoreSuite Modules screen.
+ * Store Note integration with the StoreSuite Settings screen.
  *
  * @package StoreSuitePro
  */
@@ -14,7 +14,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Exposes an administrator-only note and the settings that edit it.
+ * An administrator-only handoff note, edited in its own section of
+ * StoreSuite's Settings screen (`#/settings/storesuite-pro-store-note`).
+ *
+ * The module needs no browser script: StoreSuite renders the section from
+ * `get_settings_section()` and `get_settings_schema()`.
  */
 final class Module extends BaseModule {
 
@@ -40,23 +44,11 @@ final class Module extends BaseModule {
 	}
 
 	/**
-	 * The base plugin wires the settings routes and admin assets.
+	 * StoreSuite renders and saves the settings; there is nothing to hook.
 	 *
 	 * @return void
 	 */
 	public function boot() {}
-
-	/**
-	 * {@inheritDoc}
-	 */
-	public function get_admin_tabs() {
-		return array(
-			array(
-				'to'    => '/' . $this->get_slug(),
-				'label' => $this->get_name(),
-			),
-		);
-	}
 
 	/**
 	 * {@inheritDoc}
@@ -66,14 +58,29 @@ final class Module extends BaseModule {
 	}
 
 	/**
+	 * Sidebar entry for the Settings screen.
+	 *
+	 * @return array
+	 */
+	public function get_settings_section() {
+		return array(
+			'label'       => __( 'Store Note', 'storesuite-pro' ),
+			'title'       => __( 'Store Note', 'storesuite-pro' ),
+			'description' => __( 'Leave a handoff note that every store administrator can read here.', 'storesuite-pro' ),
+			'icon'        => 'document',
+		);
+	}
+
+	/**
 	 * {@inheritDoc}
 	 */
 	public function get_settings_schema() {
 		return array(
 			'note' => array(
-				'type'        => 'text',
+				'type'        => 'textarea',
 				'label'       => __( 'Handoff note', 'storesuite-pro' ),
-				'description' => __( 'Use a short note that other store administrators can read.', 'storesuite-pro' ),
+				'description' => __( 'Plain text. Line breaks are kept.', 'storesuite-pro' ),
+				'placeholder' => __( 'For example: the courier changes on Monday; check the pending orders first.', 'storesuite-pro' ),
 				'default'     => '',
 			),
 		);

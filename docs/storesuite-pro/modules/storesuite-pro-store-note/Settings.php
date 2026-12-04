@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Stores one private note per site.
+ * Stores one private note per site, as plain text with line breaks.
  */
 final class Settings {
 
@@ -35,7 +35,7 @@ final class Settings {
 	 */
 	public static function update( array $values ) {
 		if ( isset( $values['note'] ) && is_string( $values['note'] ) ) {
-			update_option( self::OPTION, sanitize_text_field( $values['note'] ), false );
+			update_option( self::OPTION, sanitize_textarea_field( $values['note'] ), false );
 		}
 
 		return self::get();

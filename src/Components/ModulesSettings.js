@@ -15,21 +15,18 @@ import { useDispatch } from '@wordpress/data';
 import { store as noticesStore } from '@wordpress/notices';
 
 /**
- * External dependencies
- */
-import { Link } from 'react-router-dom';
-
-/**
  * Internal dependencies
  */
 import {
 	CheckBadgeIcon,
 	ExclamationCircleIcon,
+	GearIcon,
 	PuzzlePieceIcon,
 } from './icons';
-import { MODULES_CHANGED_EVENT } from './Layout';
-
-const MODULES_PATH = '/storesuite/v1/modules';
+import {
+	MODULES_CHANGED_EVENT,
+	MODULES_PATH,
+} from '../context/SettingsContext';
 
 const ModulesSettings = () => {
 	const [ modules, setModules ] = useState( [] );
@@ -87,17 +84,18 @@ const ModulesSettings = () => {
 					)
 				);
 
-				// Tell the Layout to refresh its dynamic top-nav tabs so any
-				// module-injected entries appear or disappear immediately.
-				window.dispatchEvent( new CustomEvent( MODULES_CHANGED_EVENT ) );
+				// Refresh the top navigation, the Settings sections and the
+				// fields modules add to built-in sections, in place.
+				window.dispatchEvent(
+					new CustomEvent( MODULES_CHANGED_EVENT )
+				);
 
-				// Module bundles are enqueued by PHP on page load, so newly
-				// activated modules' React screens aren't registered with the
-				// router yet. Reload after a brief delay so the snackbar gets
-				// to render and any newly-routable tab actually works on
-				// first click. Deactivation also reloads — pages may still
-				// link to a screen whose bundle is no longer present.
-				if ( module.has_settings || ( module.admin_tabs?.length ?? 0 ) > 0 ) {
+				// Settings are rendered from PHP schemas, so they need no
+				// reload. Module screens (`admin_tabs`) ship a script bundle
+				// that PHP only enqueues on page load: reload after a brief
+				// delay so the snackbar renders and the new tab's route
+				// exists (or a removed one stops being linked).
+				if ( ( module.admin_tabs?.length ?? 0 ) > 0 ) {
 					window.setTimeout( () => window.location.reload(), 600 );
 				}
 
@@ -265,23 +263,28 @@ const ModulesSettings = () => {
 										/>
 										<div className="storesuite-module-card__actions">
 											{ isBusy && <Spinner /> }
-											{ module.has_settings &&
-												! isBlocked && (
-													<Link
-														to={ `/modules/${ module.slug }` }
-													>
-														<Button
-															variant="secondary"
-															disabled={
-																! module.active
-															}
-														>
-															{ __(
-																'Configure',
+											{ module.active &&
+												module.has_settings &&
+												! isBlocked &&
+												!! module.settings_route && (
+													<Button
+														variant="secondary"
+														href={ `#${ module.settings_route }` }
+														icon={ <GearIcon /> }
+														aria-label={ sprintf(
+															// translators: %s is the module name.
+															__(
+																'%s settings',
 																'storesuite'
-															) }
-														</Button>
-													</Link>
+															),
+															module.name
+														) }
+													>
+														{ __(
+															'Settings',
+															'storesuite'
+														) }
+													</Button>
 												) }
 										</div>
 									</div>

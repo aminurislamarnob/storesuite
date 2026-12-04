@@ -19,9 +19,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  * core StoreSuite endpoints. Owns the `storesuite_staff_manager_screen` option
  * and exposes it at `storesuite/v1/staff-manager/screen`.
  *
- * This is distinct from the per-module Settings flow surfaced under
- * `Modules > Configure` — those settings configure the module itself; these
- * power the top-nav Staff landing screen.
+ * This is distinct from the module's settings schema, which the admin
+ * Settings screen renders at `#/settings/staff-manager` — those settings
+ * configure the module itself; these power the top-nav Staff landing screen.
  */
 class ScreenController extends WP_REST_Controller {
 

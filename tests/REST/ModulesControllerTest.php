@@ -10,9 +10,7 @@ namespace PluginizeLab\StoreSuite\Tests\REST;
 
 use PluginizeLab\StoreSuite\Module\Manager;
 use PluginizeLab\StoreSuite\Tests\Fixtures\FixtureModule;
-use ReflectionClass;
-use WP_REST_Request;
-use WP_UnitTestCase;
+use PluginizeLab\StoreSuite\Tests\Fixtures\ModuleRestTestCase;
 
 /**
  * Dispatches real REST requests against the routes StoreSuite registers on
@@ -24,121 +22,7 @@ use WP_UnitTestCase;
  * instance. Each test therefore resets that manager's registry via reflection
  * and re-injects fixtures through the `storesuite_register_modules` filter.
  */
-class ModulesControllerTest extends WP_UnitTestCase {
-
-	const FAKE_DEP = 'fake-dependency/fake-dependency.php';
-
-	/**
-	 * User ID with manage_options.
-	 *
-	 * @var int
-	 */
-	private static $admin_id;
-
-	/**
-	 * User ID with manage_woocommerce but not manage_options.
-	 *
-	 * @var int
-	 */
-	private static $shop_manager_id;
-
-	/**
-	 * Create shared users once for the class.
-	 *
-	 * @param \WP_UnitTest_Factory $factory Fixture factory.
-	 */
-	public static function wpSetUpBeforeClass( $factory ) {
-		self::$admin_id        = $factory->user->create( array( 'role' => 'administrator' ) );
-		self::$shop_manager_id = $factory->user->create( array( 'role' => 'shop_manager' ) );
-	}
-
-	/**
-	 * Fresh REST server + a clean singleton module registry per test.
-	 */
-	public function set_up() {
-		parent::set_up();
-
-		delete_option( Manager::ACTIVE_OPTION );
-
-		global $wp_rest_server;
-		$wp_rest_server = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
-
-		$this->reset_singleton_manager();
-	}
-
-	/**
-	 * Leave the singleton manager empty-but-resettable for whoever runs next.
-	 */
-	public function tear_down() {
-		$this->reset_singleton_manager();
-		delete_option( Manager::ACTIVE_OPTION );
-
-		global $wp_rest_server;
-		$wp_rest_server = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
-
-		parent::tear_down();
-	}
-
-	/**
-	 * Blank out the singleton manager's memoized discovery so the filters this
-	 * test adds are honored on the next `get_all()`.
-	 */
-	private function reset_singleton_manager() {
-		$manager    = pluginizelab_storesuite()->modules;
-		$reflection = new ReflectionClass( Manager::class );
-
-		$discovered = $reflection->getProperty( 'discovered' );
-		$discovered->setAccessible( true );
-		$discovered->setValue( $manager, false );
-
-		$modules = $reflection->getProperty( 'modules' );
-		$modules->setAccessible( true );
-		$modules->setValue( $manager, array() );
-	}
-
-	/**
-	 * Register fixture modules with the singleton manager and log in as admin.
-	 *
-	 * @param FixtureModule[] $modules Fixtures to expose over REST.
-	 */
-	private function install_fixtures( array $modules ) {
-		add_filter(
-			'storesuite_modules_dir',
-			function () {
-				return sys_get_temp_dir() . '/storesuite-tests-no-such-dir';
-			}
-		);
-		add_filter(
-			'storesuite_register_modules',
-			function ( $registered ) use ( $modules ) {
-				foreach ( $modules as $module ) {
-					$registered[ $module->get_slug() ] = $module;
-				}
-				return $registered;
-			}
-		);
-
-		wp_set_current_user( self::$admin_id );
-	}
-
-	/**
-	 * Dispatch a request through the real REST server.
-	 *
-	 * @param string $method HTTP method.
-	 * @param string $route  Route below the namespace, e.g. '/modules'.
-	 * @param array  $body   JSON body for POST requests.
-	 * @return \WP_REST_Response
-	 */
-	private function dispatch( $method, $route, array $body = array() ) {
-		$request = new WP_REST_Request( $method, '/storesuite/v1' . $route );
-
-		if ( $body ) {
-			$request->set_header( 'Content-Type', 'application/json' );
-			$request->set_body( wp_json_encode( $body ) );
-		}
-
-		return rest_get_server()->dispatch( $request );
-	}
+class ModulesControllerTest extends ModuleRestTestCase {
 
 	/*
 	|-----------------------------------------------------------------------

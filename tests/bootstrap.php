@@ -92,6 +92,7 @@ tests_add_filter(
 require $storesuite_wp_phpunit_dir . '/includes/bootstrap.php';
 
 require __DIR__ . '/fixtures/FixtureModule.php';
+require __DIR__ . '/fixtures/ModuleRestTestCase.php';
 
 // WooCommerce deprecates parts of its own API and keeps calling them
 // internally (the analytics feature-flag shim, the POS check in the CSV

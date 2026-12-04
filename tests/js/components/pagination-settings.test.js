@@ -23,11 +23,41 @@ const FIELD_LABELS = [
 	'Coupons per page',
 ];
 
+const EMPTY_REGISTRY = {
+	module_sections: [],
+	injected_fields: {},
+	module_values: {},
+};
+
+// Customer CRM's `per_page`, injected into Pagination while the module is active.
+const CUSTOMERS_REGISTRY = {
+	module_sections: [],
+	injected_fields: {
+		pagination: [
+			{
+				module_slug: 'customers',
+				key: 'per_page',
+				field: {
+					type: 'number',
+					label: 'Customers per page',
+					description:
+						'How many customers to show per page in the list.',
+					default: 25,
+					min: 5,
+					max: 100,
+				},
+			},
+		],
+	},
+	module_values: { customers: { per_page: 30, default_sort: 'orders' } },
+};
+
 const mockContext = ( overrides = {} ) => {
 	const context = {
 		settings: {},
+		registry: EMPTY_REGISTRY,
 		isSaving: false,
-		saveSettings: jest.fn(),
+		saveSettings: jest.fn().mockResolvedValue( true ),
 		...overrides,
 	};
 	useSettings.mockReturnValue( context );
@@ -106,6 +136,66 @@ describe( 'PaginationSettings', () => {
 			storesuite_brand_per_page: '',
 			storesuite_coupon_per_page: '',
 		} );
+	} );
+
+	it( 'renders a module field injected into Pagination inside the same grid', () => {
+		mockContext( { registry: CUSTOMERS_REGISTRY } );
+
+		const { container } = render( <PaginationSettings /> );
+
+		const field = screen.getByRole( 'spinbutton', {
+			name: 'Customers per page',
+		} );
+		expect( field ).toHaveValue( 30 );
+		expect(
+			container.querySelector( '.storesuite-pagination-grid' )
+		).toContainElement( field );
+	} );
+
+	it( 'saves core page sizes and the injected module value in one request', async () => {
+		const user = userEvent.setup();
+		const { saveSettings } = mockContext( {
+			settings: { storesuite_product_per_page: '10' },
+			registry: CUSTOMERS_REGISTRY,
+		} );
+
+		render( <PaginationSettings /> );
+
+		const customers = screen.getByRole( 'spinbutton', {
+			name: 'Customers per page',
+		} );
+		await user.clear( customers );
+		await user.type( customers, '40' );
+
+		await user.click(
+			screen.getByRole( 'button', { name: 'Save Changes' } )
+		);
+
+		expect( saveSettings ).toHaveBeenCalledTimes( 1 );
+		expect( saveSettings ).toHaveBeenCalledWith( {
+			storesuite_product_per_page: '10',
+			storesuite_order_per_page: '',
+			storesuite_category_per_page: '',
+			storesuite_tag_per_page: '',
+			storesuite_brand_per_page: '',
+			storesuite_coupon_per_page: '',
+			module_values: { customers: { per_page: '40' } },
+		} );
+	} );
+
+	it( 'drops the injected field when the module is no longer active', () => {
+		mockContext( { registry: CUSTOMERS_REGISTRY } );
+		const { rerender } = render( <PaginationSettings /> );
+		expect(
+			screen.getByRole( 'spinbutton', { name: 'Customers per page' } )
+		).toBeInTheDocument();
+
+		mockContext( { registry: EMPTY_REGISTRY } );
+		rerender( <PaginationSettings /> );
+
+		expect(
+			screen.queryByRole( 'spinbutton', { name: 'Customers per page' } )
+		).not.toBeInTheDocument();
 	} );
 
 	it( 'disables the save button while a save is in flight', () => {

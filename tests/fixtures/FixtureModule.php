@@ -88,6 +88,20 @@ class FixtureModule extends Module {
 	public $settings_values = array();
 
 	/**
+	 * Settings sidebar metadata returned by get_settings_section().
+	 *
+	 * @var array
+	 */
+	public $settings_section = array();
+
+	/**
+	 * Number of times update_settings() ran.
+	 *
+	 * @var int
+	 */
+	public $update_settings_calls = 0;
+
+	/**
 	 * Constructor.
 	 *
 	 * @param string   $slug     Module slug.
@@ -180,8 +194,16 @@ class FixtureModule extends Module {
 	 * {@inheritDoc}
 	 */
 	public function update_settings( array $data ) {
+		++$this->update_settings_calls;
 		$this->settings_values = array_intersect_key( $data, $this->settings_schema );
 
 		return $this->settings_values;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function get_settings_section() {
+		return $this->settings_section;
 	}
 }

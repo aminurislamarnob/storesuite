@@ -216,6 +216,18 @@ class Module extends BaseModule {
 	/**
 	 * {@inheritDoc}
 	 */
+	public function get_settings_section() {
+		return array(
+			'label'       => __( 'Customers', 'storesuite' ),
+			'title'       => __( 'Customer Settings', 'storesuite' ),
+			'description' => __( 'Choose how the customer list is sorted and which customers it includes.', 'storesuite' ),
+			'icon'        => 'users',
+		);
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
 	public function get_settings_schema() {
 		return Settings::get_schema();
 	}

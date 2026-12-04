@@ -7,6 +7,7 @@
 
 namespace PluginizeLab\StoreSuite\REST;
 
+use PluginizeLab\StoreSuite\Module\SettingsRegistry;
 use WP_Error;
 use WP_REST_Controller;
 use WP_REST_Server;
@@ -140,6 +141,7 @@ class ModulesController extends WP_REST_Controller {
 			'active'               => $manager->is_active( $slug ),
 			'missing_requirements' => $missing,
 			'has_settings'         => (bool) $module->has_settings(),
+			'settings_route'       => SettingsRegistry::get_module_settings_route( $module, $missing ),
 			'admin_tabs'           => $missing ? array() : $this->sanitize_admin_tabs( $module->get_admin_tabs() ),
 		);
 	}

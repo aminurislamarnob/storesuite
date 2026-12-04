@@ -15,21 +15,23 @@
 
 namespace PluginizeLab\StoreSuitePro;
 
-use PluginizeLab\StoreSuite\Abstracts\Module;
 use PluginizeLab\StoreSuite\Module\Manager;
+use PluginizeLab\StoreSuite\Module\SettingsRegistry;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
 /**
- * Check the StoreSuite features this companion uses.
+ * Check the StoreSuite features this companion uses: the module collection
+ * action and the unified Settings screen (`#/settings/*`) its modules'
+ * settings appear in.
  *
  * @return bool
  */
 function supports_store_suite() {
 	return defined( Manager::class . '::REGISTRATION_ACTION' )
-		&& defined( Module::class . '::ADMIN_SCRIPT_ENTRY' );
+		&& class_exists( SettingsRegistry::class );
 }
 
 /**
