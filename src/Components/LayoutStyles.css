@@ -125,6 +125,7 @@
     padding: 0 0 12px 0;
     border-bottom: 3px solid transparent;
     transition: all 0.2s ease;
+	position: relative;
 }
 
 .storesuite-hash-nav a svg {
@@ -140,6 +141,28 @@
 .storesuite-hash-nav a.is-active {
     color: #5539FD;
     border-bottom: 3px solid #5539FD;
+}
+
+/*
+ * wp-admin rings every focused link (`a:focus`), so a tab kept a tight ring
+ * that ran into its underline after a mouse click. Show a ring only for
+ * keyboard focus, drawn around the icon and label with room to spare. The
+ * transparent outline keeps a ring in Windows high contrast mode, which
+ * drops box shadows.
+ */
+.storesuite-hash-nav a:focus {
+	box-shadow: none;
+	outline: none;
+}
+
+.storesuite-hash-nav a:focus-visible::before {
+	content: "";
+	position: absolute;
+	inset: -4px -8px 8px;
+	border-radius: 4px;
+	box-shadow: 0 0 0 2px #5539fd;
+	outline: 2px solid transparent;
+	pointer-events: none;
 }
 
 /* ========== Settings section navigation ========== */
@@ -182,6 +205,18 @@
 .storesuite-settings-nav a[aria-current="page"] {
 	background: #ede9ff;
 	color: #4027ce;
+}
+
+/* Keyboard focus only (see the tab navigation above); inset, so the ring
+ * stays inside the 4px gap between links. */
+.storesuite-settings-nav a:focus {
+	box-shadow: none;
+	outline: none;
+}
+
+.storesuite-settings-nav a:focus-visible {
+	box-shadow: inset 0 0 0 2px #5539fd;
+	outline: 2px solid transparent;
 }
 
 .storesuite-settings-switcher {
