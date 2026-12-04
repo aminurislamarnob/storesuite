@@ -35,6 +35,9 @@ test( 'a shop manager can return to Product List from a stale edit link and open
 
 	await main.getByRole( 'link', { name: 'Back to Product List' } ).click();
 	await expect( page ).toHaveURL( `${ dashboardPath }/products/` );
+	const search = main.getByRole( 'textbox', { name: 'Search Product' } );
+	await search.fill( seed.products.hoodie.name );
+	await search.press( 'Enter' );
 	await main.getByRole( 'link', { name: seed.products.hoodie.name, exact: true } ).click();
 
 	await expect( title ).toHaveValue( seed.products.hoodie.name );
