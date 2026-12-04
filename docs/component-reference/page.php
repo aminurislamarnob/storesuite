@@ -293,15 +293,16 @@ $storesuite_reference_orders = array(
 							<thead>
 								<tr>
 									<th scope="col" class="check-column">
-										<label class="my-storesuite-checkbox">
-											<input type="checkbox" id="cb-select-all-orders" class="my-storesuite-checkbox-input" aria-label="Select all">
-											<span class="my-storesuite-checkbox-back"></span>
-											<span class="my-storesuite-tick">
-												<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-check" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
-													<path d="M10.97 4.97a.75.75 0 0 1 1.07 1.05l-3.99 4.99a.75.75 0 0 1-1.08.02L4.324 8.384a.75.75 0 1 1 1.06-1.06l2.094 2.093 3.473-4.425z"></path>
-												</svg>
-											</span>
-										</label>
+										<?php
+										storesuite_get_template_part(
+											'shared/list-bulk-checkbox',
+											'',
+											array(
+												'is_all'   => true,
+												'input_id' => 'cb-select-all-orders',
+											)
+										);
+										?>
 									</th>
 									<th scope="col">Order</th>
 									<th scope="col">Customer</th>
@@ -466,9 +467,7 @@ $storesuite_reference_orders = array(
 	<script src="/assets/frontend/global.js"></script>
 	<script src="/assets/frontend/script.js"></script>
 	<script src="/assets/frontend/library/sweetalert2.min.js"></script>
-	<?php if ( is_file( dirname( __DIR__, 2 ) . '/assets/frontend/form-validation.js' ) ) : ?>
-		<script src="/assets/frontend/form-validation.js"></script>
-	<?php endif; ?>
+	<script src="/assets/frontend/form-validation.js"></script>
 	<script src="/assets/frontend/dirty-form-actions.js"></script>
 	<script src="/reference.js"></script>
 	<script src="/assets/frontend/taxonomy-list.js"></script>

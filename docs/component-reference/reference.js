@@ -275,11 +275,20 @@
 		let failedQuery;
 
 		function syncCategoryBulkApply() {
+			$table
+				.find( '.storesuite-bulk-cb:disabled' )
+				.prop( 'checked', false );
+			const checked = $table.find(
+				'.storesuite-bulk-cb:checked:not(:disabled)'
+			).length;
+			const total = $table.find(
+				'.storesuite-bulk-cb:not(:disabled)'
+			).length;
+			$table
+				.find( '.storesuite-bulk-select-all' )
+				.prop( 'checked', total > 0 && checked === total );
 			const hasAction = $bulkSelect.val() && $bulkSelect.val() !== '-1';
-			const hasSelection =
-				$table.find( '.storesuite-bulk-cb:checked:not(:disabled)' )
-					.length > 0;
-			$bulkApply.prop( 'disabled', ! ( hasAction && hasSelection ) );
+			$bulkApply.prop( 'disabled', ! ( hasAction && checked > 0 ) );
 		}
 
 		$categorySection.on(
@@ -389,6 +398,9 @@
 		const $orderStatus = $( '#reference-order-status' );
 
 		function syncOrderBulkApply() {
+			$orderTable
+				.find( 'input[name="bulk_order_ids[]"]:disabled' )
+				.prop( 'checked', false );
 			const checked = $orderTable.find(
 				'input[name="bulk_order_ids[]"]:checked:not(:disabled)'
 			).length;
@@ -507,91 +519,7 @@
 		const $saveError = $( '#reference-save-error' );
 		const $saveStatus = $( '#reference-save-status' );
 		const $submit = $form.find( '[data-storesuite-form-submit]' );
-		let nextFallbackErrorId = 0;
-
-		function createFallbackValidator() {
-			const errorKey = 'storesuiteReferenceValidation';
-
-			function describedByIds( $field ) {
-				return ( $field.attr( 'aria-describedby' ) || '' )
-					.split( /\s+/ )
-					.filter( Boolean );
-			}
-
-			function clearError( $field ) {
-				const state = $field.data( errorKey );
-				if ( ! state ) {
-					return;
-				}
-				const ids = describedByIds( $field ).filter(
-					( id ) => id !== state.id
-				);
-				$field
-					.removeClass( 'storesuite-field-invalid' )
-					.removeAttr( 'aria-invalid' )
-					.off( '.storesuiteReferenceValidation' )
-					.removeData( errorKey );
-				if ( ids.length ) {
-					$field.attr( 'aria-describedby', ids.join( ' ' ) );
-				} else {
-					$field.removeAttr( 'aria-describedby' );
-				}
-				state.$message.remove();
-			}
-
-			function validate( $targetForm, rules = [] ) {
-				let valid = true;
-				rules.forEach( ( rule ) => {
-					const $field = $targetForm.find( rule.selector );
-					if ( ! $field.length ) {
-						return;
-					}
-					const value = String( $field.val() || '' ).trim();
-					if ( value ) {
-						clearError( $field );
-						return;
-					}
-					valid = false;
-					clearError( $field );
-					const id = `storesuite-field-error-${ ++nextFallbackErrorId }`;
-					const $message = $( '<span>', {
-						id,
-						class: 'storesuite-field-error',
-						text: rule.message,
-					} ).insertAfter( $field );
-					const ids = describedByIds( $field );
-					ids.push( id );
-					$field
-						.addClass( 'storesuite-field-invalid' )
-						.attr( 'aria-invalid', 'true' )
-						.attr( 'aria-describedby', ids.join( ' ' ) )
-						.data( errorKey, { id, $message } )
-						.on(
-							'input.storesuiteReferenceValidation change.storesuiteReferenceValidation',
-							function () {
-								if ( String( $field.val() || '' ).trim() ) {
-									clearError( $field );
-								}
-							}
-						);
-				} );
-				return valid;
-			}
-
-			function focusFirstError( $targetForm ) {
-				const $first = $targetForm
-					.find( '.storesuite-field-invalid:visible' )
-					.first();
-				if ( $first.length ) {
-					$first.trigger( 'focus' );
-				}
-			}
-
-			return { validate, clearError, focusFirstError };
-		}
-
-		const validator =
-			window.StoreSuiteFormValidation || createFallbackValidator();
+		const validator = window.StoreSuiteFormValidation;
 		const categoryRules = [
 			{
 				selector: '#reference-category-name',

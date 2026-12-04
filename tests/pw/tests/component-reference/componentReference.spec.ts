@@ -181,6 +181,25 @@ test( 'places Add category responsively, gates bulk Apply, and distinguishes emp
 	await expect(
 		categories.getByRole( 'heading', { name: 'No categories yet.' } )
 	).toBeHidden();
+
+	await search.fill( 'kitchen' );
+	await search.press( 'Enter' );
+	await expect(
+		categories.getByRole( 'row', { name: /Kitchen linens/ } )
+	).toBeVisible();
+	await categories.getByRole( 'checkbox', { name: 'Select all' } ).check();
+	await bulkAction.selectOption( 'delete' );
+	await expect( apply ).toBeEnabled();
+	await apply.click();
+	await page
+		.getByRole( 'dialog', {
+			name: 'Delete the selected sample categories?',
+		} )
+		.getByRole( 'button', { name: 'Delete samples' } )
+		.click();
+	await expect(
+		page.getByText( 'Demo delete applied to 1 sample categories.' )
+	).toBeVisible();
 } );
 
 test( 'supports the Orders Search By toolbar, icon row actions with disabled state, and bulk status updates at 390 px', async ( {
