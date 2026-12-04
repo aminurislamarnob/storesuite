@@ -9,6 +9,8 @@ import {
 } from '@wordpress/components';
 
 import { useSettings } from '../context/SettingsContext';
+import { useInjectedFields } from '../hooks/useModuleFields';
+import { SchemaFields } from './SchemaField';
 
 // Store events that can record a dashboard notification. Each defaults to
 // enabled until a merchant explicitly turns it off.
@@ -46,7 +48,8 @@ const NOTIFICATION_EVENTS = [
 const isEnabled = ( value ) => value !== 'no' && value !== false;
 
 const NotificationsSettings = () => {
-	const { settings, isSaving, saveSettings } = useSettings();
+	const { settings, isSaving } = useSettings();
+	const injected = useInjectedFields( 'notifications' );
 
 	const [ events, setEvents ] = useState( () =>
 		Object.fromEntries(
@@ -57,13 +60,14 @@ const NotificationsSettings = () => {
 		)
 	);
 
-	const handleSubmit = ( event ) => {
+	const handleSubmit = async ( event ) => {
 		event.preventDefault();
 		const data = {};
 		NOTIFICATION_EVENTS.forEach( ( { key, apiKey } ) => {
 			data[ apiKey ] = events[ key ] ? 'yes' : 'no';
 		} );
-		saveSettings( data );
+
+		await injected.save( data );
 	};
 
 	return (
@@ -105,6 +109,7 @@ const NotificationsSettings = () => {
 								/>
 							</div>
 						) ) }
+						<SchemaFields fields={ injected } />
 						<Button
 							variant="primary"
 							type="submit"

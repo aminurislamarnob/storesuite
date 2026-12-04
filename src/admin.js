@@ -9,21 +9,25 @@ import { Card, CardBody } from '@wordpress/components';
 /**
  * External dependencies
  */
-import { HashRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
+import {
+	HashRouter as Router,
+	Navigate,
+	Routes,
+	Route,
+	useLocation,
+	useParams,
+} from 'react-router-dom';
 
 /**
  * Internal dependencies
  */
 import './Components/LayoutStyles.css';
-import { SettingsProvider } from './context/SettingsContext';
+import { SettingsProvider, useSettings } from './context/SettingsContext';
 import Layout from './Components/Layout';
-import ColorsSettings from './Components/ColorsSettings';
-import GeneralSettings from './Components/GeneralSettings';
+import SettingsLayout from './Components/SettingsLayout';
+import CORE_SECTIONS from './Components/coreSections';
 import ModulesSettings from './Components/ModulesSettings';
-import ModuleSettings from './Components/ModuleSettings';
-import PaginationSettings from './Components/PaginationSettings';
-import AISettings from './Components/AISettings';
-import NotificationsSettings from './Components/NotificationsSettings';
+import ModuleSettingsSection from './Components/ModuleSettingsSection';
 import Changelog from './Components/Changelog';
 
 /**
@@ -106,6 +110,23 @@ const NotFound = () => {
 	);
 };
 
+/**
+ * Old `#/modules/{slug}` Configure links land on the module's settings in
+ * `#/settings/*` (its own section, or the built-in section its fields live in).
+ */
+const LegacyModuleRedirect = () => {
+	const { slug } = useParams();
+	const { modules } = useSettings();
+	const module = modules.find( ( item ) => item.slug === slug );
+
+	return (
+		<Navigate
+			to={ module?.settings_route ?? `/settings/${ slug }` }
+			replace
+		/>
+	);
+};
+
 const App = () => {
 	const moduleRoutes = collectModuleRoutes();
 
@@ -114,25 +135,49 @@ const App = () => {
 			<Router>
 				<Routes>
 					<Route path="/" element={ <Layout /> }>
-						<Route index element={ <GeneralSettings /> } />
 						<Route
-							path="appearance-settings"
-							element={ <ColorsSettings /> }
+							index
+							element={
+								<Navigate to="/settings/general" replace />
+							}
 						/>
-						<Route
-							path="pagination-settings"
-							element={ <PaginationSettings /> }
-						/>
-						<Route path="ai-settings" element={ <AISettings /> } />
-						<Route
-							path="notifications-settings"
-							element={ <NotificationsSettings /> }
-						/>
+						<Route path="settings" element={ <SettingsLayout /> }>
+							<Route
+								index
+								element={ <Navigate to="general" replace /> }
+							/>
+							{ CORE_SECTIONS.map( ( { slug, Screen } ) => (
+								<Route
+									key={ slug }
+									path={ slug }
+									element={ <Screen /> }
+								/>
+							) ) }
+							<Route
+								path=":slug"
+								element={ <ModuleSettingsSection /> }
+							/>
+							<Route path="*" element={ <NotFound /> } />
+						</Route>
+						{ CORE_SECTIONS.filter(
+							( section ) => section.legacyPath
+						).map( ( { slug, legacyPath } ) => (
+							<Route
+								key={ legacyPath }
+								path={ legacyPath }
+								element={
+									<Navigate
+										to={ `/settings/${ slug }` }
+										replace
+									/>
+								}
+							/>
+						) ) }
 						<Route path="changelog" element={ <Changelog /> } />
 						<Route path="modules" element={ <ModulesSettings /> } />
 						<Route
 							path="modules/:slug"
-							element={ <ModuleSettings /> }
+							element={ <LegacyModuleRedirect /> }
 						/>
 						{ moduleRoutes.map( ( route ) => {
 							const Component = route.element;

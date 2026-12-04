@@ -43,7 +43,7 @@ test.describe( 'pagination settings save', () => {
 	} );
 
 	test( 'a changed value persists through save and reload', async ( { page } ) => {
-		await page.goto( `${ SETTINGS_PAGE }#/pagination-settings` );
+		await page.goto( `${ SETTINGS_PAGE }#/settings/pagination` );
 
 		const field = page.getByLabel( 'Products per page' );
 		await expect( field ).toBeVisible( { timeout: 15000 } );

@@ -7,6 +7,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 use PluginizeLab\StoreSuite\Integration\SeoProvider;
+use PluginizeLab\StoreSuite\Module\SettingsRegistry;
 use WP_REST_Controller;
 use WP_REST_Server;
 
@@ -63,6 +64,42 @@ class SettingsController extends WP_REST_Controller {
 				),
 			)
 		);
+
+		register_rest_route(
+			$this->namespace,
+			'/' . $this->rest_base . '/sections',
+			array(
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'get_sections' ),
+					'permission_callback' => array( $this, 'get_settings_permissions_check' ),
+					'args'                => array(),
+				),
+			)
+		);
+	}
+
+	/**
+	 * Module and integration settings shown next to the built-in settings.
+	 *
+	 * Returns `module_sections` (Settings sidebar sections with their fields),
+	 * `injected_fields` (fields shown inside built-in sections, keyed by
+	 * section) and `module_values` (current values, keyed by owner).
+	 *
+	 * @param WP_REST_Request $request Full details about the request.
+	 * @return WP_REST_Response
+	 */
+	public function get_sections( $request ) {
+		return rest_ensure_response( $this->get_registry()->get_payload() );
+	}
+
+	/**
+	 * Settings registry for the runnable modules.
+	 *
+	 * @return SettingsRegistry
+	 */
+	private function get_registry() {
+		return new SettingsRegistry( pluginizelab_storesuite()->modules );
 	}
 
 	/**
@@ -259,7 +296,20 @@ class SettingsController extends WP_REST_Controller {
 
 		update_option( 'storesuite_settings', $storesuite_settings );
 
-		return $this->get_settings( $request );
+		$response = $this->get_settings( $request );
+
+		// Module values stay in each module's own storage: the registry hands
+		// every runnable owner its slice and ignores the rest.
+		if ( $request->has_param( 'module_values' ) ) {
+			$registry = $this->get_registry();
+			$registry->save( $request->get_param( 'module_values' ) );
+
+			$data                  = (array) $response->get_data();
+			$data['module_values'] = $registry->get_values();
+			$response->set_data( $data );
+		}
+
+		return $response;
 	}
 
 	/**
@@ -566,6 +616,11 @@ class SettingsController extends WP_REST_Controller {
 						'description' => __( 'Custom system instruction for the product short description. Falls back to the built-in default when empty.', 'storesuite' ),
 						'type'        => 'string',
 						'context'     => array( 'view', 'edit' ),
+					),
+					'module_values'                       => array(
+						'description' => __( 'Module and integration settings to save, keyed by module slug. Each slice is saved by its module; unknown or inactive modules are ignored. The response then includes the refreshed values.', 'storesuite' ),
+						'type'        => 'object',
+						'context'     => array( 'edit' ),
 					),
 					'storesuite_ai_image_instruction'     => array(
 						'description' => __( 'Custom styling guidance appended to product image prompts. Falls back to the built-in default when empty.', 'storesuite' ),

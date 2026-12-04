@@ -302,6 +302,18 @@ class Module extends BaseModule {
 	/**
 	 * {@inheritDoc}
 	 */
+	public function get_settings_section() {
+		return array(
+			'label'       => __( 'Inventory', 'storesuite' ),
+			'title'       => __( 'Inventory Settings', 'storesuite' ),
+			'description' => __( 'Configure stock alert emails, the stock movement log, and the default low-stock threshold.', 'storesuite' ),
+			'icon'        => 'inventory',
+		);
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
 	public function get_settings() {
 		return Settings::get();
 	}

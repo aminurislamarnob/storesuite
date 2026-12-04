@@ -1,5 +1,5 @@
 import { __ } from '@wordpress/i18n';
-import { useState, useEffect, useCallback } from '@wordpress/element';
+import { useMemo } from '@wordpress/element';
 import {
 	Button,
 	Spinner,
@@ -7,66 +7,18 @@ import {
 	CardBody,
 	SnackbarList,
 } from '@wordpress/components';
-import apiFetch from '@wordpress/api-fetch';
-import { Link, Outlet, useLocation } from 'react-router-dom';
+import { NavLink, Outlet } from 'react-router-dom';
 import { useSelect, useDispatch } from '@wordpress/data';
 import { store as noticesStore } from '@wordpress/notices';
 
 import { useSettings } from '../context/SettingsContext';
-import {
-	BellIcon,
-	ClockIcon,
-	CodeBracketSquareIcon,
-	GearIcon,
-	PaletteIcon,
-	PuzzlePieceIcon,
-	SparklesIcon,
-	Squares2X2Icon,
-} from './icons';
+import { ClockIcon, GearIcon, PuzzlePieceIcon, Squares2X2Icon } from './icons';
 import SettingsHeader from './SettingsHeader';
 
-const BUILT_IN_TABS = [
-	{ to: '/', icon: GearIcon, label: __( 'General', 'storesuite' ) },
-	{
-		to: '/appearance-settings',
-		icon: PaletteIcon,
-		label: __( 'Appearance', 'storesuite' ),
-	},
-	{
-		to: '/pagination-settings',
-		icon: CodeBracketSquareIcon,
-		label: __( 'Pagination', 'storesuite' ),
-	},
-	{
-		to: '/ai-settings',
-		icon: SparklesIcon,
-		label: __( 'AI', 'storesuite' ),
-	},
-	{
-		to: '/notifications-settings',
-		icon: BellIcon,
-		label: __( 'Notifications', 'storesuite' ),
-	},
-	{
-		to: '/modules',
-		icon: PuzzlePieceIcon,
-		label: __( 'Modules', 'storesuite' ),
-	},
-	{
-		to: '/changelog',
-		icon: ClockIcon,
-		label: __( 'Changelog', 'storesuite' ),
-	},
-];
-
-export const MODULES_CHANGED_EVENT = 'storesuite:modules-changed';
-
-const SKELETON_WIDTHS = [ 120, 110, 100, 90 ];
+const SKELETON_WIDTHS = [ 96, 88, 104 ];
 
 const Layout = () => {
-	const { isLoading } = useSettings();
-	const { pathname } = useLocation();
-	const [ moduleTabs, setModuleTabs ] = useState( [] );
+	const { isLoading, modules } = useSettings();
 
 	const notices = useSelect( ( select ) =>
 		select( noticesStore ).getNotices()
@@ -76,54 +28,43 @@ const Layout = () => {
 		( notice ) => notice.type === 'snackbar'
 	);
 
-	const refreshModuleTabs = useCallback( () => {
-		apiFetch( { path: '/storesuite/v1/modules' } )
-			.then( ( modules ) => {
-				if ( ! Array.isArray( modules ) ) {
-					setModuleTabs( [] );
-					return;
-				}
-				const extras = modules
-					.filter(
-						( module ) =>
-							module.active && Array.isArray( module.admin_tabs )
-					)
-					.flatMap( ( module ) =>
-						module.admin_tabs.map( ( tab ) => ( {
-							to: tab.to,
-							label: tab.label,
-							icon: PuzzlePieceIcon,
-						} ) )
-					);
-				setModuleTabs( extras );
-			} )
-			.catch( () => setModuleTabs( [] ) );
-	}, [] );
-
-	useEffect( () => {
-		refreshModuleTabs();
-
-		const listener = () => refreshModuleTabs();
-		window.addEventListener( MODULES_CHANGED_EVENT, listener );
-
-		return () => {
-			window.removeEventListener( MODULES_CHANGED_EVENT, listener );
-		};
-	}, [ refreshModuleTabs ] );
-
-	// Insert module-injected tabs immediately before the Modules tab so the
-	// Modules entry stays anchored to the right edge of the nav.
-	const modulesIndex = BUILT_IN_TABS.findIndex(
-		( tab ) => tab.to === '/modules'
+	// Custom React screens of active modules get their own top-level tab;
+	// blocked modules report no tabs.
+	const moduleTabs = useMemo(
+		() =>
+			modules
+				.filter(
+					( module ) =>
+						module.active && Array.isArray( module.admin_tabs )
+				)
+				.flatMap( ( module ) =>
+					module.admin_tabs.map( ( tab ) => ( {
+						to: tab.to,
+						label: tab.label,
+						icon: PuzzlePieceIcon,
+					} ) )
+				),
+		[ modules ]
 	);
-	const tabs =
-		modulesIndex === -1
-			? [ ...BUILT_IN_TABS, ...moduleTabs ]
-			: [
-					...BUILT_IN_TABS.slice( 0, modulesIndex ),
-					...moduleTabs,
-					...BUILT_IN_TABS.slice( modulesIndex ),
-			  ];
+
+	const tabs = [
+		{
+			to: '/settings',
+			icon: GearIcon,
+			label: __( 'Settings', 'storesuite' ),
+		},
+		...moduleTabs,
+		{
+			to: '/modules',
+			icon: PuzzlePieceIcon,
+			label: __( 'Modules', 'storesuite' ),
+		},
+		{
+			to: '/changelog',
+			icon: ClockIcon,
+			label: __( 'Changelog', 'storesuite' ),
+		},
+	];
 
 	return (
 		<div className="storesuite-admin-app">
@@ -187,20 +128,14 @@ const Layout = () => {
 						<>
 							<nav
 								className="storesuite-hash-nav"
-								aria-label={ __(
-									'StoreSuite settings',
-									'storesuite'
-								) }
+								aria-label={ __( 'StoreSuite', 'storesuite' ) }
 							>
 								{ tabs.map( ( { to, icon: Icon, label } ) => (
-									<Link
+									<NavLink
 										key={ to }
 										to={ to }
-										aria-current={
-											pathname === to ? 'page' : undefined
-										}
-										className={
-											pathname === to ? 'is-active' : ''
+										className={ ( { isActive } ) =>
+											isActive ? 'is-active' : ''
 										}
 									>
 										<Icon
@@ -208,7 +143,7 @@ const Layout = () => {
 											focusable="false"
 										/>
 										{ label }
-									</Link>
+									</NavLink>
 								) ) }
 							</nav>
 							<Outlet />

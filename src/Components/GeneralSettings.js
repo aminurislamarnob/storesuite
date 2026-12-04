@@ -11,6 +11,8 @@ import {
 import apiFetch from '@wordpress/api-fetch';
 
 import { useSettings } from '../context/SettingsContext';
+import { useInjectedFields } from '../hooks/useModuleFields';
+import { SchemaFields } from './SchemaField';
 import DashboardSidebarImageControl from './DashboardSidebarImageControl';
 
 // Only offered when Advanced Custom Fields is active on the site.
@@ -23,7 +25,8 @@ const SEO_PROVIDERS = window.storeSuiteAdmin?.seoProviders ?? [];
 const SHOW_SEO_PROVIDER = SEO_PROVIDERS.length > 1;
 
 const GeneralSettings = () => {
-	const { settings, isSaving, saveSettings } = useSettings();
+	const { settings, isSaving } = useSettings();
+	const injected = useInjectedFields( 'general' );
 
 	// The first choice (Yoast) stays the editor until an administrator picks another.
 	const [ seoProvider, setSeoProvider ] = useState(
@@ -76,9 +79,9 @@ const GeneralSettings = () => {
 			.catch( () => {} );
 	}, [] );
 
-	const handleSubmit = ( event ) => {
+	const handleSubmit = async ( event ) => {
 		event.preventDefault();
-		saveSettings( {
+		const data = {
 			storesuite_dashboard_page_id: dashboardPage,
 			storesuite_prevent_admin_access: preventAdminAccess ? 'yes' : 'no',
 			...( SHOW_SEO_PROVIDER && {
@@ -91,7 +94,9 @@ const GeneralSettings = () => {
 			storesuite_dashboard_sidebar_icon_id: sidebarIconId,
 			storesuite_dashboard_sidebar_logo_dark_id: sidebarLogoDarkId,
 			storesuite_dashboard_sidebar_icon_dark_id: sidebarIconDarkId,
-		} );
+		};
+
+		await injected.save( data );
 	};
 
 	return (
@@ -213,6 +218,7 @@ const GeneralSettings = () => {
 								/>
 							</div>
 						) }
+						<SchemaFields fields={ injected } />
 						<Button
 							variant="primary"
 							type="submit"

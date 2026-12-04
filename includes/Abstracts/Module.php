@@ -150,14 +150,41 @@ abstract class Module {
 	public function uninstall() {}
 
 	/**
-	 * Does this module expose configurable settings on the admin Modules
-	 * screen? Modules with settings get a "Configure" action and their own
-	 * route at `#/modules/{slug}` in the React app.
+	 * Does this module expose configurable settings? While the module is
+	 * active and runnable, its schema fields appear in the admin Settings
+	 * screen (`#/settings/*`): in the module's own section at
+	 * `#/settings/{slug}`, or inside a built-in section for fields that name
+	 * one. The Modules screen then shows a "Settings" shortcut on its card.
 	 *
 	 * @return bool
 	 */
 	public function has_settings() {
 		return false;
+	}
+
+	/**
+	 * Sidebar metadata for the module's own Settings section (`#/settings/{slug}`).
+	 *
+	 * Every key is optional; an omitted key falls back to the default shown:
+	 *
+	 *   array(
+	 *       'label'       => get_name(),               // Settings sidebar label
+	 *       'title'       => '{Module name} Settings', // form header heading
+	 *       'description' => get_description(),        // form header subtitle
+	 *       'icon'        => 'puzzle',                 // admin icon key
+	 *       'priority'    => 50,                       // order after built-in sections
+	 *   )
+	 *
+	 * Icon keys are listed in `src/Components/sectionIcons.js` (`users`,
+	 * `inventory`, `document`, …). Unknown keys render the puzzle icon.
+	 *
+	 * The section is only added when at least one schema field belongs to it
+	 * (see the `section` key in `get_settings_schema()`).
+	 *
+	 * @return array
+	 */
+	public function get_settings_section() {
+		return array();
 	}
 
 	/**
@@ -167,14 +194,25 @@ abstract class Module {
 	 *
 	 * Each field is keyed by setting name with the shape:
 	 *   array(
-	 *       'type'        => 'toggle' | 'text' | 'number' | 'select',
+	 *       'type'        => 'toggle' | 'text' | 'textarea' | 'number' | 'select',
 	 *       'label'       => 'Human label',
 	 *       'description' => 'Optional help text',
 	 *       'default'     => mixed,
 	 *       'options'     => array( value => label ),   // select only
 	 *       'min'         => int,                       // number only
 	 *       'max'         => int,                       // number only
+	 *       'placeholder' => 'Optional placeholder',    // text, textarea, number
+	 *       'link'        => array( 'url' => '…', 'label' => '…' ), // optional
+	 *       'section'     => 'pagination',              // optional, see below
 	 *   )
+	 *
+	 * `section` places the field inside a built-in Settings section instead
+	 * of the module's own one: `general`, `pagination`, `ai` or
+	 * `notifications`. Fields without it (or naming the module's slug) stay
+	 * in `#/settings/{slug}`. When every field names a built-in section the
+	 * module gets no section of its own. Either way the values are read with
+	 * `get_settings()` and saved with `update_settings()`, so they stay in
+	 * the module's own storage.
 	 *
 	 * @return array
 	 */

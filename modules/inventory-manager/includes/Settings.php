@@ -7,6 +7,8 @@
 
 namespace PluginizeLab\StoreSuite\Modules\InventoryManager;
 
+use PluginizeLab\StoreSuite\Module\SettingsRegistry;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -152,7 +154,7 @@ class Settings {
 				continue;
 			}
 
-			$clean[ $key ] = self::sanitize_field( $data[ $key ], $field );
+			$clean[ $key ] = SettingsRegistry::sanitize_value( $data[ $key ], $field );
 		}
 
 		foreach ( array_keys( $email_toggles ) as $key ) {
@@ -165,35 +167,5 @@ class Settings {
 		Emails\Manager::sync_digest_schedule();
 		StockLog::sync_schedule();
 		return self::get();
-	}
-
-	/**
-	 * @param mixed $value Raw value.
-	 * @param array $field Schema entry.
-	 * @return mixed
-	 */
-	private static function sanitize_field( $value, array $field ) {
-		$type = $field['type'] ?? 'text';
-
-		switch ( $type ) {
-			case 'toggle':
-				return (bool) $value;
-			case 'number':
-				$value = (int) $value;
-				if ( isset( $field['min'] ) ) {
-					$value = max( (int) $field['min'], $value );
-				}
-				if ( isset( $field['max'] ) ) {
-					$value = min( (int) $field['max'], $value );
-				}
-				return $value;
-			case 'select':
-				$options = (array) ( $field['options'] ?? array() );
-				$value   = (string) $value;
-				return array_key_exists( $value, $options ) ? $value : ( $field['default'] ?? '' );
-			case 'text':
-			default:
-				return sanitize_text_field( (string) $value );
-		}
 	}
 }
