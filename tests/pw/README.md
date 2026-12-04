@@ -1,10 +1,9 @@
 # StoreSuite Playwright end-to-end tests
 
-E2e coverage of the frontend dashboard — access control, orders (filters +
-bulk actions), coupons, categories, the account form and the wp-admin
-settings app — plus HTTP-level REST contract tests in `tests/api`.
-(Products/inventory specs and `feature-map.yml` arrive with the Tier 1
-branch, which extends this suite.)
+The browser suite covers dashboard access, orders, coupons, categories, the
+account form, the Inventory Stock list and Movement log, and wp-admin
+settings. HTTP-level REST contract tests live in `tests/api`. The provisioner
+activates Inventory Manager and Customer CRM for their browser specs.
 
 ## Layout
 
@@ -23,11 +22,10 @@ tests/pw/
                               //COVERAGE_TAG comments name the routes covered)
 ```
 
-The `api_tests` project needs the application passwords the provisioning
-script prints — copy them into `.env` (`ADMIN_APP_PASSWORD`,
-`MANAGER_APP_PASSWORD`). E2e specs that need their own data (e.g. the order
-bulk action) seed it through the WooCommerce REST API via
-`utils/apiUtils.ts` instead of mutating the shared seed.
+The `api_tests` project and e2e specs that create disposable fixtures need
+the application passwords the provisioning script prints. Copy
+`ADMIN_APP_PASSWORD` and `MANAGER_APP_PASSWORD` into `.env`. Specs that need
+their own data seed it through the WooCommerce REST API via `utils/apiUtils.ts`.
 
 ## Running against wp-env (Docker)
 
@@ -53,6 +51,20 @@ npm install && npm test
 
 In sandboxed environments without browser downloads, set `PW_CHROMIUM_PATH`
 in `.env` to an existing Chromium binary.
+
+## Component reference
+
+`component-reference.config.ts` starts the local PHP loopback server for
+`docs/component-reference/` and runs `tests/component-reference/` against
+fixture data without a provisioned store account:
+
+```bash
+cd tests/pw
+npx playwright test --config=component-reference.config.ts
+```
+
+See `docs/component-reference/README.md` for manual verification steps and
+`STORESUITE_COMPONENT_REFERENCE_WP_PATH` configuration.
 
 ## Conventions
 

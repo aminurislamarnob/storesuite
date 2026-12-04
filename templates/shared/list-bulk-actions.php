@@ -15,9 +15,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 $storesuite_bulk_taxonomy = isset( $taxonomy ) ? $taxonomy : '';
 ?>
 <div class="storesuite-form-group d-flex align-items-center storesuite-bulk-product-actions storesuite-list-bulk-actions" data-object-type="<?php echo esc_attr( $object_type ); ?>" data-taxonomy="<?php echo esc_attr( $storesuite_bulk_taxonomy ); ?>">
-	<select class="storesuite-form-control storesuite-bulk-action-select">
+	<select class="storesuite-form-control storesuite-bulk-action-select" aria-label="<?php esc_attr_e( 'Bulk actions', 'storesuite' ); ?>">
 		<option value="-1"><?php esc_html_e( 'Bulk actions', 'storesuite' ); ?></option>
 		<option value="delete"><?php esc_html_e( 'Delete', 'storesuite' ); ?></option>
 	</select>
-	<button type="button" class="my-storesuite-button storesuite-bulk-apply"><?php esc_html_e( 'Apply', 'storesuite' ); ?></button>
+	<button type="button" class="my-storesuite-button storesuite-bulk-apply" disabled><?php esc_html_e( 'Apply', 'storesuite' ); ?></button>
 </div>

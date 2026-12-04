@@ -110,7 +110,12 @@
 			}
 
 			// Close the row-actions dropdown the trigger may sit in.
-			$trigger.closest( '.storesuite-dropdown-menu' ).hide();
+			const $rowActions = $trigger.closest( '.storesuite-row-actions' );
+			if ( $rowActions.length ) {
+				$rowActions.trigger( 'storesuite:close-row-actions' );
+			} else {
+				$trigger.closest( '.storesuite-dropdown-menu' ).hide();
+			}
 
 			this.resetForm();
 
@@ -220,6 +225,11 @@
 							$formStatus
 								.val( response.data.order_status )
 								.trigger( 'change' );
+							$formStatus
+								.closest( 'form' )
+								.trigger( 'storesuite:form-saved', [
+									{ field: $formStatus[ 0 ] },
+								] );
 						} else {
 							// The badge and status-dependent UI are stale.
 							window.location.reload();

@@ -19,6 +19,7 @@
   --storesuite-text-black: #334155;
   --storesuite-text-color: rgb(71 85 105);
   --storesuite-text-color-light: rgb(130 130 130);
+  --storesuite-field-error-color: #b42332;
   --storesuite-icon-color: rgb(148 163 184);
   --storesuite-bg-color-light: #f7f7f7;
   --storesuite-bg-color-muted: #f8f9fa;
@@ -35,6 +36,11 @@
   --storesuite-page-bg: #f3f4f6;
   --storesuite-surface-bg: #ffffff;
   --storesuite-surface-elevated: #ffffff;
+  --storesuite-control-radius: 6px;
+  --storesuite-control-focus-ring: 0 0 0 3px color-mix(in srgb, var(--storesuite-primary-bg) 28%, transparent);
+  --storesuite-toolbar-gap: 0.5rem;
+	--storesuite-dialog-backdrop: rgba(15, 23, 42, 0.45);
+	--storesuite-drawer-shadow: -2px 0 8px rgba(0, 0, 0, 0.15);
 }
 
 /*
@@ -55,6 +61,7 @@
   --storesuite-text-black: #f1f5f9;
   --storesuite-text-color: rgb(203 213 225);
   --storesuite-text-color-light: rgb(148 163 184);
+  --storesuite-field-error-color: #fca5a5;
   --storesuite-icon-color: rgb(148 163 184);
   --storesuite-bg-color-light: #1e293b;
   --storesuite-bg-color-muted: #172033;
@@ -551,10 +558,9 @@ template {
   width: 100%;
 }
 .my-storesuite-container .storesuite-form-control, .woocommerce_order_items_wrapper input[type="text"], .woocommerce_order_items_wrapper input[type="number"], .woocommerce_order_items_wrapper select, .woocommerce_order_items_wrapper textarea, .wc-order-refund-items input[type="text"]{
-  border-radius: 0px;
   font-size: 14px;
   border: 1px solid var(--storesuite-border-color);
-  border-radius: 6px;
+  border-radius: var(--storesuite-control-radius);
   padding: 8px 12px;
   height: 40px;
   color: var(--storesuite-text-color);
@@ -667,7 +673,7 @@ template {
 
 .my-storesuite-container .storesuite-field-error {
   display: block;
-  color: #dc3545;
+  color: var(--storesuite-field-error-color);
   font-size: 13px;
   margin-top: 5px;
   font-weight: 400;
@@ -736,19 +742,18 @@ nav.my-storesuite-left-navigation ul li:last-child a:hover, nav.my-storesuite-le
   align-items: center;
   background: #fff;
   max-width: 290px;
-  border-radius: 6px;
+  min-height: 40px;
+  border-radius: var(--storesuite-control-radius);
   border: 1px solid var(--storesuite-border-color);
+  transition: border-color 0.3s ease, box-shadow 0.3s ease;
 }
 
 .storesuite-table-search-input input {
+  flex: 1;
+  min-width: 0;
   border: none;
-  width: calc(100% - 40px);
-  padding: 11px 0;
-  border-radius: 6px;
-  -webkit-border-radius: 6px;
-  -moz-border-radius: 6px;
-  -ms-border-radius: 6px;
-  -o-border-radius: 6px;
+  padding: 8px 8px 8px 0;
+  border-radius: var(--storesuite-control-radius);
 }
 
 .storesuite-table-search-icon svg {
@@ -758,7 +763,7 @@ nav.my-storesuite-left-navigation ul li:last-child a:hover, nav.my-storesuite-le
 }
 
 .storesuite-table-search-icon {
-  width: 40px;
+  flex: 0 0 40px;
   text-align: center;
   display: flex;
   align-items: center;
@@ -769,9 +774,23 @@ nav.my-storesuite-left-navigation ul li:last-child a:hover, nav.my-storesuite-le
   margin-bottom: 15px;
 }
 
-.my-storesuite-wrapper .storesuite-form-group.storesuite-bulk-product-actions {
+.storesuite-toolbar-actions > .row {
+  --bs-gutter-x: var(--storesuite-toolbar-gap);
+  --bs-gutter-y: var(--storesuite-toolbar-gap);
+}
+
+.my-storesuite-wrapper .storesuite-form-group.storesuite-bulk-product-actions,
+.my-storesuite-wrapper .storesuite-form-group.storesuite-bulk-order-actions {
   margin-bottom: 0;
-  gap: 5px;
+  gap: var(--storesuite-toolbar-gap);
+}
+
+.storesuite-toolbar-bulk .storesuite-form-control {
+  min-width: 0;
+}
+
+.storesuite-toolbar-search {
+  min-width: min(100%, 12rem);
 }
 
 .storesuite-table-search-input input:focus, .storesuite-table-search-input input:focus-within {
@@ -929,6 +948,36 @@ form.storesuite-filters-form .row {
 
 .storesuite-dropdown-menu .dropdown-link:hover svg{
   fill: #fff;
+}
+
+.storesuite-row-actions-trigger {
+  display: inline-flex;
+  padding: 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+}
+
+.storesuite-row-actions .storesuite-dropdown-menu:not([hidden]) {
+  display: block;
+}
+
+/* Short tables lack space above the last rows for a floating disclosure. */
+.my-storesuite-tbl tbody > tr:first-child:nth-last-child(-n+2) .storesuite-row-actions .storesuite-dropdown-menu,
+.my-storesuite-tbl tbody > tr:first-child:nth-last-child(2) + tr .storesuite-row-actions .storesuite-dropdown-menu {
+  position: static;
+  margin-left: auto;
+}
+
+.storesuite-row-actions-trigger:focus-visible,
+.storesuite-row-actions .dropdown-link:focus-visible {
+  outline: 2px solid var(--storesuite-primary-bg);
+  outline-offset: 2px;
+  scroll-margin-block: 4px;
+}
+
+.storesuite-row-actions .dropdown-link:focus-visible {
+  outline-offset: -2px;
 }
 
 /*Stock Badge*/
@@ -2635,10 +2684,11 @@ span.select2-selection__clear {
   background-color: #fff;
 }
 
-.my-storesuite-wrapper .storesuite-form-control:focus, .woocommerce_order_items_wrapper input[type="text"]:focus, .woocommerce_order_items_wrapper input[type="number"], .woocommerce_order_items_wrapper select:focus, .woocommerce_order_items_wrapper textarea:focus, .wc-order-refund-items input[type="text"]:focus {
+.my-storesuite-wrapper .storesuite-form-control:focus, .woocommerce_order_items_wrapper input[type="text"]:focus, .woocommerce_order_items_wrapper input[type="number"], .woocommerce_order_items_wrapper select:focus, .woocommerce_order_items_wrapper textarea:focus, .wc-order-refund-items input[type="text"]:focus,
+.storesuite-toolbar-search .storesuite-table-search-input:focus-within {
   outline: none;
   border-color: var(--storesuite-primary-bg);
-  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.1);
+  box-shadow: var(--storesuite-control-focus-ring);
 }
 
 .storesuite-dashboard-order-details .search-group {
@@ -3001,34 +3051,6 @@ span.select2-selection__clear {
   flex-direction: row;
   gap: 12px;
   margin: 0 0 24px 0;
-}
-
-.storesuite-dashboard-order-details .create-order-btn,
-.storesuite-dashboard-order-details .save-draft-btn {
-  border-radius: 8px;
-  font-size: 16px;
-  cursor: pointer;
-  flex: 1;
-  height: 50px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.3s ease;
-  -webkit-border-radius: 8px;
-  -moz-border-radius: 8px;
-  -ms-border-radius: 8px;
-  -o-border-radius: 8px;
-}
-
-.storesuite-dashboard-order-details .create-order-btn {
-  background-color: var(--storesuite-primary-bg);
-  color: #fff;
-  border: none;
-  font-weight: 600;
-}
-
-.storesuite-dashboard-order-details .create-order-btn:hover {
-  background-color: var(--storesuite-primary-bg-hover);
 }
 
 .storesuite-dashboard-order-details .existing-notes {
@@ -4114,9 +4136,6 @@ table.storesuite-table.order-items .wc-order-item-thumbnail img {
   height: 38px;
   border-radius: 4px;
 }
-.my-storesuite-wrapper .storesuite-form-group.storesuite-bulk-order-actions {
-    gap: 10px;
-}
 .storesuite-bulk-order-actions{
   max-width: 250px;
 }
@@ -4517,41 +4536,34 @@ table.storesuite-table.order-items .wc-order-item-thumbnail img {
 
 /* Off-Canvas Filter Styles */
 .storesuite-filter-offcanvas-overlay {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background-color: rgba(0, 0, 0, 0.5);
-  display: none;
-  z-index: 999;
-  transition: opacity 0.3s ease;
-  opacity: 0;
+	position: fixed;
+	inset: 0;
+	z-index: 100050;
+	background-color: var(--storesuite-dialog-backdrop);
 }
 
-.storesuite-filter-offcanvas-overlay.active {
-  display: block;
-  opacity: 1;
+body:has(.storesuite-filter-offcanvas-overlay:not([hidden])) {
+	overflow: hidden;
 }
 
 .storesuite-filter-offcanvas {
-  position: fixed;
-  top: 0;
-  right: -100vw;
-  width: 100vw;
-  max-width: 400px;
-  height: 100vh;
-  background-color: #fff;
-  display: flex;
-  flex-direction: column;
-  z-index: 1000;
-  transition: right 0.3s ease;
-  box-shadow: -2px 0 8px rgba(0, 0, 0, 0.15);
-  overflow: hidden;
+	position: absolute;
+	inset: 0 0 0 auto;
+	width: 100vw;
+	max-width: 400px;
+	background-color: var(--storesuite-surface-bg);
+	display: flex;
+	flex-direction: column;
+	box-shadow: var(--storesuite-drawer-shadow);
+	overflow: hidden;
+	animation: storesuite-filter-slide-in 0.3s ease;
 }
 
-.storesuite-filter-offcanvas.active {
-  right: 0;
+@keyframes storesuite-filter-slide-in {
+
+	from {
+		transform: translateX(100%);
+	}
 }
 
 .storesuite-filter-offcanvas-header {
@@ -4639,51 +4651,33 @@ table.storesuite-table.order-items .wc-order-item-thumbnail img {
   background: #94a3b8;
 }
 
-/* Order Search Form Styles */
-.storesuite-search-form.storesuite-order-search-form {
+/* Orders has a search criterion and an explicit submit action. */
+.storesuite-order-search-form,
+.storesuite-order-search-filters {
   display: flex;
-  gap: 10px;
   align-items: center;
+  gap: var(--storesuite-toolbar-gap);
 }
 
-.storesuite-search-form.storesuite-order-search-form .storesuite-form-group{
-  margin-bottom: 0;
+.storesuite-order-search-form {
+  flex-wrap: wrap;
 }
 
-.storesuite-search-form.storesuite-order-search-form .storesuite-table-search-input {
-  min-width: 290px;
+.storesuite-order-search-form .storesuite-table-search-input {
+  flex: 1 1 12rem;
 }
 
-.storesuite-search-form.storesuite-order-search-form #order-search-filter {
-  width: 170px;
-  padding: 8px 12px;
-  border: 1px solid var(--storesuite-border-color);
-  border-radius: 4px;
-  background-color: #fff;
-  font-size: 14px;
-  color: var(--storesuite-text-color);
-  cursor: pointer;
-  transition: border-color 0.2s ease;
+.storesuite-order-search-filters {
+  flex: 0 1 16rem;
+  min-width: 0;
 }
 
-.storesuite-search-form.storesuite-order-search-form #order-search-filter:focus {
-  outline: none;
-  border-color: var(--storesuite-primary-bg);
-  box-shadow: 0 0 0 3px rgba(45, 91, 219, 0.1);
-}
-form.storesuite-search-form.storesuite-order-search-form .my-storesuite-button {
-    max-width: 100px;
+.storesuite-order-search-filters .storesuite-form-control {
+  min-width: 0;
 }
 
-@media (max-width: 768px) {
-  .storesuite-search-form.storesuite-order-search-form {
-    flex-direction: column;
-  }
-
-  .storesuite-search-form.storesuite-order-search-form #order-search-filter {
-    width: 100%;
-    min-width: unset;
-  }
+.storesuite-order-search-filters .my-storesuite-button {
+  flex-shrink: 0;
 }
 
 .storesuite-filter-offcanvas-body::-webkit-scrollbar-thumb:hover {
@@ -4797,7 +4791,7 @@ form.storesuite-dashboard-date-range-form button.my-storesuite-button.storesuite
   align-items: center;
   justify-content: center;
   padding: 1.5rem;
-  background: rgba(15, 23, 42, 0.45);
+	background: var(--storesuite-dialog-backdrop);
   overflow-y: auto;
 }
 
@@ -4824,6 +4818,11 @@ form.storesuite-dashboard-date-range-form button.my-storesuite-button.storesuite
 }
 
 @media (prefers-reduced-motion: reduce) {
+
+	.storesuite-filter-offcanvas {
+		animation: none;
+	}
+
   .storesuite-modal-fade {
     transition-duration: 0.01ms !important;
   }
@@ -6112,31 +6111,31 @@ a.my-storesuite-button.storesuite-add-downloadable-file {
   appearance: textfield;
 }
 
-/* Floating sticky save bar on the product add/edit form */
+/* Sticky actions for long, dirty forms. */
+html:has(.storesuite-sticky-actions:not([hidden], [aria-hidden="true"])) {
+  scroll-padding-top: 110px;
+}
+body.admin-bar .my-storesuite-container {
+  --storesuite-sticky-top: calc(24px + var(--wp-admin--admin-bar--height, 32px));
+}
+
 .storesuite-sticky-actions {
   position: fixed;
   left: var(--storesuite-sidebar-current-width, 0);
   right: 0;
-  top: 24px;
+  top: var(--storesuite-sticky-top, 24px);
   z-index: 120;
   padding: 0 24px;
   pointer-events: none;
-  opacity: 0;
-  transform: translateY(-20px);
-  transition: opacity 0.2s ease, transform 0.2s ease;
 }
-.storesuite-sticky-actions.is-visible {
-  opacity: 1;
-  transform: translateY(0);
+
+.storesuite-sticky-actions[hidden],
+.storesuite-sticky-actions[aria-hidden="true"] {
+  display: none;
 }
-/* The wrapper spans the whole content width; only the bar itself takes clicks,
-   so the form under the empty sides stays usable. */
-.storesuite-sticky-actions.is-visible .storesuite-sticky-actions-inner {
+/* Only the bar itself takes clicks, so controls beside it stay usable. */
+.storesuite-sticky-actions-inner {
   pointer-events: auto;
-}
-/* The save button is a flex container, which drops the space before its label span. */
-.storesuite-sticky-save {
-  gap: 0.3em;
 }
 .storesuite-sticky-actions-inner {
   max-width: 600px;
@@ -6161,16 +6160,6 @@ a.my-storesuite-button.storesuite-add-downloadable-file {
   display: flex;
   align-items: center;
   gap: 10px;
-}
-.storesuite-sticky-actions .storesuite-sticky-discard {
-  background: transparent;
-  color: var(--storesuite-sidebar-menu-text);
-  border: 1px solid var(--storesuite-sidebar-border-color, var(--storesuite-border-color));
-}
-.storesuite-sticky-actions .storesuite-sticky-discard:hover {
-  background: var(--storesuite-primary-bg);
-  border-color: var(--storesuite-primary-bg);
-  color: #fff;
 }
 /* ---------------------------------------------------------------
  * SweetAlert2 — modern flat theme
@@ -7090,7 +7079,6 @@ body,
 [data-theme="dark"] .storesuite-main-dashboard .select2-dropdown,
 [data-theme="dark"] .storesuite-table-search-input,
 [data-theme="dark"] .storesuite-table-search-input input,
-[data-theme="dark"] .storesuite-search-form.storesuite-order-search-form .storesuite-table-search-input,
 [data-theme="dark"] select#customer_user,
 [data-theme="dark"] select#storesuite_product_search {
   background-color: var(--storesuite-surface-elevated);
@@ -7291,23 +7279,6 @@ body,
   color: var(--storesuite-text-black);
 }
 
-/* Order list "All" filter select hardcodes a white background. */
-[data-theme="dark"] .storesuite-search-form.storesuite-order-search-form #order-search-filter {
-  background-color: var(--storesuite-surface-elevated);
-}
-
-/*
- * Filter offcanvas panel (orders + products) hardcodes a white surface; its
- * title/close use text-black (light in dark) so they read once the panel is
- * dark. The close icon's <path> has no fill (defaults to black), so point it
- * at the text color too.
- */
-[data-theme="dark"] .storesuite-filter-offcanvas {
-  background-color: var(--storesuite-surface-bg);
-}
-[data-theme="dark"] .storesuite-filter-close svg {
-  fill: var(--storesuite-text-black);
-}
 /* Filter reset button uses a light neutral fill; darken the resting state
  * (hover already goes primary, so leave it untouched). */
 [data-theme="dark"] .my-storesuite-button.storesuite-button-neutral-panel:not(:hover):not(:focus-visible) {

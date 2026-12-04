@@ -56,6 +56,10 @@
             <property name="text_domain" type="array" value="storesuite"/>
         </properties>
     </rule>
+    <!-- The StoreSuite Pro companion example is a separate plugin with its own `storesuite-pro` text domain. -->
+    <rule ref="WordPress.WP.I18n.TextDomainMismatch">
+        <exclude-pattern>*/docs/storesuite-pro/*</exclude-pattern>
+    </rule>
     <rule ref="WordPress.WhiteSpace.ControlStructureSpacing">
         <properties>
             <property name="blank_line_check" value="true"/>
@@ -157,6 +161,7 @@
                 <element value="manage_product_terms"/>
                 <element value="download_file"/>
                 <element value="customer"/>
+                <element value="storesuite_access_dashboard"/>
             </property>
         </properties>
     </rule>

@@ -57,7 +57,7 @@
 				'#storesuite-export-toggle',
 				function ( event ) {
 					event.preventDefault();
-					self.openModal( [] );
+					self.openModal( [], this );
 				}
 			);
 
@@ -155,7 +155,7 @@
 			} );
 		},
 
-		openModal: function ( selectedProductIds ) {
+		openModal( selectedProductIds, expandedTrigger ) {
 			var ids = Array.isArray( selectedProductIds )
 				? selectedProductIds
 				: [];
@@ -170,7 +170,7 @@
 
 			var suiteModal = this.suiteModal();
 			if ( suiteModal ) {
-				suiteModal.open( this.$modal );
+				suiteModal.open( this.$modal, { expandedTrigger } );
 			}
 		},
 
@@ -227,6 +227,7 @@
 			// Mirror WooCommerce: clearing the selection unchecks the product list.
 			$( 'input[name="bulk_product_ids[]"]:checked, #cb-select-all-products' )
 				.prop( 'checked', false );
+			$( '#cb-select-all-products' ).trigger( 'change' );
 		},
 
 		closeModal: function () {

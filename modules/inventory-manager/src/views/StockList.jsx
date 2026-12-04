@@ -1,0 +1,502 @@
+/**
+ * Stock list — searchable, filterable table of managed-stock products with
+ * inline quantity editing and a bulk update action.
+ */
+import { useState, useEffect, useRef } from '@wordpress/element';
+import { __ } from '@wordpress/i18n';
+import { Notice } from '@wordpress/components';
+import { Search } from 'lucide-react';
+import { getStock, setStock, bulkUpdate } from '../lib/api';
+import { toast } from '../components/ui/sonner';
+import { Button } from '../components/ui/button';
+import { Input } from '../components/ui/input';
+import { Checkbox } from '../components/ui/checkbox';
+import { Switch } from '../components/ui/switch';
+import { EmptyState } from '../components/EmptyState';
+import { Badge } from '../components/ui/badge';
+import {
+	Select,
+	SelectTrigger,
+	SelectValue,
+	SelectContent,
+	SelectItem,
+} from '../components/ui/select';
+import {
+	Table,
+	TableHeader,
+	TableBody,
+	TableRow,
+	TableHead,
+	TableCell,
+} from '../components/ui/table';
+import {
+	AlertDialog,
+	AlertDialogContent,
+	AlertDialogHeader,
+	AlertDialogFooter,
+	AlertDialogTitle,
+	AlertDialogDescription,
+	AlertDialogAction,
+	AlertDialogCancel,
+} from '../components/ui/alert-dialog';
+import Pagination from '../components/Pagination';
+import TableSkeleton from '../components/TableSkeleton';
+
+const cfg = window.StoreSuiteInventory || {};
+const PER_PAGE = cfg.perPage || 20;
+
+// Skeleton widths per column: checkbox, product, sku, status, stock, threshold.
+const SKELETON_COLUMNS = [
+	'ss:h-4 ss:w-4',
+	'ss:h-5 ss:w-40',
+	'ss:h-5 ss:w-16',
+	'ss:h-6 ss:w-20',
+	'ss:h-9 ss:w-24',
+	'ss:h-5 ss:w-8',
+];
+
+const HEADINGS = [
+	__( 'Product', 'storesuite' ),
+	__( 'SKU', 'storesuite' ),
+	__( 'Status', 'storesuite' ),
+	__( 'Stock', 'storesuite' ),
+	__( 'Low threshold', 'storesuite' ),
+];
+const SELECT_ALL_LABEL = __( 'Select all stock rows', 'storesuite' );
+
+// Map a WC stock status to a badge variant + label.
+const STATUS = {
+	instock: { variant: 'success', label: __( 'In stock', 'storesuite' ) },
+	outofstock: { variant: 'danger', label: __( 'Out of stock', 'storesuite' ) },
+	onbackorder: { variant: 'warning', label: __( 'On backorder', 'storesuite' ) },
+};
+
+// Read the initial filters from the URL so deep links keep working.
+function initialFilters() {
+	const q = new URLSearchParams( window.location.search );
+	return {
+		search: q.get( 'search_by' ) || '',
+		stock_status: q.get( 'stock_status' ) || '',
+		low_only: q.get( 'low_only' ) === '1',
+		page: Math.max( 1, parseInt( q.get( 'paged' ), 10 ) || 1 ),
+	};
+}
+
+// Reflect the current filters back into the URL (no reload).
+function syncUrl( filters ) {
+	const q = new URLSearchParams( window.location.search );
+	q.set( 'view', 'list' );
+	filters.search ? q.set( 'search_by', filters.search ) : q.delete( 'search_by' );
+	filters.stock_status
+		? q.set( 'stock_status', filters.stock_status )
+		: q.delete( 'stock_status' );
+	filters.low_only ? q.set( 'low_only', '1' ) : q.delete( 'low_only' );
+	filters.page > 1 ? q.set( 'paged', filters.page ) : q.delete( 'paged' );
+	window.history.replaceState( null, '', '?' + q.toString() );
+}
+
+// One editable table row (owns its quantity input state).
+function Row( { item, checked, onToggle, onSaved } ) {
+	const [ qty, setQty ] = useState( item.stock_qty );
+	const [ saving, setSaving ] = useState( false );
+	const status = STATUS[ item.stock_status ] || {
+		variant: 'neutral',
+		label: item.stock_status,
+	};
+
+	const isDirty = String( qty ) !== String( item.stock_qty );
+
+	async function save() {
+		setSaving( true );
+		try {
+			const res = await setStock( item.id, qty );
+			onSaved( res.item );
+			toast.success( res.message );
+		} catch ( e ) {
+			toast.error( e.message || __( 'Something went wrong', 'storesuite' ) );
+		}
+		setSaving( false );
+	}
+
+	return (
+		<TableRow
+			role="row"
+			className={ `storesuite-list-row${ item.is_low ? ' ss:bg-warning-bg/40!' : '' }` }
+		>
+			<TableCell role="cell" className="check-column ss:w-10">
+				<Checkbox
+					aria-label={ __( 'Select stock row', 'storesuite' ) }
+					checked={ checked }
+					onCheckedChange={ () => onToggle( item.id ) }
+				/>
+			</TableCell>
+			<TableCell role="cell" data-title={ HEADINGS[ 0 ] }>
+				<a
+					href={ item.edit_url }
+					className="storesuite-stock-product-link"
+				>
+					{ item.name }
+				</a>
+			</TableCell>
+			<TableCell role="cell" data-title={ HEADINGS[ 1 ] }>{ item.sku || '—' }</TableCell>
+			<TableCell role="cell" data-title={ HEADINGS[ 2 ] }>
+				<Badge variant={ status.variant }>{ status.label }</Badge>
+			</TableCell>
+			<TableCell role="cell" data-title={ HEADINGS[ 3 ] } className="storesuite-stock-quantity-cell">
+				<div className="ss:flex ss:max-w-full ss:items-center ss:gap-2">
+					<Input
+						type="number"
+						aria-label={ __( 'Stock quantity', 'storesuite' ) }
+						value={ qty }
+						onChange={ ( e ) => setQty( e.target.value ) }
+						className="ss:h-9 ss:w-24 ss:min-w-0"
+					/>
+					<Button
+						size="sm"
+						variant={ isDirty ? 'default' : 'outline' }
+						disabled={ saving || ! isDirty }
+						onClick={ save }
+					>
+						{ __( 'Save', 'storesuite' ) }
+					</Button>
+				</div>
+			</TableCell>
+			<TableCell role="cell" data-title={ HEADINGS[ 4 ] }>{ item.low_stock }</TableCell>
+		</TableRow>
+	);
+}
+
+export default function StockList() {
+	const [ filters, setFilters ] = useState( initialFilters );
+	const [ searchInput, setSearchInput ] = useState( filters.search );
+	const [ data, setData ] = useState( { items: [], total: 0, total_pages: 0, low: 0 } );
+	const [ loading, setLoading ] = useState( true );
+	const [ error, setError ] = useState( '' );
+	const [ selected, setSelected ] = useState( [] );
+	const [ bulkOp, setBulkOp ] = useState( 'none' );
+	const [ bulkQty, setBulkQty ] = useState( '' );
+	const [ confirmOpen, setConfirmOpen ] = useState( false );
+
+	// Debounce the search box into the applied filters. Skip the very first
+	// run: on mount the search box already matches the applied filter, so
+	// re-applying it would trigger a second, redundant fetch (a double skeleton
+	// flash) right after the initial load.
+	const isFirstSearch = useRef( true );
+	useEffect( () => {
+		if ( isFirstSearch.current ) {
+			isFirstSearch.current = false;
+			return;
+		}
+		const t = setTimeout( () => {
+			setFilters( ( f ) => ( { ...f, search: searchInput, page: 1 } ) );
+		}, 400 );
+		return () => clearTimeout( t );
+	}, [ searchInput ] );
+
+	// Fetch whenever filters change.
+	useEffect( () => {
+		let active = true;
+		setLoading( true );
+		setError( '' );
+		syncUrl( filters );
+		getStock( {
+			search: filters.search,
+			stock_status: filters.stock_status,
+			low_only: filters.low_only,
+			page: filters.page,
+			per_page: PER_PAGE,
+		} )
+			.then( ( res ) => {
+				if ( ! active ) {
+					return;
+				}
+				if ( res.total_pages > 0 && filters.page > res.total_pages ) {
+					active = false;
+					setFilters( ( current ) => ( {
+						...current,
+						page: res.total_pages,
+					} ) );
+					return;
+				}
+				setData( {
+					items: res.items,
+					total: res.total,
+					total_pages: res.total_pages,
+					low: res.totals.low,
+				} );
+				setSelected( [] );
+			} )
+			.catch( ( failure ) => {
+				if ( active ) {
+					setError(
+						failure.message ||
+							__( 'Inventory stock could not be loaded.', 'storesuite' )
+					);
+				}
+			} )
+			.finally( () => active && setLoading( false ) );
+		return () => {
+			active = false;
+		};
+	}, [ filters ] );
+
+	function update( patch ) {
+		setFilters( ( f ) => ( { ...f, ...patch } ) );
+	}
+
+	function toggle( id ) {
+		setSelected( ( s ) =>
+			s.includes( id ) ? s.filter( ( x ) => x !== id ) : [ ...s, id ]
+		);
+	}
+
+	function toggleAll() {
+		const ids = data.items.map( ( i ) => i.id );
+		setSelected( ( s ) => ( s.length === ids.length ? [] : ids ) );
+	}
+
+	// Patch a single row in place after an inline save.
+	function patchRow( item ) {
+		setData( ( d ) => ( {
+			...d,
+			items: d.items.map( ( i ) => ( i.id === item.id ? item : i ) ),
+		} ) );
+	}
+
+	async function applyBulk() {
+		if ( ! canApplyBulk ) {
+			return;
+		}
+		setConfirmOpen( false );
+		try {
+			const res = await bulkUpdate( selected, bulkOp, quantity );
+			toast.success( res.message );
+			update( {} ); // trigger a refetch
+		} catch ( e ) {
+			toast.error( e.message || __( 'Something went wrong', 'storesuite' ) );
+		}
+	}
+
+	const showResult = ! loading && ! error;
+	const quantity = Number( bulkQty );
+	const minQuantity = bulkOp === 'increase' || bulkOp === 'decrease' ? 1 : 0;
+	const canApplyBulk =
+		showResult &&
+		selected.length > 0 &&
+		bulkOp !== 'none' &&
+		bulkQty !== '' &&
+		Number.isSafeInteger( quantity ) &&
+		quantity >= minQuantity;
+	const hasFilters =
+		filters.search.trim() || filters.stock_status || filters.low_only;
+	const allChecked =
+		data.items.length > 0 && selected.length === data.items.length;
+
+	return (
+		<div>
+			{ /* Low-stock banner */ }
+			{ showResult && ! filters.low_only && data.low > 0 && (
+				<div className="ss:mb-4 ss:flex ss:items-center ss:gap-2 ss:rounded-md ss:border ss:border-border ss:bg-warning-bg/50 ss:px-4 ss:py-3 ss:text-sm">
+					<Badge variant="warning">{ data.low }</Badge>
+					<span className="ss:text-foreground">
+						{ __(
+							'product(s) are at or below their low-stock threshold.',
+							'storesuite'
+						) }
+					</span>
+					<button
+						type="button"
+						onClick={ () => update( { low_only: true, page: 1 } ) }
+						className="ss:bg-transparent ss:font-medium ss:text-primary ss:hover:underline"
+					>
+						{ __( 'View low stock', 'storesuite' ) }
+					</button>
+				</div>
+			) }
+
+			{ /* Toolbar — mirrors the Products list: bulk group (left),
+			     search (middle), filters (right). */ }
+			<div className="ss:mb-4 ss:flex ss:flex-wrap ss:items-center ss:gap-3">
+				{ /* Bulk update group */ }
+				<Select value={ bulkOp } onValueChange={ setBulkOp }>
+					<SelectTrigger aria-label={ __( 'Bulk action', 'storesuite' ) } className="ss:w-40">
+						<SelectValue />
+					</SelectTrigger>
+					<SelectContent>
+						<SelectItem value="none">{ __( 'Bulk actions', 'storesuite' ) }</SelectItem>
+						<SelectItem value="set">{ __( 'Set stock to', 'storesuite' ) }</SelectItem>
+						<SelectItem value="increase">{ __( 'Increase by', 'storesuite' ) }</SelectItem>
+						<SelectItem value="decrease">{ __( 'Decrease by', 'storesuite' ) }</SelectItem>
+					</SelectContent>
+				</Select>
+				<Input
+					type="number"
+					aria-label={ __( 'Bulk quantity', 'storesuite' ) }
+					min={ minQuantity }
+					step={ 1 }
+					value={ bulkQty }
+					onChange={ ( e ) => setBulkQty( e.target.value ) }
+					className="ss:w-20"
+				/>
+				<Button
+					disabled={ ! canApplyBulk }
+					onClick={ () => setConfirmOpen( true ) }
+				>
+					{ __( 'Apply', 'storesuite' ) }
+				</Button>
+
+				{ /* Search box with leading magnifier icon */ }
+				<div className="ss:relative ss:w-full ss:max-w-[290px]">
+					<Search className="ss:pointer-events-none ss:absolute ss:left-3 ss:top-1/2 ss:h-4 ss:w-4 ss:-translate-y-1/2 ss:text-muted-foreground" />
+					<Input
+						type="text"
+						value={ searchInput }
+						onChange={ ( e ) => setSearchInput( e.target.value ) }
+						placeholder={ __( 'Search product or SKU', 'storesuite' ) }
+						className="ss:pl-9"
+					/>
+				</div>
+
+				{ /* Filters (pushed right) */ }
+				<div className="ss:ml-auto ss:flex ss:flex-wrap ss:items-center ss:gap-3">
+					<Select
+						value={ filters.stock_status || 'all' }
+						onValueChange={ ( v ) =>
+							update( { stock_status: v === 'all' ? '' : v, page: 1 } )
+						}
+					>
+						<SelectTrigger className="ss:w-48">
+							<SelectValue />
+						</SelectTrigger>
+						<SelectContent>
+							<SelectItem value="all">{ __( 'All stock statuses', 'storesuite' ) }</SelectItem>
+							<SelectItem value="instock">{ __( 'In stock', 'storesuite' ) }</SelectItem>
+							<SelectItem value="outofstock">{ __( 'Out of stock', 'storesuite' ) }</SelectItem>
+							<SelectItem value="onbackorder">{ __( 'On backorder', 'storesuite' ) }</SelectItem>
+						</SelectContent>
+					</Select>
+					<label className="ss:flex ss:items-center ss:gap-3 ss:text-sm ss:text-foreground ss:cursor-pointer">
+						<Switch
+							checked={ filters.low_only }
+							onCheckedChange={ ( c ) => update( { low_only: !! c, page: 1 } ) }
+						/>
+						{ __( 'Low stock only', 'storesuite' ) }
+					</label>
+				</div>
+			</div>
+
+			<span className="screen-reader-text" role="status">
+				{ loading && __( 'Loading stock…', 'storesuite' ) }
+			</span>
+			{ error && (
+				<Notice
+					className="storesuite-inventory-read-notice"
+					status="error"
+					isDismissible={ false }
+					actions={ [
+						{
+							label: __( 'Retry', 'storesuite' ),
+							onClick: () => update( {} ),
+						},
+					] }
+				>
+					{ error }
+				</Notice>
+			) }
+			<Table
+				role="table"
+				aria-label={ __( 'Inventory stock', 'storesuite' ) }
+				aria-busy={ loading }
+				className="my-storesuite-tbl storesuite-list-table storesuite-stock-list"
+				containerClassName="storesuite-stock-list-region"
+			>
+				<TableHeader role="rowgroup">
+					<TableRow role="row">
+						<TableHead role="columnheader" scope="col" className="ss:w-10">
+							<label className="ss:flex ss:items-center ss:gap-2">
+								<Checkbox
+									aria-label={ SELECT_ALL_LABEL }
+									checked={ showResult && allChecked }
+									disabled={ ! showResult || ! data.items.length }
+									onCheckedChange={ toggleAll }
+								/>
+								<span className="storesuite-stock-select-all-label">{ SELECT_ALL_LABEL }</span>
+							</label>
+						</TableHead>
+						{ HEADINGS.map( ( heading ) => (
+							<TableHead key={ heading } role="columnheader" scope="col">{ heading }</TableHead>
+						) ) }
+					</TableRow>
+				</TableHeader>
+				<TableBody role="rowgroup">
+					{ loading && (
+						<TableSkeleton rows={ 8 } columns={ SKELETON_COLUMNS } />
+					) }
+					{ showResult && ! data.items.length && (
+						<TableRow>
+							<TableCell colSpan={ 6 }>
+								<EmptyState
+									title={
+										hasFilters
+											? __( 'No matching stock-managed products.', 'storesuite' )
+											: __( 'No stock-managed products yet.', 'storesuite' )
+									}
+									description={
+										hasFilters
+											? __( 'Try a different search or change the filters.', 'storesuite' )
+											: __( 'Enable stock management on a product to see it here.', 'storesuite' )
+									}
+								/>
+							</TableCell>
+						</TableRow>
+					) }
+					{ showResult &&
+						data.items.map( ( item ) => (
+							<Row
+								// Include qty so the row remounts (resetting its
+								// input) when the value changes via bulk/refetch.
+								key={ `${ item.id }-${ item.stock_qty }` }
+								item={ item }
+								checked={ selected.includes( item.id ) }
+								onToggle={ toggle }
+								onSaved={ patchRow }
+							/>
+						) ) }
+				</TableBody>
+			</Table>
+
+			{ showResult && (
+				<Pagination
+					total={ data.total }
+					totalPages={ data.total_pages }
+					page={ filters.page }
+					perPage={ PER_PAGE }
+					onChange={ ( p ) => update( { page: p } ) }
+				/>
+			) }
+
+			{ /* Bulk confirm */ }
+			<AlertDialog open={ confirmOpen } onOpenChange={ setConfirmOpen }>
+				<AlertDialogContent>
+					<AlertDialogHeader>
+						<AlertDialogTitle>
+							{ __( 'Apply stock change?', 'storesuite' ) }
+						</AlertDialogTitle>
+						<AlertDialogDescription>
+							{ __(
+								'This stock change will be applied to the selected products.',
+								'storesuite'
+							) }
+						</AlertDialogDescription>
+					</AlertDialogHeader>
+					<AlertDialogFooter>
+						<AlertDialogCancel>{ __( 'Cancel', 'storesuite' ) }</AlertDialogCancel>
+						<AlertDialogAction disabled={ ! canApplyBulk } onClick={ applyBulk }>
+							{ __( 'Apply', 'storesuite' ) }
+						</AlertDialogAction>
+					</AlertDialogFooter>
+				</AlertDialogContent>
+			</AlertDialog>
+		</div>
+	);
+}

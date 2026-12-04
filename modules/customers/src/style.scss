@@ -1,0 +1,642 @@
+.storesuite-crm {
+	min-width: 0;
+	container: storesuite-customers / inline-size;
+
+	.components-notice {
+		margin: 0 0 16px;
+	}
+}
+
+.storesuite-crm,
+.storesuite-crm-modal {
+	--storesuite-crm-control-border: #78869a;
+}
+
+.my-storesuite-container :is(.storesuite-crm, .storesuite-crm-modal) :is(button, a, input, textarea, select, [tabindex]):focus-visible {
+	outline: 2px solid var(--storesuite-text-black);
+	outline-offset: 2px;
+}
+
+.my-storesuite-container :is(.storesuite-crm, .storesuite-crm-modal) .storesuite-form-control,
+.storesuite-crm .storesuite-table-search-input,
+.storesuite-crm .my-storesuite-button.my-storesuite-button-light {
+	border-color: var(--storesuite-crm-control-border);
+}
+
+.storesuite-crm .my-storesuite-button.my-storesuite-button-light {
+	color: var(--storesuite-text-color);
+}
+
+.storesuite-crm .my-storesuite-button.my-storesuite-button-light:hover {
+	color: var(--storesuite-button-text-hover-color);
+}
+
+.storesuite-crm button[aria-disabled="true"] {
+	cursor: wait;
+}
+
+.storesuite-crm input::placeholder {
+	color: var(--storesuite-text-color);
+}
+
+.storesuite-crm .storesuite-kpi-label,
+.storesuite-crm .storesuite-result-text {
+	color: var(--storesuite-text-color);
+}
+
+.storesuite-crm .storesuite-badge {
+	color: #4b5563;
+}
+
+.storesuite-crm .storesuite-badge.storesuite-badge-info {
+	color: #4338ca;
+}
+
+.storesuite-crm .storesuite-badge.storesuite-badge-success {
+	color: #065f46;
+}
+
+.storesuite-crm .storesuite-badge.storesuite-badge-warning {
+	color: #854d0e;
+}
+
+.storesuite-crm .storesuite-badge.storesuite-badge-danger {
+	color: #9f1239;
+}
+
+.storesuite-crm-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+
+	.storesuite-table-search-input {
+		flex: 1 1 230px;
+		min-width: 0;
+
+		&:focus-within {
+			border-color: var(--storesuite-primary-bg);
+		}
+
+		input {
+			font: inherit;
+			height: 38px;
+		}
+	}
+}
+
+.storesuite-crm-actions,
+.storesuite-crm-profile-meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.storesuite-crm-filters {
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: clamp(130px, 12vw, 180px);
+	grid-template-columns: clamp(172px, 12vw, 180px);
+	gap: 8px;
+}
+
+.storesuite-crm-toolbar .storesuite-crm-actions {
+	margin-inline-start: auto;
+}
+
+.storesuite-crm-select {
+	min-width: 0;
+	position: relative;
+
+	&:not(:has(.select2-container))::after,
+	.select2-selection--single::after {
+		content: "";
+		position: absolute;
+		inset-block-start: 50%;
+		inset-inline-end: 12px;
+		width: 6px;
+		height: 6px;
+		border-right: 1.5px solid var(--storesuite-text-color);
+		border-bottom: 1.5px solid var(--storesuite-text-color);
+		transform: translateY(-75%) rotate(45deg);
+		pointer-events: none;
+	}
+
+	select.storesuite-form-control {
+		appearance: none;
+		padding-inline-end: 26px;
+		background-color: #fff;
+		text-overflow: ellipsis;
+	}
+}
+
+.storesuite-crm-table-region {
+	overflow-wrap: anywhere;
+
+	a {
+		text-decoration: underline !important;
+		text-underline-offset: 0.15em;
+	}
+}
+
+
+@container storesuite-customers (width >= 850px) {
+
+	.storesuite-crm-directory-table {
+
+		.storesuite-list-table {
+			min-width: 980px;
+		}
+
+		th {
+			overflow-wrap: normal;
+		}
+
+		.storesuite-badge {
+			white-space: nowrap;
+		}
+	}
+}
+
+.storesuite-crm-table-scroll-hint {
+	display: none;
+}
+
+@container storesuite-customers (width >= 640px) and (width < 980px) {
+
+	.storesuite-crm-table-scroll-hint {
+		display: block;
+		margin: 0 0 8px;
+		color: var(--storesuite-text-color);
+		font-size: 13px;
+	}
+}
+
+.storesuite-crm-pagination {
+	gap: 12px;
+
+	.page-numbers {
+		width: 32px;
+		height: 32px;
+		padding: 0;
+		border: 0;
+		border-radius: 5px;
+		background: #fff;
+		color: var(--storesuite-text-color);
+		font: inherit;
+		cursor: pointer;
+
+		&:hover,
+		&:focus-visible {
+			background: var(--storesuite-primary-bg);
+			color: var(--storesuite-button-text-color);
+		}
+	}
+}
+
+.storesuite-crm-page-gap {
+	margin-inline-end: 8px;
+}
+
+.storesuite-crm-profile-header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	margin-bottom: 24px;
+
+	h2 {
+		margin: 0 0 6px;
+		color: var(--storesuite-text-black);
+		font-size: 20px;
+		font-weight: 600;
+	}
+}
+
+.storesuite-crm-profile-meta {
+	overflow-wrap: anywhere;
+}
+
+.storesuite-crm-stats {
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	margin: 0 0 24px;
+
+	.storesuite-kpi-card {
+		border-bottom: 0;
+	}
+
+	.storesuite-kpi-card + .storesuite-kpi-card {
+		border-inline-start: 1px solid var(--storesuite-border-color);
+	}
+
+	dd {
+		margin: 0;
+		overflow-wrap: anywhere;
+	}
+}
+
+.storesuite-profile-columns {
+	display: grid;
+	grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+	gap: 24px;
+}
+
+.storesuite-crm-stack {
+	min-width: 0;
+
+	> .storesuite-card:last-child {
+		margin-bottom: 0;
+	}
+}
+
+.storesuite-crm-order-history {
+	margin-bottom: 24px;
+
+	p {
+		margin: 0;
+	}
+
+	.storesuite-table-responsive table.my-storesuite-tbl.storesuite-list-table {
+		min-width: 0;
+	}
+
+	th:first-child {
+		white-space: nowrap;
+	}
+}
+
+.storesuite-crm-table-placeholder .storesuite-skeleton {
+	display: block;
+	width: var(--storesuite-placeholder-width, 3rem);
+	max-width: 100%;
+	height: var(--storesuite-placeholder-height, 0.875rem);
+}
+
+.storesuite-crm-order-placeholder {
+
+	td:nth-child(2) {
+		--storesuite-placeholder-width: 5rem;
+		--storesuite-placeholder-height: 1.5rem;
+	}
+
+	td:last-child {
+		--storesuite-placeholder-width: 7rem;
+	}
+}
+
+.storesuite-crm-directory-placeholder {
+
+	td:first-child,
+	td:last-child {
+		--storesuite-placeholder-width: 6rem;
+	}
+
+	td:nth-child(2) {
+		--storesuite-placeholder-width: 8rem;
+	}
+
+	td:nth-child(3) {
+		--storesuite-placeholder-width: 4.5rem;
+		--storesuite-placeholder-height: 1.5rem;
+	}
+
+	td:nth-child(4) {
+		--storesuite-placeholder-width: 1.25rem;
+	}
+}
+
+.storesuite-crm-profile-skeleton {
+
+	.storesuite-crm-profile-bar {
+		display: block;
+		max-width: 100%;
+	}
+
+	.storesuite-crm-profile-skeleton-identity {
+		width: 14rem;
+		max-width: 100%;
+
+		> .storesuite-crm-profile-bar {
+			width: 70%;
+			height: 1.5rem;
+			margin-bottom: 8px;
+		}
+	}
+
+	.storesuite-crm-profile-meta .storesuite-crm-profile-bar {
+		width: 8rem;
+		height: 1rem;
+	}
+
+	.storesuite-crm-actions .storesuite-crm-profile-bar {
+		width: 9rem;
+		height: 2.375rem;
+	}
+
+	.storesuite-kpi-label,
+	.storesuite-card-title .storesuite-crm-profile-bar {
+		width: 6rem;
+		height: 1.125rem;
+	}
+
+	.storesuite-kpi-value {
+		width: 4rem;
+		height: 1.375rem;
+	}
+
+	.storesuite-crm-profile-skeleton-address {
+		display: grid;
+		gap: 6px;
+
+		.storesuite-crm-profile-bar {
+			width: 10rem;
+			height: 0.875rem;
+		}
+	}
+
+	.storesuite-crm-profile-meta .storesuite-crm-profile-bar:last-child {
+		width: 4rem;
+	}
+
+	.storesuite-crm-actions .storesuite-crm-profile-bar:last-child,
+	.storesuite-crm-profile-skeleton-address .storesuite-crm-profile-bar:last-child {
+		width: 7rem;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+	.my-storesuite-container .storesuite-crm .storesuite-skeleton {
+		animation: none;
+	}
+}
+
+.storesuite-crm-card-content p {
+	margin: 0;
+}
+
+.storesuite-crm-address {
+	margin: 0;
+	font-style: normal;
+	overflow-wrap: anywhere;
+}
+
+.storesuite-tags-list,
+.storesuite-notes-list {
+	list-style: none;
+	padding: 0;
+	margin: 16px 0 0;
+}
+
+.storesuite-tags-list {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+	margin: 0 0 16px;
+
+	&:empty {
+		margin: 0;
+	}
+}
+
+.storesuite-badge.storesuite-tag-pill {
+	max-width: 100%;
+	gap: 6px;
+	text-transform: none;
+	overflow-wrap: anywhere;
+
+	button {
+		min-width: 24px;
+		min-height: 24px;
+		padding: 0;
+		background: none;
+		color: inherit;
+		border: 0;
+		cursor: pointer;
+		font-size: 16px;
+	}
+}
+
+.storesuite-crm-note-form {
+	margin-bottom: 16px;
+}
+
+.storesuite-notes-list li {
+	border-block-start: 1px solid var(--storesuite-border-color);
+	padding: 12px 0;
+}
+
+.storesuite-note-meta {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 8px 12px;
+	color: var(--storesuite-text-color);
+	font-size: 12px;
+	margin-top: 6px;
+}
+
+.storesuite-crm-delete-note {
+	color: #be123c;
+	cursor: pointer;
+	min-height: 24px;
+
+	&:hover,
+	&:focus-visible {
+		text-decoration: underline;
+	}
+}
+
+.storesuite-note-body {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+html.storesuite-crm-modal-open,
+body.storesuite-crm-modal-open {
+	overflow: hidden;
+	overscroll-behavior: none;
+}
+
+html.storesuite-crm-modal-open {
+	scrollbar-gutter: stable;
+}
+
+.storesuite-crm-modal {
+	width: calc(100% - 32px);
+	margin: auto;
+	padding: 0;
+	border: 0;
+	color: var(--storesuite-text-color);
+
+	&:not([open]) {
+		display: none;
+	}
+
+	&::backdrop {
+		background: rgb(15 23 42 / 55%);
+	}
+
+	.storesuite-product-bulk-edit-scroll {
+		overscroll-behavior: contain;
+	}
+
+	fieldset {
+		min-width: 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+
+	legend {
+		margin-bottom: 12px;
+		color: var(--storesuite-text-black);
+		font-weight: 600;
+	}
+
+	.storesuite-crm-form-grid .storesuite-form-group {
+		margin: 0;
+		min-width: 0;
+	}
+
+	.components-notice {
+		margin: 0 0 16px;
+	}
+
+	.storesuite-product-bulk-modal-close.my-storesuite-button {
+		color: #9f1239;
+	}
+
+	.storesuite-crm-field-error {
+		margin: 6px 0 0;
+		color: #9f1239;
+		font-size: 13px;
+	}
+
+	.storesuite-form-control[aria-invalid="true"] {
+		border-color: #9f1239;
+	}
+}
+
+.storesuite-product-bulk-modal-dialog.storesuite-crm-modal-edit {
+	max-width: 940px;
+}
+
+.storesuite-crm-form-grid,
+.storesuite-crm-address-fields {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 16px;
+}
+
+.storesuite-crm-modal-edit {
+	overflow: visible;
+
+	.storesuite-crm-select .select2-container .select2-selection--single {
+		position: relative;
+		height: 40px;
+		margin: 0;
+		border-color: var(--storesuite-crm-control-border) !important;
+		border-radius: 6px;
+	}
+
+	.storesuite-crm-select .select2-selection--single {
+
+		.select2-selection__rendered {
+			padding-inline: 12px 26px;
+			color: var(--storesuite-text-color);
+		}
+
+		.select2-selection__arrow {
+			display: none;
+		}
+	}
+
+	.storesuite-crm-select .select2-container--open.select2-container--above .select2-selection--single {
+		border-radius: 0 0 6px 6px !important;
+	}
+
+	.storesuite-crm-select-layer .select2-container--open .select2-dropdown--above {
+		border-color: var(--storesuite-primary-bg) !important;
+		border-bottom: 0 !important;
+		border-radius: 6px 6px 0 0 !important;
+		box-shadow: none;
+	}
+
+	.select2-results > .select2-results__options {
+		max-height: min(200px, 30vh);
+	}
+}
+
+.storesuite-crm-select-layer {
+	position: fixed;
+	inset: 0;
+	pointer-events: none;
+
+	.select2-dropdown {
+		pointer-events: auto;
+		transform: translateY(calc(-1 * var(--storesuite-crm-dropdown-scroll, 0px)));
+	}
+}
+
+.storesuite-crm-account-fields > :last-child {
+	grid-column: 1 / -1;
+}
+
+.storesuite-crm-address-fields {
+	margin-top: 20px;
+	padding-top: 20px;
+	border-top: 1px solid var(--storesuite-border-color);
+}
+
+.storesuite-crm-invitation {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: fit-content;
+	margin-top: 16px;
+
+	.my-storesuite-checkbox {
+		flex: 0 0 auto;
+	}
+
+	label {
+		min-height: 24px;
+		align-content: center;
+		cursor: pointer;
+	}
+
+	.my-storesuite-tick {
+		inset: 0;
+		display: grid;
+		place-items: center;
+		pointer-events: none;
+	}
+
+	.my-storesuite-checkbox-input:focus-visible ~ .my-storesuite-checkbox-back {
+		outline: 2px solid var(--storesuite-primary-bg);
+		outline-offset: 2px;
+	}
+}
+
+.storesuite-crm-field-label {
+	display: flex;
+	align-items: baseline;
+	gap: 4px;
+
+	.req {
+		color: #e74c3c;
+	}
+}
+
+.storesuite-crm .storesuite-crm-note-form .storesuite-form-group,
+.storesuite-crm .storesuite-crm-tag-form .storesuite-form-group {
+	margin-bottom: 12px;
+}
+
+.my-storesuite-page-content:has(> .storesuite-customers-wrapper) .storesuite-dashboard-braedcrumb li:nth-child(2) {
+	display: none;
+}

@@ -48,7 +48,7 @@ cd tests/pw && npm test          # Playwright e2e + REST API suites (see tests/p
 
 `storesuite.php` is the entry point. It loads Composer autoload, then calls `pluginizelab_storesuite()` which initializes the singleton `StoreSuite` class. Initialization order:
 
-1. `plugins_loaded` — dependency check (WooCommerce must be active), then `includes()` + `init_hooks()`
+1. `plugins_loaded` — dependency check (WooCommerce must be active), then `includes()` + `init_hooks()`, constructs `Module\Manager`, and fires `storesuite_loaded`
 2. `rest_api_init` — registers REST routes via `SettingsController->register_routes()`
 3. `init` (priority 4) — `init_classes()` creates all service instances in `$container`
 4. `before_woocommerce_init` — declares HPOS compatibility
@@ -66,12 +66,12 @@ cd tests/pw && npm test          # Playwright e2e + REST API suites (see tests/p
     - Tags use `storesuite_product_tag_created`, `storesuite_product_tag_updated`, and `storesuite_product_tag_deleted`.
     - Brands use `storesuite_product_brand_created`, `storesuite_product_brand_updated`, and `storesuite_product_brand_deleted`.
   - **Term form validation** — before creating or updating a term the category, tag and brand controllers call `storesuite_abort_if_invalid_term()` (`includes/functions.php`), which runs `apply_filters( 'storesuite_term_pre_save_validation', WP_Error|null $error, string $taxonomy, string $context, int $term_id )` after the nonce, capability and required-field checks. Return a `WP_Error` (one message per failing field) to abort; the response's `error` joins the messages and `errors` lists them. `$context` is `'add'` (term ID `0`) or `'edit'`.
-- **REST API:** `REST/SettingsController.php` — namespace `storesuite/v1`, base `settings`, handles admin settings CRUD. Permission checks require the `manage_options` capability (admin-only; shop managers are denied)
+- **REST API:** `REST/SettingsController.php` — namespace `storesuite/v1`, base `settings`, handles admin settings CRUD. Permission checks require the `manage_options` capability (admin-only; shop managers are denied). `GET settings/sections` returns the module settings registry; a `module_values` key on `POST settings` (owner slug → values) saves module values through `Module\SettingsRegistry` (below) in the same request
 - **Core services:**
   - `Assets.php` — registers and enqueues scripts/styles; strips theme and disallowed plugin assets on dashboard pages (extensible via `storesuite_allowed_plugin_slugs` and `storesuite_allowed_asset_handles` filters)
   - `Rewrites.php` — registers custom rewrite endpoints for each dashboard sub-page; endpoint slugs are configurable via `get_option('storesuite_myshop_*_endpoint')` with sensible defaults
   - `Main.php` — login redirects, admin access blocking for shop_manager/customer roles, admin bar hiding, CSS variable injection
-  - `Dashboard.php` — renders KPI widgets (store performance, top products, top categories, top customers, top coupons) via `storesuite_dashboard_home_widgets` and `storesuite_dashboard_item_solds_widgets` action hooks
+  - Dashboard home KPI widgets use the React app in `src/dashboard/` and the `storesuite_dashboard_analytics_reports_list` JS filter
   - `Cache.php` — static wrapper around transients/object cache with `storesuite_` prefix and `storesuite` group
   - `Integration/YoastSeoIntegration.php` — when Yoast SEO is active (`WPSEO_VERSION`), renders the tabbed "SEO (Yoast)" card (`templates/products/product-seo-yoast.php`, script `assets/frontend/product-seo.js`) on the product form via the generic `storesuite_product_form_after_main_cards` action, and saves its own whitelisted `storesuite_yoast_*` fields to `_yoast_wpseo_*` meta on `storesuite_new_product_added` / `storesuite_product_updated`. A hidden `storesuite_yoast_seo` marker guards against saves that did not come from the card (Quick Edit shares that save path). Advanced fields follow Yoast's rules (`can_edit_advanced()`, filter `storesuite_yoast_can_edit_advanced`; the breadcrumbs title only while Yoast's `breadcrumbs-enable` is on or the theme supports `yoast-seo-breadcrumbs`); clearing the focus keyphrase also drops Yoast's keyphrase score (`linkdex`), here and on the term card; social fields follow Yoast's `opengraph` / `twitter` toggles. Yoast touch points are protected methods so tests run without Yoast
     - Primary term (SEO tab): one select (`storesuite_yoast_primary_<taxonomy>`) per taxonomy Yoast offers a primary term for — the product's hierarchical taxonomies filtered by Yoast's `wpseo_primary_term_taxonomies`, limited to the form's term fields (categories and brands by default). Saved with `WPSEO_Primary_Term::set_primary_term()` (None stores `''`, as Yoast's editor does); `validate()` on `storesuite_product_pre_save_validation` refuses a term not selected on the form, and a term the saved product lacks is stored as None. A taxonomy not posted is left alone. The Rank Math card shares the form-field map and checks (`Integration/ProductTermFields` trait) and the select sync (`bindPrimaryTerms()` in `seo-preview.js`)
@@ -95,19 +95,28 @@ cd tests/pw && npm test          # Playwright e2e + REST API suites (see tests/p
 - **Abstract base:** `Abstracts/MyStoreSuiteShortcode.php` for shortcode-based pages
 - **Global functions:** `includes/functions.php` — template loading (`storesuite_get_template_part()`), endpoint detection (`storesuite_is_endpoint_url()`), navigation URLs, page checks, logging via `storesuite_log()`, access control redirects
 
+**Module system (`modules/` + `includes/Module/`):** self-contained, independently activatable features. Modules extend `Abstracts/Module.php` (abstract `get_slug`/`get_name`/`boot`; lifecycle `activate`/`deactivate`). `Module/Manager.php` (`$container['modules']`) lazily discovers `modules/*/module.php` (each must `return` a `Module` instance; filter `storesuite_register_modules` to add more), tracks active slugs in the `storesuite_active_modules` option, and on `storesuite_loaded` boots active modules (firing `storesuite_module_{slug}_loaded`, then `storesuite_modules_loaded`). `docs/sample-module/staff-manager/` is the reference example (kept outside `modules/` so it is not a live, discoverable module; copy it into `modules/` to activate). Layout: `module.php` bootstrap (plugin-style header comment) returns `new ...\Module(__FILE__)`; concrete class under `includes/` in namespace `PluginizeLab\StoreSuite\Modules\<Name>`. **Adding a new module: follow `docs/how-to-add-module.md` — covers DB table, settings, sidebar menu, top-level admin tab, module-owned REST controller, and React screen with full templates.**
+
+**Module settings in the admin Settings screen (`Module/SettingsRegistry.php`, #279):** runnable modules with `has_settings()` and a schema get a section at `#/settings/{slug}` (sidebar metadata from `Module::get_settings_section()`: `label`, `title`, `description`, `icon`, `priority`), listed after the built-in sections. A schema field with `'section' => 'general'|'pagination'|'ai'|'notifications'` renders in that built-in section instead (Customer CRM's `per_page` is under Pagination). Values stay in each module's storage (`get_settings()` / `update_settings()`), never `storesuite_settings`. Integrations that are not modules use the `storesuite_settings_sections` (an `option` key makes the section own an option) and `storesuite_settings_fields` filters. `GET /modules` adds each module's `settings_route`; the Modules screen shows a Settings button only on active, unblocked modules. Field types: `toggle`, `select`, `number`, `text`, `textarea`. `docs/storesuite-pro/` (Store Note) is the companion-plugin reference: settings declared in PHP, no admin script.
+
 ### Two Separate Frontend Stacks
 
-1. **Admin Settings Page (React):** Entry point `src/admin.js` builds to `assets/build/admin/script.js`. Uses `@wordpress/components`, `@wordpress/api-fetch`, `@heroicons/react` for icons, React Router DOM (hash routing). Routes:
-   - `/` → `GeneralSettings` — dashboard page selector, sidebar branding, admin access toggle
-   - `/dashboard-settings` → `DashboardSettings` — performance box and widget visibility toggles
-   - `/appearance-settings` → `ColorsSettings` — predefined palettes and custom color pickers
-   - `/pagination-settings` → `PaginationSettings` — items-per-page controls
+1. **Admin Settings Page (React):** Entry point `src/admin.js` includes module list and settings routes and builds to `assets/build/admin/script.js`. Uses `@wordpress/components`, `@wordpress/api-fetch`, `@heroicons/react` for icons, React Router DOM (hash routing). Top navigation (`Layout.js`): **Settings**, tabs from active modules' `admin_tabs`, **Modules**, **Changelog**. Routes:
+   - `/settings` → `SettingsLayout` — 220px sidebar (`<nav aria-label="StoreSuite settings">`) + content up to 800px at ≥782px; below that a "Settings section" select replaces the sidebar. Sections:
+     - `/settings/general` → `GeneralSettings` — dashboard page selector, sidebar branding, admin access toggle
+     - `/settings/appearance` → `ColorsSettings` — predefined palettes and custom color pickers
+     - `/settings/pagination` → `PaginationSettings` — items-per-page controls
+     - `/settings/ai` → `AISettings`, `/settings/notifications` → `NotificationsSettings`
+     - `/settings/:slug` → `ModuleSettingsSection` — module and integration sections from `GET settings/sections`; explains an inactive module or an unknown slug
+   - `/modules` → `ModulesSettings` (toggles; toggling a schema-only module updates Settings in place via the `storesuite:modules-changed` event, only modules with `admin_tabs` reload), `/changelog`
+   - `/` and `/settings` redirect to `/settings/general`; the old `/appearance-settings`, `/pagination-settings`, `/ai-settings`, `/notifications-settings` and `/modules/{slug}` addresses redirect to their `/settings/*` routes. The wp-admin bar links use `#/settings/general` and `#/settings/appearance`.
+   - `SettingsContext` holds core `settings`, the settings `registry`, the `modules` list and `saveSettings()`; built-in sections render injected module fields with `<SchemaFields fields={ injected } />` from `useInjectedFields()` and save them with `injected.save( coreValues )`. The sidebar, routes and old-address redirects of the built-in sections all come from `src/Components/coreSections.js`.
 
    Styled with `@wordpress/components` built-in styles and plain CSS (`LayoutStyles.css`). Webpack config in `webpack.config.js` extends `@wordpress/scripts`.
 
    **Header:** `SettingsHeader` renders the top bar with title, subtitle, and an `actions` slot. The header currently shows a **Documentation** (secondary) and **Support Me** (primary, links to `https://buymeacoffee.com/aiarnob`) button.
 
-   **Nav tabs:** Defined in `Layout.js` as hash-router `<Link>` elements with heroicons — `GearIcon` (General), `Squares2X2Icon` (Dashboard), `PaletteIcon` (Appearance), `CodeBracketSquareIcon` (Pagination).
+   **Nav:** top tabs in `Layout.js` and the Settings sidebar in `SettingsLayout.js` are `NavLink`s with heroicons; module section icons come from `sectionIcons.js` (icon keys such as `users`, `inventory`, `document`; unknown keys get the puzzle icon).
 
    **Icons:** All heroicons are re-exported from `src/Components/icons.js` (24/outline). Add new icons there before importing elsewhere.
 

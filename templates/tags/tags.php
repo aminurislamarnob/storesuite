@@ -23,19 +23,12 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 			<?php do_action( 'storesuite_dashboard_before_main_content' ); ?>
 			<div class="storesuite-table-header-part">
 				<div class="row align-items-center g-2">
-					<div class="col-md-auto">
+					<div class="col-md-auto storesuite-toolbar-bulk">
 						<?php storesuite_get_template_part( 'shared/list-bulk-actions', '', array( 'object_type' => 'tag' ) ); ?>
 					</div>
-					<div class="col-md">
-					<form action="" method="get">
-						<div class="storesuite-table-search-input">
-							<div class="storesuite-table-search-icon">
-								<svg xmlns="http://www.w3.org/2000/svg" id="Outline" viewBox="0 0 24 24" width="24" height="24">
-									<path d="M23.707,22.293l-5.969-5.969a10.016,10.016,0,1,0-1.414,1.414l5.969,5.969a1,1,0,0,0,1.414-1.414ZM10,18a8,8,0,1,1,8-8A8.009,8.009,0,0,1,10,18Z"/>
-								</svg>
-							</div>
-							<input type="text" name="search_by" id="search_by" placeholder="<?php esc_attr_e( 'Search Tag', 'storesuite' ); ?>" value="<?php echo esc_attr( isset( $_GET['search_by'] ) ? sanitize_text_field( wp_unslash( $_GET['search_by'] ) ) : '' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only search; no state change. ?>" />
-							</div>
+					<div class="col-md storesuite-toolbar-search">
+						<form action="" method="get" role="search">
+							<?php storesuite_get_template_part( 'shared/list-search-input', '', array( 'label' => __( 'Search Tag', 'storesuite' ) ) ); ?>
 						</form>
 					</div>
 					<div class="col-md-auto text-right storesuite-toolbar-add">
@@ -89,29 +82,38 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 							<td data-title="<?php esc_attr_e( 'Slug', 'storesuite' ); ?>"><?php echo esc_html( $product_tag->slug ); ?></td>
 							<td data-title="<?php esc_attr_e( 'Count', 'storesuite' ); ?>"><?php echo esc_html( $product_tag->count ); ?></td>
 							<td class="text-right" data-title="<?php esc_attr_e( 'Actions', 'storesuite' ); ?>">
-								<div class="storesuite-dropdown">
-									<span class="storesuite-dropdown-icon">
-										<svg width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><use href="#storesuite-icon-three-dots"></use></svg>
-									</span>
-									<ul class="storesuite-dropdown-menu">
-										<li>
-											<a href="<?php echo esc_url( get_category_link( $product_tag->term_id ) ); ?>" class="dropdown-link">
-												<?php echo esc_html__( 'View', 'storesuite' ); ?>
-											</a>
-										</li>
-										<li>
-											<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-tag' ) . '%s', $product_tag->term_id ) ); ?>" class="dropdown-link"><?php echo esc_html__( 'Edit', 'storesuite' ); ?></a>
-										</li>
-										<li>
-											<button type="button" class="inline-button dropdown-link storesuite-item-quick-edit" data-object-type="tag" data-id="<?php echo esc_attr( $product_tag->term_id ); ?>"><?php echo esc_html__( 'Quick edit', 'storesuite' ); ?></button>
-										</li>
-										<li>
-											<button type="button" class="inline-button dropdown-link storesuite-delete-tag" data-tag-id="<?php echo esc_attr( $product_tag->term_id ); ?>">
-												<?php echo esc_html__( 'Delete', 'storesuite' ); ?>
-											</button>
-										</li>
-									</ul>
-								</div>
+								<?php
+								$storesuite_render_actions = static function () use ( $product_tag ) {
+									?>
+									<li>
+										<a href="<?php echo esc_url( get_category_link( $product_tag->term_id ) ); ?>" class="dropdown-link">
+											<?php echo esc_html__( 'View', 'storesuite' ); ?>
+										</a>
+									</li>
+									<li>
+										<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-tag' ) . '%s', $product_tag->term_id ) ); ?>" class="dropdown-link"><?php echo esc_html__( 'Edit', 'storesuite' ); ?></a>
+									</li>
+									<li>
+										<button type="button" class="inline-button dropdown-link storesuite-item-quick-edit" data-object-type="tag" data-id="<?php echo esc_attr( $product_tag->term_id ); ?>"><?php echo esc_html__( 'Quick edit', 'storesuite' ); ?></button>
+									</li>
+									<li>
+										<button type="button" class="inline-button dropdown-link storesuite-delete-tag" data-tag-id="<?php echo esc_attr( $product_tag->term_id ); ?>">
+											<?php echo esc_html__( 'Delete', 'storesuite' ); ?>
+										</button>
+									</li>
+									<?php
+								};
+
+								storesuite_get_template_part(
+									'shared/row-actions',
+									'',
+									array(
+										'row_key'        => 'tag-' . $product_tag->term_id,
+										'row_label'      => $product_tag->name,
+										'render_actions' => $storesuite_render_actions,
+									)
+								);
+								?>
 							</td>
 						</tr>
 								<?php

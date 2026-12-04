@@ -1,5 +1,6 @@
 //COVERAGE_TAG: GET /storesuite/v1/settings
 //COVERAGE_TAG: POST /storesuite/v1/settings
+//COVERAGE_TAG: GET /storesuite/v1/settings/sections
 
 import { test, expect } from '../../utils/test';
 import { apiContext, adminAuth, managerAuth } from '../../utils/apiUtils';
@@ -96,5 +97,44 @@ test.describe( 'settings REST API', () => {
 
 		await admin.dispose();
 		await manager.dispose();
+	} );
+	test( 'module settings sections are admin-only and keep module values in module storage', async () => {
+		const SECTIONS = `${ ROUTE }/sections`;
+
+		const anonymous = await apiContext();
+		expect( ( await anonymous.get( SECTIONS ) ).status() ).toBe( 401 );
+		await anonymous.dispose();
+
+		const manager = await apiContext( managerAuth() );
+		expect( ( await manager.get( SECTIONS ) ).status() ).toBe( 403 );
+		const managerWrite = await manager.post( ROUTE, {
+			data: { module_values: { customers: { per_page: 6 } } },
+		} );
+		expect( managerWrite.status() ).toBe( 403 );
+		await manager.dispose();
+
+		const api = await apiContext( adminAuth() );
+		const registry = await ( await api.get( SECTIONS ) ).json();
+
+		// The provisioner activates Customer CRM and Inventory Manager.
+		expect( registry.module_sections.map( ( section: { slug: string } ) => section.slug ) )
+			.toEqual( expect.arrayContaining( [ 'customers', 'inventory-manager' ] ) );
+		expect( registry.injected_fields.pagination.map( ( entry: { key: string } ) => entry.key ) )
+			.toContain( 'per_page' );
+
+		const previous = registry.module_values.customers.per_page;
+		const write = await api.post( ROUTE, {
+			data: { module_values: { customers: { per_page: 500 }, unknown: { anything: 1 } } },
+		} );
+		expect( write.status() ).toBe( 200 );
+		const saved = await write.json();
+		expect( saved.module_values.customers.per_page, 'Customer CRM clamps to its maximum' ).toBe( 100 );
+		expect( saved.module_values ).not.toHaveProperty( 'unknown' );
+
+		const core = await ( await api.get( ROUTE ) ).json();
+		expect( core ).not.toHaveProperty( 'module_values' );
+
+		await api.post( ROUTE, { data: { module_values: { customers: { per_page: previous } } } } );
+		await api.dispose();
 	} );
 } );

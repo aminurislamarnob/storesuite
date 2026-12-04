@@ -37,14 +37,15 @@ class CouponController {
 		if ( ! $query || 'coupons' !== $query->get_current_endpoint() ) {
 			return;
 		}
-		?>
-		<a href="<?php echo esc_url( storesuite_get_navigation_url( 'add-new-coupon' ) ); ?>" class="my-storesuite-button storesuite-title-action">
-			<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
-				<path d="M23,11H13V1a1,1,0,0,0-1-1h0a1,1,0,0,0-1,1V11H1a1,1,0,0,0-1,1H0a1,1,0,0,0,1,1H11V23a1,1,0,0,0,1,1h0a1,1,0,0,0,1-1V13H23a1,1,0,0,0,1-1h0A1,1,0,0,0,23,11Z"/>
-			</svg>
-			<?php esc_html_e( 'Add Coupon', 'storesuite' ); ?>
-		</a>
-		<?php
+		storesuite_get_template_part(
+			'shared/list-add-button',
+			'',
+			array(
+				'url'   => storesuite_get_navigation_url( 'add-new-coupon' ),
+				'label' => __( 'Add Coupon', 'storesuite' ),
+				'class' => 'storesuite-title-action',
+			)
+		);
 	}
 
 	/**
