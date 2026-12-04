@@ -25,6 +25,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 abstract class Module {
 
+	const ADMIN_SCRIPT_ENTRY = 'assets/build/admin';
+
 	/**
 	 * Absolute path to the module's bootstrap file.
 	 *
@@ -70,6 +72,20 @@ abstract class Module {
 	}
 
 	/**
+	 * Admin icon key for the module's card on the Modules screen. Its
+	 * Settings section uses the same icon unless `get_settings_section()`
+	 * names another one.
+	 *
+	 * Keys are listed in `src/Components/sectionIcons.js` (`users`,
+	 * `inventory`, `document`, …). Unknown keys render the puzzle icon.
+	 *
+	 * @return string
+	 */
+	public function get_icon() {
+		return 'puzzle';
+	}
+
+	/**
 	 * Module version.
 	 *
 	 * @return string
@@ -108,8 +124,8 @@ abstract class Module {
 
 	/**
 	 * Register hooks and services. Called by ModuleManager when the module is
-	 * active. Runs on the `storesuite_loaded` action so WordPress, WooCommerce
-	 * and the StoreSuite container are all ready.
+	 * runnable. During normal startup this runs on `storesuite_loaded` before
+	 * StoreSuite creates its classes on `init` priority 4.
 	 *
 	 * @return void
 	 */
@@ -140,20 +156,19 @@ abstract class Module {
 	 * This is where a module drops its tables and deletes its options — the
 	 * one place data removal is expected.
 	 *
-	 * Only BUNDLED modules (under the plugin's own `modules/` directory) are
-	 * uninstalled this way. Modules shipped by third-party plugins via the
-	 * `storesuite_register_modules` filter are skipped — those plugins remain
-	 * installed after StoreSuite is deleted and must run their own
-	 * `uninstall.php` teardown.
+	 * StoreSuite tears down modules from its own `modules/` directory.
+	 * Companion plugins own teardown for the modules they contribute.
 	 *
 	 * @return void
 	 */
 	public function uninstall() {}
 
 	/**
-	 * Does this module expose configurable settings on the admin Modules
-	 * screen? Modules with settings get a "Configure" action and their own
-	 * route at `#/modules/{slug}` in the React app.
+	 * Does this module expose configurable settings? While the module is
+	 * active and runnable, its schema fields appear in the admin Settings
+	 * screen (`#/settings/*`): in the module's own section at
+	 * `#/settings/{slug}`, or inside a built-in section for fields that name
+	 * one. The Modules screen then shows a "Settings" shortcut on its card.
 	 *
 	 * @return bool
 	 */
@@ -162,21 +177,54 @@ abstract class Module {
 	}
 
 	/**
+	 * Sidebar metadata for the module's own Settings section (`#/settings/{slug}`).
+	 *
+	 * Every key is optional; an omitted key falls back to the default shown:
+	 *
+	 *   array(
+	 *       'label'       => get_name(),               // Settings sidebar label
+	 *       'title'       => '{Module name} Settings', // form header heading
+	 *       'description' => get_description(),        // form header subtitle
+	 *       'icon'        => get_icon(),               // admin icon key
+	 *       'priority'    => 50,                       // order after built-in sections
+	 *   )
+	 *
+	 * The section is only added when at least one schema field belongs to it
+	 * (see the `section` key in `get_settings_schema()`).
+	 *
+	 * @return array
+	 */
+	public function get_settings_section() {
+		return array();
+	}
+
+	/**
 	 * Schema describing the module's settings fields. Used by the React app
 	 * to render a form generically. Subclasses override this — see
-	 * `Settings::get_schema()` in `sample-modules/staff-manager/` for an
+	 * `Settings::get_schema()` in `docs/sample-module/staff-manager/` for an
 	 * example.
 	 *
 	 * Each field is keyed by setting name with the shape:
 	 *   array(
-	 *       'type'        => 'toggle' | 'text' | 'number' | 'select',
+	 *       'type'        => 'toggle' | 'text' | 'textarea' | 'number' | 'select',
 	 *       'label'       => 'Human label',
 	 *       'description' => 'Optional help text',
 	 *       'default'     => mixed,
 	 *       'options'     => array( value => label ),   // select only
 	 *       'min'         => int,                       // number only
 	 *       'max'         => int,                       // number only
+	 *       'placeholder' => 'Optional placeholder',    // text, textarea, number
+	 *       'link'        => array( 'url' => '…', 'label' => '…' ), // optional
+	 *       'section'     => 'pagination',              // optional, see below
 	 *   )
+	 *
+	 * `section` places the field inside a built-in Settings section instead
+	 * of the module's own one: `general`, `pagination`, `ai` or
+	 * `notifications`. Fields without it (or naming the module's slug) stay
+	 * in `#/settings/{slug}`. When every field names a built-in section the
+	 * module gets no section of its own. Either way the values are read with
+	 * `get_settings()` and saved with `update_settings()`, so they stay in
+	 * the module's own storage.
 	 *
 	 * @return array
 	 */
@@ -228,36 +276,33 @@ abstract class Module {
 	/**
 	 * Enqueue the module's admin React bundle on the StoreSuite settings page.
 	 *
-	 * Default behaviour: if `modules/<slug>/assets/build/script.js` exists,
-	 * enqueue it declaring `storesuite-admin-page` as a dependency so the
-	 * `storesuite_admin_routes` hooks filter is wired before the module bundle
-	 * runs `addFilter`. The build artifact lives inside the module's own
-	 * directory (not under the top-level `assets/build/`) so a module is
-	 * portable as a standalone unit — matches Dokan Pro's distribution model.
+	 * The admin entry is `assets/build/admin.js` relative to the module's
+	 * bootstrap file. A matching `admin.asset.php` supplies dependencies
+	 * and a version. Older bundled modules can still use `script.js`.
 	 *
-	 * Subclasses can override to add CSS, change handles, or skip when the
-	 * module has no admin React surface. The Assets class invokes this on
-	 * `admin_enqueue_scripts` only when the StoreSuite settings page is the
-	 * current screen AND the module is active.
+	 * StoreSuite only calls this for runnable modules on its settings page.
 	 *
 	 * @return void
 	 */
 	public function enqueue_admin_assets() {
-		$relative   = 'modules/' . $this->get_slug() . '/assets/build/script.js';
-		$file       = STORESUITE_DIR . '/' . $relative;
-		$asset_file = STORESUITE_DIR . '/modules/' . $this->get_slug() . '/assets/build/script.asset.php';
+		$slug         = $this->get_slug();
+		$bundled_dir  = 'modules/' . $slug;
+		$bundled_path = STORESUITE_DIR . '/' . $bundled_dir;
+		$path         = '' === $this->file ? $bundled_path : $this->get_path();
+		$entry        = self::ADMIN_SCRIPT_ENTRY;
 
-		if ( ! file_exists( $file ) ) {
+		if ( $path === $bundled_path && ! is_file( $path . '/' . $entry . '.js' ) ) {
+			$entry = 'assets/build/script';
+		}
+
+		$file = $path . '/' . $entry . '.js';
+		if ( ! is_file( $file ) ) {
 			return;
 		}
 
-		$asset = file_exists( $asset_file )
-			? include $asset_file
-			: array(
-				'dependencies' => array(),
-				'version'      => filemtime( $file ),
-			);
-
+		$url        = '' === $this->file ? STORESUITE_PLUGIN_URL . $bundled_dir : $this->get_url();
+		$asset_file = $path . '/' . $entry . '.asset.php';
+		$asset      = is_file( $asset_file ) ? include $asset_file : array();
 		$deps = array_values(
 			array_unique(
 				array_merge(
@@ -268,10 +313,10 @@ abstract class Module {
 		);
 
 		wp_enqueue_script(
-			'storesuite-module-' . $this->get_slug(),
-			STORESUITE_PLUGIN_URL . $relative,
+			'storesuite-module-' . $slug,
+			$url . '/' . $entry . '.js',
 			$deps,
-			$asset['version'] ?? null,
+			$asset['version'] ?? filemtime( $file ),
 			true
 		);
 	}

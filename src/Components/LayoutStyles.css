@@ -88,7 +88,7 @@
 
 /* ========== Content body ========== */
 .storesuite-content-body {
-    padding: 40px;
+    padding: clamp(16px, 4vw, 40px);
     max-width: 1200px;
     margin: 0 auto;
     display: flex;
@@ -96,13 +96,22 @@
     align-items: center;
 }
 
+.storesuite-section {
+	width: 100%;
+}
+
+.storesuite-section--narrow {
+	max-width: 800px;
+}
+
 /* ========== Horizontal tab navigation ========== */
 .storesuite-hash-nav {
     display: flex;
-    gap: 24px;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    width: 100%;
     margin-bottom: 24px;
     border-bottom: 1px solid #dcdcde;
-    width: 800px;
 }
 
 .storesuite-hash-nav a {
@@ -116,6 +125,7 @@
     padding: 0 0 12px 0;
     border-bottom: 3px solid transparent;
     transition: all 0.2s ease;
+	position: relative;
 }
 
 .storesuite-hash-nav a svg {
@@ -128,14 +138,120 @@
     color: #1d2327;
 }
 
-.storesuite-hash-nav a:focus {
-    outline: 0;
-    box-shadow: none;
-}
-
 .storesuite-hash-nav a.is-active {
     color: #5539FD;
     border-bottom: 3px solid #5539FD;
+}
+
+/*
+ * wp-admin rings every focused link (`a:focus`), so a tab kept a tight ring
+ * that ran into its underline after a mouse click. Show a ring only for
+ * keyboard focus, drawn around the icon and label with room to spare. The
+ * transparent outline keeps a ring in Windows high contrast mode, which
+ * drops box shadows.
+ */
+.storesuite-hash-nav a:focus {
+	box-shadow: none;
+	outline: none;
+}
+
+.storesuite-hash-nav a:focus-visible::before {
+	content: "";
+	position: absolute;
+	inset: -4px -8px 8px;
+	border-radius: 4px;
+	box-shadow: 0 0 0 2px #5539fd;
+	outline: 2px solid transparent;
+	pointer-events: none;
+}
+
+/* ========== Settings section navigation ========== */
+.storesuite-settings-layout {
+	display: grid;
+	grid-template-columns: 220px minmax(0, 800px);
+	align-items: start;
+	gap: 24px;
+	width: 100%;
+}
+
+.storesuite-settings-nav {
+	display: grid;
+	gap: 4px;
+}
+
+.storesuite-settings-nav a {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 10px 12px;
+	border-radius: 4px;
+	color: #3c434a;
+	font-size: 14px;
+	font-weight: 500;
+	text-decoration: none;
+}
+
+.storesuite-settings-nav a svg {
+	width: 16px;
+	height: 16px;
+	flex: none;
+}
+
+.storesuite-settings-nav a:hover {
+	background: #fff;
+	color: #1d2327;
+}
+
+.storesuite-settings-nav a[aria-current="page"] {
+	background: #ede9ff;
+	color: #4027ce;
+}
+
+/* Keyboard focus only (see the tab navigation above); inset, so the ring
+ * stays inside the 4px gap between links. */
+.storesuite-settings-nav a:focus {
+	box-shadow: none;
+	outline: none;
+}
+
+.storesuite-settings-nav a:focus-visible {
+	box-shadow: inset 0 0 0 2px #5539fd;
+	outline: 2px solid transparent;
+}
+
+.storesuite-settings-switcher {
+	display: none;
+}
+
+.storesuite-settings-content {
+	min-width: 0;
+	container-type: inline-size;
+}
+
+@media screen and (max-width: 781px) {
+	.storesuite-settings-layout {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 16px;
+	}
+
+	.storesuite-settings-nav {
+		display: none;
+	}
+
+	.storesuite-settings-switcher {
+		display: block;
+	}
+}
+
+@container (max-width: 600px) {
+	.storesuite-color-mode-selector,
+	.storesuite-colors-layout {
+		flex-direction: column;
+	}
+
+	.storesuite-pagination-grid {
+		grid-template-columns: 1fr;
+	}
 }
 
 /* ========== Skeleton loader ========== */
@@ -168,16 +284,6 @@
 /* ========== Section wrappers ========== */
 .storesuite-section {
     margin-bottom: 24px;
-    max-width: 800px;
-    width: 800px;
-}
-
-.storesuite-section--narrow {
-    min-width: 600px;
-}
-
-.storesuite-section--medium {
-    min-width: 600px;
 }
 
 .storesuite-pagination-grid {
@@ -256,6 +362,18 @@
     margin-top: 6px;
 }
 
+/* Plain text in a section body starts flush with the card padding. */
+.storesuite-form-section-body > p:first-child {
+    margin-top: 0;
+}
+
+.storesuite-settings-field-link {
+    display: inline-block;
+    margin-top: 6px;
+    font-size: 13px;
+    text-decoration: none;
+}
+
 .storesuite-settings-sec-header {
     margin-bottom: 20px;
 }
@@ -324,6 +442,46 @@
 
 .storesuite-color-picker-dropdown .components-popover__content {
     padding: 0;
+}
+
+/* ========== Light / dark sub-tabs ========== */
+.storesuite-theme-tabs {
+    display: inline-flex;
+    gap: 4px;
+    padding: 4px;
+    margin-bottom: 24px;
+    background: #f0f0f1;
+    border-radius: 8px;
+}
+
+.storesuite-theme-tab {
+    padding: 7px 18px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: #50575e;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.4;
+    cursor: pointer;
+}
+
+.storesuite-theme-tab:hover {
+    color: #1d2327;
+}
+
+.storesuite-theme-tab.is-active {
+    background: #fff;
+    color: #1d2327;
+    box-shadow: 0 1px 2px rgba( 0, 0, 0, 0.08 );
+}
+
+/* ========== Dark theme picker ========== */
+.storesuite-dark-theme-intro {
+    margin: 0 0 20px;
+    font-size: 13px;
+    color: #50575e;
+    max-width: 640px;
 }
 
 /* ========== Mode selector ========== */
@@ -657,7 +815,7 @@
     flex: 1;
     min-width: 0;
     padding: 14px 16px;
-    background-color: #f8f9fc;
+    background-color: var( --storesuite-preview-page-bg, #f8f9fc );
     display: flex;
     flex-direction: column;
     gap: 14px;
@@ -697,7 +855,7 @@
 }
 
 .storesuite-preview-chart-card {
-    background: #fff;
+    background: var( --storesuite-preview-surface-bg, #fff );
     border: 1px solid #eaeaea;
     border-radius: 6px;
     padding: 12px;
@@ -757,11 +915,41 @@
     width: 60%;
 }
 
+/* Dark preview: the chrome the color fields don't cover (window bar, placeholder
+   blocks, borders) has to flip too, or the dark palette previews on white. */
+.storesuite-preview-wrap.is-dark {
+    border-color: #2b3444;
+}
+
+.storesuite-preview-wrap.is-dark .storesuite-preview-header {
+    background: var( --storesuite-preview-surface-bg, #1e293b );
+    border-bottom-color: #2b3444;
+}
+
+.storesuite-preview-wrap.is-dark .storesuite-preview-dot--1 { background-color: #3f4a5e; }
+.storesuite-preview-wrap.is-dark .storesuite-preview-dot--2 { background-color: #4d596e; }
+.storesuite-preview-wrap.is-dark .storesuite-preview-dot--3 { background-color: #64748b; }
+
+.storesuite-preview-wrap.is-dark .storesuite-preview-stat-card,
+.storesuite-preview-wrap.is-dark .storesuite-preview-chart-line,
+.storesuite-preview-wrap.is-dark .storesuite-preview-text-line {
+    background-color: #33415580;
+}
+
+.storesuite-preview-wrap.is-dark .storesuite-preview-chart-card {
+    border-color: #2b3444;
+}
+
+.storesuite-preview-wrap.is-dark .storesuite-preview-border-btn {
+    background: var( --storesuite-preview-surface-bg, #1e293b );
+    color: #e2e8f0;
+}
+
 /* ========== Sidebar image control ========== */
 .storesuite-sidebar-image-control__label {
     font-weight: 600;
     font-size: 13px;
-    margin: 0 0 4px;
+    margin: 0 0 8px;
 }
 
 .storesuite-sidebar-image-control__help {
@@ -786,6 +974,21 @@
     border-radius: 6px;
     padding: 4px;
     background: #fff;
+}
+
+/* Preview the dark logo on a dark plate — that is the sidebar it lands on. */
+.storesuite-sidebar-image-control__preview.is-dark img {
+    border-color: #334155;
+    background: #1e293b;
+}
+
+.storesuite-sidebar-image-control .storesuite-theme-tabs--compact {
+    margin-bottom: 12px;
+}
+
+.storesuite-theme-tabs--compact .storesuite-theme-tab {
+    padding: 5px 12px;
+    font-size: 12px;
 }
 
 .storesuite-sidebar-image-control__actions {
@@ -867,13 +1070,22 @@
 /* ========== Modules grid ========== */
 .storesuite-modules-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
     gap: 16px;
     margin-top: 16px;
 }
 
 .storesuite-module-card {
+    display: flex;
+    flex-direction: column;
     transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+/* Stretch the card's inner wrapper so every footer sits on the card's bottom edge. */
+.storesuite-module-card > :first-child {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
 }
 
 .storesuite-module-card.is-active {
@@ -883,6 +1095,7 @@
 
 .storesuite-module-card__body {
     display: flex;
+    flex: 1 1 auto;
     flex-direction: column;
     gap: 12px;
 }
@@ -940,10 +1153,13 @@
 
 .storesuite-module-card__footer {
     display: flex;
+	flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    padding-top: 4px;
+    margin-top: auto;
+    padding-top: 12px;
+    min-height: 40px;
     border-top: 1px solid #f0f0f1;
 }
 
@@ -958,29 +1174,186 @@
     text-decoration: none;
 }
 
-.storesuite-module-settings-back {
-    display: inline-flex;
-    align-items: center;
+/* Heroicons are outline icons; WordPress buttons fill SVGs by default. */
+.storesuite-module-card__actions .components-button svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+}
+
+/* Buttons side by side that wrap on narrow screens. */
+.storesuite-button-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+/* ========== Changelog ========== */
+.storesuite-changelog {
+    display: flex;
+    flex-direction: column;
+}
+
+.storesuite-changelog-release {
+    display: flex;
+    gap: 16px;
+}
+
+.storesuite-changelog-marker {
+    position: relative;
+    display: flex;
+    align-items: flex-start;
     justify-content: center;
-    width: 22px;
-    height: 22px;
-    margin-right: 6px;
-    border-radius: 6px;
-    background: #f0f0f1;
-    color: #1d2327;
-    text-decoration: none;
-    transition: background-color 0.15s ease;
-    vertical-align: middle;
+    width: 14px;
+    flex-shrink: 0;
 }
 
-.storesuite-module-settings-back:hover,
-.storesuite-module-settings-back:focus {
-    background: #dcdcde;
-    color: #1d2327;
+.storesuite-changelog-marker::before {
+    content: '';
+    position: absolute;
+    top: 6px;
+    bottom: -6px;
+    width: 2px;
+    background: #e5e7eb;
 }
 
-.storesuite-module-settings-back svg {
+.storesuite-changelog-release:last-child .storesuite-changelog-marker::before {
+    display: none;
+}
+
+.storesuite-changelog-dot {
+    position: relative;
+    z-index: 1;
+    display: block;
+    box-sizing: border-box;
+    flex: none;
+    align-self: flex-start;
     width: 14px;
     height: 14px;
+    min-width: 14px;
+    max-width: 14px;
+    min-height: 14px;
+    max-height: 14px;
+    margin-top: 5px;
+    border-radius: 50%;
+    background: #fff;
+    border: 3px solid #c9c1ff;
 }
 
+.storesuite-changelog-release:first-child .storesuite-changelog-dot {
+    border-color: #5539FD;
+}
+
+.storesuite-changelog-details {
+    flex: 1;
+    min-width: 0;
+    padding-bottom: 28px;
+}
+
+.storesuite-changelog-release:last-child .storesuite-changelog-details {
+    padding-bottom: 0;
+}
+
+.storesuite-changelog-release-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.storesuite-changelog-version {
+    font-size: 15px;
+    font-weight: 600;
+    color: #1d2327;
+}
+
+.storesuite-changelog-latest {
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+    color: #5539FD;
+    background: #efecff;
+    border-radius: 999px;
+    padding: 5px 10px;
+}
+
+.storesuite-changelog-entries {
+    margin: 0;
+    padding: 16px 18px;
+    list-style: none;
+    background: #f8f9fb;
+    border: 1px solid #eceef2;
+    border-radius: 8px;
+}
+
+.storesuite-changelog-entries li {
+    position: relative;
+    margin: 0 0 8px;
+    padding-left: 16px;
+    font-size: 13px;
+    line-height: 1.6;
+    color: #3c434a;
+}
+
+.storesuite-changelog-entries li:last-child {
+    margin-bottom: 0;
+}
+
+.storesuite-changelog-entries li::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 8px;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: #a7a1e8;
+}
+
+.storesuite-changelog-entries code {
+    font-size: 12px;
+    background: #eef0f3;
+    border-radius: 4px;
+    padding: 1px 5px;
+}
+
+.storesuite-changelog-empty {
+    margin: 0;
+    font-size: 14px;
+    color: #646970;
+}
+
+.storesuite-changelog-load-more {
+    display: flex;
+    justify-content: center;
+    margin-top: 24px;
+}
+
+/* WordPress switches to its mobile admin menu at this width. */
+@media screen and (max-width: 782px) {
+
+	.storesuite-settings-header {
+		padding: 16px;
+	}
+
+	.storesuite-settings-header-inner,
+	.storesuite-color-mode-selector,
+	.storesuite-colors-layout {
+		flex-direction: column;
+	}
+
+	.storesuite-settings-header-inner {
+		align-items: flex-start;
+		gap: 16px;
+	}
+
+	.storesuite-header-actions {
+		flex-wrap: wrap;
+	}
+
+	.storesuite-pagination-grid {
+		grid-template-columns: 1fr;
+	}
+}

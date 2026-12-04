@@ -1,12 +1,14 @@
 <?php
 /**
- * Plugin Name: StoreSuite
+ * Plugin Name: StoreSuite – Frontend Shop Manager for WooCommerce with AI
  * Plugin URI:  https://wordpress.org/plugins/storesuite/
  * Description: AI-assisted frontend dashboard to manage your WooCommerce store — products, orders, coupons, categories, and analytics in one place.
- * Version: 1.2.0
+ * Version: 1.5.1
  * Author: Aminur Islam Arnob
  * Author URI: https://github.com/aminurislamarnob/
  * Text Domain: storesuite
+ * Requires at least: 6.9
+ * Requires PHP: 7.4
  * WC requires at least: 10.4.3
  * Requires Plugins: woocommerce
  * License: GPL2
@@ -46,3 +48,25 @@ function pluginizelab_storesuite() {
 
 // Lets Go....
 pluginizelab_storesuite();
+
+/**
+ * Initialize the plugin tracker
+ *
+ * @return void
+ */
+function storesuite_init_appsero_tracker() {
+	if ( ! class_exists( 'Appsero\Client' ) ) {
+		return;
+	}
+
+	$client = new Appsero\Client(
+		'f7ef1e53-4c57-466c-b668-cb5c2d34a3e7',
+		'StoreSuite – Frontend Shop Manager for WooCommerce with AI',
+		__FILE__
+	);
+
+	// Active insights.
+	$client->insights()->init();
+}
+
+storesuite_init_appsero_tracker();

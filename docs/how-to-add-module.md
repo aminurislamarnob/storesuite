@@ -4,11 +4,11 @@ This document is a build-by-numbers guide for an AI agent (or human developer)
 to add a new opt-in module to StoreSuite, mirroring every feature shipped by
 the `staff-manager` sample.
 
-Treat `sample-modules/staff-manager/` as the canonical reference. Read it
-before starting — every pattern in this doc is implemented there. Note that
-`sample-modules/` is reference-only: nothing in it is discovered, built, or
-shipped. A real module must live under `modules/<slug>/` (copy the sample
-there as a starting point; see `sample-modules/README.md`).
+Treat `docs/sample-module/staff-manager/` as the canonical reference. It is a
+worked example kept for reference (not a live, discoverable module — it lives
+outside `modules/`). Read it before starting — every pattern in this doc is
+implemented there. To turn it into a live module, copy it back to
+`modules/staff-manager/`.
 
 ---
 
@@ -23,10 +23,10 @@ plugin. The pieces a fully-featured module can use:
 | Disk bootstrap | `modules/<slug>/module.php` | ✅ |
 | Concrete `Module` class | `modules/<slug>/includes/Module.php` | ✅ |
 | Custom DB table | `modules/<slug>/includes/Installer.php` | optional |
-| Configurable settings (Modules → Configure) | `modules/<slug>/includes/Settings.php` | optional |
+| Configurable settings (Settings → your section, `#/settings/<slug>`) | `modules/<slug>/includes/Settings.php` + `get_settings_section()` | optional |
 | Rewrite endpoint (`/storesuite-dashboard/<endpoint>/`) | `boot()` + `register_endpoint()` | optional |
 | Dashboard sidebar menu item | `storesuite_dashboard_menus` filter | optional |
-| Top-level admin tab | `get_admin_tabs()` + React route | optional |
+| Top-level admin tab (custom screen, not for settings) | `get_admin_tabs()` + React route | optional |
 | Module-owned REST routes | dedicated controller registered on `rest_api_init` | optional |
 | Module-owned React screen | `modules/<slug>/src/index.js` + `modules/<slug>/src/admin/<Name>Admin.js` | optional |
 
@@ -193,6 +193,16 @@ class Module extends BaseModule {
     public function get_settings()         { return Settings::get(); }
     public function update_settings( array $data ) { return Settings::update( $data ); }
 
+    // Sidebar entry for #/settings/customer-manager. Every key is optional.
+    public function get_settings_section() {
+        return array(
+            'label'       => __( 'Customers', 'storesuite' ),           // sidebar label (default: get_name())
+            'title'       => __( 'Customer Settings', 'storesuite' ),   // form heading (default: "{name} Settings")
+            'description' => __( 'Loyalty tracking and segments.', 'storesuite' ),
+            'icon'        => 'users',                                    // see §3.4 for icon keys
+        );
+    }
+
     // --- Top-level tab hook (delete if no top-level tab) ---
     public function get_admin_tabs() {
         return array(
@@ -270,11 +280,43 @@ in the module's `uninstall()` method (shown in the `Module` class above),
 which the plugin's root `uninstall.php` invokes via
 `Module\Manager::uninstall_all()` when StoreSuite is deleted.
 
-### 3.4 Settings (Modules → Configure form) — `modules/customer-manager/includes/Settings.php`
+### 3.4 Settings (Settings screen) — `modules/customer-manager/includes/Settings.php`
 
-Schema-driven. The React Modules screen renders fields generically from the
-schema, so just defining the schema gets a working UI. Supported types:
-`toggle`, `text`, `number`, `select`.
+Declarative and schema-driven: no React code. While the module is active
+(and its required plugins are active), StoreSuite's admin Settings screen
+renders the schema for you:
+
+- **Its own section.** Fields without a `section` key appear in the
+  module's section at `#/settings/<slug>`, listed in the Settings sidebar
+  after the built-in sections (General, Appearance, Pagination, AI,
+  Notifications). `get_settings_section()` sets the sidebar `label`, the
+  form `title` and `description`, the `icon` and the `priority` (default 50;
+  lower comes first). Icon keys: `puzzle` (default), `users`, `inventory`,
+  `archive`, `document` (see `src/Components/sectionIcons.js`).
+- **A field in a built-in section.** Add
+  `'section' => 'general' | 'pagination' | 'ai' | 'notifications'` to a
+  field and it renders in that section instead, saved with the core values
+  in one click. Use it for a value that belongs with core settings (a page
+  size goes under Pagination). Appearance takes no module fields. A module
+  whose fields all name a built-in section gets no section of its own.
+
+Values always save through your `update_settings()` into your own option,
+never into `storesuite_settings`. Turning the module off hides its settings
+and keeps the stored values; `#/settings/<slug>` then explains how to turn it
+back on. The Modules screen shows a **Settings** button on the card of an
+active module with settings, linking to its `settings_route`.
+
+Supported types: `toggle`, `text`, `textarea`, `number`, `select`. Other
+optional keys: `description`, `placeholder` (text, textarea, number),
+`min`/`max` (number), `options` (select), `link` (`array( 'url' => …,
+'label' => … )`, shown under the control) and `section`.
+
+**Declarative settings or a custom screen?** Use the schema whenever the
+settings are form fields: it needs no build step, follows the admin design,
+works on mobile and updates live when the module is toggled. Use
+`get_admin_tabs()` + a React route (§3.6) only for a screen a schema cannot
+express (tables, reports, multi-step tools). Don't put the same setting on
+both.
 
 ```php
 <?php
@@ -311,6 +353,14 @@ class Settings {
                 'default' => 5,
                 'min'     => 0,
                 'max'     => 1000,
+            ),
+            'per_page' => array(
+                'type'    => 'number',
+                'label'   => __( 'Customers per page', 'storesuite' ),
+                'default' => 25,
+                'min'     => 5,
+                'max'     => 100,
+                'section' => 'pagination', // shown under Settings → Pagination
             ),
             'welcome_email_subject' => array(
                 'type'    => 'text',
@@ -362,6 +412,8 @@ class Settings {
                 $options = (array) ( $field['options'] ?? array() );
                 $value   = (string) $value;
                 return array_key_exists( $value, $options ) ? $value : ( $field['default'] ?? '' );
+            case 'textarea':
+                return sanitize_textarea_field( (string) $value );
             case 'text':
             default:
                 return sanitize_text_field( (string) $value );
@@ -372,8 +424,8 @@ class Settings {
 
 ### 3.5 Module-owned REST controller — `modules/customer-manager/includes/ScreenController.php`
 
-Skip if the module doesn't need its own endpoints (the core
-`ModulesController` already exposes activation + Configure settings). Use this
+Skip if the module doesn't need its own endpoints (core already exposes
+activation and saves schema settings through the Settings screen). Use this
 when your top-level admin screen has its own fields, or when external code
 needs to read/write module-specific data.
 
@@ -464,8 +516,15 @@ discovers every `modules/<slug>/src/index.js` at build time and emits a
 separate bundle to `modules/<slug>/assets/build/script.js` — the build
 artifact lives in the module's own directory so the module is portable as a
 standalone unit (Dokan Pro convention). The abstract
-`Module::enqueue_admin_assets()` enqueues it when the module is active and
-the StoreSuite settings page is the current screen.
+`Module::enqueue_admin_assets()` supports this bundled entry when the
+module can run and the StoreSuite settings page is the current screen.
+
+For a module in an extension plugin, pass its bootstrap file to the
+base constructor and ship `assets/build/admin.js` relative to that file.
+Place dependencies and a version in an adjacent `admin.asset.php`. The
+shared loader adds `storesuite-admin-page` and `wp-hooks` and uses URLs
+from the extension plugin. Frontend dashboard scripts keep their own
+enqueue hooks.
 
 **Layout on disk:**
 
@@ -506,7 +565,7 @@ addFilter(
 ```
 
 **`modules/customer-manager/src/admin/CustomerManagerAdmin.js`** —
-standard React component. See `sample-modules/staff-manager/src/admin/StaffManagerAdmin.js`
+standard React component. See `docs/sample-module/staff-manager/src/admin/StaffManagerAdmin.js`
 for a complete reference (fetch on mount, form, snackbar on save).
 
 **Imports the module bundle may use freely** (all externalized to
@@ -542,8 +601,11 @@ inflate the bundle):
 
 - `includes/StoreSuite.php` — no central registration.
 - `includes/Module/Manager.php` — discovery is automatic via `glob()`.
-- `includes/REST/ModulesController.php` — the generic endpoints already cover
-  activate/deactivate and the schema-driven Configure form.
+- `includes/REST/ModulesController.php`, `includes/REST/SettingsController.php`
+  and `includes/Module/SettingsRegistry.php` — the generic endpoints already
+  cover activate/deactivate and the schema-driven Settings sections.
+- `src/Components/SettingsLayout.js` — module sections join the Settings
+  sidebar from the registry.
 - `includes/Abstracts/Module.php` — only edit if you're proposing a new
   cross-cutting extension point.
 - `includes/Assets.php` — active modules' admin bundles are enqueued
@@ -583,11 +645,15 @@ Smoke test:
    - The DB table exists (if you defined one) — `SHOW TABLES LIKE 'wp_storesuite_<plural>'`.
    - The dashboard sidebar shows the new menu item.
    - The top-nav tab appears (if `get_admin_tabs()` returns one).
-   - `Modules → Configure` renders your settings schema (if any).
+   - Settings lists your section (if any), and `#/settings/<slug>` renders
+     your schema; fields with a `section` key render in that built-in section.
+     The card on Modules shows a **Settings** button. Save, reload, and
+     confirm the values come back.
    - Visiting `/storesuite-dashboard/<endpoint>/` renders your `load_template()`
      output (not a 404 or blank page) — flush rewrites if needed.
-3. Deactivate. Confirm the menu/tab vanish, the option no longer lists the
-   slug, and the DB table is preserved.
+3. Deactivate. Confirm the menu/tab vanish, the Settings section and injected
+   fields disappear without a reload, the option no longer lists the slug,
+   and the DB table and saved settings are preserved.
 4. Delete the plugin (or run its uninstall). Confirm your `uninstall()` ran:
    the DB table is dropped and the module's options are gone.
 
@@ -608,7 +674,10 @@ PHP actions and filters the module commonly hooks:
 | `storesuite_module_<slug>_loaded` | action | Other modules can react to yours booting. |
 | `storesuite_module_activated` / `_deactivated` | action | Audit logs, cache busts. |
 | `storesuite_modules_dir` | filter | Override modules root path. |
-| `storesuite_register_modules` | filter | Inject extra modules from an add-on plugin. |
+| `storesuite_collect_modules` | action | Receives a callable. Pass it a module instance during the action. The first valid contribution for an available slug is registered. |
+| `storesuite_register_modules` | filter | Legacy hook for adding modules with unclaimed slugs after the collection action. |
+| `storesuite_settings_sections` | filter | Add a Settings section for an integration that is not a module. A section with an `option` key stores its fields' values in that option. See `docs/module-system-architecture.md` → `SettingsRegistry`. |
+| `storesuite_settings_fields` | filter | Add `array( 'module_slug' => owner, 'key' => …, 'field' => schema )` entries to a built-in or added section. |
 
 Module abstract methods to override (all optional unless noted):
 
@@ -623,21 +692,23 @@ Module abstract methods to override (all optional unless noted):
 | `activate()` | no-op | One-shot setup (DB table, seed options). |
 | `deactivate()` | no-op | One-shot teardown (NEVER drop data). |
 | `uninstall()` | no-op | Permanent teardown (drop tables, delete options). Runs from root `uninstall.php`. |
-| `has_settings()` | `false` | Show Configure link on the card. |
-| `get_settings_schema()` | `[]` | Drives the Configure form. |
+| `has_settings()` | `false` | Put the module's settings on the Settings screen and show the Settings button on its card. |
+| `get_settings_schema()` | `[]` | Fields for the Settings screen; a field's `section` key places it in a built-in section. |
+| `get_settings_section()` | `[]` | Sidebar `label`, form `title`/`description`, `icon`, `priority` of the module's own section. |
 | `get_settings()` | `[]` | Current values with defaults merged. |
 | `update_settings( array )` | `get_settings()` | Sanitize + persist. |
-| `get_admin_tabs()` | `[]` | Inject top-level admin tabs. |
+| `get_admin_tabs()` | `[]` | Inject top-level admin tabs for a custom React screen. Toggling such a module reloads the page. |
 
 REST endpoints already provided by core (no work needed):
 
 | Verb | Path | Purpose |
 |---|---|---|
-| `GET` | `/storesuite/v1/modules` | List every discovered module. |
+| `GET` | `/storesuite/v1/modules` | List every discovered module, with its `settings_route`. |
 | `POST` | `/storesuite/v1/modules/{slug}/activate` | Toggle on. |
 | `POST` | `/storesuite/v1/modules/{slug}/deactivate` | Toggle off. |
-| `GET` | `/storesuite/v1/modules/{slug}/settings` | Schema + values for Configure form. |
-| `POST` | `/storesuite/v1/modules/{slug}/settings` | Persist Configure form. |
+| `GET` | `/storesuite/v1/settings/sections` | Module sections, injected fields and their values for the Settings screen. |
+| `POST` | `/storesuite/v1/settings` | Core settings plus `module_values` (`{ <slug>: { key: value } }`), saved through each module's `update_settings()`. |
+| `GET` / `POST` | `/storesuite/v1/modules/{slug}/settings` | Legacy schema + values route, kept for REST clients. |
 
 ---
 
@@ -667,12 +738,15 @@ REST endpoints already provided by core (no work needed):
   always declared; the tab visibility is what's conditional. The route exists
   even when inactive so direct navigation to a stale URL doesn't blow up.
 - **Settings versus Screen settings.** Two different surfaces:
-  - **Modules → Configure** uses the schema-driven `Settings` flow and stores
-    in `storesuite_<slug>_settings`. Generic UI, no custom React.
+  - **Settings → your section** uses the schema-driven `Settings` flow and
+    stores in `storesuite_<slug>_settings`. Generic UI, no custom React.
   - **Top-level tab** uses your own `ScreenController` and stores in
     `storesuite_<slug>_screen`. Custom React. Use this when the module wants
-    a richer, opinionated UI.
+    a richer, opinionated UI that a schema cannot express.
   Pick one per concern; don't duplicate the same field in both.
+- **Don't link to `#/modules/<slug>`.** That old address only redirects to
+  the module's `settings_route`. Link to `#/settings/<slug>` (or read
+  `settings_route` from `/storesuite/v1/modules`).
 
 ---
 
@@ -683,7 +757,8 @@ REST endpoints already provided by core (no work needed):
 - [ ] (Optional) `Installer::install()` runs on `activate()` and
       `maybe_upgrade()` runs at the top of `boot()`.
 - [ ] (Optional) `Settings::get_schema()` returns at least one field; module
-      overrides `has_settings()` → true and the four settings hooks.
+      overrides `has_settings()` → true and the four settings hooks, plus
+      `get_settings_section()` when it has fields of its own.
 - [ ] (Optional) `get_admin_tabs()` returns `[ { to, label } ]` and a matching
       `<Route>` exists in `src/admin.js` with a real React component.
 - [ ] (Optional) Module-owned REST controllers are registered on

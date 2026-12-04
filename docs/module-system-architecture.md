@@ -8,23 +8,28 @@
 > this first.
 >
 > Source: PR [#143](https://github.com/aminurislamarnob/storesuite/pull/143).
-> All file references exclude the staff-manager worked example — it lives in
-> `sample-modules/staff-manager/` as reference code, not code under review
-> (it is not discovered, built, or shipped).
+> All file references exclude `docs/sample-module/staff-manager/` — that
+> directory is kept as a worked example, not as code under review. (It was
+> formerly `modules/staff-manager/`; it now lives outside `modules/` so the
+> discovery glob no longer treats it as a live module.)
 
 ---
 
 ## Mental model
 
-A StoreSuite **module** is a self-contained feature shipped under
-`modules/<slug>/`. It is:
+A StoreSuite **module** is a self-contained feature. StoreSuite discovers
+bundled modules under `modules/*/module.php` and receives extension modules
+through the `storesuite_collect_modules` action.
 
-- **Discovered** at runtime by globbing `modules/*/module.php`.
-- **Persisted** as an active/inactive flag in the
-  `storesuite_active_modules` option.
-- **Booted** (on `storesuite_loaded`) only when active.
-- **Surfaced** in the React admin via runtime-registered routes,
-  schema-driven settings forms, and per-module top-nav tabs.
+| State | Meaning |
+|---|---|
+| Saved selection | The site's `storesuite_active_modules` option stores the slugs the administrator selected, including slugs from temporarily absent providers. |
+| Active | The slug is saved and currently registered. The Modules screen uses this state for its toggle. |
+| Runnable | The module is active and all plugins declared by `get_requires()` are active. StoreSuite boots these modules and enqueues their admin assets. |
+
+A selected module with a missing requirement stays active in the Modules
+screen and displays the missing plugin. Its runtime resumes on a subsequent
+request once its requirements are met.
 
 The system is intentionally additive: adding or removing a module never
 requires editing the core orchestrator, the REST controller, the React
@@ -50,11 +55,13 @@ tabs, or enqueue their own React bundles.
 |---|---|---|
 | `get_slug()` | ✅ | Whenever the registry needs to key/look up the module. |
 | `get_name()` | ✅ | Modules screen card title. |
-| `boot()` | ✅ | Once per request on `storesuite_loaded` (only if active). |
-| `activate()` / `deactivate()` | optional | Once when the admin toggles the switch. Use for DB schema, seeding options. |
-| `has_settings()`, `get_settings_schema()`, `get_settings()`, `update_settings()` | optional | When the REST `/modules/{slug}/settings` endpoints are hit. |
-| `get_admin_tabs()` | optional | When `ModulesController::prepare_module()` builds the list payload. Result is sanitized by the controller — see `sanitize_admin_tabs()`. |
-| `enqueue_admin_assets()` | optional override | `Assets::enqueue_admin_scripts` invokes it for every active module on the StoreSuite settings page. |
+| `get_requires()` | optional | Used by the Manager to check required plugins by plugin basename, such as `woocommerce/woocommerce.php`. |
+| `boot()` | ✅ | On `storesuite_loaded` for runnable modules. |
+| `activate()` / `deactivate()` | optional | After the Manager saves a changed selection. Use for schema setup, option seeding, or runtime cleanup. |
+| `has_settings()`, `get_settings_schema()`, `get_settings()`, `update_settings()` | optional | `SettingsRegistry` reads them for runnable modules to build the Settings screen (`GET /settings/sections`) and to save `module_values` (`POST /settings`). The legacy `/modules/{slug}/settings` routes use them too. |
+| `get_settings_section()` | optional | `SettingsRegistry` reads it for the sidebar entry of the module's own Settings section: `label`, `title`, `description`, `icon`, `priority`. |
+| `get_admin_tabs()` | optional | When `ModulesController::prepare_module()` builds a response for a module whose plugin requirements are met. The controller sanitizes the result. Only for a custom React screen; settings do not need one. |
+| `enqueue_admin_assets()` | optional override | `Assets::enqueue_admin_scripts` invokes it for runnable modules on the StoreSuite settings page. |
 
 **Design notes.**
 
@@ -67,12 +74,14 @@ tabs, or enqueue their own React bundles.
   in to features. A module with only `get_slug`/`get_name`/`boot` is
   fully valid and will show up on the Modules screen with a working
   toggle.
-- `enqueue_admin_assets()` has a non-trivial default implementation
-  (not a no-op) because every module that ships React benefits from
-  the same enqueue logic: read the auto-generated `script.asset.php`,
-  declare `storesuite-admin-page` + `wp-hooks` as forced dependencies,
-  enqueue. Override only when you need custom CSS or non-standard
-  asset paths.
+- The default `enqueue_admin_assets()` looks for `assets/build/admin.js`
+  relative to the module bootstrap file. The same loader works for bundled
+  and extension modules. A matching `admin.asset.php` supplies the script
+  version and dependencies. StoreSuite always adds `storesuite-admin-page`
+  and `wp-hooks`.
+- Bundled modules can still use the older `assets/build/script.js` entry.
+  Inventory Manager overrides the admin loader so its legacy entry loads
+  only on the frontend dashboard.
 
 **Gotchas.**
 
@@ -87,58 +96,58 @@ tabs, or enqueue their own React bundles.
 
 ### `includes/Module/Manager.php` (NEW)
 
-**Purpose.** The orchestrator. Discovers modules, persists active state,
-boots active modules, exposes the public query API
-(`get_all`/`get_active`/`is_active`), and handles activation/deactivation
-side effects.
+**Purpose.** The Manager owns discovery, saved selections, runtime eligibility,
+and activation and deactivation side effects.
 
 **Key entry points.**
 
 | Method | Used by |
 |---|---|
-| `discover()` | Lazy, called from `get_all()`. Glob-based, runs once per request. |
+| `discover()` | Triggered by the first `get_all()` call and cached for the request. The normal boot path triggers it during `storesuite_loaded`. |
 | `get_all()` | `ModulesController::get_items()` for the listing endpoint. |
-| `get_active()` | `Manager::boot_active()` and `Assets::enqueue_active_module_assets()`. |
+| `get_active()`, `get_active_slugs()`, `is_active( $slug )` | Read saved selections for currently registered modules. |
+| `get_missing_requirements( $slug )` | Lists inactive plugin dependencies for activation checks, runtime eligibility, and the Modules screen. |
+| `get_runnable()` | Shared runtime query for `Manager::boot_active()` and `Assets::enqueue_active_module_assets()`. |
 | `activate( $slug )` / `deactivate( $slug )` | `ModulesController::activate_item()` / `deactivate_item()`. |
-| `is_active( $slug )` | Anywhere in PHP that wants to feature-flag on a module's state. |
 
 **Design notes.**
 
-- **Lazy discovery.** `discover()` only runs when `get_all()` is called.
-  Requests that don't touch the module registry (most frontend pageviews,
-  cron, REST endpoints unrelated to modules) pay zero cost.
 - **Lifecycle wiring.** The constructor hooks `storesuite_loaded` to
   call `boot_active()`. The Manager itself is instantiated inside
   `StoreSuite::init_plugin()` **before** the `storesuite_loaded` action
   fires (see `includes/StoreSuite.php`) — that ordering is critical;
   if the Manager were constructed later, its hook would miss the
   action entirely.
-- **Activation side effects.** `activate()` and `deactivate()` both
-  call `flag_rewrite_flush()`, which sets the existing
-  `storesuite_flush_rewrite_rules` option that
-  `StoreSuite::maybe_flush_rewrite_rules()` already handles. This is
-  intentional: a module can register a rewrite endpoint in `boot()`,
-  and toggling its activation state needs to flush rewrites for the
-  endpoint to start/stop routing.
-- **Idempotency.** `activate()` is a no-op if the slug is already in the
-  option, but still returns `true`. The REST controller treats `true`
-  as "now active" regardless of prior state — UI gets a consistent
-  response.
-- **External module sources.** The `storesuite_register_modules` filter
-  lets third-party add-on plugins inject modules into the registry
-  without writing files to `modules/`. The filter fires inside
-  `discover()` after the bundled modules are loaded.
+- **Selection writes.** Both toggles start from the complete saved list
+  and change only the requested slug. After a successful write, the
+  Manager runs the module lifecycle method, flags rewrite rules for a
+  flush, and fires `storesuite_module_activated` or
+  `storesuite_module_deactivated`. A failed write returns `false` and
+  skips these side effects.
+- **Idempotency.** A repeated activation succeeds without another write
+  or lifecycle call when the module's requirements are met. A repeated
+  deactivation of a registered module also succeeds without side effects.
+  Deactivation remains available when a selected module is blocked.
+- **External module sources.** After discovering bundled modules,
+  the Manager fires `storesuite_collect_modules` and passes a callable.
+  Add-ons call it during the action with a module instance. Bundled
+  modules have priority, and the first valid contribution for an
+  available slug wins in WordPress callback order. The existing
+  `storesuite_register_modules` filter runs afterwards and can add
+  modules for unclaimed slugs.
 
-**Gotchas.**
+**Extension lifecycle example.** The [StoreSuite Pro companion example](storesuite-pro/README.md)
+shows registration, a working admin module, and independent uninstall.
+If an extension plugin is disabled, its
+modules disappear from the registry and the Modules screen. Toggling a
+bundled module during that time preserves the extension's saved slugs.
+When the extension registers the same slugs again, StoreSuite boots its
+selected modules if their requirements are met. Returning to the registry
+runs the normal boot path without replaying the activation hook.
 
-- `get_active_slugs()` reads the option, intersects with the actually
-  discovered set, and returns only intersected slugs. This means stale
-  slugs (module folder deleted but option still references it) are
-  silently dropped from queries — no orphan errors, but also no warning.
-  If you ever need a reaper, write it as a separate maintenance task.
-- `glob()` only matches one level (`modules/*/module.php`). Modules can
-  have their own `includes/`, `assets/`, `templates/` subfolders without
-  the loader picking up nested files.
+The Manager tests cover both toggle directions, the return of an absent
+provider, and failed selection writes in
+[`tests/Module/ManagerTest.php`](../tests/Module/ManagerTest.php).
 
 ---
 
@@ -151,11 +160,22 @@ can read state, activate/deactivate, and read/write per-module settings.
 
 | Verb | Path | Handler | Returns |
 |---|---|---|---|
-| GET | `/storesuite/v1/modules` | `get_items()` | List of all modules with `{slug, name, description, version, active, has_settings, admin_tabs}`. |
-| POST | `/storesuite/v1/modules/{slug}/activate` | `activate_item()` | Updated module entry. 404 if slug unknown. |
-| POST | `/storesuite/v1/modules/{slug}/deactivate` | `deactivate_item()` | Same. |
-| GET | `/storesuite/v1/modules/{slug}/settings` | `get_settings()` | `{schema, values}`. 400 if module exists but `has_settings()` returns false. |
-| POST | `/storesuite/v1/modules/{slug}/settings` | `update_settings()` | Updated `{schema, values}`. Body shape: `{ values: { ... } }`. |
+| GET | `/storesuite/v1/modules` | `get_items()` | Registered modules with `{slug, name, description, version, active, missing_requirements, has_settings, settings_route, admin_tabs}`. |
+| POST | `/storesuite/v1/modules/{slug}/activate` | `activate_item()` | Updated module entry. 404 for an unknown slug. 400 for missing requirements or a failed selection write. |
+| POST | `/storesuite/v1/modules/{slug}/deactivate` | `deactivate_item()` | Updated module entry. 404 for an unknown slug. 400 for a failed selection write. |
+| GET | `/storesuite/v1/modules/{slug}/settings` | `get_settings()` | `{schema, values}`. 400 if module exists but `has_settings()` returns false. Legacy: the admin app now uses `/settings/sections`. |
+| POST | `/storesuite/v1/modules/{slug}/settings` | `update_settings()` | Updated `{schema, values}`. Body shape: `{ values: { ... } }`. Legacy: the admin app now posts `module_values` to `/settings`. |
+
+The `active` field represents the administrator's selection.
+`missing_requirements` lists inactive plugin basenames. The controller
+returns an empty `admin_tabs` array when requirements are missing.
+`settings_route` is where the module's settings live in the admin app
+(`SettingsRegistry::get_module_settings_route()`): `/settings/{slug}` when it
+has fields without a built-in `section`, else the first built-in section its
+fields join (e.g. `/settings/pagination`), and `null` when it has no settings
+or its required plugins are missing. An
+activation request blocked by a dependency returns
+`storesuite_module_requirements_unmet` with the basenames in `data.missing`.
 
 **Security model.**
 
@@ -187,6 +207,10 @@ the response anywhere else; route everything through
 
 **Settings flow.**
 
+The legacy settings routes resolve a registered module by slug and check
+`has_settings()`. They stay for existing REST clients; the admin app reads
+and saves module settings through `SettingsRegistry` (next section).
+
 `update_settings()` accepts `$request->get_json_params()['values']` and
 delegates to `Module::update_settings()`. The module owns its sanitizer
 (see `Settings::sanitize_field()` in any concrete module). The
@@ -204,6 +228,90 @@ the controller just shuttles data.
 
 ---
 
+### `includes/Module/SettingsRegistry.php` (NEW, #279)
+
+**Purpose.** Decides what the admin Settings screen (`#/settings/*`) shows
+besides the built-in settings, and routes saves back to whoever stores each
+value. `SettingsController` uses it for two things:
+
+| Verb | Path | What the registry does |
+|---|---|---|
+| GET | `/storesuite/v1/settings/sections` | `get_payload()`: `{ module_sections, injected_fields, module_values }`. `manage_options` only. |
+| POST | `/storesuite/v1/settings` | With a `module_values` body key (owner slug → values), `save()` hands each slice to its owner; the response adds the refreshed `module_values`. Core keys save to `storesuite_settings` as before, in the same request. |
+
+**Placement.** Only runnable modules with `has_settings()` and a non-empty
+schema take part. Each schema field goes to:
+
+- the module's **own section** (`#/settings/{slug}`), sidebar entry from
+  `get_settings_section()` with defaults (label = module name, title =
+  "{name} Settings", description = module description, icon `puzzle`,
+  priority 50); or
+- a **built-in section** when the field declares
+  `'section' => 'general' | 'pagination' | 'ai' | 'notifications'`
+  (`INJECTABLE_SECTIONS`). Customer CRM's `per_page` uses
+  `'section' => 'pagination'`, so it saves with the core page sizes. Appearance
+  takes no injected fields; an unknown `section` value keeps the field in the
+  module's own section.
+
+A module whose fields are all injected gets no section of its own.
+Sections sort by `priority`, then label, and always follow the built-in
+sections in the sidebar.
+
+**Storage stays with the owner.** Every field entry names its owner. A module
+owner reads with `get_settings()` and writes with `update_settings( $slice )`,
+which sanitizes and returns the stored values. Nothing is flattened into
+`storesuite_settings`. Values for an unknown, inactive or blocked owner are
+ignored. Deactivating a module only hides its settings; the stored values stay.
+
+**Extension hooks** (for integrations that are not modules):
+
+- `storesuite_settings_sections` — list of section definitions
+  (`slug`, `label`, `title`, `description`, `icon`, `priority`, `option`).
+  An integration has no module to store its values, so a section with an
+  `option` key owns the values of fields whose `module_slug` is that slug; the
+  registry stores them in that option, sanitized by field type
+  (`SettingsRegistry::sanitize_value()`: toggles to bool, numbers clamped to
+  `min`/`max`, selects limited to their options, text and textarea through
+  `sanitize_text_field()` / `sanitize_textarea_field()`).
+- `storesuite_settings_fields` — map of section slug (built-in or peer) to
+  `array( 'module_slug' => owner, 'key' => setting key, 'field' => schema )`
+  entries. Use it to inject a field into a built-in section or another
+  section.
+
+```php
+add_filter( 'storesuite_settings_sections', function ( $sections ) {
+	$sections[] = array(
+		'slug'   => 'shipping-labels',
+		'label'  => __( 'Shipping labels', 'my-plugin' ),
+		'icon'   => 'document',
+		'option' => 'my_plugin_shipping_labels',
+	);
+	return $sections;
+} );
+
+add_filter( 'storesuite_settings_fields', function ( $fields ) {
+	$fields['shipping-labels'][] = array(
+		'module_slug' => 'shipping-labels',
+		'key'         => 'label_size',
+		'field'       => array( 'type' => 'number', 'label' => __( 'Label size', 'my-plugin' ), 'default' => 4, 'min' => 1, 'max' => 10 ),
+	);
+	return $fields;
+} );
+```
+
+**Boundary checks.** Section slugs must match `^[a-z0-9][a-z0-9_-]*$`, must
+not shadow a built-in section and must be unique. A field must name a known
+section and owner, its `type` must be in `FIELD_TYPES` (`toggle`, `select`,
+`number`, `text`, `textarea`; anything else renders as `text`), a `link` URL
+goes through `esc_url_raw()`, and a duplicate owner + key is dropped. Sections
+left without fields are dropped.
+
+**Gotcha.** PHP encodes an empty map as `[]`. The payload keeps arrays (PHP
+tests read them with array access); `SettingsContext.js` reads either shape as
+an object.
+
+---
+
 ### `includes/Assets.php` (MODIFIED)
 
 **What changed.** Added two things to the existing
@@ -211,9 +319,9 @@ the controller just shuttles data.
 
 1. At the end of the `'woocommerce_page_storesuite' === $page->id`
    block, a call to `$this->enqueue_active_module_assets()`.
-2. The new helper `enqueue_active_module_assets()` walks
-   `$container->modules->get_active()` and invokes
-   `enqueue_admin_assets()` on each one.
+2. The helper `enqueue_active_module_assets()` walks
+   `$container->modules->get_runnable()` and invokes
+   `enqueue_admin_assets()` on each module.
 
 **Why this shape.** Modules don't enqueue themselves on every request —
 that would be wasteful and would also require every module to repeat
@@ -266,6 +374,11 @@ services elsewhere.
   rather than in `init_classes()` (which runs later, on `init` priority
   4). That's because `storesuite_loaded` fires from `init_plugin()`
   itself, and the Manager must exist before that.
+- Module boot runs on `plugins_loaded` through `storesuite_loaded`.
+  Modules can register hooks here and defer calls that need classes
+  created by StoreSuite on `init` priority 4. Extension plugins can
+  subscribe to the collection action from their main plugin file and
+  wait until that action to load their module classes.
 - All other modules' controllers and services follow the existing
   pattern of being constructed in `init_classes()`.
 
@@ -290,6 +403,14 @@ owns the runtime route registry.
 
 **Key pieces.**
 
+- **Routes.** `#/` and `#/settings` redirect to `#/settings/general`.
+  `#/settings` renders `SettingsLayout` with the built-in sections
+  (`general`, `appearance`, `pagination`, `ai`, `notifications`) and
+  `#/settings/:slug` (`ModuleSettingsSection`) for module and integration
+  sections. `#/modules` and `#/changelog` render without the Settings sidebar.
+  Old addresses redirect with `replace`: `#/appearance-settings`,
+  `#/pagination-settings`, `#/ai-settings`, `#/notifications-settings` →
+  `#/settings/*`, and `#/modules/{slug}` → the module's `settings_route`.
 - `collectModuleRoutes()` — calls
   `applyFilters( 'storesuite_admin_routes', [] )` and validates each
   entry has a string `path` and a function `element`. Bad entries are
@@ -335,32 +456,20 @@ An earlier iteration used `window.StoreSuite.registerScreens()`. The
 
 ### `src/Components/Layout.js` (MODIFIED)
 
-**What changed.** Two additions on top of the existing layout shell:
+**What it renders.** The top navigation (`<nav aria-label="StoreSuite">`):
+**Settings** (`/settings`, active on every Settings section), then tabs from
+active modules' `admin_tabs`, then **Modules** and **Changelog**. Settings
+sections are not top-level tabs; they live in the Settings sidebar
+(`SettingsLayout.js`).
 
-1. **Dynamic top-nav tabs.** A `moduleTabs` state, populated by
-   fetching `/storesuite/v1/modules` on mount, merged into
-   `BUILT_IN_TABS` immediately before the `/modules` entry so the
-   Modules tab stays anchored to the right edge of the nav.
+**Where the data comes from.** Layout reads `modules` and `isLoading` from
+`SettingsContext`, which fetches `/storesuite/v1/modules` together with
+`/settings/sections` and refetches both on the `storesuite:modules-changed`
+window event. Tab visibility updates without a full reload. The REST response
+suppresses tab entries for blocked modules.
 
-2. **Refresh-on-event subscription.** Listens for the
-   `storesuite:modules-changed` window event (dispatched by
-   `ModulesSettings.js` after a toggle) and re-fetches the modules
-   list. Tab visibility updates instantly without a full reload.
-
-**Why this shape.**
-
-- The modules list is the only network-fetched piece of nav data, so
-  Layout owns the fetch directly rather than going through a context.
-  If we add a second per-module signal that needs to drive UI, the
-  right move is to lift the fetch into a small `ModulesContext` —
-  not bigger.
-- The `MODULES_CHANGED_EVENT` constant is exported because
-  `ModulesSettings.js` imports it. Don't duplicate the string
-  literal; use the constant.
-
-**Gotcha.** Module-injected tabs are inserted via array splice at the
-index of the `/modules` entry. If you ever rename or remove the
-`/modules` built-in route, update `modulesIndex` logic.
+**Gotcha.** `MODULES_CHANGED_EVENT` is defined in `SettingsContext.js`.
+Import the constant from there; don't duplicate the string.
 
 ---
 
@@ -368,21 +477,24 @@ index of the `/modules` entry. If you ever rename or remove the
 
 **Purpose.** The "Modules" tab. Renders the discovered modules as a
 responsive card grid with name, version badge, description, and an
-activation toggle. Each card shows a "Configure" link when the module
-has settings.
+activation toggle. The toggle reflects the saved selection.
 
 **Key behaviours.**
 
 - Per-card busy state (`busySlug`) so flipping one toggle doesn't
   block others.
+- The toggle shows missing plugin requirements. A blocked inactive
+  module cannot be activated from the screen. A blocked active module
+  can still be deactivated.
 - On successful toggle:
   1. Updates the local `modules` state with the response.
-  2. Dispatches `storesuite:modules-changed` so Layout refreshes the
-     top-nav tabs.
-  3. If the module exposes settings or admin tabs, schedules a
-     `window.location.reload()` after 600ms. The reload is necessary
-     because PHP enqueues module bundles on page load — a newly active
-     module's React surface isn't reachable until the next page load.
+  2. Dispatches `storesuite:modules-changed`, so `SettingsContext`
+     refetches the modules list and the settings registry: the Settings
+     sidebar, injected fields and top-nav tabs update in place.
+  3. Only when the module returns `admin_tabs` (a custom React screen),
+     schedules a `window.location.reload()` after 600ms: PHP enqueues
+     module bundles on page load, so a newly active module's screen isn't
+     reachable until the next page load. Schema-only modules never reload.
      The 600ms delay lets the snackbar render before the reload.
 - Snackbar on success (green check icon) or error (red exclamation
   icon).
@@ -392,52 +504,77 @@ minmax(320px, 1fr))` so the grid reflows from one column to four-plus
 based on viewport width. Active cards get a subtle green border accent
 via the `.is-active` class.
 
-**Gotcha.** The "Configure" link is disabled when the module is
-inactive (no point in editing settings for a disabled module). The
-button visual state matches.
+Each active, unblocked module with a `settings_route` gets a **Settings**
+shortcut (`href="#{settings_route}"`, accessible name "{Module} settings").
+Inactive and blocked modules show no shortcut; their Settings address
+explains how to turn them on instead.
 
 ---
 
-### `src/Components/ModuleSettings.js` (NEW)
+### Settings screen components (#279)
 
-**Purpose.** The per-module Configure form, reached via
-`#/modules/{slug}`. Renders a form generically from the schema returned
-by `GET /storesuite/v1/modules/{slug}/settings`.
+**`src/context/SettingsContext.js`.** One provider for the whole app:
+core `settings` (from `GET /settings`), the `registry`
+(`GET /settings/sections`), the `modules` list (`GET /modules`), `isLoading`,
+`isSaving`, `saveSettings( data, message )` (resolves to `true`/`false`; a
+`module_values` key in the response updates `registry.module_values`, never
+`settings`). The registry and modules list reload on the
+`storesuite:modules-changed` window event.
 
-**Generic field renderer.** The `renderField` helper switches on the
-schema's `type`:
+**`src/Components/coreSections.js`.** The built-in sections in sidebar order
+(`slug`, `label`, `icon`, `Screen`, and `legacyPath` for the old
+`#/{name}-settings` address). The sidebar, the `#/settings/{slug}` routes in
+`admin.js` and the old-address redirects are all built from it.
+
+**`src/Components/SettingsLayout.js`.** Two columns at 782px and wider:
+a 220px sidebar (`<nav aria-label="StoreSuite settings">`, built-in sections
+then `registry.module_sections`, each with its icon) and content up to
+800px. Below 782px the sidebar is hidden and a "Settings section"
+`SelectControl` switches sections. The content column is a CSS container so
+forms (colors, pagination grid) stack by their own width.
+
+**`src/Components/ModuleSettingsSection.js`** (`#/settings/:slug`). Renders
+a registry section with the same header card + body card frame as the
+built-in sections, saving with `saveSettings( { module_values } )`. When the
+slug is a known module that is not runnable it explains how to turn it on
+(or which plugins it needs) and links to `#/modules`; a runnable module whose
+fields are all injected redirects to its `settings_route`; anything else shows
+"Settings section not found".
+
+**`src/Components/SchemaField.js` + `src/hooks/useModuleFields.js`.** The
+schema renderer shared by module sections and injected fields:
 
 | Schema `type` | React control |
 |---|---|
 | `toggle` | `ToggleControl` |
 | `select` | `SelectControl` (options from `field.options`) |
-| `number` | `TextControl` with `type="number"`, `min`, `max` |
+| `number` | `TextControl` with `type="number"`, `min`, `max`, `placeholder` |
+| `textarea` | `TextareaControl` |
 | `text` (default) | `TextControl` |
 
-Adding a new field type means:
+A field `link` (`{ url, label }`) renders under the control. Toggle values
+and defaults reach the app as booleans: `SettingsRegistry` decides which
+stored values mean "off". The registry only sends the schema keys the app
+reads (`SettingsRegistry::FIELD_KEYS`).
+`useModuleFields( entries )` keeps unsaved edits; its `save( data )` saves
+`data` and the entries' values (`module_values`) in one request.
+`useInjectedFields( section )` gives a built-in section (General, Pagination,
+AI, Notifications) the fields injected into it: render them with
+`<SchemaFields fields={ injected } />` and submit with
+`injected.save( coreValues )`. The AI section keeps injected fields
+editable while no AI provider is connected.
 
-1. Add a case in `renderField`.
-2. Add a corresponding case in `Settings::sanitize_field()` in any
-   module that uses the new type.
-3. Document the new type in `docs/how-to-add-module.md` §3.4.
-
-**The back-affordance.** A chevron-left button at the start of the
-"Module Settings" title routes to `/modules`. It uses
-`@heroicons/react/24/outline`'s `ChevronLeftIcon` (re-exported via
-`src/Components/icons.js`).
-
-**404 handling.** If the slug doesn't exist or the module doesn't
-expose settings, the GET returns 404 → the component sets `notFound`
-state → renders a fallback card with a "Back to modules" button. No
-blank page.
+**`src/Components/sectionIcons.js`.** Maps registry icon keys (`puzzle`,
+`users`, `inventory`, `archive`, `document`) to heroicons; unknown keys get
+the puzzle icon. Add a key there when a section needs a new icon.
 
 ---
 
 ### `src/Components/icons.js` (MODIFIED)
 
-**What changed.** Re-exports two new heroicons: `PuzzlePieceIcon` (used
-on the Modules tab + module card icon) and `ChevronLeftIcon` (used on
-the Module Settings back affordance).
+**What changed.** Re-exports the heroicons the admin app uses, including
+`PuzzlePieceIcon` (Modules tab, module cards, default section icon) and the
+icons behind `sectionIcons.js`.
 
 **Why this file exists at all.** Centralising icon imports gives one
 place to audit which icons we ship and lets tree-shaking work
@@ -454,12 +591,15 @@ reachable).
 1. **Modules grid** (`.storesuite-modules-grid`,
    `.storesuite-module-card*`). Responsive grid + card chrome + active
    state accent.
-2. **Per-card actions row** (`.storesuite-module-card__actions`,
-   `.storesuite-module-card__footer`). Layout for toggle + Configure
-   button.
-3. **Module Settings back chevron**
-   (`.storesuite-module-settings-back`). 22×22 button with a 14×14
-   icon, `#f0f0f1` background at rest, `#dcdcde` on hover/focus.
+2. **Per-card footer** (`.storesuite-module-card__footer`,
+   `.storesuite-module-card__actions`). Toggle + Settings shortcut, pinned
+   to the bottom edge of the card so footers line up across a row. Outline
+   heroicons inside WordPress buttons get `fill: none`.
+3. **Settings layout** (`.storesuite-settings-layout`,
+   `.storesuite-settings-nav`, `.storesuite-settings-switcher`,
+   `.storesuite-settings-content`). The 220px + 800px grid, the sidebar
+   links (`aria-current="page"` highlighted), the mobile switcher below
+   782px, and container queries for the content column.
 
 The CSS follows the existing file's flat-section convention — no
 preprocessor, no nesting, plain selectors prefixed `.storesuite-`.
@@ -472,7 +612,7 @@ preprocessor, no nesting, plain selectors prefixed `.storesuite-`.
 
 1. **Module entry auto-discovery.** Globs `modules/*/src/index.js` and
    adds an entry per match. The entry **key** uses `../../` (e.g.,
-   `'../../modules/employee-manager/assets/build/script'`) so the output,
+   `'../../modules/inventory-manager/assets/build/script'`) so the output,
    normally written under `assets/build/`, escapes that directory and
    lands inside the module's own `modules/<slug>/assets/build/script.js`.
    This trick is borrowed from Dokan Pro's `webpack-entries.js` and
@@ -574,23 +714,27 @@ the WP convention. None of this is novel — it's deliberately boring.
 
 ### 4. Build artifacts colocate with the module
 
-Module React bundles output to `modules/<slug>/assets/build/`. Reasons:
-
-- A module folder is a portable unit; the build ships with it.
-- Cleaning core `assets/build/` doesn't touch module artifacts.
-- Matches Dokan Pro's distribution model.
+The StoreSuite build emits bundled module assets into
+`modules/<slug>/assets/build/`. An extension plugin builds and ships
+its own files alongside each module's bootstrap. It can use the shared
+admin loader by shipping `assets/build/admin.js` and its metadata.
 
 This requires the `../../` entry-key trick in `webpack.config.js`. If
 you're new and the path looks weird, that's why.
 
-### 5. Activation reloads the page (deliberate)
+### 5. Settings toggle live; custom screens reload (deliberate)
 
-`ModulesSettings.js` reloads the page after activating a module that
-exposes settings or admin tabs. The reload is **not** about cache —
+Settings declared in PHP (`get_settings_schema()` +
+`get_settings_section()`) need no browser code, so toggling such a module
+updates the Settings sidebar and injected fields in place.
+
+`ModulesSettings.js` reloads the page only after toggling a module that
+returns `admin_tabs`. The reload is **not** about cache —
 it's about loading the module bundle, which PHP can only enqueue on
 the next page render. Without the reload, the user would click the
 newly-visible "Staff" tab and route to a blank `NotFound` page because
-the module's `addFilter` hasn't run.
+the module's `addFilter` hasn't run. Prefer declarative settings; reach for
+`get_admin_tabs()` only for screens a schema cannot express.
 
 The reload is debounced by 600ms so the success snackbar renders
 first. This is a small UX wrinkle we accepted in exchange for true
@@ -625,10 +769,23 @@ performance writeup in PR discussion if curious.
 
 ### Adding a new field type to settings forms
 
-1. Add a `case` in `ModuleSettings.js`'s `renderField()`.
-2. Add a `case` in any module's `Settings::sanitize_field()` that
-   uses the new type.
-3. Document the new type in `docs/how-to-add-module.md` §3.4.
+1. Add it to `SettingsRegistry::FIELD_TYPES` and
+   `SettingsRegistry::sanitize_value()` (the bundled modules and
+   option-backed sections all sanitize through it).
+2. Add a `case` in `renderControl()` in `src/Components/SchemaField.js`.
+3. If it needs a schema key the app does not read yet, add the key to
+   `SettingsRegistry::FIELD_KEYS`.
+4. Document the new type in `docs/how-to-add-module.md` §3.4 and in the
+   `get_settings_schema()` docblock in `includes/Abstracts/Module.php`.
+
+### Adding a new built-in Settings section
+
+1. Add an entry to `src/Components/coreSections.js` (slug, label, icon,
+   screen component); the sidebar and route follow from it.
+2. Add its slug to `SettingsRegistry::CORE_SECTIONS` so no module section
+   can take it, and to `INJECTABLE_SECTIONS` if modules may add fields to it
+   (render them with `<SchemaFields fields={ injected } />` from
+   `useInjectedFields()`, save with `injected.save( coreValues )`).
 
 ### Adding a new built-in admin route
 
@@ -647,19 +804,19 @@ performance writeup in PR discussion if curious.
 
 Documented here so they don't get lost:
 
-1. **Per-module `uninstall.php` hook.** Currently, deactivating a
-   module preserves its DB table (correct, by WP convention). When a
-   module is permanently removed, that table orphans. Future work:
-   add a way for modules to register cleanup logic that runs on
-   plugin uninstall.
+1. **Cleanup for retired bundled modules.** StoreSuite's root
+   `uninstall.php` runs `uninstall()` for modules it discovers in its
+   bundled directory. Extension plugins own their uninstall routines.
+   Data from a module removed from the bundled directory would need a
+   separate cleanup path.
 2. **Cross-module Redux store registration.** Dokan Pro registers a
    `@wordpress/data` store per module (e.g., `dokan/vendor-staff`).
    Premature for StoreSuite today; revisit when modules need to share
    state.
-3. **Module dependency declaration.** `Module::get_requires()`
-   currently returns an empty array — reserved for a future "this
-   module needs WooCommerce 9.x" / "this module needs another module"
-   check.
+3. **Version and module dependencies.** `Module::get_requires()`
+   handles active WordPress plugins by basename. Minimum plugin
+   versions and dependencies on other StoreSuite modules are future
+   extensions.
 4. **Component-extraction alias as a runtime external.** Today,
    `@storesuite/components` bundles core components into every module
    that uses them. The alias is set up so that flipping to an
@@ -678,7 +835,10 @@ If you've never touched this code, read in this order:
 2. `includes/Abstracts/Module.php` — the contract.
 3. `includes/Module/Manager.php` — how the contract is honored.
 4. `includes/REST/ModulesController.php` — how it's surfaced to the UI.
-5. `src/admin.js` + `src/Components/ModulesSettings.js` +
-   `src/Components/ModuleSettings.js` — the UI itself.
-6. `webpack.config.js` — the magic that makes module bundles ship.
-7. This document — to understand *why* anything looks the way it does.
+5. `includes/Module/SettingsRegistry.php` — how module settings reach the
+   Settings screen.
+6. `src/admin.js` + `src/context/SettingsContext.js` +
+   `src/Components/SettingsLayout.js` + `src/Components/ModuleSettingsSection.js`
+   + `src/Components/ModulesSettings.js` — the UI itself.
+7. `webpack.config.js` — the magic that makes module bundles ship.
+8. This document — to understand *why* anything looks the way it does.

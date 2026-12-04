@@ -6,7 +6,6 @@
  */
 
 use Automattic\WooCommerce\Internal\CostOfGoodsSold\CostOfGoodsSoldController;
-use Automattic\WooCommerce\Utilities\FeaturesUtil;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -68,7 +67,7 @@ $is_pos_supported      = true;
 // Check if this is edit mode.
 if ( array_key_exists( 'edit-product', $query_vars ) && ! empty( $query_vars['edit-product'] ) ) {
 	$product_id   = absint( $query_vars['edit-product'] );
-	$product      = wc_get_product( $product_id );
+	$product      = $args['product'] ?? wc_get_product( $product_id );
 	$is_edit_mode = true;
 
 	if ( $product ) {
@@ -174,9 +173,9 @@ if ( $cogs_is_enabled ) {
 }
 
 // Point of Sale feature availability.
-$pos_feature_enabled = FeaturesUtil::feature_is_enabled( 'point_of_sale' );
+$pos_feature_enabled = storesuite_is_pos_feature_enabled();
 ?>
-<form id="storesuite-add-product" method="POST">
+<form id="storesuite-add-product" method="POST" data-storesuite-dirty-form data-storesuite-dirty-exclude="#storesuite-variations-container">
 		<div class="row">
 			<div class="col-md-8">
 				<div class="storesuite-card storesuite-mb-24">
@@ -488,15 +487,15 @@ $pos_feature_enabled = FeaturesUtil::feature_is_enabled( 'point_of_sale' );
 							<div class="col-md-6">
 								<div class="storesuite-form-group">
 									<label for="_download_limit"><?php esc_html_e( 'Download limit', 'storesuite' ); ?></label>
-									<input type="number" class="storesuite-form-control" id="_download_limit" name="_download_limit" min="0" step="1" placeholder="<?php esc_attr_e( 'Unlimited', 'storesuite' ); ?>" value="<?php echo esc_attr( -1 === $download_limit ? '' : $download_limit ); ?>">
-									<small class="storesuite-form-text"><?php esc_html_e( 'Leave blank for unlimited re-downloads.', 'storesuite' ); ?></small>
+									<input type="number" class="storesuite-form-control" id="_download_limit" name="_download_limit" aria-describedby="_download_limit_help" min="0" step="1" placeholder="<?php esc_attr_e( 'Unlimited', 'storesuite' ); ?>" value="<?php echo esc_attr( -1 === $download_limit ? '' : $download_limit ); ?>">
+									<small class="storesuite-form-text" id="_download_limit_help"><?php esc_html_e( 'Leave blank for unlimited re-downloads.', 'storesuite' ); ?></small>
 								</div>
 							</div>
 							<div class="col-md-6">
 								<div class="storesuite-form-group">
 									<label for="_download_expiry"><?php esc_html_e( 'Download expiry', 'storesuite' ); ?></label>
-									<input type="number" class="storesuite-form-control" id="_download_expiry" name="_download_expiry" min="0" step="1" placeholder="<?php esc_attr_e( 'Never', 'storesuite' ); ?>" value="<?php echo esc_attr( -1 === $download_expiry ? '' : $download_expiry ); ?>">
-									<small class="storesuite-form-text"><?php esc_html_e( 'Enter the number of days before a download link expires, or leave blank.', 'storesuite' ); ?></small>
+									<input type="number" class="storesuite-form-control" id="_download_expiry" name="_download_expiry" aria-describedby="_download_expiry_help" min="0" step="1" placeholder="<?php esc_attr_e( 'Never', 'storesuite' ); ?>" value="<?php echo esc_attr( -1 === $download_expiry ? '' : $download_expiry ); ?>">
+									<small class="storesuite-form-text" id="_download_expiry_help"><?php esc_html_e( 'Enter the number of days before a download link expires, or leave blank.', 'storesuite' ); ?></small>
 								</div>
 							</div>
 						</div>
@@ -752,6 +751,28 @@ $pos_feature_enabled = FeaturesUtil::feature_is_enabled( 'point_of_sale' );
 						</div>
 					</div>
 				</div>
+
+				<?php
+				/**
+				 * Fires in the main column after the "Others" card.
+				 *
+				 * Integrations render additional cards here (e.g. ACF field groups).
+				 *
+				 * @param int  $product_id   Product ID, 0 on the add form.
+				 * @param bool $is_edit_mode Whether the edit form is rendered.
+				 */
+				do_action( 'storesuite_product_form_after_others', $product_id, $is_edit_mode );
+
+				/**
+				 * Fires at the bottom of the product form's main column, after the last card.
+				 *
+				 * Use this to add cards to the product add/edit form, e.g. third-party integrations.
+				 *
+				 * @param WC_Product|null $product      Product being edited, null on the add form.
+				 * @param bool            $is_edit_mode Whether this is the edit form.
+				 */
+				do_action( 'storesuite_product_form_after_main_cards', $is_edit_mode && ! empty( $product ) ? $product : null, $is_edit_mode );
+				?>
 			</div>
 			<div class="col-md-4">
 				<div class="storesuite-card storesuite-card-with-header">
@@ -848,7 +869,7 @@ $pos_feature_enabled = FeaturesUtil::feature_is_enabled( 'point_of_sale' );
 						<input type="hidden" name="action" value="storesuite_add_product_action">
 					<?php endif; ?>
 					<div class="storesuite-button-group" id="storesuite-product-actions">
-						<button class="my-storesuite-button" name="save_product" type="submit">
+						<button class="my-storesuite-button" name="save_product" type="submit" data-storesuite-form-submit>
 							<?php echo $is_edit_mode ? esc_html__( 'Update Product', 'storesuite' ) : esc_html__( 'Add Product', 'storesuite' ); ?>
 						</button>
 						<a href="<?php echo esc_url( storesuite_get_navigation_url( 'products' ) ); ?>" class="my-storesuite-button my-storesuite-button-light"><?php esc_html_e( 'Back', 'storesuite' ); ?></a>
@@ -857,18 +878,7 @@ $pos_feature_enabled = FeaturesUtil::feature_is_enabled( 'point_of_sale' );
 			</div>
 		</div>
 
-		<!-- Floating sticky save bar (shown when there are unsaved changes) -->
-		<div class="storesuite-sticky-actions" id="storesuite-product-sticky-actions" aria-hidden="true">
-			<div class="storesuite-sticky-actions-inner">
-				<span class="storesuite-sticky-actions-label"><?php esc_html_e( 'Unsaved Changes?', 'storesuite' ); ?></span>
-				<div class="storesuite-sticky-actions-buttons">
-					<button type="button" class="my-storesuite-button storesuite-sticky-discard"><?php esc_html_e( 'Discard', 'storesuite' ); ?></button>
-					<button type="submit" name="save_product" class="my-storesuite-button storesuite-sticky-save">
-						<?php echo $is_edit_mode ? esc_html__( 'Update', 'storesuite' ) : esc_html__( 'Add', 'storesuite' ); ?> <span class="storesuite-sticky-save-label"><?php esc_html_e( 'Product', 'storesuite' ); ?></span>
-					</button>
-				</div>
-			</div>
-		</div>
+		<?php storesuite_get_template_part( 'shared/dirty-form-actions' ); ?>
 	</form>
 
 	<?php

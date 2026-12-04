@@ -75,9 +75,27 @@ class ProductController {
 	 * @return void
 	 */
 	public function load_product_edit_form( $query_vars ) {
+		$product_id = absint( $query_vars['edit-product'] ?? 0 );
+		$product    = $product_id ? wc_get_product( $product_id ) : false;
+
+		if ( ! $product || 'trash' === $product->get_status() ) {
+			storesuite_get_template_part(
+				'not-found',
+				'',
+				array(
+					'title'        => __( 'Product unavailable', 'storesuite' ),
+					'desc'         => __( 'This product could not be found.', 'storesuite' ),
+					'action_url'   => storesuite_get_navigation_url( 'products' ),
+					'action_label' => __( 'Back to Product List', 'storesuite' ),
+				)
+			);
+			return;
+		}
+
 		$template_args = array(
 			'query_vars'    => $query_vars,
 			'template_type' => 'edit-product',
+			'product'       => $product,
 		);
 		storesuite_get_template_part( 'products/product-form', '', $template_args );
 	}
@@ -99,6 +117,8 @@ class ProductController {
 
 		// Build sanitized data array.
 		$data = $this->sanitize_product_data( $_POST );
+
+		$this->abort_if_invalid( $data, 'add' );
 
 		$response = ( new ProductManager() )->storesuite_save_product( $data );
 
@@ -139,6 +159,8 @@ class ProductController {
 
 		// Build sanitized data array.
 		$data = $this->sanitize_product_data( $_POST );
+
+		$this->abort_if_invalid( $data, 'edit' );
 
 		$response = ( new ProductManager() )->storesuite_save_product( $data );
 
@@ -194,6 +216,45 @@ class ProductController {
 		}
 
 		wp_send_json_success( array( 'message' => __( 'Product successfully deleted', 'storesuite' ) ) );
+	}
+
+	/**
+	 * Give integrations a chance to refuse the save before anything is written.
+	 *
+	 * Runs after the nonce / capability checks and sanitisation. A WP_Error
+	 * returned by the filter ends the request with every error message listed,
+	 * so the product is neither created nor updated.
+	 *
+	 * @param array  $data    Sanitised product data.
+	 * @param string $context 'add' or 'edit'.
+	 * @return void
+	 */
+	private function abort_if_invalid( array $data, string $context ) {
+		/**
+		 * Filters the pre-save validation result for the product form.
+		 *
+		 * Return a WP_Error to abort the save. Add one message per failing
+		 * field; they are shown as a list in the form's error dialog.
+		 *
+		 * @param \WP_Error|null $error   Null to allow the save.
+		 * @param array          $data    Sanitised product data.
+		 * @param string         $context 'add' or 'edit'.
+		 */
+		$error = apply_filters( 'storesuite_product_pre_save_validation', null, $data, $context );
+
+		if ( ! is_wp_error( $error ) || ! $error->has_errors() ) {
+			return;
+		}
+
+		$messages = $error->get_error_messages();
+
+		wp_send_json_error(
+			array(
+				'error'   => 1 === count( $messages ) ? $messages[0] : __( 'Please fix the following before saving:', 'storesuite' ),
+				'errors'  => $messages,
+				'context' => $context,
+			)
+		);
 	}
 
 	/**
@@ -369,6 +430,22 @@ class ProductController {
 		// Attributes (when the attributes section was submitted with the form).
 		if ( isset( $post_data['storesuite_attributes_submitted'] ) ) {
 			$data['attributes'] = $this->prepare_attributes_from_post( $post_data );
+		}
+
+		// Custom fields rendered by an integration (inputs named storesuite_acf[<field_key>]).
+		// Nothing is accepted unless an integration sanitises it, so with no
+		// integration active the posted values are dropped on the floor.
+		if ( isset( $post_data['storesuite_acf'] ) && is_array( $post_data['storesuite_acf'] ) ) {
+			$raw_acf = wp_unslash( $post_data['storesuite_acf'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitised per field type by the filter below.
+
+			/**
+			 * Filters the sanitised ACF values handed to the product manager.
+			 *
+			 * @param array $sanitized  Sanitised values keyed by ACF field key. Empty by default.
+			 * @param array $raw        Raw (unslashed) posted values keyed by ACF field key.
+			 * @param int   $product_id Product being edited, 0 when adding.
+			 */
+			$data['storesuite_acf'] = (array) apply_filters( 'storesuite_sanitize_acf_fields', array(), $raw_acf, isset( $data['product_id'] ) ? $data['product_id'] : 0 );
 		}
 
 		return $data;

@@ -23,8 +23,8 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 		<main class="my-storesuite-page-content">
 			<?php do_action( 'storesuite_dashboard_before_main_content' ); ?>
 			<div class="storesuite-table-header-part">
-				<div class="row g-2">
-					<div class="col-md-auto storesuite-orders-toolbar-bulk">
+				<div class="row align-items-center g-2">
+					<div class="col-md-auto storesuite-toolbar-bulk">
 						<div class="storesuite-form-group d-flex align-items-center storesuite-bulk-order-actions mb-0">
 							<?php
 							/**
@@ -47,27 +47,19 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 								)
 							);
 							?>
-							<select name="action" id="bulk-action-selector-top" class="storesuite-form-control" form="storesuite-order-bulk-actions">
+							<select name="action" id="bulk-action-selector-top" class="storesuite-form-control" form="storesuite-order-bulk-actions" aria-label="<?php esc_attr_e( 'Bulk actions', 'storesuite' ); ?>">
 								<option value="-1"><?php esc_html_e( 'Bulk actions', 'storesuite' ); ?></option>
 								<?php foreach ( $storesuite_order_bulk_actions as $storesuite_action_value => $storesuite_action_label ) : ?>
 									<option value="<?php echo esc_attr( $storesuite_action_value ); ?>"><?php echo esc_html( $storesuite_action_label ); ?></option>
 								<?php endforeach; ?>
 							</select>
-							<button type="submit" id="doaction" class="my-storesuite-button" form="storesuite-order-bulk-actions"><?php esc_html_e( 'Apply', 'storesuite' ); ?></button>
+							<button type="submit" id="doaction" class="my-storesuite-button" form="storesuite-order-bulk-actions" disabled><?php esc_html_e( 'Apply', 'storesuite' ); ?></button>
 						</div>
 					</div>
-					<div class="col-md-auto storesuite-orders-toolbar-search">
-						<form action="" method="get" class="storesuite-search-form storesuite-order-search-form">
-							<div class="storesuite-table-search-input storesuite-form-group">
-								<div class="storesuite-table-search-icon">
-									<svg xmlns="http://www.w3.org/2000/svg" id="Outline" viewBox="0 0 24 24" width="24" height="24">
-										<path d="M23.707,22.293l-5.969-5.969a10.016,10.016,0,1,0-1.414,1.414l5.969,5.969a1,1,0,0,0,1.414-1.414ZM10,18a8,8,0,1,1,8-8A8.009,8.009,0,0,1,10,18Z"/>
-									</svg>
-								</div>
-								<input type="text" name="search_by" id="search_by" placeholder="<?php esc_attr_e( 'Search Order', 'storesuite' ); ?>" value="<?php echo esc_attr( isset( $_GET['search_by'] ) ? sanitize_text_field( wp_unslash( $_GET['search_by'] ) ) : '' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only search; no state change. ?>" />
-							</div>
+					<div class="col-md storesuite-toolbar-search">
+						<form action="" method="get" role="search" class="storesuite-search-form storesuite-order-search-form">
+							<?php storesuite_get_template_part( 'shared/list-search-input', '', array( 'label' => __( 'Search Order', 'storesuite' ) ) ); ?>
 							<div class="storesuite-order-search-filters">
-							<div class="storesuite-form-group">
 								<?php
 								$options = array(
 									'order_id'       => __( 'Order ID', 'storesuite' ),
@@ -90,38 +82,34 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 									set_user_setting( 'wc-search-filter-hpos-admin', $selected );
 								}
 								?>
-								<select name="search-filter" id="order-search-filter" class="storesuite-form-control">
+								<select name="search-filter" id="order-search-filter" class="storesuite-form-control" aria-label="<?php esc_attr_e( 'Search By', 'storesuite' ); ?>">
 									<?php foreach ( $options as $value => $label ) { ?>
 										<option value="<?php echo esc_attr( wp_unslash( sanitize_text_field( $value ) ) ); ?>" <?php selected( $value, sanitize_text_field( wp_unslash( $selected ) ) ); ?>><?php echo esc_html( $label ); ?></option>
 									<?php } ?>
 								</select>
-							</div>
-							<div class="storesuite-form-group">
 								<button type="submit" class="my-storesuite-button">
-									<div class="storesuite-table-search-icon">
-										<svg xmlns="http://www.w3.org/2000/svg" id="Outline" viewBox="0 0 24 24" width="24" height="24">
-											<path d="M23.707,22.293l-5.969-5.969a10.016,10.016,0,1,0-1.414,1.414l5.969,5.969a1,1,0,0,0,1.414-1.414ZM10,18a8,8,0,1,1,8-8A8.009,8.009,0,0,1,10,18Z"/>
-										</svg>
-									</div>
 									<?php esc_html_e( 'Search', 'storesuite' ); ?>
 								</button>
 							</div>
-							</div><!-- .storesuite-order-search-filters -->
 						</form>
 					</div>
-					<div class="col-md text-right storesuite-toolbar-add">
+					<div class="col-md-auto text-md-end storesuite-toolbar-add storesuite-toolbar-actions">
 						<div class="row justify-content-end">
 							<div class="col-md-auto">
-								<a href="<?php echo esc_url( storesuite_get_navigation_url( 'add-new-order' ) ); ?>" class="my-storesuite-button">
-									<svg xmlns="http://www.w3.org/2000/svg" id="Outline" viewBox="0 0 24 24" width="24" height="24">
-										<path d="M23,11H13V1a1,1,0,0,0-1-1h0a1,1,0,0,0-1,1V11H1a1,1,0,0,0-1,1H0a1,1,0,0,0,1,1H11V23a1,1,0,0,0,1,1h0a1,1,0,0,0,1-1V13H23a1,1,0,0,0,1-1h0A1,1,0,0,0,23,11Z"/>
-									</svg>
-									<?php esc_html_e( 'Add Order', 'storesuite' ); ?>
-								</a>
+								<?php
+								storesuite_get_template_part(
+									'shared/list-add-button',
+									'',
+									array(
+										'url'   => storesuite_get_navigation_url( 'add-new-order' ),
+										'label' => __( 'Add Order', 'storesuite' ),
+									)
+								);
+								?>
 							</div>
 							<div class="col-md-auto">
-								<button type="button" class="my-storesuite-button storesuite-filter-toggle" id="storesuite-order-filter-toggle">
-									<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-funnel" viewBox="0 0 16 16">
+								<button type="button" class="my-storesuite-button storesuite-filter-toggle" id="storesuite-order-filter-toggle" aria-label="<?php esc_attr_e( 'Filter', 'storesuite' ); ?>" aria-controls="storesuite-order-filter-offcanvas" aria-expanded="false">
+									<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
 										<path d="M1.5 1.5A.5.5 0 0 1 2 1h12a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-.128.334L10 8.692V13.5a.5.5 0 0 1-.342.474l-3 1A.5.5 0 0 1 6 14.5V8.692L1.628 3.834A.5.5 0 0 1 1.5 3.5zm1 .5v1.308l4.372 4.858A.5.5 0 0 1 7 8.5v5.306l2-.666V8.5a.5.5 0 0 1 .128-.334L13.5 3.308V2z"/>
 									</svg>
 									<span class="storesuite-button-label"><?php esc_html_e( 'Filter', 'storesuite' ); ?></span>
@@ -135,20 +123,31 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 			<?php storesuite_get_template_part( 'orders/order-filters-offcanvas' ); ?>
 			<form id="storesuite-order-bulk-actions" method="post">
 				<?php wp_nonce_field( 'storesuite_order_bulk_action', 'storesuite_bulk_action_nonce' ); ?>
+				<?php
+				/**
+				 * Filters the extra columns of the orders list, shown before the Actions column.
+				 *
+				 * Each column's cell is rendered by the `storesuite_order_list_column_{$key}` action.
+				 *
+				 * @param array<string, string> $columns Column key => column label.
+				 */
+				$extra_columns = (array) apply_filters( 'storesuite_order_list_columns', array() );
+				?>
 				<div class="storesuite-table-responsive">
 				<table class="my-storesuite-tbl my-storesuite-product-list-table storesuite-list-table">
 					<thead>
 						<tr>
 							<th class="check-column">
-								<label class="my-storesuite-checkbox">
-									<input type="checkbox" id="cb-select-all-orders" class="my-storesuite-checkbox-input">
-									<span class="my-storesuite-checkbox-back"></span>
-									<span class="my-storesuite-tick">
-										<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-check" viewBox="0 0 16 16">
-											<path d="M10.97 4.97a.75.75 0 0 1 1.07 1.05l-3.99 4.99a.75.75 0 0 1-1.08.02L4.324 8.384a.75.75 0 1 1 1.06-1.06l2.094 2.093 3.473-4.425z"></path>
-										</svg>
-									</span>
-								</label>
+								<?php
+								storesuite_get_template_part(
+									'shared/list-bulk-checkbox',
+									'',
+									array(
+										'is_all'   => true,
+										'input_id' => 'cb-select-all-orders',
+									)
+								);
+								?>
 							</th>
 							<th><?php echo esc_html__( 'Order', 'storesuite' ); ?></th>
 							<th><?php echo esc_html__( 'Status', 'storesuite' ); ?></th>
@@ -157,6 +156,9 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 							<th><?php echo esc_html__( 'Customer', 'storesuite' ); ?></th>
 							<th><?php echo esc_html__( 'Billing Phone', 'storesuite' ); ?></th>
 							<th><?php echo esc_html__( 'Date', 'storesuite' ); ?></th>
+							<?php foreach ( $extra_columns as $column_label ) : ?>
+								<th><?php echo esc_html( $column_label ); ?></th>
+							<?php endforeach; ?>
 							<th class="text-right"><?php echo esc_html__( 'Actions', 'storesuite' ); ?></th>
 						</tr>
 					</thead>
@@ -179,7 +181,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 							$orders = $orders_obj->get_all_orders( $orders_per_page, $current_page, $filters );
 
 							if ( empty( $orders->orders ) ) {
-								echo '<tr id="order-row-not-found"><td colspan="9">';
+								echo '<tr id="order-row-not-found"><td colspan="' . esc_attr( 9 + count( $extra_columns ) ) . '">';
 								storesuite_get_template_part(
 									'not-found',
 									'',
@@ -233,20 +235,58 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 									<td data-title="<?php echo esc_attr__( 'Date', 'storesuite' ); ?>">
 										<?php echo wp_kses_post( $orders_obj->get_order_date_column_value( $order ) ); ?>
 									</td>
+									<?php foreach ( $extra_columns as $column_key => $column_label ) : ?>
+										<td data-title="<?php echo esc_attr( $column_label ); ?>">
+											<?php
+											/**
+											 * Fires inside an extra orders list column cell.
+											 *
+											 * The dynamic part is the column key registered through
+											 * the `storesuite_order_list_columns` filter.
+											 *
+											 * @param WC_Order $order Current order.
+											 */
+											do_action( 'storesuite_order_list_column_' . $column_key, $order );
+											?>
+										</td>
+									<?php endforeach; ?>
 									<td class="text-right" data-title="<?php esc_attr_e( 'Actions', 'storesuite' ); ?>">
-										<div class="storesuite-dropdown">
-											<span class="storesuite-dropdown-icon">
-												<svg width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><use href="#storesuite-icon-three-dots"></use></svg>
-											</span>
-											<ul class="storesuite-dropdown-menu">
-												<li>
-													<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'order-details' ) . '%s', $order->get_id() ) ); ?>" class="dropdown-link"><?php esc_html_e( 'View', 'storesuite' ); ?></a>
-												</li>
-												<li>
-													<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-order' ) . '%s', $order->get_id() ) ); ?>" class="dropdown-link"><?php echo esc_html__( 'Edit', 'storesuite' ); ?></a>
-												</li>
-											</ul>
-										</div>
+										<?php
+										$storesuite_render_actions = static function () use ( $order ) {
+											?>
+											<li>
+												<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'order-details' ) . '%s', $order->get_id() ) ); ?>" class="dropdown-link"><svg width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><use href="#storesuite-icon-view"></use></svg><?php esc_html_e( 'View', 'storesuite' ); ?></a>
+											</li>
+											<li>
+												<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-order' ) . '%s', $order->get_id() ) ); ?>" class="dropdown-link"><svg width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><use href="#storesuite-icon-edit"></use></svg><?php echo esc_html__( 'Edit', 'storesuite' ); ?></a>
+											</li>
+											<?php
+											/**
+											 * Fires inside an order row's action dropdown.
+											 *
+											 * Allows plugins to add extra <li> action items (e.g. PDF-invoice
+											 * / packing-slip document links).
+											 *
+											 * @param WC_Order $order Current order.
+											 */
+											do_action( 'storesuite_order_list_row_actions', $order );
+										};
+
+										$storesuite_order_label = sprintf(
+											/* translators: %s: Order number. */
+											__( 'order #%s', 'storesuite' ),
+											$order->get_order_number()
+										);
+										storesuite_get_template_part(
+											'shared/row-actions',
+											'',
+											array(
+												'row_key'        => 'order-' . $order->get_id(),
+												'row_label' => $storesuite_order_label,
+												'render_actions' => $storesuite_render_actions,
+											)
+										);
+									?>
 									</td>
 								</tr>
 										<?php

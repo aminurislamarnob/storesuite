@@ -20,35 +20,32 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 			<?php do_action( 'storesuite_dashboard_before_main_content' ); ?>
 			<div class="storesuite-table-header-part">
 				<div class="row align-items-center g-2">
-					<div class="col-md-auto">
+					<div class="col-md-auto storesuite-toolbar-bulk">
 						<div class="storesuite-form-group d-flex align-items-center storesuite-bulk-product-actions">
-							<select name="action" id="bulk-action-selector-coupons" class="storesuite-form-control" form="storesuite-coupon-bulk-actions">
+							<select name="action" id="bulk-action-selector-coupons" class="storesuite-form-control" form="storesuite-coupon-bulk-actions" aria-label="<?php esc_attr_e( 'Bulk actions', 'storesuite' ); ?>">
 								<option value="-1"><?php esc_html_e( 'Bulk actions', 'storesuite' ); ?></option>
 								<option value="edit"><?php esc_html_e( 'Edit', 'storesuite' ); ?></option>
 								<option value="trash"><?php esc_html_e( 'Move to Trash', 'storesuite' ); ?></option>
 							</select>
-							<button type="submit" id="storesuite-coupon-doaction" class="my-storesuite-button" form="storesuite-coupon-bulk-actions"><?php esc_html_e( 'Apply', 'storesuite' ); ?></button>
+							<button type="submit" id="storesuite-coupon-doaction" class="my-storesuite-button" form="storesuite-coupon-bulk-actions" disabled><?php esc_html_e( 'Apply', 'storesuite' ); ?></button>
 						</div>
 					</div>
-					<div class="col-md">
-						<form action="" method="get">
-							<div class="storesuite-table-search-input">
-								<div class="storesuite-table-search-icon">
-									<svg xmlns="http://www.w3.org/2000/svg" id="Outline" viewBox="0 0 24 24" width="24" height="24">
-										<path d="M23.707,22.293l-5.969-5.969a10.016,10.016,0,1,0-1.414,1.414l5.969,5.969a1,1,0,0,0,1.414-1.414ZM10,18a8,8,0,1,1,8-8A8.009,8.009,0,0,1,10,18Z"/>
-									</svg>
-								</div>
-								<input type="text" name="search_by" id="search_by" placeholder="<?php esc_attr_e( 'Search Coupon', 'storesuite' ); ?>" value="<?php echo esc_attr( isset( $_GET['search_by'] ) ? sanitize_text_field( wp_unslash( $_GET['search_by'] ) ) : '' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only search; no state change. ?>" />
-							</div>
+					<div class="col-md storesuite-toolbar-search">
+						<form action="" method="get" role="search">
+							<?php storesuite_get_template_part( 'shared/list-search-input', '', array( 'label' => __( 'Search Coupon', 'storesuite' ) ) ); ?>
 						</form>
 					</div>
 					<div class="col-md-auto text-right storesuite-toolbar-add">
-						<a href="<?php echo esc_url( storesuite_get_navigation_url( 'add-new-coupon' ) ); ?>" class="my-storesuite-button">
-							<svg xmlns="http://www.w3.org/2000/svg" id="Outline" viewBox="0 0 24 24" width="24" height="24">
-								<path d="M23,11H13V1a1,1,0,0,0-1-1h0a1,1,0,0,0-1,1V11H1a1,1,0,0,0-1,1H0a1,1,0,0,0,1,1H11V23a1,1,0,0,0,1,1h0a1,1,0,0,0,1-1V13H23a1,1,0,0,0,1-1h0A1,1,0,0,0,23,11Z"/>
-							</svg>
-							<?php esc_html_e( 'Add Coupon', 'storesuite' ); ?>
-						</a>
+						<?php
+						storesuite_get_template_part(
+							'shared/list-add-button',
+							'',
+							array(
+								'url'   => storesuite_get_navigation_url( 'add-new-coupon' ),
+								'label' => __( 'Add Coupon', 'storesuite' ),
+							)
+						);
+						?>
 					</div>
 				</div>
 			</div>
@@ -170,19 +167,28 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 									</span>
 								</td>
 								<td class="text-right" data-title="<?php esc_attr_e( 'Actions', 'storesuite' ); ?>">
-									<div class="storesuite-dropdown">
-										<span class="storesuite-dropdown-icon">
-											<svg width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><use href="#storesuite-icon-three-dots"></use></svg>
-										</span>
-										<ul class="storesuite-dropdown-menu">
-											<li>
-												<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-coupon' ) . '%s', $coupon_id ) ); ?>" class="dropdown-link"><?php esc_html_e( 'Edit', 'storesuite' ); ?></a>
-											</li>
-											<li>
-												<button type="button" class="inline-button dropdown-link storesuite-delete-coupon" data-coupon-id="<?php echo esc_attr( $coupon_id ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( '_storesuite_delete_coupon_' ) ); ?>"><?php esc_html_e( 'Delete', 'storesuite' ); ?></button>
-											</li>
-										</ul>
-									</div>
+									<?php
+									$storesuite_render_actions = static function () use ( $coupon_id ) {
+										?>
+										<li>
+											<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-coupon' ) . '%s', $coupon_id ) ); ?>" class="dropdown-link"><?php esc_html_e( 'Edit', 'storesuite' ); ?></a>
+										</li>
+										<li>
+											<button type="button" class="inline-button dropdown-link storesuite-delete-coupon" data-coupon-id="<?php echo esc_attr( $coupon_id ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( '_storesuite_delete_coupon_' ) ); ?>"><?php esc_html_e( 'Delete', 'storesuite' ); ?></button>
+										</li>
+										<?php
+									};
+
+									storesuite_get_template_part(
+										'shared/row-actions',
+										'',
+										array(
+											'row_key'        => 'coupon-' . $coupon_id,
+											'row_label'      => $coupon->get_code(),
+											'render_actions' => $storesuite_render_actions,
+										)
+									);
+							?>
 								</td>
 							</tr>
 							<?php

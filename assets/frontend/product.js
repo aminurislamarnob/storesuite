@@ -13,7 +13,6 @@
 			this.initDownloadableFilesSortable();
 			this.salePriceDatesPicker();
 			this.handleProductSubmit();
-			this.handleStickyActions();
 			this.handleProductBulkEditSubmit();
 			this.handleProductDelete();
 			this.initProductBulkEditModal();
@@ -134,80 +133,13 @@
 			);
 		},
 		/**
-		 * Common validation function for required fields
-		 * Makes field border red and shows error message below invalid field
-		 *
-		 * @param {jQuery} $form - The form element
-		 * @param {Array} fields - Array of objects with selector and message properties
-		 * @return {boolean} - Returns true if all fields are valid, false otherwise
-		 */
-		validateRequiredFields: function ( $form, fields ) {
-			var isValid = true;
-			var self = this;
-
-			// Clear all previous errors
-			$form.find( '.storesuite-field-error' ).remove();
-			$form
-				.find( '.storesuite-form-control' )
-				.removeClass( 'storesuite-field-invalid' );
-
-			// Validate each field
-			$.each( fields, function ( index, field ) {
-				var $field = $form.find( field.selector );
-				var value = $field.val();
-
-				// Check if field is empty or invalid
-				var isEmpty = false;
-				if ( $field.is( 'select' ) ) {
-					isEmpty = ! value || value === '';
-				} else if ( field.type === 'number' ) {
-					isEmpty =
-						! value ||
-						value.trim() === '' ||
-						parseFloat( value ) < 0;
-				} else {
-					isEmpty = ! value || value.trim() === '';
-				}
-
-				if ( isEmpty ) {
-					isValid = false;
-					self.markFieldAsInvalid( $field, field.message );
-				}
-			} );
-
-			return isValid;
-		},
-
-		/**
-		 * Mark a field as invalid by adding red border and error message
-		 *
-		 * @param {jQuery} $field - The field element
-		 * @param {string} message - Error message to display
-		 */
-		markFieldAsInvalid: function ( $field, message ) {
-			// Add invalid class to field
-			$field.addClass( 'storesuite-field-invalid' );
-
-			// Create error message element
-			var $errorMsg = $(
-				'<span class="storesuite-field-error">' + message + '</span>'
-			);
-
-			// Insert error message after the field
-			$field.after( $errorMsg );
-
-			// Remove error on field change
-			$field.one( 'input change', function () {
-				$( this ).removeClass( 'storesuite-field-invalid' );
-				$( this ).siblings( '.storesuite-field-error' ).remove();
-			} );
-		},
-		/**
 		 * Handle Product Submit (Add/Edit)
 		 */
 		handleProductSubmit: function () {
 			var self = this;
+			const validator = window.StoreSuiteFormValidation;
 
+			$( '#storesuite-add-product' ).prop( 'noValidate', true );
 			$( document ).on(
 				'submit',
 				'#storesuite-add-product',
@@ -238,23 +170,31 @@
 						},
 					];
 
+					window.StoreSuiteVariations?.revealInvalidFields?.( $form );
 					// Validate required fields
-					if (
-						! self.validateRequiredFields( $form, requiredFields )
-					) {
+					const isValid = validator.validate( $form, requiredFields );
+
+					// Integrations mark their own invalid fields the same way
+					// and call preventDefault() on the event to stop the save.
+					var validation = $.Event(
+						'storesuite_product_form_validate'
+					);
+					$form.trigger( validation, [ isValid ] );
+
+					if ( ! isValid || validation.isDefaultPrevented() ) {
+						validator.focusFirstError( $form );
 						return;
 					}
 
-					// Force TinyMCE editor content to update the textarea
+					// Force every TinyMCE editor (description plus any
+					// integration-rendered editors) to update its textarea.
 					if ( typeof tinyMCE !== 'undefined' ) {
-						var editor = tinyMCE.get( 'product_description' );
-						if ( editor ) {
-							editor.save();
-						}
+						tinyMCE.triggerSave();
 					}
 
 					var formData = new FormData( this );
 
+					let variationSave;
 					var $submitBtn = $form.find( 'button[type="submit"]' );
 					$submitBtn.prop( 'disabled', true );
 
@@ -272,32 +212,6 @@
 						success: function ( response ) {
 							Swal.close();
 							if ( response.success ) {
-								Swal.fire( {
-									icon: 'success',
-									title: storeSuiteFormHandler.i18n
-										.success_title,
-									text: response.data.message,
-									confirmButtonText:
-										storeSuiteFormHandler.i18n.ok_button,
-								} );
-
-								// Changes saved — hide the unsaved-changes bar
-								// after any form-reset change triggers settle.
-								setTimeout( function () {
-									self.hideStickyActions();
-								}, 0 );
-
-								// Also persist any unsaved variation row changes.
-								if (
-									window.StoreSuiteVariations &&
-									typeof window.StoreSuiteVariations
-										.saveVariations === 'function'
-								) {
-									window.StoreSuiteVariations.saveVariations( {
-										silent: true,
-									} );
-								}
-
 								// Reset form fields only if adding (not editing)
 								if ( response.data.context === 'add' ) {
 									$form[ 0 ].reset();
@@ -334,9 +248,44 @@
 										$slugField.val( response.data.slug );
 									}
 								}
+
+								$form.trigger( 'storesuite:form-saved' );
+
+								function showSuccess() {
+									Swal.fire( {
+										icon: 'success',
+										title: storeSuiteFormHandler.i18n
+											.success_title,
+										text: response.data.message,
+										confirmButtonText:
+											storeSuiteFormHandler.i18n
+												.ok_button,
+									} );
+								}
+
+								// Variation rows persist separately from the product fields.
+								if ( window.StoreSuiteVariations ) {
+									variationSave =
+										window.StoreSuiteVariations.saveVariations(
+											{
+												silent: true,
+											}
+										);
+								}
+
+								if ( variationSave ) {
+									variationSave.done( function ( result ) {
+										if ( result && result.success ) {
+											showSuccess();
+										}
+									} );
+								} else {
+									showSuccess();
+								}
 							} else {
 								self.showError(
-									response.data.error || response.data
+									response.data.error || response.data,
+									response.data.errors
 								);
 							}
 						},
@@ -345,10 +294,18 @@
 							self.showError( self.getXhrErrorMessage( xhr ) );
 						},
 						complete: function () {
-							$submitBtn.prop( 'disabled', false );
-							window.StoreSuite.storeSuiteLoader.unblock(
-								$( '.my-storesuite-wrapper' )
-							);
+							function finish() {
+								$submitBtn.prop( 'disabled', false );
+								window.StoreSuite.storeSuiteLoader.unblock(
+									$( '.my-storesuite-wrapper' )
+								);
+							}
+
+							if ( variationSave ) {
+								variationSave.always( finish );
+							} else {
+								finish();
+							}
 						},
 					} );
 				}
@@ -388,85 +345,31 @@
 			);
 		},
 
-		/**
-		 * Floating "Unsaved Changes" bar — visible only when the form is dirty
-		 * and the in-form Update button is scrolled out of view.
-		 */
-		handleStickyActions: function () {
-			var self = this;
-			var $bar = $( '#storesuite-product-sticky-actions' );
-			var btn = document.getElementById( 'storesuite-product-actions' );
-			if ( ! $bar.length ) {
-				return;
-			}
-
-			self._dirty = false;
-
-			// Single source of truth for the bar's visibility.
-			self.refreshStickyBar = function () {
-				var inView = false;
-				if ( btn ) {
-					var rect = btn.getBoundingClientRect();
-					inView = rect.top < window.innerHeight && rect.bottom > 0;
-				}
-				var show = self._dirty && ! inView;
-				$bar.toggleClass( 'is-visible', show ).attr(
-					'aria-hidden',
-					show ? 'false' : 'true'
-				);
-			};
-
-			$( document ).on(
-				'change input',
-				'#storesuite-add-product :input',
-				function ( e ) {
-					if (
-						$( e.target ).closest( '.storesuite-sticky-actions' )
-							.length
-					) {
-						return;
-					}
-					// These pickers are UI controls, not saved fields, so
-					// changing them must not mark the form dirty.
-					if (
-						$( e.target ).is(
-							'#storesuite-bulk-action-select, #storesuite-add-attribute-select'
-						)
-					) {
-						return;
-					}
-					self._dirty = true;
-					self.refreshStickyBar();
-				}
-			);
-
-			$( document ).on(
-				'click',
-				'.storesuite-sticky-discard',
-				function ( e ) {
-					e.preventDefault();
-					window.location.reload();
-				}
-			);
-
-			$( window ).on( 'scroll resize', self.refreshStickyBar );
-			self.refreshStickyBar();
-		},
-
-		hideStickyActions: function () {
-			this._dirty = false;
-			if ( this.refreshStickyBar ) {
-				this.refreshStickyBar();
-			}
-		},
-
-		showError: function ( message ) {
-			Swal.fire( {
+		showError: function ( message, errors ) {
+			var options = {
 				icon: 'error',
 				title: storeSuiteFormHandler.i18n.error_title,
-				text: message || storeSuiteFormHandler.i18n.unexpected_error,
 				confirmButtonText: storeSuiteFormHandler.i18n.ok_button,
-			} );
+			};
+
+			// Several messages (e.g. per-field validation) render as a list.
+			if ( Array.isArray( errors ) && errors.length > 1 ) {
+				options.html =
+					'<ul class="storesuite-error-list">' +
+					errors
+						.map( function ( item ) {
+							return (
+								'<li>' + $( '<div>' ).text( item ).html() + '</li>'
+							);
+						} )
+						.join( '' ) +
+					'</ul>';
+			} else {
+				options.text =
+					message || storeSuiteFormHandler.i18n.unexpected_error;
+			}
+
+			Swal.fire( options );
 		},
 		getXhrErrorMessage: function ( xhr ) {
 			if ( ! xhr || ! xhr.responseJSON || ! xhr.responseJSON.data ) {
@@ -590,6 +493,9 @@
 				forcePlaceholderSize: true,
 				helper: 'clone',
 				opacity: 0.65,
+				update() {
+					$tbody.trigger( 'change' );
+				},
 			} );
 		},
 
@@ -602,12 +508,16 @@
 			$( this )
 				.closest( '.storesuite-downloadable-files' )
 				.find( 'tbody' )
-				.append( row );
+				.append( row )
+				.trigger( 'change' );
 		},
 
 		removeDownloadableFileRow: function ( e ) {
 			e.preventDefault();
-			$( this ).closest( 'tr' ).remove();
+			const $row = $( this ).closest( 'tr' );
+			const $tbody = $row.parent();
+			$row.remove();
+			$tbody.trigger( 'change' );
 		},
 
 		openDownloadableFileMedia: function ( e ) {
@@ -635,7 +545,7 @@
 					.get( 'selection' )
 					.first()
 					.toJSON();
-				$input.val( attachment.url );
+				$input.val( attachment.url ).trigger( 'change' );
 			} );
 
 			frame.open();
@@ -811,7 +721,11 @@
 			$( this ).hide();
 			$( '.sale_schedule' ).show();
 			$( '.sale_price_dates_fields' ).slideUp();
-			$( '.sale_price_dates_fields' ).find( 'input' ).val( '' );
+			$( '.sale_price_dates_fields' )
+				.find( 'input' )
+				.val( '' )
+				.first()
+				.trigger( 'change' );
 
 			return false;
 		},
@@ -1000,9 +914,8 @@
 						return;
 					}
 
-					var $bulkActionsForm = $( this );
-					var $bulkActionsSubmitButton = $bulkActionsForm.find(
-						'button[type="submit"]'
+					const $bulkActionsSubmitButton = $(
+						'#storesuite-product-doaction'
 					);
 					var bulkTrashFormData = new FormData();
 					var productIndex;
@@ -1067,7 +980,9 @@
 							self.showError( self.getXhrErrorMessage( xhr ) );
 						},
 						complete: function () {
-							$bulkActionsSubmitButton.prop( 'disabled', false );
+							$( '#bulk-action-selector-products' ).trigger(
+								'change'
+							);
 							window.StoreSuite.storeSuiteLoader.unblock(
 								$( '.my-storesuite-wrapper' )
 							);

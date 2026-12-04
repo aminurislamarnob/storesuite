@@ -1,18 +1,23 @@
-=== StoreSuite – AI-Powered WooCommerce Frontend Dashboard & Complete Store Management Solution ===
-Contributors: aminurislam01
-Tags: frontend manager, shop manager, woocommerce order management, woocommerce product management, woocommerce ai
+=== StoreSuite – Frontend Shop Manager for WooCommerce with AI – Product, Order, Coupon Management & Analytics Dashboard ===
+Contributors: aminurislam01, pluginizelab
+Donate link: https://www.buymeacoffee.com/aiarnob
+Tags: woocommerce frontend dashboard, woocommerce order management, woocommerce product management, shop manager, woocommerce ai
 Requires at least: 6.9
-Tested up to: 7.0
-Requires PHP: 8.1
-Stable tag: 1.2.0
+Tested up to: 7.1
+Requires PHP: 7.4
+Stable tag: 1.5.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-AI-assisted frontend dashboard to manage your WooCommerce store — products, orders, coupons, categories, and analytics in one place.
+Frontend shop manager dashboard for WooCommerce. Manage products, orders, coupons & analytics with AI — premium features, 100% free.
 
 == Description ==
 
-StoreSuite adds a frontend store management dashboard for WooCommerce. Give store managers one place to run the day-to-day: products, categories, tags, brands, coupons, orders, and key metrics—without switching between multiple admin screens.
+StoreSuite is a free frontend shop manager for WooCommerce that puts complete store management in one fast dashboard. Manage products (simple, variable, grouped, and external), orders, coupons, categories, tags, brands, and attributes — without opening wp-admin. Generate product titles, descriptions, and images with AI, export products to CSV, and track sales with a full analytics suite that matches WooCommerce admin reports: Revenue, Orders, Products, Customers, and more. Fully responsive on mobile and tablet, and 100% free with no feature gates, trials, or upsells.
+
+✨ **[All Features](https://storesuite.dev/features/)** | 📖 **[Documentation](https://storesuite.dev/docs/)** | 🆘 **[Support](https://wordpress.org/support/plugin/storesuite/#new-post)**
+
+https://www.youtube.com/watch?v=ufrHz6hzY50
 
 = 💎 Premium-grade features, completely free =
 
@@ -23,7 +28,9 @@ StoreSuite includes capabilities that other store-management dashboards often lo
 * 📊 Real-time analytics, KPIs, and leaderboards
 * 📈 A full Analytics suite with WooCommerce-admin report parity (Revenue, Orders, Products, and more)
 * 📱 Fully responsive on mobile, tablet, and desktop
-* 📤 CSV product export
+* 📤 CSV product import and export
+* 🌗 Dark and light mode with per-user theme toggle
+* 🔔 Realtime dashboard notifications
 
 No feature gates. No trial limits. No upsell.
 
@@ -38,6 +45,7 @@ No feature gates. No trial limits. No upsell.
 * 🧩 **Variable products** – Manage attributes and variations with bulk actions and generate-all-variations
 * 📋 **Product attributes** – Manage attributes and their terms (add, edit, list)
 * 📤 **CSV export** – Export product lists to CSV for reporting, accounting, or migration, with a configurable export modal
+* 📥 **CSV import** – Import products from a CSV file with a guided wizard: upload, map columns to product fields, watch live progress, and review the results
 * 🗂️ **Categories** – Manage product categories (add, edit, list)
 * 🏷️ **Tags** – Manage product tags (add, edit, list)
 * 🏢 **Brands** – Manage product brands
@@ -45,9 +53,22 @@ No feature gates. No trial limits. No upsell.
 * 🛒 **Orders** – View, create, and edit orders with customer and item details
 * 📊 **Real-time dashboard analytics** – Sales KPIs, net sales chart, top products, recent orders, and quick actions
 * 📈 **Analytics reports** – A full analytics suite with WooCommerce-admin parity: Revenue, Orders, Products, Variations, Categories, Coupons, Taxes, Downloads, Stock, and Customers reports, each with summary KPIs, an interactive line/bar chart, sortable and paginated data tables, advanced filters, date-range comparison, and CSV export
+* 🌗 **Dark and light mode** – A header toggle switches the whole dashboard between light and dark; the choice is remembered per user and the operating system preference is honoured on the first visit
+* 🔔 **Dashboard notifications** – A bell in the header surfaces new orders, customer registrations, and product reviews in realtime, with a full notifications page and per-event settings
+* 🧾 **PDF invoice support** – Invoice, packing slip, and delivery note actions appear on the order list and order details when PDF Invoices & Packing Slips for WooCommerce or the WebToffee WooCommerce PDF Invoices plugin is active (see *StoreSuite Compatible Plugins* below)
+* 🧱 **Advanced Custom Fields support** – ACF field groups assigned to products appear on the frontend add/edit product form, with values saved through ACF so wp-admin stays in sync (see *StoreSuite Compatible Plugins* below)
 * 📱 **Fully responsive** – The entire frontend dashboard and analytics reports adapt to mobile and desktop screens with an off-canvas sidebar, stacked cards, and touch-friendly controls
 * 🔑 **Bring your own AI** – Built on the WordPress 7.0 central AI connector; generation runs on the provider and keys you configure in WordPress
 * ⚡ **Built for WooCommerce HPOS** – Fully compatible with High-Performance Order Storage
+
+= 🔌 StoreSuite Compatible Plugins =
+
+* [PDF Invoices & Packing Slips for WooCommerce](https://wordpress.org/plugins/woocommerce-pdf-invoices-packing-slips/) – adds Invoice and Packing Slip documents.
+* [WebToffee WooCommerce PDF Invoices, Packing Slips, Delivery Notes & Shipping Labels](https://wordpress.org/plugins/print-invoices-packing-slip-labels-for-woocommerce/) – adds Invoice, Packing Slip, Delivery Note, Shipping Label, and Dispatch Label actions.
+* [Yoast SEO](https://wordpress.org/plugins/wordpress-seo/) – adds SEO fields and a Google preview to product, category, tag, and brand forms.
+* [Rank Math SEO](https://wordpress.org/plugins/seo-by-rank-math/) – adds SEO fields and a Google preview to product, category, tag, and brand forms.
+* [Advanced Custom Fields](https://wordpress.org/plugins/advanced-custom-fields/) – adds supported custom fields to the product form.
+* [Advanced Shipment Tracking for WooCommerce](https://wordpress.org/plugins/woo-advanced-shipment-tracking/) – adds tracking numbers to the orders list and order forms with the free edition.
 
 = How It Works =
 
@@ -125,7 +146,82 @@ Create a page, add the shortcode `[storesuite_dashboard]`, then go to **WooComme
 
 Yes. StoreSuite declares compatibility with WooCommerce High-Performance Order Storage (HPOS).
 
+== Privacy Policy ==
+
+StoreSuite uses [Appsero](https://appsero.com) SDK to collect some telemetry data upon user's confirmation. This helps us to troubleshoot problems faster & make product improvements.
+
+Appsero SDK **does not gather any data by default.** The SDK only starts gathering basic telemetry data **when a user allows it via the admin notice**. We collect the data to ensure a great user experience for all our users.
+
+Integrating Appsero SDK **DOES NOT IMMEDIATELY** start gathering data, **without confirmation from users in any case.**
+
+Learn more about how [Appsero collects and uses this data](https://appsero.com/privacy-policy/).
+
 == Changelog ==
+
+= 1.5.1 =
+* Add **Yoast SEO support** to the product add/edit form. When Yoast SEO is active, a new **SEO (Yoast)** card lets shop managers set the focus keyphrase, SEO title, meta description and cornerstone flag, with Yoast-style **Insert variable** suggestions and a live mobile/desktop **Google preview** with length indicators.
+* The card's **Social** tab sets the social media and X image, title and description — with Insert variable — following the networks enabled in Yoast.
+* The card's **Advanced** tab sets search visibility, link following, meta robots advanced (no image index / no archive / no snippet), the breadcrumbs title and the canonical URL. It follows Yoast's own permission rules, so shop managers only get it when the site owner allows it; developers can adjust this with the `storesuite_yoast_can_edit_advanced` filter.
+* Add **AI Generate** to the SEO (Yoast) card: a Generate with AI button beside Insert variable on the SEO title, meta description, and social and X titles and descriptions, powered by the same AI provider as the product copy helpers. Suggestions open in the familiar modal with a live length counter, and use the focus keyphrase. A **Yoast SEO** block on the AI settings page holds one on/off switch and the two editable system instructions.
+* Developers: AI text generation is now extensible — register fields with `storesuite_ai_text_fields`, and supply your own generator (or a test double) with `storesuite_ai_text_generator`. The settings endpoint accepts the toggle and instruction keys of registered fields.
+* Developers: new `storesuite_product_form_after_main_cards` action for adding cards to the product form.
+* Add the **SEO (Yoast)** card to the category, tag and brand add/edit forms; values typed on an add form are saved with the term's first save.
+* The SEO (Yoast) product card can set Yoast's **primary category and brand**, and its preview resolves snippet variables the way Yoast does.
+* Saving keeps snippet variables, encoded canonical URLs and URL-only social images exactly as Yoast stores them.
+* Add **Rank Math SEO support** to the product, category, tag and brand forms: General, Social and Advanced tabs, Pillar Content and the primary category, saved to Rank Math's own fields and gated by Rank Math's settings and capabilities.
+* With Yoast SEO and Rank Math both active, choose which one the dashboard edits under **Settings → General → Dashboard SEO editor**. Switching never changes either plugin's saved values.
+* The category, tag and brand add/edit forms now use **two columns**, with a sticky Publish box beside the details and SEO cards.
+* Developers: new `storesuite_term_form_after_fields` action and `storesuite_term_pre_save_validation` filter for the term forms, `storesuite_product_pre_save_validation` for the product form, and `storesuite_product_tag_created/updated/deleted` actions.
+
+= 1.5.0 =
+* **Advanced Custom Fields on the product form.** Field groups located on products now render as cards on the frontend add/edit product form and save through ACF, so wp-admin and `get_field()` stay in sync. Supports text, text area, number, range, email, URL, password, color picker, select, checkbox, radio, button group, true/false, date, date time, time, WYSIWYG editor, image, message and separator fields; honours conditional logic and runs ACF's validation before saving, with empty required fields flagged under the field like the product title. Other field types show a read-only note. A toggle on Settings → General turns the integration off. Deliberate differences from wp-admin (ISO date display, passwords never prefilled, ignored UI-only settings) are listed in the products documentation.
+* **Shipment tracking on orders.** With the free Advanced Shipment Tracking for WooCommerce plugin active, the order details page and the add/edit order form show a Shipment Tracking card and the orders list gains a Shipment Tracking column and an Add Tracking action. Tracking is saved through that plugin, so its customer emails, order notes and order status changes work as they do in wp-admin.
+* Developers: new `storesuite_order_list_columns` filter and `storesuite_order_list_column_{$key}` action for adding columns to the orders list.
+* Developers: new `storesuite_product_form_after_others` template action and `storesuite_product_pre_save_validation` filter on the product form.
+* Stopped querying the deprecated `point_of_sale` feature flag on WooCommerce 11.
+* Fix an "unexpected error" when saving a product on older WooCommerce versions (such as 10.4) that have Point of Sale enabled but cannot store a product's POS visibility. The **Available for POS** switch is hidden on those versions.
+
+= 1.4.0 =
+* Lower the minimum PHP version to **7.4** (previously 8.1), matching the WordPress and WooCommerce floors so StoreSuite can be installed on the same hosts they run on. PHP compatibility is now checked in CI on every change.
+* Fix a fatal error when using **AI product text or image generation** on WordPress 6.9. The WordPress AI Client only ships with WordPress 7.0, so on older versions the AI buttons now return a clear message instead of crashing the request.
+* The plugin name shown in the **Plugins** list now matches the WordPress.org listing.
+* The release package no longer includes development-only files.
+
+= 1.3.1 =
+* Fix the login screen redirecting to My Account before anyone had logged in. The redirect fired while the login **form** was rendering, which broke plain `wp-login.php` and hidden login URLs from plugins such as WPS Hide Login. The form now renders normally; the redirect only runs after a successful login.
+* Blocked shop managers who open `wp-admin` now land on the **StoreSuite dashboard** instead of the shop homepage.
+* The **Documentation** button in the settings header is now enabled and links to the StoreSuite docs.
+
+= 1.3.0 =
+* Add **dark mode** to the frontend dashboard: a sun/moon toggle in the header flips between light and dark, the choice is saved per user, and the operating system `prefers-color-scheme` setting is honoured on the first visit. The theme resolves before the first paint, so there is no flash of the wrong theme on load.
+* Dark mode covers the whole dashboard — tables, forms, badges, buttons, pagination, switches, selects, dialogs, the quick-edit modal, the filter off-canvas, the loading skeletons, order details, account and address forms, and the TinyMCE editor content.
+* Add a **dark mode theme picker** in **WooCommerce → StoreSuite → Appearance**: choose from Dark default, Soft dark, Midnight black, and Carbon. Each palette sets the dark neutrals only — the accent colour carries over from your light palette.
+* Dark mode also covers the full **Analytics** suite: report charts, summary KPI tiles, loading skeletons, data tables, advanced filters, the date-range picker, and the interval selects.
+* Add optional dark variants for the sidebar logo and sidebar icon, so branding stays legible in both themes.
+* Add **product CSV import** on the Products page: a guided wizard walks through uploading a CSV, mapping its columns to product fields, live import progress, and a summary of what was imported, with an expandable import log.
+* Add a **realtime notifications** system: a bell in the dashboard header badges new activity, with a full notifications page and per-event toggles in **WooCommerce → StoreSuite → Notifications** for new orders, new customer registrations, and new product reviews. Polling pauses while the browser tab is hidden. Notifications are visible only to users who can manage WooCommerce, and each recipient has their own copy — marking as read or clearing affects only that user.
+* Notifications older than 90 days are removed automatically by a daily cleanup task, so the notifications table does not grow without bound. The retention window is filterable with `storesuite_notification_retention_days`.
+* Add **PDF invoice plugin support**: when WooCommerce PDF Invoices & Packing Slips or WebToffee Print Invoices, Packing Slips, Delivery Notes & Shipping Labels is active, their documents appear as print and download actions in the order list row actions and in a Documents card on the order details page.
+* Add icons to the order row actions and open the browser print dialog directly for print actions.
+* Add two dashboard endpoints, `import-products` and `notifications`, with pagination support on the notifications list. Both slugs can be changed with the `storesuite_myshop_import_product_endpoint` and `storesuite_myshop_notifications_endpoint` options.
+* Add `storesuite_notification_poll_interval`, `storesuite_notification_retention_days`, `storesuite_notifications_per_page`, and `storesuite_order_list_row_actions` hooks, plus `storesuite_load_import_products_template` and `storesuite_load_notifications_template` for overriding the new pages.
+* On update, the notifications table is created, the daily cleanup is scheduled, and rewrite rules are flushed automatically — no need to re-save permalinks after upgrading.
+* Fix undefined `--storesuite-title-text-color` references so title text uses the defined colour token.
+* Fix the WordPress login page (`wp-login.php`, or a custom login slug from plugins such as WPS Hide Login) redirecting logged-out visitors to My Account. StoreSuite now only picks a destination after a successful login and leaves the login screen alone otherwise.
+* Shop managers who are blocked from wp-admin now land on the StoreSuite dashboard instead of the shop homepage.
+
+= 1.2.3 =
+* Add optional, opt-in telemetry via the Appsero SDK. No data is collected unless you explicitly allow it from the admin notice.
+* Document the telemetry behaviour in a new Privacy Policy section.
+
+= 1.2.2 =
+* Refresh the plugin listing: new title, tags, short description, and description intro.
+* Add All Features, Documentation, and Support links to the listing description.
+* Add a donate link and the PluginizeLab contributor to the listing.
+
+= 1.2.1 =
+* Add a Changelog page to the admin settings app, paginated with a "Load more" button.
+* Fix collapsed selectWoo fields on the order add/edit form.
 
 = 1.2.0 =
 * Add a full **Analytics** suite with WooCommerce-admin report parity: Revenue, Orders, Products, Variations, Categories, Coupons, Taxes, Downloads, Stock, and Customers reports.

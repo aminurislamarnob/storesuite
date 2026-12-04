@@ -17,29 +17,25 @@ $current_stock    = isset( $_GET['stock_status'] ) ? sanitize_text_field( wp_uns
 $current_brand    = isset( $_GET['product_brand'] ) ? absint( $_GET['product_brand'] ) : '';
 $current_search   = isset( $_GET['search_by'] ) ? sanitize_text_field( wp_unslash( $_GET['search_by'] ) ) : '';
 // phpcs:enable
-?>
 
-<div class="storesuite-filter-offcanvas-overlay" id="storesuite-filter-overlay"></div>
-<div class="storesuite-filter-offcanvas" id="storesuite-filter-offcanvas">
-	<div class="storesuite-filter-offcanvas-header">
-		<h3><?php esc_html_e( 'Filters', 'storesuite' ); ?></h3>
-		<button type="button" class="storesuite-filter-close" id="storesuite-filter-close">
-			<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24">
-				<path d="M18,6h0a1,1,0,0,0-1.414,0L12,10.586,7.414,6A1,1,0,0,0,6,6H6a1,1,0,0,0,0,1.414L10.586,12,6,16.586A1,1,0,0,0,6,18h0a1,1,0,0,0,1.414,0L12,13.414,16.586,18A1,1,0,0,0,18,18h0a1,1,0,0,0,0-1.414L13.414,12,18,7.414A1,1,0,0,0,18,6Z"/>
-			</svg>
-		</button>
-	</div>
-
-	<div class="storesuite-filter-offcanvas-body">
-		<form method="get" class="storesuite-filters-form-offcanvas">
-			<?php if ( ! empty( $current_search ) ) : ?>
+storesuite_get_template_part(
+	'shared/filter-drawer',
+	'',
+	array(
+		'id_prefix'     => 'storesuite-filter',
+		'title'         => __( 'Filters', 'storesuite' ),
+		'apply_label'   => __( 'Filter Products', 'storesuite' ),
+		'reset_url'     => '?',
+		'render_fields' => static function () use ( $current_category, $current_type, $current_stock, $current_brand, $current_search ) {
+			?>
+			<?php if ( '' !== $current_search ) : ?>
 				<input type="hidden" name="search_by" value="<?php echo esc_attr( $current_search ); ?>">
 			<?php endif; ?>
 
 			<!-- Filter by Category -->
 			<div class="storesuite-form-group">
-				<label><?php esc_html_e( 'Filter by category', 'storesuite' ); ?></label>
-				<select name="product_cat" class="storesuite-form-control">
+				<label for="storesuite-filter-category"><?php esc_html_e( 'Filter by category', 'storesuite' ); ?></label>
+				<select name="product_cat" id="storesuite-filter-category" class="storesuite-form-control">
 					<option value=""><?php esc_html_e( 'All Categories', 'storesuite' ); ?></option>
 					<?php
 					$categories = get_terms(
@@ -67,8 +63,8 @@ $current_search   = isset( $_GET['search_by'] ) ? sanitize_text_field( wp_unslas
 
 			<!-- Filter by Product Type -->
 			<div class="storesuite-form-group">
-				<label><?php esc_html_e( 'Filter by product type', 'storesuite' ); ?></label>
-				<select name="product_type" class="storesuite-form-control">
+				<label for="storesuite-filter-type"><?php esc_html_e( 'Filter by product type', 'storesuite' ); ?></label>
+				<select name="product_type" id="storesuite-filter-type" class="storesuite-form-control">
 					<option value=""><?php esc_html_e( 'All Types', 'storesuite' ); ?></option>
 					<?php
 					$product_types = wc_get_product_types();
@@ -86,8 +82,8 @@ $current_search   = isset( $_GET['search_by'] ) ? sanitize_text_field( wp_unslas
 
 			<!-- Filter by Stock Status -->
 			<div class="storesuite-form-group">
-				<label><?php esc_html_e( 'Filter by stock status', 'storesuite' ); ?></label>
-				<select name="stock_status" class="storesuite-form-control">
+				<label for="storesuite-filter-stock"><?php esc_html_e( 'Filter by stock status', 'storesuite' ); ?></label>
+				<select name="stock_status" id="storesuite-filter-stock" class="storesuite-form-control">
 					<option value=""><?php esc_html_e( 'All Stock Status', 'storesuite' ); ?></option>
 					<?php
 					$stock_statuses = wc_get_product_stock_status_options();
@@ -105,8 +101,8 @@ $current_search   = isset( $_GET['search_by'] ) ? sanitize_text_field( wp_unslas
 
 			<!-- Filter by Brand -->
 			<div class="storesuite-form-group">
-				<label><?php esc_html_e( 'Filter by brand', 'storesuite' ); ?></label>
-				<select name="product_brand" class="storesuite-form-control">
+				<label for="storesuite-filter-brand"><?php esc_html_e( 'Filter by brand', 'storesuite' ); ?></label>
+				<select name="product_brand" id="storesuite-filter-brand" class="storesuite-form-control">
 					<option value=""><?php esc_html_e( 'All Brands', 'storesuite' ); ?></option>
 					<?php
 					$brands = get_terms(
@@ -131,11 +127,7 @@ $current_search   = isset( $_GET['search_by'] ) ? sanitize_text_field( wp_unslas
 					?>
 				</select>
 			</div>
-
-			<div class="storesuite-filter-offcanvas-footer">
-				<button type="submit" class="my-storesuite-button"><?php esc_html_e( 'Filter Products', 'storesuite' ); ?></button>
-				<a href="?" class="my-storesuite-button storesuite-button-neutral-panel"><?php esc_html_e( 'Reset', 'storesuite' ); ?></a>
-			</div>
-		</form>
-	</div>
-</div>
+			<?php
+		},
+	)
+);

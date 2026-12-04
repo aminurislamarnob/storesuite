@@ -34,13 +34,10 @@ if ( ! defined( 'STORESUITE_DIR' ) ) {
 // (dropping tables, deleting its own options).
 //
 // Deliberately limit this to BUNDLED modules: other active plugins are loaded
-// during an uninstall request, so an add-on that hooked
-// `storesuite_register_modules` (or redirected `storesuite_modules_dir`)
-// would otherwise have its own data dropped here — while the add-on plugin
-// itself remains installed. Third-party plugins own their uninstall routines;
-// strip their filters before discovery so only our modules/ directory is
-// torn down.
+// during an uninstall request. Disable extension registration and directory
+// overrides before discovery so each plugin handles cleanup for its own data.
 if ( class_exists( \PluginizeLab\StoreSuite\Module\Manager::class ) ) {
+	remove_all_actions( \PluginizeLab\StoreSuite\Module\Manager::REGISTRATION_ACTION );
 	remove_all_filters( 'storesuite_register_modules' );
 	remove_all_filters( 'storesuite_modules_dir' );
 

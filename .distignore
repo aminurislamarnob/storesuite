@@ -5,8 +5,10 @@
 /src
 /modules/*/src
 /modules/*/node_modules
-/sample-modules
 /tests
+/test-results
+/playwright-report
+/storesuite.zip
 /bin
 /docs
 /build
@@ -30,6 +32,8 @@ LICENSE
 phpcs.xml.dist
 phpunit.xml.dist
 phpunit.xml
+playwright.config.js
+jest.config.js
 .editorconfig
 .eslintrc
 .php_cs

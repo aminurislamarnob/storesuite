@@ -1,0 +1,146 @@
+/* global jQuery, StoreSuite_ProductRankMathSeo, StoreSuiteSeoPreview, tinymce */
+/**
+ * Rank Math SEO card on the StoreSuite product form.
+ *
+ * Thin adapter over the shared snippet-preview engine (seo-preview.js): it
+ * knows where the product form keeps its title, slug, descriptions and
+ * permalink, and how Rank Math falls back when the meta description is
+ * empty. Reads the localized StoreSuite_ProductRankMathSeo global enqueued
+ * by RankMathSeoIntegration.
+ *
+ * @param {Function} $ jQuery.
+ */
+( function ( $ ) {
+	const productRankMathSeo = {
+		// The global's name is set by wp_localize_script() and follows the plugin's PHP naming.
+		/* eslint-disable camelcase */
+		config:
+			typeof StoreSuite_ProductRankMathSeo !== 'undefined'
+				? StoreSuite_ProductRankMathSeo
+				: null,
+		/* eslint-enable camelcase */
+		cardSelector: '#storesuite-rank-math-seo',
+		titleSelector: '#storesuite_rank_math_title',
+		descSelector: '#storesuite_rank_math_description',
+		keyphraseSelector: '#storesuite_rank_math_focus_keyword',
+
+		/**
+		 * Bind the product form fields that feed the preview.
+		 *
+		 * @param {Function} render Re-renders the preview.
+		 */
+		bindSources( render ) {
+			$(
+				'#product_title, #product_slug, #product_short_description, #_sku'
+			).on( 'input change', render );
+
+			// The description editor initialises after this script runs.
+			$( window ).on( 'load', function () {
+				const editor =
+					typeof tinymce !== 'undefined'
+						? tinymce.get( 'product_description' )
+						: null;
+				if ( editor ) {
+					editor.on( 'keyup change', render );
+				}
+				render();
+			} );
+			$( '#product_description' ).on( 'input change', render );
+		},
+
+		getDescriptionText() {
+			const editor =
+				typeof tinymce !== 'undefined'
+					? tinymce.get( 'product_description' )
+					: null;
+			const html =
+				editor && ! editor.isHidden()
+					? editor.getContent()
+					: $( '#product_description' ).val() || '';
+			return this.stripTags( html );
+		},
+
+		getContext() {
+			const title = ( $( '#product_title' ).val() || '' ).trim();
+			const shortDesc = this.stripTags(
+				$( '#product_short_description' ).val() || ''
+			);
+			const excerpt = this.truncate(
+				shortDesc || this.getDescriptionText(),
+				this.config.descMaxLength
+			);
+			const keywords = this.splitKeywords( this.$keyphrase.val() );
+
+			// Values Rank Math reads from the stored product (price, brand...)
+			// come resolved from the server; these follow the live form.
+			return $.extend( {}, this.config.replacements, {
+				title,
+				seo_title: title,
+				excerpt,
+				seo_description: excerpt,
+				wc_shortdesc: shortDesc,
+				wc_sku: ( $( '#_sku' ).val() || '' ).trim(),
+				// Rank Math's %focuskw% is the primary (first) keyword.
+				focuskw: keywords[ 0 ] || '',
+				keywords: keywords.join( ', ' ),
+				id: $( 'input[name="product_id"]' ).val() || '',
+			} );
+		},
+
+		/**
+		 * Rank Math's fallback for an empty meta description on a product:
+		 * the short description, then the description template for products,
+		 * then the start of the long description.
+		 *
+		 * @param {Object} context Variable values from getContext().
+		 * @return {string} The description Rank Math would output.
+		 */
+		getInheritedDescription( context ) {
+			if ( context.wc_shortdesc ) {
+				return context.wc_shortdesc;
+			}
+
+			const fromTemplate = this.truncate(
+				this.replaceVariables(
+					this.config.descTemplate || '',
+					context
+				),
+				this.config.descMaxLength
+			);
+			if ( fromTemplate ) {
+				return fromTemplate;
+			}
+
+			return this.truncate(
+				this.getDescriptionText(),
+				this.config.longDescMaxLength
+			);
+		},
+
+		/**
+		 * Rank Math shares the product image on both networks when no
+		 * social image is chosen.
+		 *
+		 * @return {string} Image URL, '' without one.
+		 */
+		getFallbackImage() {
+			return this.getShareImage(
+				'#product_thumbnail_id',
+				'#product_thumbnail_url'
+			);
+		},
+
+		getUrlParts() {
+			return this.buildUrlParts(
+				$( '.storesuite-permalink-prefix' ).first().text().trim() ||
+					this.config.homeUrl,
+				( $( '#product_slug' ).val() || '' ).trim() ||
+					this.slugify( ( $( '#product_title' ).val() || '' ).trim() )
+			);
+		},
+	};
+
+	$( function () {
+		StoreSuiteSeoPreview.create( productRankMathSeo );
+	} );
+} )( jQuery );

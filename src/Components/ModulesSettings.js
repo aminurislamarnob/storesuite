@@ -15,21 +15,14 @@ import { useDispatch } from '@wordpress/data';
 import { store as noticesStore } from '@wordpress/notices';
 
 /**
- * External dependencies
- */
-import { Link } from 'react-router-dom';
-
-/**
  * Internal dependencies
  */
+import { CheckBadgeIcon, ExclamationCircleIcon, GearIcon } from './icons';
+import { getSectionIcon } from './sectionIcons';
 import {
-	CheckBadgeIcon,
-	ExclamationCircleIcon,
-	PuzzlePieceIcon,
-} from './icons';
-import { MODULES_CHANGED_EVENT } from './Layout';
-
-const MODULES_PATH = '/storesuite/v1/modules';
+	MODULES_CHANGED_EVENT,
+	MODULES_PATH,
+} from '../context/SettingsContext';
 
 const ModulesSettings = () => {
 	const [ modules, setModules ] = useState( [] );
@@ -87,17 +80,18 @@ const ModulesSettings = () => {
 					)
 				);
 
-				// Tell the Layout to refresh its dynamic top-nav tabs so any
-				// module-injected entries appear or disappear immediately.
-				window.dispatchEvent( new CustomEvent( MODULES_CHANGED_EVENT ) );
+				// Refresh the top navigation, the Settings sections and the
+				// fields modules add to built-in sections, in place.
+				window.dispatchEvent(
+					new CustomEvent( MODULES_CHANGED_EVENT )
+				);
 
-				// Module bundles are enqueued by PHP on page load, so newly
-				// activated modules' React screens aren't registered with the
-				// router yet. Reload after a brief delay so the snackbar gets
-				// to render and any newly-routable tab actually works on
-				// first click. Deactivation also reloads — pages may still
-				// link to a screen whose bundle is no longer present.
-				if ( module.has_settings || ( module.admin_tabs?.length ?? 0 ) > 0 ) {
+				// Settings are rendered from PHP schemas, so they need no
+				// reload. Module screens (`admin_tabs`) ship a script bundle
+				// that PHP only enqueues on page load: reload after a brief
+				// delay so the snackbar renders and the new tab's route
+				// exists (or a removed one stops being linked).
+				if ( ( module.admin_tabs?.length ?? 0 ) > 0 ) {
 					window.setTimeout( () => window.location.reload(), 600 );
 				}
 
@@ -192,6 +186,19 @@ const ModulesSettings = () => {
 				<div className="storesuite-modules-grid">
 					{ modules.map( ( module ) => {
 						const isBusy = busySlug === module.slug;
+						const missing = module.missing_requirements ?? [];
+						const isBlocked = missing.length > 0;
+						const help = isBlocked
+							? sprintf(
+									// translators: %s is a comma-separated list of required plugins.
+									__(
+										'Missing required plugins: %s',
+										'storesuite'
+									),
+									missing.join( ', ' )
+							  )
+							: undefined;
+						const ModuleIcon = getSectionIcon( module.icon );
 						return (
 							<Card
 								key={ module.slug }
@@ -202,7 +209,10 @@ const ModulesSettings = () => {
 								<CardBody className="storesuite-module-card__body">
 									<div className="storesuite-module-card__head">
 										<div className="storesuite-module-card__icon">
-											<PuzzlePieceIcon />
+											<ModuleIcon
+												aria-hidden="true"
+												focusable="false"
+											/>
 										</div>
 										<div className="storesuite-module-card__heading">
 											<h4 className="storesuite-module-card__title">
@@ -243,29 +253,39 @@ const ModulesSettings = () => {
 													  )
 											}
 											checked={ !! module.active }
-											disabled={ isBusy }
+											disabled={
+												isBusy ||
+												( isBlocked && ! module.active )
+											}
+											help={ help }
 											onChange={ () => toggle( module ) }
 											__nextHasNoMarginBottom
 										/>
 										<div className="storesuite-module-card__actions">
 											{ isBusy && <Spinner /> }
-											{ module.has_settings && (
-												<Link
-													to={ `/modules/${ module.slug }` }
-												>
+											{ module.active &&
+												module.has_settings &&
+												! isBlocked &&
+												!! module.settings_route && (
 													<Button
 														variant="secondary"
-														disabled={
-															! module.active
-														}
+														href={ `#${ module.settings_route }` }
+														icon={ <GearIcon /> }
+														aria-label={ sprintf(
+															// translators: %s is the module name.
+															__(
+																'%s settings',
+																'storesuite'
+															),
+															module.name
+														) }
 													>
 														{ __(
-															'Configure',
+															'Settings',
 															'storesuite'
 														) }
 													</Button>
-												</Link>
-											) }
+												) }
 										</div>
 									</div>
 								</CardBody>
