@@ -82,7 +82,8 @@ class Module extends BaseModule {
 
 		add_action( 'init', array( $this, 'register_endpoint' ) );
 		add_filter( 'storesuite_query_var_filter', array( $this, 'register_query_var' ) );
-		add_filter( 'storesuite_dashboard_menus', array( $this, 'register_menu' ), 20 );
+		// After Customer CRM's menu filter (priority 20), so Inventory can sit below Customers.
+		add_filter( 'storesuite_dashboard_menus', array( $this, 'register_menu' ), 25 );
 		add_action( 'storesuite_load_custom_template', array( $this, 'load_template' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 		add_action( 'rest_api_init', array( $this, 'register_rest_routes' ) );
@@ -144,6 +145,9 @@ class Module extends BaseModule {
 	}
 
 	/**
+	 * Add the Inventory menu right after Customers. Without Customer CRM it
+	 * takes the same place, before Account details; with neither, it goes last.
+	 *
 	 * @param array $menus Menu definitions.
 	 * @return array
 	 */
@@ -154,7 +158,7 @@ class Module extends BaseModule {
 
 		$list_url = storesuite_get_navigation_url( self::ENDPOINT );
 
-		$menus['inventory'] = array(
+		$menu = array(
 			'title'      => __( 'Inventory', 'storesuite' ),
 			'url'        => $list_url,
 			'permission' => 'storesuite_' . self::AREA,
@@ -178,7 +182,20 @@ class Module extends BaseModule {
 			),
 		);
 
-		return $menus;
+		$keys     = array_keys( $menus );
+		$position = array_search( 'customers', $keys, true );
+		$position = false !== $position
+			? $position + 1
+			: array_search( 'edit-account-details', $keys, true );
+
+		if ( false === $position ) {
+			$menus['inventory'] = $menu;
+			return $menus;
+		}
+
+		return array_slice( $menus, 0, $position, true )
+			+ array( 'inventory' => $menu )
+			+ array_slice( $menus, $position, null, true );
 	}
 
 	/**

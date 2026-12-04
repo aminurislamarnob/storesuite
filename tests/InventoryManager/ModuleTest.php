@@ -71,6 +71,34 @@ class ModuleTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'view=log', $menus['inventory']['submenu']['movement-log']['url'] );
 	}
 
+	public function test_menu_entry_follows_customers() {
+		$menus = $this->make_module()->register_menu(
+			array_fill_keys( array( 'dashboard', 'analytics', 'customers', 'edit-account-details', 'logout' ), array() )
+		);
+
+		$this->assertSame(
+			array( 'dashboard', 'analytics', 'customers', 'inventory', 'edit-account-details', 'logout' ),
+			array_keys( $menus )
+		);
+	}
+
+	public function test_menu_entry_takes_the_customers_place_without_customer_crm() {
+		$menus = $this->make_module()->register_menu(
+			array_fill_keys( array( 'dashboard', 'analytics', 'edit-account-details', 'logout' ), array() )
+		);
+
+		$this->assertSame(
+			array( 'dashboard', 'analytics', 'inventory', 'edit-account-details', 'logout' ),
+			array_keys( $menus )
+		);
+	}
+
+	public function test_menu_entry_is_appended_when_neither_anchor_exists() {
+		$menus = $this->make_module()->register_menu( array_fill_keys( array( 'dashboard', 'logout' ), array() ) );
+
+		$this->assertSame( array( 'dashboard', 'logout', 'inventory' ), array_keys( $menus ) );
+	}
+
 	public function test_endpoint_title_follows_the_view_query_arg() {
 		$module = $this->make_module();
 
