@@ -52,6 +52,20 @@ npm install && npm test
 In sandboxed environments without browser downloads, set `PW_CHROMIUM_PATH`
 in `.env` to an existing Chromium binary.
 
+## Component reference
+
+`component-reference.config.ts` starts the local PHP loopback server for
+`docs/component-reference/` and runs `tests/component-reference/` against
+fixture data without a provisioned store account:
+
+```bash
+cd tests/pw
+npx playwright test --config=component-reference.config.ts
+```
+
+See `docs/component-reference/README.md` for manual verification steps and
+`STORESUITE_COMPONENT_REFERENCE_WP_PATH` configuration.
+
 ## Conventions
 
 - **Page objects are co-located** with their spec (`products/productsPage.ts`),
