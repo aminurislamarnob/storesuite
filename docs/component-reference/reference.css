@@ -1,0 +1,51 @@
+.my-storesuite-wrapper.storesuite-reference-wrapper {
+	width: 100%;
+	margin-left: 0;
+}
+
+.storesuite-reference .storesuite-sticky-actions {
+	left: 0;
+}
+
+.storesuite-reference {
+	width: 100%;
+	max-width: 72rem;
+	margin-inline: auto;
+}
+
+.storesuite-reference-heading {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: 1rem;
+}
+
+.storesuite-reference section {
+	margin-block: 2rem;
+}
+
+.storesuite-reference-controls {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+}
+
+.storesuite-reference-controls .storesuite-form-control {
+	width: auto;
+	max-width: 100%;
+}
+
+#reference-results [hidden],
+#reference-order-results [hidden] {
+	display: none;
+}
+
+.storesuite-reference .dropdown-link:disabled,
+.storesuite-reference .dropdown-link:disabled:hover {
+	background: transparent !important;
+	color: var(--storesuite-text-color-light);
+	cursor: not-allowed;
+	opacity: 0.6;
+}

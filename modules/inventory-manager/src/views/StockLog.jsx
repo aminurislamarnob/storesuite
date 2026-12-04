@@ -62,7 +62,10 @@ export default function StockLog() {
 
 	return (
 		<div>
-			<Table>
+			<Table
+				className="ss:min-w-[36rem]"
+				scrollLabel={ __( 'Movement log', 'storesuite' ) }
+			>
 				<TableHeader>
 					<TableRow>
 						<TableHead>{ __( 'When', 'storesuite' ) }</TableHead>

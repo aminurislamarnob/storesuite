@@ -109,20 +109,29 @@
 		 * @param {jQuery} $overlay
 		 * @param {object} [options]
 		 * @param {string} [options.dialogSelector]
+		 * @param {HTMLElement} [options.expandedTrigger] Trigger whose expanded state and focus follow the dialog.
 		 */
 		open: function ( $overlay, options ) {
 			options = options || {};
 			var dialogSelector = options.dialogSelector || '[role="dialog"]';
 			var self = this;
 			var fade = $overlay.data( 'storesuite-modal-fade' );
+			const expandedTrigger = options.expandedTrigger;
 
 			this.clearCloseTransition( $overlay );
 			$overlay.removeData( 'storesuite-modal-closing' );
 
 			$overlay.data(
 				'storesuite-modal-prev-focus',
-				document.activeElement
+				expandedTrigger || document.activeElement
 			);
+			if ( expandedTrigger ) {
+				$overlay.data(
+					'storesuite-modal-expanded-trigger',
+					expandedTrigger
+				);
+				expandedTrigger.setAttribute( 'aria-expanded', 'true' );
+			}
 			$overlay.prop( 'hidden', false ).attr( 'aria-hidden', 'false' );
 
 			var focusFirst = function () {
@@ -151,6 +160,13 @@
 		close: function ( $overlay ) {
 			var fade = $overlay.data( 'storesuite-modal-fade' );
 			var prev = $overlay.data( 'storesuite-modal-prev-focus' );
+			const expandedTrigger = $overlay.data(
+				'storesuite-modal-expanded-trigger'
+			);
+			if ( expandedTrigger ) {
+				expandedTrigger.setAttribute( 'aria-expanded', 'false' );
+				$overlay.removeData( 'storesuite-modal-expanded-trigger' );
+			}
 			var self = this;
 
 			var restoreAndCleanup = function () {
@@ -301,10 +317,17 @@
 			this.removeGalleryImage(); // Remove gallery image
 			this.uploadCategoryImage(); // Upload category image
 			this.uploadBrandImage(); // Upload brand image
-			this.handleFilterOffcanvas(); // Handle filter off-canvas
-			this.handleOrderFilterOffcanvas(); // Handle order filter off-canvas
-			this.handleBulkActionCheckbox(); // Handle bulk action checkbox
-			this.handleSearchToggle(); // Toggle the search box on mobile
+			this.handleFilterOffcanvas(
+				'#storesuite-filter-toggle',
+				'storesuite-filter-offcanvas',
+				'#storesuite-filter-overlay'
+			);
+			this.handleFilterOffcanvas(
+				'#storesuite-order-filter-toggle, #storesuite-order-filter-toggle-title',
+				'storesuite-order-filter-offcanvas',
+				'#storesuite-order-filter-overlay'
+			);
+			this.handleBulkActions();
 			this.handlePrintDocument(); // Print PDF-invoice plugin documents
 		},
 		/**
@@ -363,38 +386,89 @@
 				}
 			);
 		},
-		handleSearchToggle: function () {
-			var searchToggle = $( '#storesuite-search-toggle' );
-			var toolbar = $( '.storesuite-products-toolbar' );
+		handleBulkActions() {
+			const selectAllSelector =
+				'thead .check-column input[type="checkbox"]';
+			const rowCheckboxSelector =
+				'tbody .check-column input[type="checkbox"]';
+			const actionGroups =
+				'.storesuite-bulk-product-actions, .storesuite-bulk-order-actions';
 
-			searchToggle.on( 'click', function ( event ) {
-				event.preventDefault();
-				var isOpen = toolbar
-					.toggleClass( 'storesuite-search-open' )
-					.hasClass( 'storesuite-search-open' );
-				searchToggle.attr(
-					'aria-expanded',
-					isOpen ? 'true' : 'false'
-				);
-				if ( isOpen ) {
-					toolbar.find( '#search_by' ).trigger( 'focus' );
+			// The inner groups also appear in existing theme template overrides.
+			const $toolbars = $( '.storesuite-toolbar-bulk' )
+				.filter( function () {
+					return ! $( this ).find( actionGroups ).length;
+				} )
+				.add( actionGroups );
+
+			$toolbars.each( function () {
+				const $toolbar = $( this );
+				const $apply = $toolbar.find( 'button' ).first();
+				const $action = $toolbar.find( 'select' ).first();
+				if ( ! $apply.length || ! $action.length ) {
+					return;
 				}
-			} );
-		},
-		handleBulkActionCheckbox: function () {
-			$( '#cb-select-all-orders' ).on( 'click', function () {
-				var isChecked = $( this ).prop( 'checked' );
-				$( 'input[name="bulk_order_ids[]"]' ).prop(
-					'checked',
-					isChecked
-				);
-			} );
 
-			$( '#cb-select-all-products' ).on( 'change', function () {
-				var checked = $( this ).prop( 'checked' );
-				$( '#storesuite-product-bulk-actions' )
-					.find( 'input[name="bulk_product_ids[]"]' )
-					.prop( 'checked', checked );
+				const form = $apply[ 0 ].form;
+				let $scope = form
+					? $( form )
+					: $toolbar
+							.closest( '.storesuite-table-header-part' )
+							.parent();
+
+				if ( ! $scope.length ) {
+					$scope = $toolbar.closest(
+						'main, .my-storesuite-page-content'
+					);
+				}
+				if ( ! $scope.length ) {
+					return;
+				}
+
+				function update() {
+					const action = $action.val();
+					const $rows = $scope
+						.find( rowCheckboxSelector )
+						.filter( ':enabled' );
+					const checked = $rows.filter( ':checked' ).length;
+
+					$scope
+						.find( selectAllSelector )
+						.prop(
+							'checked',
+							checked > 0 && checked === $rows.length
+						);
+					$apply.prop(
+						'disabled',
+						! checked || ! action || action === '-1'
+					);
+				}
+
+				$scope.on( 'change', selectAllSelector, function () {
+					$scope
+						.find( rowCheckboxSelector )
+						.filter( ':enabled' )
+						.prop( 'checked', this.checked );
+					update();
+				} );
+				$scope.on( 'change', rowCheckboxSelector, update );
+				$action.on( 'change', update );
+				if ( form ) {
+					$scope.on( 'reset', function () {
+						window.setTimeout( update, 0 );
+					} );
+				}
+
+				if ( typeof window.MutationObserver === 'function' ) {
+					const observer = new window.MutationObserver( update );
+					observer.observe( $scope[ 0 ], {
+						childList: true,
+						subtree: true,
+					} );
+				}
+
+				$( window ).on( 'pageshow', update );
+				update();
 			} );
 		},
 		uploadProductImage: function () {
@@ -879,83 +953,34 @@
 				}
 			} );
 		},
-		handleFilterOffcanvas: function () {
-			var filterToggle = $( '#storesuite-filter-toggle' );
-			var filterOffcanvas = $( '#storesuite-filter-offcanvas' );
-			var filterClose = $( '#storesuite-filter-close' );
-			var filterOverlay = $( '#storesuite-filter-overlay' );
+		handleFilterOffcanvas( toggleSelector, drawerId, overlaySelector ) {
+			const dialogSelector = '#' + drawerId;
+			const $overlay = $( overlaySelector );
+			const $drawer = $( dialogSelector );
+			if ( ! $overlay.length || ! $drawer.length ) {
+				return;
+			}
 
-			// Open off-canvas when filter button is clicked
-			filterToggle.on( 'click', function ( event ) {
-				event.preventDefault();
-				filterOffcanvas.addClass( 'active' );
-				filterOverlay.addClass( 'active' );
-				$( 'body' ).css( 'overflow', 'hidden' );
+			// Older theme overrides render the drawer next to its backdrop.
+			if ( ! $drawer.parent().is( $overlay ) ) {
+				$overlay.prop( 'hidden', true ).attr( 'aria-hidden', 'true' );
+				$drawer.appendTo( $overlay );
+			}
+
+			storeSuiteModal.initOverlay( $overlay, {
+				dialogSelector,
+				closeSelector: '.storesuite-filter-close',
 			} );
 
-			// Close off-canvas when close button is clicked
-			filterClose.on( 'click', function ( event ) {
-				event.preventDefault();
-				filterOffcanvas.removeClass( 'active' );
-				filterOverlay.removeClass( 'active' );
-				$( 'body' ).css( 'overflow', 'auto' );
-			} );
-
-			// Close off-canvas when overlay is clicked
-			filterOverlay.on( 'click', function () {
-				filterOffcanvas.removeClass( 'active' );
-				filterOverlay.removeClass( 'active' );
-				$( 'body' ).css( 'overflow', 'auto' );
-			} );
-
-			// Close off-canvas on Escape key
-			$( document ).on( 'keydown', function ( event ) {
-				if ( event.key === 'Escape' ) {
-					filterOffcanvas.removeClass( 'active' );
-					filterOverlay.removeClass( 'active' );
-					$( 'body' ).css( 'overflow', 'auto' );
-				}
-			} );
-		},
-		handleOrderFilterOffcanvas: function () {
-			var orderFilterToggle = $( '#storesuite-order-filter-toggle, #storesuite-order-filter-toggle-title' );
-			var orderFilterOffcanvas = $(
-				'#storesuite-order-filter-offcanvas'
-			);
-			var orderFilterClose = $( '#storesuite-order-filter-close' );
-			var orderFilterOverlay = $( '#storesuite-order-filter-overlay' );
-
-			// Open off-canvas when filter button is clicked
-			orderFilterToggle.on( 'click', function ( event ) {
-				event.preventDefault();
-				orderFilterOffcanvas.addClass( 'active' );
-				orderFilterOverlay.addClass( 'active' );
-				$( 'body' ).css( 'overflow', 'hidden' );
-			} );
-
-			// Close off-canvas when close button is clicked
-			orderFilterClose.on( 'click', function ( event ) {
-				event.preventDefault();
-				orderFilterOffcanvas.removeClass( 'active' );
-				orderFilterOverlay.removeClass( 'active' );
-				$( 'body' ).css( 'overflow', 'auto' );
-			} );
-
-			// Close off-canvas when overlay is clicked
-			orderFilterOverlay.on( 'click', function () {
-				orderFilterOffcanvas.removeClass( 'active' );
-				orderFilterOverlay.removeClass( 'active' );
-				$( 'body' ).css( 'overflow', 'auto' );
-			} );
-
-			// Close off-canvas on Escape key
-			$( document ).on( 'keydown', function ( event ) {
-				if ( event.key === 'Escape' ) {
-					orderFilterOffcanvas.removeClass( 'active' );
-					orderFilterOverlay.removeClass( 'active' );
-					$( 'body' ).css( 'overflow', 'auto' );
-				}
-			} );
+			$( toggleSelector )
+				.attr( { 'aria-controls': drawerId, 'aria-expanded': 'false' } )
+				.on( 'click', function ( event ) {
+					event.preventDefault();
+					storeSuiteModal.open( $overlay, {
+						dialogSelector,
+						expandedTrigger: this,
+					} );
+				} );
 		},
 	};
 	StoreFrontCommonConfig.init();

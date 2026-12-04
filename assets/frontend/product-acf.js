@@ -25,74 +25,103 @@
 		},
 
 		/**
-		 * Required fields, checked when the product form validates its own
-		 * (product.js) and reported the same way: a red border and the message
-		 * under the field. Fields hidden by conditional logic are skipped.
+		 * Required fields participate in Product's validation pass. A single
+		 * focus move follows the form and integration checks.
 		 */
-		bindRequiredValidation: function ( $groups ) {
-			var self = this;
+		bindRequiredValidation( $groups ) {
+			const self = this;
+			const fieldSelector =
+				'.storesuite-acf-field[data-required-message]';
 
 			$groups
 				.closest( 'form' )
-				.on(
-					'storesuite_product_form_validate',
-					function ( event, formIsValid ) {
-						var $invalid = $groups
-							.find( '.storesuite-acf-field[data-required-message]' )
-							.not( '.storesuite-acf-hidden' )
-							.filter( function () {
-								var value = self.readFieldValue( $( this ) );
+				.on( 'storesuite_product_form_validate', function ( event ) {
+					$groups.find( fieldSelector ).each( function () {
+						const $field = $( this );
+						self.clearRequiredError( $field );
 
-								return self.isEmptyValue(
-									typeof value === 'string' ? value.trim() : value
-								);
-							} );
-
-						if ( ! $invalid.length ) {
-							return;
+						if (
+							! $field.hasClass( 'storesuite-acf-hidden' ) &&
+							self.isRequiredFieldEmpty( $field ) &&
+							! $field.find( ':invalid' ).length
+						) {
+							event.preventDefault();
+							self.markFieldAsInvalid( $field );
 						}
+					} );
+				} );
 
-						event.preventDefault();
-
-						$invalid.each( function () {
-							self.markFieldAsInvalid( $( this ) );
+			const clearWhenCorrected = function () {
+				const $field = $( this );
+				if ( ! self.isRequiredFieldEmpty( $field ) ) {
+					self.clearRequiredError( $field );
+				}
+			};
+			$groups.on( 'input change', fieldSelector, clearWhenCorrected );
+			$( document ).on(
+				'tinymce-editor-init',
+				function ( event, editor ) {
+					const $field = $( editor.getElement() ).closest(
+						fieldSelector
+					);
+					if ( $field.length ) {
+						editor.on( 'input change undo redo', function () {
+							clearWhenCorrected.call( $field[ 0 ] );
 						} );
-
-						// The form's own errors sit higher up and win the scroll.
-						if ( formIsValid ) {
-							$invalid[ 0 ].scrollIntoView( {
-								behavior: 'smooth',
-								block: 'center',
-							} );
-						}
 					}
-				);
-
-			// Remove error on field change
-			$groups.on( 'input change', '.storesuite-acf-field', function () {
-				$( this )
-					.find( '.storesuite-field-invalid' )
-					.removeClass( 'storesuite-field-invalid' );
-				$( this ).find( '.storesuite-field-error' ).remove();
-			} );
+				}
+			);
 		},
 
-		markFieldAsInvalid: function ( $field ) {
-			var $group = $field.children( '.storesuite-form-group' );
-			var $help = $group.children( '.storesuite-form-text' ).first();
-			var $error = $( '<span class="storesuite-field-error"></span>' ).text(
-				$field.data( 'required-message' )
+		isRequiredFieldEmpty( $field ) {
+			const value = this.readFieldValue( $field );
+			return this.isEmptyValue(
+				typeof value === 'string' ? value.trim() : value
 			);
+		},
 
-			$field
-				.find( '.storesuite-form-control' )
-				.addClass( 'storesuite-field-invalid' );
-
-			if ( $help.length ) {
-				$error.insertBefore( $help );
-			} else {
-				$group.append( $error );
+		clearRequiredError( $field ) {
+			const clear = $field.data( 'storesuiteAcfRequiredError' );
+			if ( clear ) {
+				clear();
+				$field.removeData( 'storesuiteAcfRequiredError' );
 			}
+		},
+
+		markFieldAsInvalid( $field ) {
+			const $group = $field.children( '.storesuite-form-group' );
+			const $target = $group
+				.find(
+					'input:not([type="hidden"]):visible, select, textarea:visible, iframe:visible, .storesuite-media-picker-drop'
+				)
+				.first();
+
+			if ( ! $target.length ) {
+				return;
+			}
+
+			const helpId = $group
+				.children( '.storesuite-form-text' )
+				.attr( 'id' );
+			if ( helpId ) {
+				const descriptions = (
+					$target.attr( 'aria-describedby' ) || ''
+				).split( /\s+/ );
+				if ( ! descriptions.includes( helpId ) ) {
+					descriptions.push( helpId );
+					$target.attr(
+						'aria-describedby',
+						descriptions.filter( Boolean ).join( ' ' )
+					);
+				}
+			}
+
+			const clear = window.StoreSuiteFormValidation.showError(
+				$target,
+				$field.data( 'required-message' ),
+				$group.children().last()
+			);
+			$field.data( 'storesuiteAcfRequiredError', clear );
 		},
 
 		/**
@@ -154,6 +183,13 @@
 		},
 
 		setFieldVisible: function ( $field, visible ) {
+			if ( ! visible ) {
+				this.clearRequiredError( $field );
+				$field.find( ':input' ).each( function () {
+					window.StoreSuiteFormValidation.clearError( $( this ) );
+				} );
+			}
+
 			$field
 				.toggleClass( 'storesuite-acf-hidden', ! visible )
 				.attr( 'aria-hidden', visible ? null : 'true' )

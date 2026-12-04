@@ -4,7 +4,7 @@
 			this.handleSidebarCollapseToggle();
 			this.handleSubmenuToggle();
 			this.handleDropdown();
-			this.closeDropdownOutside();
+			this.handleRowActions();
 			this.handleThemeToggle();
 		},
 
@@ -328,32 +328,83 @@
 		},
 
 		handleDropdown: function () {
+			const dropdown =
+				'.storesuite-dropdown:not(.storesuite-row-actions)';
+			const menu = '.storesuite-dropdown-menu';
+
 			$( document ).on(
 				'click',
-				'.storesuite-dropdown-icon',
+				dropdown + ' .storesuite-dropdown-icon',
 				function () {
-					var $menu = $( this )
-						.closest( '.storesuite-dropdown' )
-						.find( '.storesuite-dropdown-menu' );
-					$( '.storesuite-dropdown-menu' )
+					const $menu = $( this ).closest( dropdown ).find( menu );
+					$( dropdown )
+						.find( menu )
 						.not( $menu )
 						.stop( true, false )
 						.slideUp( 200 );
 					$menu.stop( true, false ).slideToggle( 200 );
 				}
 			);
-		},
 
-		closeDropdownOutside: function () {
 			$( document ).on( 'click', function ( event ) {
-				if (
-					! $( event.target ).closest( '.storesuite-dropdown' ).length
-				) {
-					$( '.storesuite-dropdown-menu' )
+				if ( ! $( event.target ).closest( dropdown ).length ) {
+					$( dropdown )
+						.find( menu )
 						.stop( true, false )
 						.slideUp( 200 );
 				}
 			} );
+		},
+
+		handleRowActions() {
+			const disclosure = '.storesuite-row-actions';
+			const trigger = '.storesuite-row-actions-trigger';
+			const expandedTrigger = trigger + '[aria-expanded="true"]';
+			const $document = $( document );
+
+			function setExpanded( $button, expanded ) {
+				$button
+					.attr( 'aria-expanded', expanded ? 'true' : 'false' )
+					.siblings( '.storesuite-dropdown-menu' )
+					.prop( 'hidden', ! expanded );
+			}
+
+			$document.on( 'click', trigger, function () {
+				const $button = $( this );
+				setExpanded( $button, ! $button.is( expandedTrigger ) );
+			} );
+
+			$document.on( 'click', function ( event ) {
+				const $current = $( event.target )
+					.closest( disclosure )
+					.children( trigger );
+
+				$( expandedTrigger )
+					.not( $current )
+					.each( function () {
+						setExpanded( $( this ), false );
+					} );
+			} );
+
+			$document.on(
+				'keydown storesuite:close-row-actions',
+				disclosure,
+				function ( event ) {
+					if ( event.type === 'keydown' && event.key !== 'Escape' ) {
+						return;
+					}
+
+					const $button = $( this ).children( expandedTrigger );
+					if ( ! $button.length ) {
+						return;
+					}
+
+					event.preventDefault();
+					event.stopPropagation();
+					$button[ 0 ].focus();
+					setExpanded( $button, false );
+				}
+			);
 		},
 	};
 

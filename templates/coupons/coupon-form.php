@@ -82,7 +82,7 @@ if ( isset( $query_vars['edit-coupon'] ) && ! empty( $query_vars['edit-coupon'] 
 
 $discount_types = wc_get_coupon_types();
 ?>
-<form id="<?php echo esc_attr( $is_edit_mode ? 'storesuite-edit-coupon' : 'storesuite-add-coupon' ); ?>">
+<form id="<?php echo esc_attr( $is_edit_mode ? 'storesuite-edit-coupon' : 'storesuite-add-coupon' ); ?>" data-storesuite-dirty-form>
 	<div class="row">
 		<div class="col-md-8">
 			<div class="storesuite-card storesuite-card-with-header storesuite-mb-24">
@@ -91,9 +91,9 @@ $discount_types = wc_get_coupon_types();
 					<div class="storesuite-form-group">
 						<label for="coupon_code"><?php esc_html_e( 'Coupon Code', 'storesuite' ); ?> <span class="req"><?php esc_html_e( '*', 'storesuite' ); ?></span></label>
 						<div class="storesuite-coupon-code-wrapper">
-							<input type="text" class="storesuite-form-control" id="coupon_code" name="coupon_code" placeholder="<?php echo esc_attr__( 'Enter coupon code', 'storesuite' ); ?>" value="<?php echo esc_attr( $coupon_code ); ?>">
+							<input type="text" class="storesuite-form-control" id="coupon_code" name="coupon_code" aria-describedby="coupon_code_help" placeholder="<?php echo esc_attr__( 'Enter coupon code', 'storesuite' ); ?>" value="<?php echo esc_attr( $coupon_code ); ?>">
 						</div>
-						<small class="storesuite-form-text"><a href="#" class="button generate-coupon-code"><?php esc_html_e( 'Generate coupon code', 'storesuite' ); ?></a></small>
+						<small class="storesuite-form-text" id="coupon_code_help"><a href="#" class="button generate-coupon-code"><?php esc_html_e( 'Generate coupon code', 'storesuite' ); ?></a></small>
 					</div>
 
 					<div class="storesuite-form-group">
@@ -107,8 +107,8 @@ $discount_types = wc_get_coupon_types();
 
 					<div class="storesuite-form-group">
 						<label for="coupon_amount"><?php esc_html_e( 'Coupon Amount', 'storesuite' ); ?> <span class="req"><?php esc_html_e( '*', 'storesuite' ); ?></span></label>
-						<input type="number" step="0.01" min="0" class="storesuite-form-control" id="coupon_amount" name="coupon_amount" placeholder="<?php echo esc_attr__( '0.00', 'storesuite' ); ?>" value="<?php echo esc_attr( $coupon_amount ); ?>">
-						<small class="storesuite-form-text"><?php esc_html_e( 'Value of the coupon.', 'storesuite' ); ?></small>
+						<input type="number" step="0.01" min="0" class="storesuite-form-control" id="coupon_amount" name="coupon_amount" aria-describedby="coupon_amount_help" placeholder="<?php echo esc_attr__( '0.00', 'storesuite' ); ?>" value="<?php echo esc_attr( $coupon_amount ); ?>">
+						<small class="storesuite-form-text" id="coupon_amount_help"><?php esc_html_e( 'Value of the coupon.', 'storesuite' ); ?></small>
 					</div>
 
 					<div class="storesuite-form-group">
@@ -147,15 +147,15 @@ $discount_types = wc_get_coupon_types();
 						<div class="col-md-6">
 							<div class="storesuite-form-group">
 								<label for="minimum_amount"><?php esc_html_e( 'Minimum Spend', 'storesuite' ); ?></label>
-								<input type="number" step="0.01" min="0" class="storesuite-form-control" id="minimum_amount" name="minimum_amount" placeholder="<?php echo esc_attr__( 'No minimum', 'storesuite' ); ?>" value="<?php echo esc_attr( $minimum_amount ); ?>">
-								<small class="storesuite-form-text"><?php esc_html_e( 'Minimum spend (subtotal) required to use the coupon.', 'storesuite' ); ?></small>
+								<input type="number" step="0.01" min="0" class="storesuite-form-control" id="minimum_amount" name="minimum_amount" aria-describedby="minimum_amount_help" placeholder="<?php echo esc_attr__( 'No minimum', 'storesuite' ); ?>" value="<?php echo esc_attr( $minimum_amount ); ?>">
+								<small class="storesuite-form-text" id="minimum_amount_help"><?php esc_html_e( 'Minimum spend (subtotal) required to use the coupon.', 'storesuite' ); ?></small>
 							</div>
 						</div>
 						<div class="col-md-6">
 							<div class="storesuite-form-group">
 								<label for="maximum_amount"><?php esc_html_e( 'Maximum Spend', 'storesuite' ); ?></label>
-								<input type="number" step="0.01" min="0" class="storesuite-form-control" id="maximum_amount" name="maximum_amount" placeholder="<?php echo esc_attr__( 'No maximum', 'storesuite' ); ?>" value="<?php echo esc_attr( $maximum_amount ); ?>">
-								<small class="storesuite-form-text"><?php esc_html_e( 'Maximum spend (subtotal) allowed when using the coupon.', 'storesuite' ); ?></small>
+								<input type="number" step="0.01" min="0" class="storesuite-form-control" id="maximum_amount" name="maximum_amount" aria-describedby="maximum_amount_help" placeholder="<?php echo esc_attr__( 'No maximum', 'storesuite' ); ?>" value="<?php echo esc_attr( $maximum_amount ); ?>">
+								<small class="storesuite-form-text" id="maximum_amount_help"><?php esc_html_e( 'Maximum spend (subtotal) allowed when using the coupon.', 'storesuite' ); ?></small>
 							</div>
 						</div>
 					</div>
@@ -297,10 +297,11 @@ $discount_types = wc_get_coupon_types();
 
 			<div class="storesuite-form-submission-group">
 				<div class="storesuite-button-group">
-					<button class="my-storesuite-button" type="submit"><?php echo $is_edit_mode ? esc_html__( 'Update Coupon', 'storesuite' ) : esc_html__( 'Create Coupon', 'storesuite' ); ?></button>
+					<button class="my-storesuite-button" type="submit" data-storesuite-form-submit><?php echo $is_edit_mode ? esc_html__( 'Update Coupon', 'storesuite' ) : esc_html__( 'Create Coupon', 'storesuite' ); ?></button>
 					<a href="<?php echo esc_url( storesuite_get_navigation_url( 'coupons' ) ); ?>" class="my-storesuite-button my-storesuite-button-light"><?php esc_html_e( 'Back', 'storesuite' ); ?></a>
 				</div>
 			</div>
 		</div>
 	</div>
+	<?php storesuite_get_template_part( 'shared/dirty-form-actions' ); ?>
 </form>
