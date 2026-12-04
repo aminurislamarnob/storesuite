@@ -24,7 +24,7 @@ async function expectBesideTitle( add: Locator, title: Locator ) {
 	expect( addBox.y + addBox.height ).toBeGreaterThan( titleBox.y );
 }
 
-for ( const [ width, height ] of [ [ 320, 720 ], [ 390, 844 ], [ 834, 900 ], [ 1440, 900 ] ] ) {
+for ( const [ width, height ] of [ [ 320, 720 ], [ 390, 844 ], [ 834, 900 ], [ 1024, 768 ], [ 1440, 900 ], [ 1536, 900 ] ] ) {
 	test( `list Add and search controls fit at ${ width } px`, async ( { page } ) => {
 		await page.setViewportSize( { width, height } );
 		const main = page.getByRole( 'main' );

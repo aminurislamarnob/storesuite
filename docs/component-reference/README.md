@@ -25,7 +25,7 @@ STORESUITE_COMPONENT_REFERENCE_WP_PATH=/path/to/wordpress \
 
 1. **Theme and narrow viewports**
    - Click **Toggle dark mode** in the top bar to switch `data-theme` between `light` and `dark`.
-   - Resize the browser across `1440 px` (desktop), `834 px` (tablet), `390 px`, and `320 px` (phones). Confirm **Add category** and **Add order** sit in the list toolbar above `1024 px` and move beside their section headings at `1024 px` and narrower, **Filter** becomes icon-only while keeping its accessible label, and list rows stack into labeled cards at `767 px` and narrower without horizontal overflow.
+   - Resize the browser across `1536 × 900` and `1440 × 900` (desktop), `1024 × 768` and `834 × 900` (tablet), and `390 × 844` and `320 × 720` (phone). Confirm **Add category** and **Add order** sit in the list toolbar above `1024 px` and move beside their section headings at `1024 px` and narrower, **Filter** becomes icon-only while keeping its accessible label, and list rows stack into labeled cards at `767 px` and narrower without horizontal overflow.
 2. **Categories toolbar, list states, and row actions**
    - Tab into **Search categories** in both light and dark modes to check the focus border and ring.
    - Open **Filter** (`Filter categories`), confirm focus lands on **Close**, and press `Escape` to restore focus to **Filter** or submit/reset a category filter.

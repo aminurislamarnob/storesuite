@@ -78,7 +78,7 @@ class ProductController {
 		$product_id = absint( $query_vars['edit-product'] ?? 0 );
 		$product    = $product_id ? wc_get_product( $product_id ) : false;
 
-		if ( ! $product ) {
+		if ( ! $product || 'trash' === $product->get_status() ) {
 			storesuite_get_template_part(
 				'not-found',
 				'',

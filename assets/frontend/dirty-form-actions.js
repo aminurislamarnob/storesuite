@@ -1,29 +1,48 @@
+/* global jQuery */
 ( function ( $ ) {
 	'use strict';
 
 	function setupForm( form ) {
-		var $form = $( form );
-		var actions = form.querySelector( '[data-storesuite-dirty-actions]' );
-		var submit = form.querySelector( '[data-storesuite-form-submit]' );
+		const actions = form.querySelector( '[data-storesuite-dirty-actions]' );
+		const submit = form.querySelector( '[data-storesuite-form-submit]' );
 		if ( ! actions || ! submit ) {
 			return;
 		}
 
-		var save = actions.querySelector( '[data-storesuite-save]' );
-		var discard = actions.querySelector( '[data-storesuite-discard]' );
-		var $fieldGroups = $form.find( '[data-storesuite-dirty-fields]' );
+		const $form = $( form );
+		const save = actions.querySelector( '[data-storesuite-save]' );
+		const discard = actions.querySelector( '[data-storesuite-discard]' );
+		const $fieldGroups = $form.find( '[data-storesuite-dirty-fields]' );
+		const separateFields = form.getAttribute(
+			'data-storesuite-dirty-exclude'
+		);
+		let hasSeparateChanges = false;
 
 		function fields() {
-			return $fieldGroups.length ? $fieldGroups.find( ':input' ) : $form;
+			if ( $fieldGroups.length ) {
+				return $fieldGroups.find( ':input' );
+			}
+			if ( separateFields ) {
+				return $( form.elements )
+					.filter( ':input' )
+					.not( $form.find( separateFields ).find( ':input' ) );
+			}
+			return $form;
 		}
 
-		var baseline = fields().serializeArray();
+		let baseline = fields().serializeArray();
 
 		function refresh() {
-			actions.hidden = fields().serialize() === $.param( baseline );
+			actions.hidden =
+				! hasSeparateChanges &&
+				fields().serialize() === $.param( baseline );
 		}
 
 		$form.on( 'input change', refresh );
+		$form.on( 'storesuite:form-dirty', function ( event, isDirty ) {
+			hasSeparateChanges = isDirty;
+			refresh();
+		} );
 		// AJAX forms emit this after a successful save and any field updates.
 		$form.on( 'storesuite:form-saved', function ( event, field ) {
 			if ( field ) {
@@ -48,7 +67,7 @@
 			save.disabled = submit.disabled;
 			discard.disabled = submit.disabled;
 		}
-		new MutationObserver( syncDisabled ).observe( submit, {
+		new window.MutationObserver( syncDisabled ).observe( submit, {
 			attributes: true,
 			attributeFilter: [ 'disabled' ],
 		} );
@@ -56,7 +75,7 @@
 
 		discard.addEventListener( 'click', function () {
 			// Reloading also restores complex controls such as media and dynamic rows.
-			var event = $.Event( 'storesuite:form-discard' );
+			const event = $.Event( 'storesuite:form-discard' );
 			$form.trigger( event, [ baseline ] );
 			if ( ! event.isDefaultPrevented() ) {
 				window.location.reload();
@@ -67,7 +86,7 @@
 		} );
 
 		function monitorEditor( editor ) {
-			var field = editor.getElement();
+			const field = editor.getElement();
 			if ( field.form !== form ) {
 				return;
 			}

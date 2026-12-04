@@ -1830,7 +1830,9 @@
 					}
 
 					if ( ! self.validateEditAccountPasswordMatch( $form ) ) {
-						window.StoreSuiteFormValidation.focusFirstError( $form );
+						window.StoreSuiteFormValidation.focusFirstError(
+							$form
+						);
 						$form.find( '#password_2' ).trigger( 'focus' );
 						return;
 					}

@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../../utils/test';
 
 test( 'respects dark color scheme on first paint and has no horizontal overflow', async ( {
 	page,

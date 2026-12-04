@@ -1,4 +1,5 @@
 import { test, expect } from '../../../utils/test';
+import { adminAuth, apiContext, parseJson } from '../../../utils/apiUtils';
 import { MANAGER_STATE } from '../../../utils/authStates';
 import { dashboardPath } from '../../../utils/testData';
 
@@ -29,16 +30,29 @@ test( 'a shop manager can discard and save coupon edits on a phone', async ( {
 	await expect( discard ).toBeHidden();
 
 	const uniqueCode = `e2e-sticky-${ Date.now() }`;
-	await code.fill( uniqueCode );
-	await amount.fill( '5' );
-	await page
-		.getByRole( 'spinbutton', { name: 'Limit Usage to X Items' } )
-		.click();
-	await page.keyboard.type( '1' );
-	await expect( save ).toBeInViewport( { ratio: 1 } );
-	await save.click();
-	await expect( page ).toHaveURL( /\/coupons\// );
-	await expect(
-		page.getByRole( 'row' ).filter( { hasText: uniqueCode } )
-	).toHaveCount( 1 );
+	try {
+		await code.fill( uniqueCode );
+		await amount.fill( '5' );
+		await page
+			.getByRole( 'spinbutton', { name: 'Limit Usage to X Items' } )
+			.click();
+		await page.keyboard.type( '1' );
+		await expect( save ).toBeInViewport( { ratio: 1 } );
+		await save.click();
+		await expect( page ).toHaveURL( /\/coupons\// );
+		await expect(
+			page.getByRole( 'row' ).filter( { hasText: uniqueCode } )
+		).toHaveCount( 1 );
+	} finally {
+		const api = await apiContext( adminAuth() );
+		const result = await api.get( '/wp-json/wc/v3/coupons', { params: { code: uniqueCode } } );
+		if ( result.ok() ) {
+			const coupons = await parseJson< Array< { id: number; code: string } > >( result );
+			const coupon = coupons.find( ( item ) => item.code === uniqueCode );
+			if ( coupon ) {
+				await api.delete( `/wp-json/wc/v3/coupons/${ coupon.id }?force=true` );
+			}
+		}
+		await api.dispose();
+	}
 } );
