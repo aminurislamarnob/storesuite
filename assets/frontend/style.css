@@ -971,6 +971,7 @@ form.storesuite-filters-form .row {
 .storesuite-row-actions .dropdown-link:focus-visible {
   outline: 2px solid var(--storesuite-primary-bg);
   outline-offset: 2px;
+  scroll-margin-block: 4px;
 }
 
 .storesuite-row-actions .dropdown-link:focus-visible {

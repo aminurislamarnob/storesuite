@@ -64,18 +64,18 @@ $attributes = wc_get_attribute_taxonomies();
 						<?php else : ?>
 							<?php foreach ( $attributes as $attribute ) : ?>
 								<?php
-								$taxonomy = wc_attribute_taxonomy_name( $attribute->attribute_name );
-								$terms    = get_terms(
+								$attribute_taxonomy = wc_attribute_taxonomy_name( $attribute->attribute_name );
+								$terms              = get_terms(
 									array(
-										'taxonomy'   => $taxonomy,
+										'taxonomy'   => $attribute_taxonomy,
 										'hide_empty' => false,
 									)
 								);
 								$terms_count = is_array( $terms ) ? count( $terms ) : 0;
 								$term_names  = array();
 								if ( ! empty( $terms ) && ! is_wp_error( $terms ) ) {
-									foreach ( $terms as $term ) {
-										$term_names[] = $term->name;
+									foreach ( $terms as $attribute_term ) {
+										$term_names[] = $attribute_term->name;
 									}
 								}
 								?>
@@ -102,7 +102,7 @@ $attributes = wc_get_attribute_taxonomies();
 								}
 								?>
 								<tr class="storesuite-list-row" id="attribute-row-<?php echo esc_attr( $attribute->attribute_id ); ?>">
-									<td data-title="<?php esc_attr_e( 'Name', 'storesuite' ); ?>"><a href="<?php echo esc_url( add_query_arg( array( 'taxonomy' => $taxonomy ), storesuite_get_navigation_url( 'attribute-terms' ) ) ); ?>"><?php echo esc_html( $attribute->attribute_label ); ?></a></td>
+									<td data-title="<?php esc_attr_e( 'Name', 'storesuite' ); ?>"><a href="<?php echo esc_url( add_query_arg( array( 'taxonomy' => $attribute_taxonomy ), storesuite_get_navigation_url( 'attribute-terms' ) ) ); ?>"><?php echo esc_html( $attribute->attribute_label ); ?></a></td>
 									<td data-title="<?php esc_attr_e( 'Slug', 'storesuite' ); ?>"><?php echo esc_html( $attribute->attribute_name ); ?></td>
 									<td data-title="<?php esc_attr_e( 'Type', 'storesuite' ); ?>"><?php echo esc_html( wc_get_attribute_types()[ $attribute->attribute_type ] ?? $attribute->attribute_type ); ?></td>
 									<td data-title="<?php esc_attr_e( 'Order by', 'storesuite' ); ?>"><?php echo esc_html( $order_by_label ); ?></td>
@@ -116,17 +116,17 @@ $attributes = wc_get_attribute_taxonomies();
 										}
 										?>
 										<div class="storesuite-configure-terms-link">
-											<a href="<?php echo esc_url( add_query_arg( array( 'taxonomy' => $taxonomy ), storesuite_get_navigation_url( 'attribute-terms' ) ) ); ?>">
+											<a href="<?php echo esc_url( add_query_arg( array( 'taxonomy' => $attribute_taxonomy ), storesuite_get_navigation_url( 'attribute-terms' ) ) ); ?>">
 												<?php esc_html_e( 'Configure terms', 'storesuite' ); ?>
 											</a>
 										</div>
 									</td>
 									<td class="text-right" data-title="<?php esc_attr_e( 'Action', 'storesuite' ); ?>">
 										<?php
-										$storesuite_render_actions = static function () use ( $attribute, $taxonomy ) {
+										$storesuite_render_actions = static function () use ( $attribute, $attribute_taxonomy ) {
 											?>
 											<li>
-												<a href="<?php echo esc_url( add_query_arg( array( 'taxonomy' => $taxonomy ), storesuite_get_navigation_url( 'attribute-terms' ) ) ); ?>" class="dropdown-link">
+												<a href="<?php echo esc_url( add_query_arg( array( 'taxonomy' => $attribute_taxonomy ), storesuite_get_navigation_url( 'attribute-terms' ) ) ); ?>" class="dropdown-link">
 													<?php esc_html_e( 'Configure terms', 'storesuite' ); ?>
 												</a>
 											</li>

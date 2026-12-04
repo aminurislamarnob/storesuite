@@ -13,9 +13,9 @@ const viewports = {
 for ( const [ device, viewport ] of Object.entries( viewports ) ) {
 	test( `product row actions work by keyboard on ${ device }`, async ( { page } ) => {
 		await page.setViewportSize( viewport );
-		await page.goto( `${ dashboardPath }/products/` );
-		const listUrl = page.url();
 		const productName = seed.products.hoodie.name;
+		await page.goto( `${ dashboardPath }/products/?search_by=${ encodeURIComponent( productName ) }` );
+		const listUrl = page.url();
 		const row = page.getByRole( 'row' ).filter( {
 			has: page.getByRole( 'link', { name: productName, exact: true } ),
 		} );

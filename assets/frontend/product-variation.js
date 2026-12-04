@@ -226,6 +226,7 @@
 						);
 						self.initSortable();
 						self.initSaleSchedules();
+						self.notifyDirtyState();
 					}
 				},
 				complete: function () {
@@ -757,12 +758,7 @@
 								$( this ).addClass( 'variation-needs-update' );
 							}
 						} );
-					// Notify the product form dirty-state tracker (sticky
-					// "Unsaved Changes" bar) since .val() above is silent.
-					$container
-						.find( 'input[name^="variable_menu_order"]' )
-						.first()
-						.trigger( 'change' );
+					StoreSuiteVariations.notifyDirtyState();
 				},
 			} );
 		},
@@ -830,9 +826,17 @@
 		 */
 		onVariationFieldChange: function () {
 			var $row = $( this ).closest( '.storesuite-variation-row' );
-			if ( ! $row.hasClass( 'variation-needs-update' ) ) {
-				$row.addClass( 'variation-needs-update' );
-			}
+			$row.addClass( 'variation-needs-update' );
+			StoreSuiteVariations.notifyDirtyState();
+		},
+
+		notifyDirtyState: function () {
+			const $container = $( '#storesuite-variations-container' );
+			$container
+				.closest( 'form' )
+				.trigger( 'storesuite:form-dirty', [
+					$container.find( '.variation-needs-update' ).length > 0,
+				] );
 		},
 
 		/**
@@ -1070,7 +1074,7 @@
 					} );
 			} );
 
-			$.ajax( {
+			return $.ajax( {
 				url: StoreSuiteVariation.ajax_url,
 				type: 'POST',
 				data: formData,
@@ -1087,11 +1091,14 @@
 							} );
 						}
 						$dirty.removeClass( 'variation-needs-update' );
+						self.notifyDirtyState();
 					} else {
 						Swal.fire( {
 							icon: 'error',
 							text:
-								( response.data && response.data.message ) ||
+								( response &&
+									response.data &&
+									response.data.message ) ||
 								'Error saving variations.',
 						} );
 					}

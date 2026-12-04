@@ -171,7 +171,7 @@
 					];
 
 					// Validate required fields
-					var isValid = validator.validate( $form, requiredFields );
+					const isValid = validator.validate( $form, requiredFields );
 
 					// Integrations mark their own invalid fields the same way
 					// and call preventDefault() on the event to stop the save.
@@ -193,6 +193,7 @@
 
 					var formData = new FormData( this );
 
+					let variationSave;
 					var $submitBtn = $form.find( 'button[type="submit"]' );
 					$submitBtn.prop( 'disabled', true );
 
@@ -210,26 +211,6 @@
 						success: function ( response ) {
 							Swal.close();
 							if ( response.success ) {
-								Swal.fire( {
-									icon: 'success',
-									title: storeSuiteFormHandler.i18n
-										.success_title,
-									text: response.data.message,
-									confirmButtonText:
-										storeSuiteFormHandler.i18n.ok_button,
-								} );
-
-								// Also persist any unsaved variation row changes.
-								if (
-									window.StoreSuiteVariations &&
-									typeof window.StoreSuiteVariations
-										.saveVariations === 'function'
-								) {
-									window.StoreSuiteVariations.saveVariations( {
-										silent: true,
-									} );
-								}
-
 								// Reset form fields only if adding (not editing)
 								if ( response.data.context === 'add' ) {
 									$form[ 0 ].reset();
@@ -268,6 +249,38 @@
 								}
 
 								$form.trigger( 'storesuite:form-saved' );
+
+								function showSuccess() {
+									Swal.fire( {
+										icon: 'success',
+										title: storeSuiteFormHandler.i18n
+											.success_title,
+										text: response.data.message,
+										confirmButtonText:
+											storeSuiteFormHandler.i18n
+												.ok_button,
+									} );
+								}
+
+								// Variation rows persist separately from the product fields.
+								if ( window.StoreSuiteVariations ) {
+									variationSave =
+										window.StoreSuiteVariations.saveVariations(
+											{
+												silent: true,
+											}
+										);
+								}
+
+								if ( variationSave ) {
+									variationSave.done( function ( result ) {
+										if ( result && result.success ) {
+											showSuccess();
+										}
+									} );
+								} else {
+									showSuccess();
+								}
 							} else {
 								self.showError(
 									response.data.error || response.data,
@@ -280,10 +293,18 @@
 							self.showError( self.getXhrErrorMessage( xhr ) );
 						},
 						complete: function () {
-							$submitBtn.prop( 'disabled', false );
-							window.StoreSuite.storeSuiteLoader.unblock(
-								$( '.my-storesuite-wrapper' )
-							);
+							function finish() {
+								$submitBtn.prop( 'disabled', false );
+								window.StoreSuite.storeSuiteLoader.unblock(
+									$( '.my-storesuite-wrapper' )
+								);
+							}
+
+							if ( variationSave ) {
+								variationSave.always( finish );
+							} else {
+								finish();
+							}
 						},
 					} );
 				}
@@ -471,7 +492,7 @@
 				forcePlaceholderSize: true,
 				helper: 'clone',
 				opacity: 0.65,
-				update: function () {
+				update() {
 					$tbody.trigger( 'change' );
 				},
 			} );
@@ -492,8 +513,8 @@
 
 		removeDownloadableFileRow: function ( e ) {
 			e.preventDefault();
-			var $row = $( this ).closest( 'tr' );
-			var $tbody = $row.parent();
+			const $row = $( this ).closest( 'tr' );
+			const $tbody = $row.parent();
 			$row.remove();
 			$tbody.trigger( 'change' );
 		},

@@ -257,7 +257,6 @@
 		const $bulkSelect = $categorySection.find(
 			'.storesuite-bulk-action-select'
 		);
-		const $bulkApply = $categorySection.find( '.storesuite-bulk-apply' );
 		if ( ! $bulkSelect.attr( 'aria-label' ) ) {
 			$bulkSelect.attr( 'aria-label', 'Bulk actions' );
 		}
@@ -273,32 +272,6 @@
 		const $search = $( '#search_by' );
 		let selectedCategory = '';
 		let failedQuery;
-
-		function syncCategoryBulkApply() {
-			$table
-				.find( '.storesuite-bulk-cb:disabled' )
-				.prop( 'checked', false );
-			const checked = $table.find(
-				'.storesuite-bulk-cb:checked:not(:disabled)'
-			).length;
-			const total = $table.find(
-				'.storesuite-bulk-cb:not(:disabled)'
-			).length;
-			$table
-				.find( '.storesuite-bulk-select-all' )
-				.prop( 'checked', total > 0 && checked === total );
-			const hasAction = $bulkSelect.val() && $bulkSelect.val() !== '-1';
-			$bulkApply.prop( 'disabled', ! ( hasAction && checked > 0 ) );
-		}
-
-		$categorySection.on(
-			'change',
-			'.storesuite-bulk-action-select, .storesuite-bulk-cb, .storesuite-bulk-select-all',
-			function () {
-				setTimeout( syncCategoryBulkApply, 0 );
-			}
-		);
-		syncCategoryBulkApply();
 
 		function read( { search, category }, response ) {
 			if ( $results.attr( 'aria-busy' ) === 'true' ) {
@@ -316,7 +289,7 @@
 			$table
 				.find( '.storesuite-bulk-select-all' )
 				.prop( 'checked', false );
-			syncCategoryBulkApply();
+			$bulkSelect.trigger( 'change' );
 			setTimeout( () => {
 				$results.attr( 'aria-busy', 'false' );
 				$loading.prop( 'hidden', true );
@@ -343,7 +316,7 @@
 				} );
 				$table.prop( 'hidden', matches === 0 );
 				$noMatch.prop( 'hidden', matches > 0 );
-				syncCategoryBulkApply();
+				$bulkSelect.trigger( 'change' );
 			}, 650 );
 		}
 
@@ -394,31 +367,7 @@
 		const $orderNoMatch = $( '#reference-order-no-match' );
 		const $orderBulkSelect = $( '#reference-order-bulk-action' );
 		const $orderBulkApply = $( '#reference-order-bulk-apply' );
-		const $orderSelectAll = $( '#cb-select-all-orders' );
 		const $orderStatus = $( '#reference-order-status' );
-
-		function syncOrderBulkApply() {
-			$orderTable
-				.find( 'input[name="bulk_order_ids[]"]:disabled' )
-				.prop( 'checked', false );
-			const checked = $orderTable.find(
-				'input[name="bulk_order_ids[]"]:checked:not(:disabled)'
-			).length;
-			const total = $orderTable.find(
-				'input[name="bulk_order_ids[]"]:not(:disabled)'
-			).length;
-			$orderSelectAll.prop( 'checked', total > 0 && checked === total );
-			const hasAction =
-				$orderBulkSelect.val() && $orderBulkSelect.val() !== '-1';
-			$orderBulkApply.prop( 'disabled', ! ( hasAction && checked > 0 ) );
-		}
-
-		$(
-			'#reference-order-bulk-action, #cb-select-all-orders, input[name="bulk_order_ids[]"]'
-		).on( 'change click', function () {
-			setTimeout( syncOrderBulkApply, 0 );
-		} );
-		syncOrderBulkApply();
 
 		$( '#reference-order-search' ).on( 'submit', function ( event ) {
 			event.preventDefault();
@@ -458,7 +407,7 @@
 			} );
 			$orderTable.prop( 'hidden', matches === 0 );
 			$orderNoMatch.prop( 'hidden', matches > 0 );
-			syncOrderBulkApply();
+			$orderBulkSelect.trigger( 'change' );
 		} );
 
 		$orderBulkApply.on( 'click', function () {
@@ -487,7 +436,7 @@
 				$cb.prop( 'checked', false );
 			} );
 			$orderBulkSelect.val( '-1' );
-			syncOrderBulkApply();
+			$orderBulkSelect.trigger( 'change' );
 			$orderStatus.text(
 				`Updated ${ count } sample order${
 					count === 1 ? '' : 's'

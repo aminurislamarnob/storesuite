@@ -175,7 +175,7 @@ if ( $cogs_is_enabled ) {
 // Point of Sale feature availability.
 $pos_feature_enabled = storesuite_is_pos_feature_enabled();
 ?>
-<form id="storesuite-add-product" method="POST" data-storesuite-dirty-form>
+<form id="storesuite-add-product" method="POST" data-storesuite-dirty-form data-storesuite-dirty-exclude="#storesuite-variations-container">
 		<div class="row">
 			<div class="col-md-8">
 				<div class="storesuite-card storesuite-mb-24">

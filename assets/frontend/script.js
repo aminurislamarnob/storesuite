@@ -391,8 +391,17 @@
 				'thead .check-column input[type="checkbox"]';
 			const rowCheckboxSelector =
 				'tbody .check-column input[type="checkbox"]';
+			const actionGroups =
+				'.storesuite-bulk-product-actions, .storesuite-bulk-order-actions';
 
-			$( '.storesuite-toolbar-bulk' ).each( function () {
+			// The inner groups also appear in existing theme template overrides.
+			const $toolbars = $( '.storesuite-toolbar-bulk' )
+				.filter( function () {
+					return ! $( this ).find( actionGroups ).length;
+				} )
+				.add( actionGroups );
+
+			$toolbars.each( function () {
 				const $toolbar = $( this );
 				const $apply = $toolbar.find( 'button' ).first();
 				const $action = $toolbar.find( 'select' ).first();
@@ -418,7 +427,9 @@
 
 				function update() {
 					const action = $action.val();
-					const $rows = $scope.find( rowCheckboxSelector );
+					const $rows = $scope
+						.find( rowCheckboxSelector )
+						.filter( ':enabled' );
 					const checked = $rows.filter( ':checked' ).length;
 
 					$scope
@@ -436,6 +447,7 @@
 				$scope.on( 'change', selectAllSelector, function () {
 					$scope
 						.find( rowCheckboxSelector )
+						.filter( ':enabled' )
 						.prop( 'checked', this.checked );
 					update();
 				} );

@@ -328,14 +328,15 @@
 		},
 
 		handleDropdown: function () {
-			var dropdown = '.storesuite-dropdown:not(.storesuite-row-actions)';
-			var menu = '.storesuite-dropdown-menu';
+			const dropdown =
+				'.storesuite-dropdown:not(.storesuite-row-actions)';
+			const menu = '.storesuite-dropdown-menu';
 
 			$( document ).on(
 				'click',
 				dropdown + ' .storesuite-dropdown-icon',
 				function () {
-					var $menu = $( this ).closest( dropdown ).find( menu );
+					const $menu = $( this ).closest( dropdown ).find( menu );
 					$( dropdown )
 						.find( menu )
 						.not( $menu )
@@ -355,11 +356,11 @@
 			} );
 		},
 
-		handleRowActions: function () {
-			var disclosure = '.storesuite-row-actions';
-			var trigger = '.storesuite-row-actions-trigger';
-			var expandedTrigger = trigger + '[aria-expanded="true"]';
-			var $document = $( document );
+		handleRowActions() {
+			const disclosure = '.storesuite-row-actions';
+			const trigger = '.storesuite-row-actions-trigger';
+			const expandedTrigger = trigger + '[aria-expanded="true"]';
+			const $document = $( document );
 
 			function setExpanded( $button, expanded ) {
 				$button
@@ -369,12 +370,12 @@
 			}
 
 			$document.on( 'click', trigger, function () {
-				var $button = $( this );
+				const $button = $( this );
 				setExpanded( $button, ! $button.is( expandedTrigger ) );
 			} );
 
 			$document.on( 'click', function ( event ) {
-				var $current = $( event.target )
+				const $current = $( event.target )
 					.closest( disclosure )
 					.children( trigger );
 
@@ -393,7 +394,7 @@
 						return;
 					}
 
-					var $button = $( this ).children( expandedTrigger );
+					const $button = $( this ).children( expandedTrigger );
 					if ( ! $button.length ) {
 						return;
 					}

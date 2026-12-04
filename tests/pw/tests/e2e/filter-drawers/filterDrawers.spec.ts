@@ -26,7 +26,9 @@ const lists = [
 for ( const { width, height, colorScheme } of [
 	{ width: 390, height: 844, colorScheme: 'dark' },
 	{ width: 834, height: 900, colorScheme: 'light' },
+	{ width: 1024, height: 768, colorScheme: 'light' },
 	{ width: 1440, height: 900, colorScheme: 'light' },
+	{ width: 1536, height: 900, colorScheme: 'light' },
 ] as const ) {
 	for ( const list of lists ) {
 		test( `${ list.endpoint } filter drawer supports keyboard navigation at ${ width } px`, async ( { page } ) => {

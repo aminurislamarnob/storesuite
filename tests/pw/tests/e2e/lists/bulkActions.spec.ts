@@ -39,6 +39,24 @@ for ( const { list, option } of [
 	} );
 }
 
+test( 'bulk controls work with an existing category template override', async ( { page } ) => {
+	await page.addInitScript( () => {
+		document.addEventListener( 'DOMContentLoaded', () => {
+			document.querySelector( '.storesuite-toolbar-bulk' )?.classList.remove( 'storesuite-toolbar-bulk' );
+		} );
+	} );
+	await page.goto( `${ dashboardPath }/categories/` );
+	await expect( page.locator( '.storesuite-toolbar-bulk' ) ).toHaveCount( 0 );
+
+	const main = page.getByRole( 'main' );
+	const apply = main.getByRole( 'button', { name: 'Apply', exact: true } );
+	await expect( apply ).toBeDisabled();
+	await main.getByRole( 'combobox' ).selectOption( { label: 'Delete' } );
+	await main.getByRole( 'checkbox', { name: 'Select all' } ).check();
+	await expect( main.getByRole( 'checkbox', { name: 'Select item' } ).first() ).toBeChecked();
+	await expect( apply ).toBeEnabled();
+} );
+
 test( 'removing the selected tag updates bulk action readiness', async ( { page } ) => {
 	const api = await apiContext( adminAuth() );
 	const name = `Bulk actions ${ randomUUID() }`;
