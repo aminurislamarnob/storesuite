@@ -123,6 +123,7 @@ class CouponPermissionsTest extends StoreSuiteAjaxTestCase {
 		$this->assertStringNotContainsString( 'bulk-action-selector-coupons', $html, 'No bulk menu without a bulk action.' );
 		$this->assertStringNotContainsString( 'storesuite-coupon-doaction', $html, 'No Apply button.' );
 		$this->assertStringNotContainsString( 'type="checkbox"', $html, 'Nothing to select rows for.' );
+		$this->assertStringNotContainsString( 'data-title="Actions"', $html, 'No Actions column: a coupon row has no View action.' );
 
 		$this->sign_in_as_staff( 'coupons.view', 'coupons.edit' );
 		$html = $this->render_list();
@@ -131,6 +132,7 @@ class CouponPermissionsTest extends StoreSuiteAjaxTestCase {
 		$this->assertStringContainsString( 'storesuite-coupon-doaction', $html );
 		$this->assertStringContainsString( 'cb-select-all-coupons', $html );
 		$this->assertStringContainsString( 'name="bulk_coupon_ids[]"', $html );
+		$this->assertStringContainsString( 'data-title="Actions"', $html );
 		$this->assertStringNotContainsString( 'storesuite-delete-coupon', $html );
 
 		$this->sign_in_as_staff( 'coupons.view', 'coupons.delete', 'coupons.create' );

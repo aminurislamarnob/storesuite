@@ -171,6 +171,8 @@ for ( const [ key, role ] of Object.entries( ROLES ) as [ Role, ( typeof ROLES )
 				await expectShown( page.getByRole( 'link', { name: 'Add Coupon', exact: true } ), coupons.add );
 				await expectShown( page.getByRole( 'combobox', { name: 'Bulk actions' } ), coupons.edit || coupons.delete );
 				await expectShown( listRow( page, seed.coupon ).getByRole( 'checkbox' ), coupons.edit || coupons.delete );
+				// Edit and Delete are a coupon row's only actions, so view-only has no column for them.
+				await expectShown( page.getByRole( 'columnheader', { name: 'Actions', exact: true } ), coupons.edit || coupons.delete );
 
 				if ( coupons.edit || coupons.delete ) {
 					const row = await openRowActions( page, seed.coupon );

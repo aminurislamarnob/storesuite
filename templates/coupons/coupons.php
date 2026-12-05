@@ -23,6 +23,8 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 					<?php
 					// Without a bulk action there is nothing to select rows for.
 					$storesuite_has_bulk_actions = storesuite_current_user_can( 'coupons', 'edit' ) || storesuite_current_user_can( 'coupons', 'delete' );
+					// Edit and Delete are also a row's only actions, so the Actions column goes with them.
+					$storesuite_has_row_actions = $storesuite_has_bulk_actions;
 					?>
 					<?php if ( $storesuite_has_bulk_actions ) : ?>
 					<div class="col-md-auto storesuite-toolbar-bulk">
@@ -105,7 +107,9 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 							<th><?php esc_html_e( 'Usage / Limit', 'storesuite' ); ?></th>
 							<th><?php esc_html_e( 'Expiry Date', 'storesuite' ); ?></th>
 							<th><?php esc_html_e( 'Status', 'storesuite' ); ?></th>
+							<?php if ( $storesuite_has_row_actions ) : ?>
 							<th class="text-right"><?php esc_html_e( 'Actions', 'storesuite' ); ?></th>
+							<?php endif; ?>
 						</tr>
 					</thead>
 					<tbody>
@@ -189,37 +193,40 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 										<?php echo esc_html( storesuite_get_post_status( get_post_status( $coupon_id ) ) ); ?>
 									</span>
 								</td>
+								<?php
+								$storesuite_render_actions = static function () use ( $coupon_id, $storesuite_can_edit, $storesuite_can_delete ) {
+									?>
+									<?php if ( $storesuite_can_edit ) : ?>
+									<li>
+										<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-coupon' ) . '%s', $coupon_id ) ); ?>" class="dropdown-link"><?php esc_html_e( 'Edit', 'storesuite' ); ?></a>
+									</li>
+									<?php endif; ?>
+									<?php if ( $storesuite_can_delete ) : ?>
+									<li>
+										<button type="button" class="inline-button dropdown-link storesuite-delete-coupon" data-coupon-id="<?php echo esc_attr( $coupon_id ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( '_storesuite_delete_coupon_' ) ); ?>"><?php esc_html_e( 'Delete', 'storesuite' ); ?></button>
+									</li>
+									<?php endif; ?>
+									<?php
+								};
+							?>
+								<?php if ( $storesuite_has_row_actions ) : ?>
 								<td class="text-right" data-title="<?php esc_attr_e( 'Actions', 'storesuite' ); ?>">
 									<?php
-									$storesuite_render_actions = static function () use ( $coupon_id, $storesuite_can_edit, $storesuite_can_delete ) {
-										?>
-										<?php if ( $storesuite_can_edit ) : ?>
-										<li>
-											<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-coupon' ) . '%s', $coupon_id ) ); ?>" class="dropdown-link"><?php esc_html_e( 'Edit', 'storesuite' ); ?></a>
-										</li>
-										<?php endif; ?>
-										<?php if ( $storesuite_can_delete ) : ?>
-										<li>
-											<button type="button" class="inline-button dropdown-link storesuite-delete-coupon" data-coupon-id="<?php echo esc_attr( $coupon_id ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( '_storesuite_delete_coupon_' ) ); ?>"><?php esc_html_e( 'Delete', 'storesuite' ); ?></button>
-										</li>
-										<?php endif; ?>
-										<?php
-									};
-
 									// With only View there is nothing to offer.
-							if ( $storesuite_can_edit || $storesuite_can_delete ) {
-								storesuite_get_template_part(
-									'shared/row-actions',
-									'',
-									array(
-										'row_key'  => 'coupon-' . $coupon_id,
-										'row_label' => $coupon->get_code(),
-										'render_actions' => $storesuite_render_actions,
-									)
-								);
-							}
-							?>
+									if ( $storesuite_can_edit || $storesuite_can_delete ) {
+										storesuite_get_template_part(
+											'shared/row-actions',
+											'',
+											array(
+												'row_key'  => 'coupon-' . $coupon_id,
+												'row_label' => $coupon->get_code(),
+												'render_actions' => $storesuite_render_actions,
+											)
+										);
+									}
+									?>
 								</td>
+								<?php endif; ?>
 							</tr>
 							<?php
 						endwhile;
