@@ -58,6 +58,26 @@
 	}
 }
 
+// Selects draw their own chevron about 12px in from the edge, as the
+// Customers app's do; the browser's own sits against the border.
+.storesuite-team,
+.storesuite-team-modal {
+
+	select.storesuite-form-control {
+		appearance: none;
+		padding-inline-end: 32px;
+		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.25 6 7.75l3.5-3.5' fill='none' stroke='%2394a3b8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+		background-repeat: no-repeat;
+		background-position: right 10px center;
+		background-size: 12px;
+		text-overflow: ellipsis;
+
+		&:dir(rtl) {
+			background-position: left 10px center;
+		}
+	}
+}
+
 .storesuite-team-you {
 	margin-inline-start: 6px;
 	color: var(--storesuite-text-color-light);
