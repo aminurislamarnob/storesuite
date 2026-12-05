@@ -72,35 +72,50 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 							echo '</td></tr>';
 						} else {
 							foreach ( $tags_data->tags as $product_tag ) {
+								// Each control follows its own Tags action.
+								$storesuite_can_edit   = storesuite_current_user_can( 'tags', 'edit', $product_tag->term_id );
+								$storesuite_can_delete = storesuite_current_user_can( 'tags', 'delete', $product_tag->term_id );
 								?>
 						<tr class="storesuite-list-row" id="tag-row-<?php echo esc_attr( $product_tag->term_id ); ?>">
 							<td class="check-column">
 								<?php storesuite_get_template_part( 'shared/list-bulk-checkbox', '', array( 'value' => $product_tag->term_id ) ); ?>
 							</td>
-							<td data-title="<?php esc_attr_e( 'Name', 'storesuite' ); ?>"><a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-tag' ) . '%s', $product_tag->term_id ) ); ?>"><?php echo esc_html( $product_tag->name ); ?></a></td>
+							<td data-title="<?php esc_attr_e( 'Name', 'storesuite' ); ?>">
+								<?php if ( $storesuite_can_edit ) : ?>
+								<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-tag' ) . '%s', $product_tag->term_id ) ); ?>"><?php echo esc_html( $product_tag->name ); ?></a>
+								<?php else : ?>
+									<?php echo esc_html( $product_tag->name ); ?>
+								<?php endif; ?>
+							</td>
 							<td data-title="<?php esc_attr_e( 'Description', 'storesuite' ); ?>"><?php echo esc_html( wp_trim_words( $product_tag->description, '9', '...' ) ); ?></td>
 							<td data-title="<?php esc_attr_e( 'Slug', 'storesuite' ); ?>"><?php echo esc_html( $product_tag->slug ); ?></td>
 							<td data-title="<?php esc_attr_e( 'Count', 'storesuite' ); ?>"><?php echo esc_html( $product_tag->count ); ?></td>
 							<td class="text-right" data-title="<?php esc_attr_e( 'Actions', 'storesuite' ); ?>">
 								<?php
-								$storesuite_render_actions = static function () use ( $product_tag ) {
+								$storesuite_render_actions = static function () use ( $product_tag, $storesuite_can_edit, $storesuite_can_delete ) {
 									?>
 									<li>
 										<a href="<?php echo esc_url( get_category_link( $product_tag->term_id ) ); ?>" class="dropdown-link">
 											<?php echo esc_html__( 'View', 'storesuite' ); ?>
 										</a>
 									</li>
+									<?php if ( $storesuite_can_edit ) : ?>
 									<li>
 										<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-tag' ) . '%s', $product_tag->term_id ) ); ?>" class="dropdown-link"><?php echo esc_html__( 'Edit', 'storesuite' ); ?></a>
 									</li>
+									<?php endif; ?>
+									<?php if ( $storesuite_can_edit ) : ?>
 									<li>
 										<button type="button" class="inline-button dropdown-link storesuite-item-quick-edit" data-object-type="tag" data-id="<?php echo esc_attr( $product_tag->term_id ); ?>"><?php echo esc_html__( 'Quick edit', 'storesuite' ); ?></button>
 									</li>
+									<?php endif; ?>
+									<?php if ( $storesuite_can_delete ) : ?>
 									<li>
 										<button type="button" class="inline-button dropdown-link storesuite-delete-tag" data-tag-id="<?php echo esc_attr( $product_tag->term_id ); ?>">
 											<?php echo esc_html__( 'Delete', 'storesuite' ); ?>
 										</button>
 									</li>
+									<?php endif; ?>
 									<?php
 								};
 

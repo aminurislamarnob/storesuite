@@ -8,6 +8,7 @@
 namespace PluginizeLab\StoreSuite\Modules\InventoryManager;
 
 use PluginizeLab\StoreSuite\Abstracts\Module as BaseModule;
+use PluginizeLab\StoreSuite\Permission\Registry;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -16,13 +17,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Inventory management module: a stock list across products/variations with
  * inline + bulk quantity edits, a low-stock view and dashboard widget, a stock
- * movement log, and low-stock email alerts. Area: `inventory`
- * (cap `storesuite_manage_inventory`).
+ * movement log, and low-stock email alerts. Registers the `inventory`
+ * permission area: view, and edit for stock changes.
  */
 class Module extends BaseModule {
 
 	const ENDPOINT = 'inventory';
-	const AREA     = 'manage_inventory';
+	const AREA     = 'inventory';
 
 	/**
 	 * {@inheritDoc}
@@ -90,6 +91,7 @@ class Module extends BaseModule {
 
 		add_filter( 'storesuite_endpoint_capability_map', array( $this, 'register_endpoint_area' ) );
 		add_filter( 'storesuite_capability_registry', array( $this, 'register_capability' ) );
+		add_filter( 'storesuite_permission_list', array( $this, 'register_permission_list' ) );
 		add_filter( 'storesuite_endpoint_inventory_title', array( $this, 'endpoint_title' ) );
 
 		( new StockLog() )->register();
@@ -121,20 +123,70 @@ class Module extends BaseModule {
 	 */
 	public function register_endpoint_area( $map ) {
 		if ( is_array( $map ) ) {
-			$map[ self::ENDPOINT ] = self::AREA;
+			$map[ self::ENDPOINT ] = array( self::AREA, 'view' );
 		}
 		return $map;
 	}
 
 	/**
-	 * @param array $areas Area => label.
+	 * Register the Inventory permission area.
+	 *
+	 * @param array $areas Area key => definition.
 	 * @return array
 	 */
 	public function register_capability( $areas ) {
 		if ( is_array( $areas ) ) {
-			$areas[ self::AREA ] = __( 'Manage inventory', 'storesuite' );
+			$areas[ self::AREA ] = array(
+				'label'   => __( 'Inventory', 'storesuite' ),
+				'actions' => array( 'view', 'edit' ),
+				'order'   => 100,
+			);
 		}
 		return $areas;
+	}
+
+	/**
+	 * Describe what the Inventory page and routes need (see
+	 * Permission\PermissionList).
+	 *
+	 * @param array $entries Key => entry.
+	 * @return array
+	 */
+	public function register_permission_list( $entries ) {
+		if ( ! is_array( $entries ) ) {
+			return $entries;
+		}
+
+		$base = 'storesuite/v1/inventory';
+
+		$entries[ 'endpoint:' . self::ENDPOINT ] = array(
+			'variants' => array(
+				array(
+					'label'   => 'stock list',
+					'request' => array(),
+					'needs'   => 'inventory.view',
+				),
+				array(
+					'label'   => 'movement log',
+					'request' => array( 'view' => 'log' ),
+					'needs'   => 'inventory.view',
+				),
+			),
+		);
+
+		$routes = array(
+			'GET /' . $base                         => 'inventory.view',
+			'POST /' . $base . '/(?P<id>\\d+)/stock' => 'inventory.edit',
+			'POST /' . $base . '/bulk'              => 'inventory.edit',
+			'GET /' . $base . '/log'                => 'inventory.view',
+			'GET /' . $base . '/low-stock'          => 'inventory.view',
+		);
+
+		foreach ( $routes as $route => $needs ) {
+			$entries[ 'rest:' . $route ] = array( 'needs' => $needs );
+		}
+
+		return $entries;
 	}
 
 	/**
@@ -161,13 +213,13 @@ class Module extends BaseModule {
 		$menu = array(
 			'title'      => __( 'Inventory', 'storesuite' ),
 			'url'        => $list_url,
-			'permission' => 'storesuite_' . self::AREA,
+			'permission' => storesuite_permission_cap( self::AREA ),
 			'icon'       => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M21,4H3A3,3,0,0,0,0,7v10a3,3,0,0,0,3,3H21a3,3,0,0,0,3-3V7A3,3,0,0,0,21,4Zm1,13a1,1,0,0,1-1,1H3a1,1,0,0,1-1-1V7A1,1,0,0,1,3,6H21a1,1,0,0,1,1,1ZM6,9a1,1,0,0,0-1,1v4a1,1,0,0,0,2,0V10A1,1,0,0,0,6,9Zm5,0a1,1,0,0,0-1,1v4a1,1,0,0,0,2,0V10A1,1,0,0,0,11,9Zm5,0a1,1,0,0,0-1,1v4a1,1,0,0,0,2,0V10A1,1,0,0,0,16,9Z"/></svg>',
 			'submenu'    => array(
 				'stock-list'   => array(
 					'title'      => __( 'Stock list', 'storesuite' ),
 					'url'        => $list_url,
-					'permission' => 'storesuite_' . self::AREA,
+					'permission' => storesuite_permission_cap( self::AREA ),
 					'endpoint'   => self::ENDPOINT,
 					'view'       => 'list',
 					'default'    => true,
@@ -175,7 +227,7 @@ class Module extends BaseModule {
 				'movement-log' => array(
 					'title'      => __( 'Movement log', 'storesuite' ),
 					'url'        => add_query_arg( 'view', 'log', $list_url ),
-					'permission' => 'storesuite_' . self::AREA,
+					'permission' => storesuite_permission_cap( self::AREA ),
 					'endpoint'   => self::ENDPOINT,
 					'view'       => 'log',
 				),
@@ -246,7 +298,7 @@ class Module extends BaseModule {
 	 * @return void
 	 */
 	public function enqueue_assets() {
-		if ( ! storesuite_is_endpoint_url( self::ENDPOINT ) ) {
+		if ( ! storesuite_is_endpoint_url( self::ENDPOINT ) || ! storesuite_current_user_can( self::AREA ) ) {
 			return;
 		}
 
@@ -286,6 +338,8 @@ class Module extends BaseModule {
 					'nonce'      => wp_create_nonce( 'wp_rest' ),
 					'perPage'    => (int) apply_filters( 'storesuite_inventory_per_page', 20 ),
 					'logPerPage' => (int) apply_filters( 'storesuite_stock_log_per_page', 30 ),
+					// The Inventory actions the user holds; without edit the list is read-only.
+					'can'        => Registry::current_user_actions( self::AREA ),
 				)
 			) . ';',
 			'before'

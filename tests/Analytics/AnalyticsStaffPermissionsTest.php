@@ -1,0 +1,114 @@
+<?php
+/**
+ * Staff holding Analytics view open the Analytics page and read
+ * WooCommerce's reports, and no other WooCommerce records.
+ *
+ * @package StoreSuite
+ */
+
+namespace PluginizeLab\StoreSuite\Tests\Analytics;
+
+use PluginizeLab\StoreSuite\Analytics\Assets;
+use PluginizeLab\StoreSuite\Analytics\Controller;
+use PluginizeLab\StoreSuite\Modules\EmployeeManager\Installer;
+use PluginizeLab\StoreSuite\Modules\EmployeeManager\PermissionsEnforcer;
+use PluginizeLab\StoreSuite\Test\StoreSuiteTestCase;
+
+/**
+ * Runs with the Employee Manager's grants on, as on a live site.
+ */
+class AnalyticsStaffPermissionsTest extends StoreSuiteTestCase {
+
+	/**
+	 * Create the module tables outside any test transaction.
+	 */
+	public static function wpSetUpBeforeClass() {
+		Installer::install();
+	}
+
+	/**
+	 * Turn on the grants.
+	 */
+	public function set_up() {
+		parent::set_up();
+		( new PermissionsEnforcer() )->register();
+	}
+
+	/**
+	 * Reset the scripts and the request's query vars.
+	 */
+	public function tear_down() {
+		$GLOBALS['wp_scripts']     = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		$GLOBALS['wp']->query_vars = array();
+		parent::tear_down();
+	}
+
+	/**
+	 * WooCommerce's REST read checks, as its controllers run them.
+	 *
+	 * @return array<string,bool> Record => whether the current user may read it.
+	 */
+	private function reads() {
+		return array(
+			'reports'   => wc_rest_check_manager_permissions( 'reports', 'read' ),
+			'orders'    => wc_rest_check_post_permissions( 'shop_order', 'read' ),
+			'products'  => wc_rest_check_post_permissions( 'product', 'read' ),
+			'coupons'   => wc_rest_check_post_permissions( 'shop_coupon', 'read' ),
+			'customers' => wc_rest_check_user_permissions( 'read' ),
+			'settings'  => wc_rest_check_manager_permissions( 'settings', 'read' ),
+		);
+	}
+
+	public function test_analytics_view_reads_reports_and_no_other_records() {
+		$this->sign_in_as_staff( 'orders.view' );
+		$this->assertFalse( $this->reads()['reports'], 'No reports without Analytics view.' );
+
+		$this->sign_in_as_staff( 'analytics.view' );
+		$this->assertSame(
+			array(
+				'reports'   => true,
+				'orders'    => false,
+				'products'  => false,
+				'coupons'   => false,
+				'customers' => false,
+				'settings'  => false,
+			),
+			$this->reads()
+		);
+		$this->assertFalse( wc_rest_check_manager_permissions( 'reports', 'edit' ), 'Reads only.' );
+	}
+
+	public function test_the_page_and_its_assets_need_analytics_view() {
+		$endpoint = get_option( 'storesuite_myshop_analytics_endpoint', 'analytics' );
+		$render   = function () use ( $endpoint ) {
+			ob_start();
+			$redirect = $this->capture_redirect(
+				static function () use ( $endpoint ) {
+					( new Controller() )->load_template( array( $endpoint => '' ) );
+				}
+			);
+			return array( $redirect, ob_get_clean() );
+		};
+
+		$this->sign_in_as_staff( 'orders.view' );
+		list( $redirect ) = $render();
+		$this->assertNotNull( $redirect, 'Sent back to the dashboard without Analytics view.' );
+
+		$this->sign_in_as_staff( 'analytics.view' );
+		list( $redirect, $html ) = $render();
+		$this->assertNull( $redirect );
+		$this->assertStringContainsString( 'storesuite-analytics-app', $html );
+
+		// WooCommerce's admin bootstrap, which the assets run, asks for the
+		// admin page outside wp-admin.
+		$this->setExpectedIncorrectUsage( 'get_current_page' );
+		$GLOBALS['wp']->query_vars = array( pluginizelab_storesuite()->get_storesuite_query()->query_vars['analytics'] => '' );
+		( new Assets() )->enqueue_scripts();
+		$this->assertTrue( wp_script_is( 'storesuite-analytics', 'enqueued' ) );
+		$this->assertStringContainsString(
+			'"searchTypes":["customers","usernames","emails"]',
+			implode( '', (array) wp_scripts()->get_data( 'storesuite-analytics', 'before' ) ),
+			'Staff search only what the reports grant covers.'
+		);
+	}
+}

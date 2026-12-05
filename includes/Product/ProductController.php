@@ -104,19 +104,17 @@ class ProductController {
 	 * Handle the AJAX request for adding a new product.
 	 */
 	public function handle_add_product() {
+		storesuite_ajax_require( 'products', 'create' );
 
 		// Verify the nonce.
 		if ( ! isset( $_POST['storesuite_add_product_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['storesuite_add_product_nonce'] ) ), '_storesuite_add_product_' ) ) {
 			wp_send_json_error( array( 'error' => __( 'Nonce verification failed', 'storesuite' ) ) );
 		}
 
-		// Check user permissions.
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'error' => __( 'You do not have permission to perform this action.', 'storesuite' ) ) );
-		}
-
-		// Build sanitized data array.
+		// Build sanitized data array. Adding always creates a product, so a
+		// posted ID can't turn it into an edit.
 		$data = $this->sanitize_product_data( $_POST );
+		unset( $data['product_id'] );
 
 		$this->abort_if_invalid( $data, 'add' );
 
@@ -147,14 +145,18 @@ class ProductController {
 	 * Handle the AJAX request for update a product.
 	 */
 	public function handle_edit_product() {
+		$product_id = isset( $_POST['product_id'] ) ? absint( $_POST['product_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Permission is checked before the nonce, which follows.
+		storesuite_ajax_require( 'products', 'edit', $product_id );
+
 		// Verify the nonce.
 		if ( ! isset( $_POST['storesuite_edit_product_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['storesuite_edit_product_nonce'] ) ), '_storesuite_edit_product_' ) ) {
 			wp_send_json_error( array( 'error' => __( 'Nonce verification failed', 'storesuite' ) ) );
 		}
 
-		// Check user permissions.
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'error' => __( 'You do not have permission to perform this action.', 'storesuite' ) ) );
+		// Editing needs an existing product; without one the save would add.
+		$product = $product_id ? wc_get_product( $product_id ) : false;
+		if ( ! $product ) {
+			wp_send_json_error( array( 'error' => __( 'Product not found', 'storesuite' ) ) );
 		}
 
 		// Build sanitized data array.
@@ -192,15 +194,13 @@ class ProductController {
 	 * Handle the AJAX request for deleting a product (move to trash).
 	 */
 	public function handle_delete_product() {
+		$product_id = isset( $_POST['id'] ) ? absint( $_POST['id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Permission is checked before the nonce, which follows.
+		storesuite_ajax_require( 'products', 'delete', $product_id );
+
 		if ( ! isset( $_POST['storesuite_delete_product_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['storesuite_delete_product_nonce'] ) ), '_storesuite_delete_nonce_' ) ) {
 			wp_send_json_error( array( 'error' => __( 'Nonce verification failed', 'storesuite' ) ) );
 		}
 
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'error' => __( 'You do not have permission to perform this action.', 'storesuite' ) ) );
-		}
-
-		$product_id = isset( $_POST['id'] ) ? absint( $_POST['id'] ) : 0;
 		if ( ! $product_id ) {
 			wp_send_json_error( array( 'error' => __( 'Invalid product ID', 'storesuite' ) ) );
 		}
@@ -214,6 +214,13 @@ class ProductController {
 		if ( ! $result ) {
 			wp_send_json_error( array( 'error' => __( 'Failed to delete product', 'storesuite' ) ) );
 		}
+
+		/**
+		 * Fires after a product was moved to the trash from the dashboard.
+		 *
+		 * @param int $product_id Product ID.
+		 */
+		do_action( 'storesuite_product_deleted', $product_id );
 
 		wp_send_json_success( array( 'message' => __( 'Product successfully deleted', 'storesuite' ) ) );
 	}

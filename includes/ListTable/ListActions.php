@@ -25,6 +25,49 @@ class ListActions {
 	}
 
 	/**
+	 * The permission area of each list object type.
+	 */
+	const AREAS = array(
+		'category'       => 'categories',
+		'tag'            => 'tags',
+		'brand'          => 'brands',
+		'attribute'      => 'attributes',
+		'attribute_term' => 'attributes',
+	);
+
+	/**
+	 * The permission area a list object type belongs to.
+	 *
+	 * @param string $object_type One of category|tag|brand|attribute|attribute_term.
+	 * @return string Empty for an unknown type.
+	 */
+	public static function area_for( $object_type ) {
+		return self::AREAS[ $object_type ] ?? '';
+	}
+
+	/**
+	 * End the request unless the current user holds an action on the list's
+	 * area. For an unknown list only store owners get past, to the handler's
+	 * own "Invalid request" answer.
+	 *
+	 * @param string $object_type List object type from the request.
+	 * @param string $action      Action key.
+	 * @return void
+	 */
+	private function require_permission( $object_type, $action ) {
+		$area = self::area_for( $object_type );
+
+		if ( '' === $area ) {
+			if ( ! current_user_can( 'manage_woocommerce' ) ) {
+				storesuite_ajax_forbidden();
+			}
+			return;
+		}
+
+		storesuite_ajax_require( $area, $action );
+	}
+
+	/**
 	 * Resolve the taxonomy for a given list object type.
 	 *
 	 * @param string $object_type One of category|tag|brand|attribute_term.
@@ -55,13 +98,12 @@ class ListActions {
 	 * @return void
 	 */
 	public function handle_bulk_delete_terms() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Decides the permission only; the nonce is verified next.
+		$this->require_permission( isset( $_POST['object_type'] ) ? sanitize_key( wp_unslash( $_POST['object_type'] ) ) : '', 'delete' );
+
 		// Verify the nonce (shared delete nonce used across StoreSuite delete actions).
 		if ( ! isset( $_POST['security'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['security'] ) ), '_storesuite_delete_nonce_' ) ) {
 			wp_send_json_error( array( 'error' => __( 'Nonce verification failed', 'storesuite' ) ), 403 );
-		}
-
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'error' => __( 'You do not have permission to perform this action.', 'storesuite' ) ), 403 );
 		}
 
 		$object_type = isset( $_POST['object_type'] ) ? sanitize_key( wp_unslash( $_POST['object_type'] ) ) : '';
@@ -111,11 +153,9 @@ class ListActions {
 	 * @return void
 	 */
 	public function handle_get_quick_edit_form() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Decides the permission only; the nonce is verified next.
+		$this->require_permission( isset( $_POST['object_type'] ) ? sanitize_key( wp_unslash( $_POST['object_type'] ) ) : '', 'edit' );
 		check_ajax_referer( 'storesuite_list_quick_edit_form', 'security' );
-
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'message' => __( 'You do not have permission to perform this action.', 'storesuite' ) ), 403 );
-		}
 
 		$object_type = isset( $_POST['object_type'] ) ? sanitize_key( wp_unslash( $_POST['object_type'] ) ) : '';
 		$item_id     = isset( $_POST['id'] ) ? absint( wp_unslash( $_POST['id'] ) ) : 0;
@@ -199,11 +239,9 @@ class ListActions {
 	 * @return void
 	 */
 	public function handle_save_quick_edit() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Decides the permission only; the nonce is verified next.
+		$this->require_permission( isset( $_POST['data']['object_type'] ) ? sanitize_key( wp_unslash( $_POST['data']['object_type'] ) ) : '', 'edit' );
 		check_ajax_referer( 'storesuite_list_quick_edit', 'security' );
-
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'message' => __( 'You do not have permission to perform this action.', 'storesuite' ) ), 403 );
-		}
 
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Field-level sanitization below.
 		$data = isset( $_POST['data'] ) ? wp_unslash( $_POST['data'] ) : null;

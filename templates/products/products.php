@@ -107,8 +107,12 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 						<div class="storesuite-form-group d-flex align-items-center storesuite-bulk-product-actions">
 							<select name="action" id="bulk-action-selector-products" class="storesuite-form-control" form="storesuite-product-bulk-actions" aria-label="<?php esc_attr_e( 'Bulk actions', 'storesuite' ); ?>">
 								<option value="-1"><?php esc_html_e( 'Bulk actions', 'storesuite' ); ?></option>
-								<option value="edit"><?php esc_html_e( 'Edit', 'storesuite' ); ?></option>
-								<option value="trash"><?php esc_html_e( 'Move to Trash', 'storesuite' ); ?></option>
+								<?php if ( storesuite_current_user_can( 'products', 'edit' ) ) : ?>
+									<option value="edit"><?php esc_html_e( 'Edit', 'storesuite' ); ?></option>
+								<?php endif; ?>
+								<?php if ( storesuite_current_user_can( 'products', 'delete' ) ) : ?>
+									<option value="trash"><?php esc_html_e( 'Move to Trash', 'storesuite' ); ?></option>
+								<?php endif; ?>
 								<option value="export"><?php esc_html_e( 'Export', 'storesuite' ); ?></option>
 							</select>
 							<button type="submit" id="storesuite-product-doaction" class="my-storesuite-button" form="storesuite-product-bulk-actions" disabled><?php esc_html_e( 'Apply', 'storesuite' ); ?></button>
@@ -121,6 +125,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 					</div>
 					<div class="col-md-auto text-md-end storesuite-toolbar-actions">
 						<div class="row justify-content-end">
+							<?php if ( storesuite_current_user_can( 'products', 'create' ) ) : ?>
 							<div class="col-auto storesuite-toolbar-add">
 								<?php
 								storesuite_get_template_part(
@@ -133,6 +138,8 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 								);
 								?>
 							</div>
+							<?php endif; ?>
+							<?php if ( storesuite_current_user_can( 'products', 'create' ) ) : ?>
 							<div class="col-auto">
 								<a href="<?php echo esc_url( storesuite_get_navigation_url( 'import-products' ) ); ?>" class="my-storesuite-button storesuite-import-link">
 									<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true" focusable="false">
@@ -141,6 +148,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 									<?php esc_html_e( 'Import', 'storesuite' ); ?>
 								</a>
 							</div>
+							<?php endif; ?>
 							<div class="col-auto">
 									<button type="button" class="my-storesuite-button storesuite-export-toggle" id="storesuite-export-toggle" aria-label="<?php esc_attr_e( 'Export', 'storesuite' ); ?>" aria-controls="storesuite-product-export-modal" aria-expanded="false">
 									<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true" focusable="false">

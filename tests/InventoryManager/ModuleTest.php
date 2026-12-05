@@ -54,18 +54,18 @@ class ModuleTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( 'not-an-array', $module->register_query_var( 'not-an-array' ) );
 
-		$map = $module->register_endpoint_area( array( 'products' => 'products' ) );
-		$this->assertSame( 'manage_inventory', $map['inventory'] );
+		$map = $module->register_endpoint_area( array( 'products' => array( 'products', 'view' ) ) );
+		$this->assertSame( array( 'inventory', 'view' ), $map['inventory'] );
 
 		$areas = $module->register_capability( array() );
-		$this->assertArrayHasKey( 'manage_inventory', $areas );
+		$this->assertSame( array( 'view', 'edit' ), $areas['inventory']['actions'] );
 	}
 
 	public function test_menu_entry_contains_both_views_gated_on_the_inventory_capability() {
 		$menus = $this->make_module()->register_menu( array() );
 
 		$this->assertArrayHasKey( 'inventory', $menus );
-		$this->assertSame( 'storesuite_manage_inventory', $menus['inventory']['permission'] );
+		$this->assertSame( 'storesuite_inventory_view', $menus['inventory']['permission'] );
 		$this->assertArrayHasKey( 'stock-list', $menus['inventory']['submenu'] );
 		$this->assertArrayHasKey( 'movement-log', $menus['inventory']['submenu'] );
 		$this->assertStringContainsString( 'view=log', $menus['inventory']['submenu']['movement-log']['url'] );

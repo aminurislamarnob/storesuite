@@ -63,6 +63,8 @@ $upload_error = ! empty( $upload_dir['error'] ) ? $upload_dir['error'] : '';
 					</label>
 				<?php endif; ?>
 
+				<?php // Updating existing products needs Products edit. ?>
+				<?php if ( storesuite_current_user_can( 'products', 'edit' ) ) : ?>
 				<div class="storesuite-form-group storesuite-form-switch storesuite-import-switch-row">
 					<input type="hidden" name="update_existing" value="0" />
 					<input type="checkbox" id="woocommerce-importer-update-existing" name="update_existing" value="1" />
@@ -71,6 +73,7 @@ $upload_error = ! empty( $upload_dir['error'] ) ? $upload_dir['error'] : '';
 						<span class="storesuite-import-switch-row__desc"><?php esc_html_e( 'Products matching by ID or SKU are updated. Products that don’t exist are skipped.', 'storesuite' ); ?></span>
 					</label>
 				</div>
+				<?php endif; ?>
 			</div>
 		</div>
 

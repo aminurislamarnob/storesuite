@@ -46,6 +46,15 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 									'trash'           => __( 'Move to Trash', 'storesuite' ),
 								)
 							);
+							// Offer only what the user may do: status changes need edit, the trash needs delete.
+							$storesuite_order_bulk_actions = array_filter(
+								$storesuite_order_bulk_actions,
+								static function ( $storesuite_action_value ) {
+									$storesuite_needs = \PluginizeLab\StoreSuite\Order\OrderController::bulk_action_needs( $storesuite_action_value );
+									return '' === $storesuite_needs || storesuite_current_user_can( 'orders', $storesuite_needs );
+								},
+								ARRAY_FILTER_USE_KEY
+							);
 							?>
 							<select name="action" id="bulk-action-selector-top" class="storesuite-form-control" form="storesuite-order-bulk-actions" aria-label="<?php esc_attr_e( 'Bulk actions', 'storesuite' ); ?>">
 								<option value="-1"><?php esc_html_e( 'Bulk actions', 'storesuite' ); ?></option>
@@ -95,6 +104,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 					</div>
 					<div class="col-md-auto text-md-end storesuite-toolbar-add storesuite-toolbar-actions">
 						<div class="row justify-content-end">
+							<?php if ( storesuite_current_user_can( 'orders', 'create' ) ) : ?>
 							<div class="col-md-auto">
 								<?php
 								storesuite_get_template_part(
@@ -107,6 +117,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 								);
 								?>
 							</div>
+							<?php endif; ?>
 							<div class="col-md-auto">
 								<button type="button" class="my-storesuite-button storesuite-filter-toggle" id="storesuite-order-filter-toggle" aria-label="<?php esc_attr_e( 'Filter', 'storesuite' ); ?>" aria-controls="storesuite-order-filter-offcanvas" aria-expanded="false">
 									<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
@@ -257,9 +268,11 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 											<li>
 												<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'order-details' ) . '%s', $order->get_id() ) ); ?>" class="dropdown-link"><svg width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><use href="#storesuite-icon-view"></use></svg><?php esc_html_e( 'View', 'storesuite' ); ?></a>
 											</li>
+											<?php if ( storesuite_current_user_can( 'orders', 'edit' ) ) : ?>
 											<li>
 												<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-order' ) . '%s', $order->get_id() ) ); ?>" class="dropdown-link"><svg width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><use href="#storesuite-icon-edit"></use></svg><?php echo esc_html__( 'Edit', 'storesuite' ); ?></a>
 											</li>
+											<?php endif; ?>
 											<?php
 											/**
 											 * Fires inside an order row's action dropdown.

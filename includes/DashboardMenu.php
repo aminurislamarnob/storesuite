@@ -57,7 +57,8 @@ class DashboardMenu {
 		echo '<ul class="storesuite-dashboard-menu">';
 
 		foreach ( $menus as $key => $menu ) {
-			if ( ! current_user_can( $menu['permission'] ) ) {
+			$menu = $this->filter_allowed_items( $menu );
+			if ( null === $menu ) {
 				continue;
 			}
 
@@ -95,9 +96,6 @@ class DashboardMenu {
 			if ( $has_submenu ) {
 				echo '<ul class="submenu">';
 				foreach ( $menu['submenu'] as $subkey => $submenu ) {
-					if ( ! current_user_can( $submenu['permission'] ) ) {
-						continue;
-					}
 					if ( isset( $submenu['endpoint'] ) ) {
 						$sub_active = $is_active && ( $current_endpoint === $submenu['endpoint'] );
 						// Some endpoints host several views on the same page,
@@ -197,6 +195,44 @@ class DashboardMenu {
 	}
 
 	/**
+	 * Keep the parts of a menu item the current user may open.
+	 *
+	 * Submenu items the user lacks the permission for are dropped. A parent
+	 * the user lacks the permission for still shows while any of its submenu
+	 * items does, and then links to the first of them, so a role holding only
+	 * Brands still reaches Brands under Products.
+	 *
+	 * @param array $menu Menu item.
+	 * @return array|null The item to render, or null to hide it.
+	 */
+	private function filter_allowed_items( array $menu ) {
+		$allowed = empty( $menu['permission'] ) || current_user_can( $menu['permission'] );
+
+		if ( empty( $menu['submenu'] ) || ! is_array( $menu['submenu'] ) ) {
+			return $allowed ? $menu : null;
+		}
+
+		$menu['submenu'] = array_filter(
+			$menu['submenu'],
+			static function ( $item ) {
+				return empty( $item['permission'] ) || current_user_can( $item['permission'] );
+			}
+		);
+
+		if ( $allowed ) {
+			return $menu;
+		}
+
+		if ( ! $menu['submenu'] ) {
+			return null;
+		}
+
+		$menu['url'] = reset( $menu['submenu'] )['url'];
+
+		return $menu;
+	}
+
+	/**
 	 * Retrieves the dashboard navigation menus.
 	 *
 	 * @return array An associative array of dashboard menu items, where each item contains
@@ -209,7 +245,7 @@ class DashboardMenu {
 				'icon'       => '<svg xmlns="http://www.w3.org/2000/svg" id="Layer_1" data-name="Layer 1" viewBox="0 0 24 24" width="24" height="24"><path d="M24,13a11.914,11.914,0,0,1-3.508,8.47,3.037,3.037,0,0,1-4.12.174l-1.026-.887a1,1,0,0,1,1.308-1.514l1.027.888a1.014,1.014,0,0,0,1.395-.075,10.044,10.044,0,0,0-.414-14.513,9.9,9.9,0,0,0-7.823-2.478A9.992,9.992,0,0,0,4.962,20.094a1,1,0,0,0,1.357.038l1.027-.889a1,1,0,0,1,1.308,1.514l-1.026.888a3.016,3.016,0,0,1-4.073-.129A12,12,0,1,1,24,13ZM17.707,8.707a1,1,0,0,0-1.414-1.414l-3.775,3.775a2,2,0,1,0,1.414,1.414Z"/></svg>',
 				'url'        => storesuite_get_navigation_url(),
 				'pos'        => 10,
-				'permission' => 'manage_woocommerce',
+				'permission' => storesuite_permission_cap( 'access_dashboard' ),
 				'target'     => '_self',
 			),
 			'products'     => array(
@@ -217,43 +253,43 @@ class DashboardMenu {
 				'icon'       => '<svg xmlns="http://www.w3.org/2000/svg" id="Layer_1" data-name="Layer 1" viewBox="0 0 24 24" width="24" height="24"><path d="M19.5,16c0,.553-.447,1-1,1h-2c-.553,0-1-.447-1-1s.447-1,1-1h2c.553,0,1,.447,1,1Zm4.5-1v5c0,2.206-1.794,4-4,4H4c-2.206,0-4-1.794-4-4v-5c0-2.206,1.794-4,4-4h1V4C5,1.794,6.794,0,9,0h6c2.206,0,4,1.794,4,4v7h1c2.206,0,4,1.794,4,4ZM7,11h10V4c0-1.103-.897-2-2-2h-6c-1.103,0-2,.897-2,2v7Zm-3,11h7V13H4c-1.103,0-2,.897-2,2v5c0,1.103,.897,2,2,2Zm18-7c0-1.103-.897-2-2-2h-7v9h7c1.103,0,2-.897,2-2v-5Zm-14.5,0h-2c-.553,0-1,.447-1,1s.447,1,1,1h2c.553,0,1-.447,1-1s-.447-1-1-1ZM14,5c0-.553-.447-1-1-1h-2c-.553,0-1,.447-1,1s.447,1,1,1h2c.553,0,1-.447,1-1Z"/></svg>',
 				'url'        => storesuite_get_navigation_url( 'products' ),
 				'pos'        => 30,
-				'permission' => 'manage_woocommerce',
+				'permission' => storesuite_permission_cap( 'products' ),
 				'target'     => '_self',
 				'submenu'    => array(
 					'products'         => array(
 						'title'      => __( 'All Products', 'storesuite' ),
 						'url'        => storesuite_get_navigation_url( 'products' ),
-						'permission' => 'manage_woocommerce',
+						'permission' => storesuite_permission_cap( 'products' ),
 						'endpoint'   => 'products',
 					),
 					'add-new-product'  => array(
 						'title'      => __( 'Add New Product', 'storesuite' ),
 						'url'        => storesuite_get_navigation_url( 'add-new-product' ),
-						'permission' => 'manage_woocommerce',
+						'permission' => storesuite_permission_cap( 'products', 'create' ),
 						'endpoint'   => 'add-new-product',
 					),
 					'categories'       => array(
 						'title'      => __( 'Categories', 'storesuite' ),
 						'url'        => storesuite_get_navigation_url( 'categories' ),
-						'permission' => 'manage_woocommerce',
+						'permission' => storesuite_permission_cap( 'categories' ),
 						'endpoint'   => 'categories',
 					),
 					'brands'           => array(
 						'title'      => __( 'Brands', 'storesuite' ),
 						'url'        => storesuite_get_navigation_url( 'brands' ),
-						'permission' => 'manage_woocommerce',
+						'permission' => storesuite_permission_cap( 'brands' ),
 						'endpoint'   => 'brands',
 					),
 					'tags'             => array(
 						'title'      => __( 'Tags', 'storesuite' ),
 						'url'        => storesuite_get_navigation_url( 'tags' ),
-						'permission' => 'manage_woocommerce',
+						'permission' => storesuite_permission_cap( 'tags' ),
 						'endpoint'   => 'tags',
 					),
 					'attributes'       => array(
 						'title'      => __( 'Attributes', 'storesuite' ),
 						'url'        => storesuite_get_navigation_url( 'attributes' ),
-						'permission' => 'manage_woocommerce',
+						'permission' => storesuite_permission_cap( 'attributes' ),
 						'endpoint'   => 'attributes',
 					),
 				),
@@ -265,19 +301,19 @@ class DashboardMenu {
 				</svg>',
 				'url'        => storesuite_get_navigation_url( 'orders' ),
 				'pos'        => 50,
-				'permission' => 'manage_woocommerce',
+				'permission' => storesuite_permission_cap( 'orders' ),
 				'target'     => '_self',
 				'submenu'    => array(
 					'orders'        => array(
 						'title'      => __( 'All Orders', 'storesuite' ),
 						'url'        => storesuite_get_navigation_url( 'orders' ),
-						'permission' => 'manage_woocommerce',
+						'permission' => storesuite_permission_cap( 'orders' ),
 						'endpoint'   => 'orders',
 					),
 					'add-new-order' => array(
 						'title'      => __( 'Add New Order', 'storesuite' ),
 						'url'        => storesuite_get_navigation_url( 'add-new-order' ),
-						'permission' => 'manage_woocommerce',
+						'permission' => storesuite_permission_cap( 'orders', 'create' ),
 						'endpoint'   => 'add-new-order',
 					),
 				),
@@ -287,19 +323,19 @@ class DashboardMenu {
 				'icon'       => '<svg xmlns="http://www.w3.org/2000/svg" id="Layer_1" data-name="Layer 1" viewBox="0 0 24 24" width="24" height="24"><path d="M19,0H5C2.243,0,0,2.243,0,5v3c0,.552,.448,1,1,1,1.103,0,2,.897,2,2s-.897,2-2,2c-.552,0-1,.448-1,1v5c0,2.757,2.243,5,5,5h14c2.757,0,5-2.243,5-5v-5c0-.552-.448-1-1-1-1.103,0-2-.897-2-2s.897-2,2-2c.552,0,1-.448,1-1v-3c0-2.757-2.243-5-5-5Zm3,7.813c-1.832,.533-3.2,2.221-3.2,4.187s1.368,3.654,3.2,4.187v2.813c0,1.654-1.346,3-3,3H5c-1.654,0-3-1.346-3-3v-2.813c1.832-.533,3.2-2.221,3.2-4.187s-1.368-3.654-3.2-4.187v-2.813c0-1.654,1.346-3,3-3h14c1.654,0,3,1.346,3,3v2.813Zm-6.707,8.481l-5.586-5.586c-.391-.391-.391-1.023,0-1.414s1.023-.391,1.414,0l5.586,5.586c.391,.391,.391,1.023,0,1.414-.195,.195-.451,.293-.707,.293s-.512-.098-.707-.293Zm-1.293-7.294c0-.829,.671-1.5,1.5-1.5s1.5,.671,1.5,1.5-.671,1.5-1.5,1.5-1.5-.671-1.5-1.5Zm-6,6c0,.829-.671,1.5-1.5,1.5s-1.5-.671-1.5-1.5,.671-1.5,1.5-1.5,1.5,.671,1.5,1.5Z"/></svg>',
 				'url'        => storesuite_get_navigation_url( 'coupons' ),
 				'pos'        => 30,
-				'permission' => 'manage_woocommerce',
+				'permission' => storesuite_permission_cap( 'coupons' ),
 				'target'     => '_self',
 				'submenu'    => array(
 					'coupons'        => array(
 						'title'      => __( 'All Coupons', 'storesuite' ),
 						'url'        => storesuite_get_navigation_url( 'coupons' ),
-						'permission' => 'manage_woocommerce',
+						'permission' => storesuite_permission_cap( 'coupons' ),
 						'endpoint'   => 'coupons',
 					),
 					'add-new-coupon' => array(
 						'title'      => __( 'Add New Coupon', 'storesuite' ),
 						'url'        => storesuite_get_navigation_url( 'add-new-coupon' ),
-						'permission' => 'manage_woocommerce',
+						'permission' => storesuite_permission_cap( 'coupons', 'create' ),
 						'endpoint'   => 'add-new-coupon',
 					),
 				),
@@ -309,7 +345,7 @@ class DashboardMenu {
 				'icon'       => '<svg xmlns="http://www.w3.org/2000/svg" id="Layer_1" data-name="Layer 1" viewBox="0 0 24 24" width="24" height="24"><path d="M23,22H5a3,3,0,0,1-3-3V1A1,1,0,0,0,0,1V19a5.006,5.006,0,0,0,5,5H23a1,1,0,0,0,0-2Z"/><path d="M6,20a1,1,0,0,0,1-1V12a1,1,0,0,0-2,0v7A1,1,0,0,0,6,20Z"/><path d="M10,10v9a1,1,0,0,0,2,0V10a1,1,0,0,0-2,0Z"/><path d="M15,13v6a1,1,0,0,0,2,0V13a1,1,0,0,0-2,0Z"/><path d="M20,9V19a1,1,0,0,0,2,0V9a1,1,0,0,0-2,0Z"/><path d="M6,9a1,1,0,0,0,.707-.293l3.586-3.586a1.025,1.025,0,0,1,1.414,0l2.172,2.172a3,3,0,0,0,4.242,0l5.586-5.586A1,1,0,0,0,22.293.293L16.707,5.878a1,1,0,0,1-1.414,0L13.121,3.707a3,3,0,0,0-4.242,0L5.293,7.293A1,1,0,0,0,6,9Z"/></svg>',
 				'url'        => storesuite_get_navigation_url( 'analytics' ),
 				'pos'        => 20,
-				'permission' => 'manage_woocommerce',
+				'permission' => storesuite_permission_cap( 'analytics' ),
 				'target'     => '_self',
 				'submenu'    => apply_filters(
 					'storesuite_analytics_menu_items',
@@ -321,7 +357,7 @@ class DashboardMenu {
 				'icon'       => '<svg xmlns="http://www.w3.org/2000/svg" id="Layer_1" data-name="Layer 1" viewBox="0 0 24 24" width="24" height="24"><path d="M15,6c0-3.309-2.691-6-6-6S3,2.691,3,6s2.691,6,6,6,6-2.691,6-6Zm-6,4c-2.206,0-4-1.794-4-4s1.794-4,4-4,4,1.794,4,4-1.794,4-4,4Zm-.008,4.938c.068,.548-.32,1.047-.869,1.116-3.491,.436-6.124,3.421-6.124,6.946,0,.552-.448,1-1,1s-1-.448-1-1c0-4.531,3.386-8.37,7.876-8.93,.542-.069,1.047,.32,1.116,.869Zm13.704,4.195l-.974-.562c.166-.497,.278-1.019,.278-1.572s-.111-1.075-.278-1.572l.974-.562c.478-.276,.642-.888,.366-1.366-.277-.479-.887-.644-1.366-.366l-.973,.562c-.705-.794-1.644-1.375-2.723-1.594v-1.101c0-.552-.448-1-1-1s-1,.448-1,1v1.101c-1.079,.22-2.018,.801-2.723,1.594l-.973-.562c-.48-.277-1.09-.113-1.366,.366-.276,.479-.112,1.09,.366,1.366l.974,.562c-.166,.497-.278,1.019-.278,1.572s.111,1.075,.278,1.572l-.974,.562c-.478,.276-.642,.888-.366,1.366,.186,.321,.521,.5,.867,.5,.169,0,.341-.043,.499-.134l.973-.562c.705,.794,1.644,1.375,2.723,1.594v1.101c0,.552,.448,1,1,1s1-.448,1-1v-1.101c1.079-.22,2.018-.801,2.723-1.594l.973,.562c.158,.091,.33,.134,.499,.134,.346,0,.682-.179,.867-.5,.276-.479,.112-1.09-.366-1.366Zm-5.696,.866c-1.654,0-3-1.346-3-3s1.346-3,3-3,3,1.346,3,3-1.346,3-3,3Z"/></svg>',
 				'url'        => storesuite_get_navigation_url( 'edit-account-details' ),
 				'pos'        => 25,
-				'permission' => 'manage_woocommerce',
+				'permission' => storesuite_permission_cap( 'access_dashboard' ),
 				'target'     => '_self',
 			),
 			'home'         => array(
@@ -329,7 +365,7 @@ class DashboardMenu {
 				'icon'       => '<svg xmlns="http://www.w3.org/2000/svg" id="Layer_1" data-name="Layer 1" viewBox="0 0 24 24" width="24" height="24"><path d="M20,11v8c0,2.757-2.243,5-5,5H5c-2.757,0-5-2.243-5-5V9c0-2.757,2.243-5,5-5H13c.552,0,1,.448,1,1s-.448,1-1,1H5c-1.654,0-3,1.346-3,3v10c0,1.654,1.346,3,3,3H15c1.654,0,3-1.346,3-3V11c0-.552,.448-1,1-1s1,.448,1,1ZM21,0h-7c-.552,0-1,.448-1,1s.448,1,1,1h6.586L8.293,14.293c-.391,.391-.391,1.023,0,1.414,.195,.195,.451,.293,.707,.293s.512-.098,.707-.293L22,3.414v6.586c0,.552,.448,1,1,1s1-.448,1-1V3c0-1.654-1.346-3-3-3Z"></path></svg>',
 				'url'        => get_home_url(),
 				'pos'        => 30,
-				'permission' => 'manage_woocommerce',
+				'permission' => storesuite_permission_cap( 'access_dashboard' ),
 				'target'     => '_blank',
 			),
 			'wp_dashboard' => array(
@@ -345,7 +381,7 @@ class DashboardMenu {
 				'icon'       => '<svg xmlns="http://www.w3.org/2000/svg" id="Outline" viewBox="0 0 24 24" width="24" height="24"><path d="M22.829,9.172,18.95,5.293a1,1,0,0,0-1.414,1.414l3.879,3.879a2.057,2.057,0,0,1,.3.39c-.015,0-.027-.008-.042-.008h0L5.989,11a1,1,0,0,0,0,2h0l15.678-.032c.028,0,.051-.014.078-.016a2,2,0,0,1-.334.462l-3.879,3.879a1,1,0,1,0,1.414,1.414l3.879-3.879a4,4,0,0,0,0-5.656Z"/><path d="M7,22H5a3,3,0,0,1-3-3V5A3,3,0,0,1,5,2H7A1,1,0,0,0,7,0H5A5.006,5.006,0,0,0,0,5V19a5.006,5.006,0,0,0,5,5H7a1,1,0,0,0,0-2Z"/></svg>',
 				'url'        => esc_url( wp_logout_url( home_url() ) ),
 				'pos'        => 30,
-				'permission' => 'manage_woocommerce',
+				'permission' => storesuite_permission_cap( 'access_dashboard' ),
 				'target'     => '_self',
 			),
 		);
@@ -386,7 +422,7 @@ class DashboardMenu {
 				'title'      => $title,
 				'url'        => add_query_arg( 'report', $report, storesuite_get_navigation_url( 'analytics' ) ),
 				'icon'       => '',
-				'permission' => 'manage_woocommerce',
+				'permission' => storesuite_permission_cap( 'analytics' ),
 			);
 		}
 

@@ -2992,6 +2992,9 @@ span.select2-selection__clear {
 .storesuite-dashboard-order-details .apply-btn:hover, .refund-actions button.button:hover {
   background-color: var(--storesuite-primary-bg-hover);
 }
+.storesuite-cannot-refund .delete_refund {
+  display: none;
+}
 .storesuite-order-items-box .refund-actions {
   padding: 10px;
 }

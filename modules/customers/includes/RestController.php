@@ -41,12 +41,12 @@ class RestController extends WP_REST_Controller {
 				array(
 					'methods'             => WP_REST_Server::READABLE,
 					'callback'            => array( $this, 'get_notes' ),
-					'permission_callback' => array( $this, 'permissions_check' ),
+					'permission_callback' => $this->allow( 'view' ),
 				),
 				array(
 					'methods'             => WP_REST_Server::CREATABLE,
 					'callback'            => array( $this, 'create_note' ),
-					'permission_callback' => array( $this, 'permissions_check' ),
+					'permission_callback' => $this->allow( 'edit' ),
 					'args'                => array(
 						'note' => array(
 							'type' => 'string',
@@ -65,7 +65,7 @@ class RestController extends WP_REST_Controller {
 				array(
 					'methods'             => WP_REST_Server::DELETABLE,
 					'callback'            => array( $this, 'delete_note' ),
-					'permission_callback' => array( $this, 'permissions_check' ),
+					'permission_callback' => $this->allow( 'edit' ),
 				),
 			)
 		);
@@ -77,12 +77,12 @@ class RestController extends WP_REST_Controller {
 				array(
 					'methods'             => WP_REST_Server::READABLE,
 					'callback'            => array( $this, 'get_customer_tags' ),
-					'permission_callback' => array( $this, 'permissions_check' ),
+					'permission_callback' => $this->allow( 'view' ),
 				),
 				array(
 					'methods'             => WP_REST_Server::EDITABLE,
 					'callback'            => array( $this, 'set_customer_tags' ),
-					'permission_callback' => array( $this, 'permissions_check' ),
+					'permission_callback' => $this->allow( 'edit' ),
 					'args'                => array(
 						'tags' => array(
 							'type'     => 'array',
@@ -105,20 +105,23 @@ class RestController extends WP_REST_Controller {
 				array(
 					'methods'             => WP_REST_Server::READABLE,
 					'callback'            => array( $this, 'get_all_tags' ),
-					'permission_callback' => array( $this, 'permissions_check' ),
+					'permission_callback' => $this->allow( 'view' ),
 				),
 			)
 		);
 	}
 
 	/**
-	 * Permission gate — the CRM management capability.
+	 * A permission callback requiring one Customers action: view to read
+	 * notes and tags, edit to change them.
 	 *
-	 * @return bool
+	 * @param string $action Action key.
+	 * @return callable
 	 */
-	public function permissions_check( $request ) {
-		unset( $request );
-		return storesuite_current_user_can( Module::AREA );
+	private function allow( $action ) {
+		return static function () use ( $action ) {
+			return storesuite_current_user_can( Module::AREA, $action );
+		};
 	}
 
 	/* -----------------------------------------------------------------

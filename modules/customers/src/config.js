@@ -2,7 +2,7 @@
 
 const config =
 	typeof storeSuiteCustomersConfig === 'undefined'
-		? { settings: {}, countries: {}, states: {} }
+		? { settings: {}, countries: {}, states: {}, can: [] }
 		: storeSuiteCustomersConfig;
 
 export default config;

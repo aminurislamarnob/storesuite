@@ -24,8 +24,12 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 						<div class="storesuite-form-group d-flex align-items-center storesuite-bulk-product-actions">
 							<select name="action" id="bulk-action-selector-coupons" class="storesuite-form-control" form="storesuite-coupon-bulk-actions" aria-label="<?php esc_attr_e( 'Bulk actions', 'storesuite' ); ?>">
 								<option value="-1"><?php esc_html_e( 'Bulk actions', 'storesuite' ); ?></option>
+								<?php if ( storesuite_current_user_can( 'coupons', 'edit' ) ) : ?>
 								<option value="edit"><?php esc_html_e( 'Edit', 'storesuite' ); ?></option>
+								<?php endif; ?>
+								<?php if ( storesuite_current_user_can( 'coupons', 'delete' ) ) : ?>
 								<option value="trash"><?php esc_html_e( 'Move to Trash', 'storesuite' ); ?></option>
+								<?php endif; ?>
 							</select>
 							<button type="submit" id="storesuite-coupon-doaction" class="my-storesuite-button" form="storesuite-coupon-bulk-actions" disabled><?php esc_html_e( 'Apply', 'storesuite' ); ?></button>
 						</div>
@@ -35,6 +39,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 							<?php storesuite_get_template_part( 'shared/list-search-input', '', array( 'label' => __( 'Search Coupon', 'storesuite' ) ) ); ?>
 						</form>
 					</div>
+					<?php if ( storesuite_current_user_can( 'coupons', 'create' ) ) : ?>
 					<div class="col-md-auto text-right storesuite-toolbar-add">
 						<?php
 						storesuite_get_template_part(
@@ -47,6 +52,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 						);
 						?>
 					</div>
+					<?php endif; ?>
 				</div>
 			</div>
 			<form id="storesuite-coupon-bulk-actions" method="post">
@@ -100,6 +106,9 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 							$coupon_query->the_post();
 							$coupon_id = get_the_ID();
 							$coupon    = new WC_Coupon( $coupon_id );
+							// Each control follows its own Coupons action.
+							$storesuite_can_edit   = storesuite_current_user_can( 'coupons', 'edit', $coupon_id );
+							$storesuite_can_delete = storesuite_current_user_can( 'coupons', 'delete', $coupon_id );
 							?>
 							<tr class="single-coupon-item storesuite-list-row">
 								<td class="check-column">
@@ -114,7 +123,11 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 									</label>
 								</td>
 								<td class="tbl-coupon-code" data-title="<?php esc_attr_e( 'Code', 'storesuite' ); ?>">
+									<?php if ( $storesuite_can_edit ) : ?>
 									<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-coupon' ) . '%s', $coupon_id ) ); ?>"><?php echo esc_html( $coupon->get_code() ); ?></a>
+									<?php else : ?>
+										<?php echo esc_html( $coupon->get_code() ); ?>
+									<?php endif; ?>
 								</td>
 								<td data-title="<?php esc_attr_e( 'Type', 'storesuite' ); ?>">
 									<?php echo esc_html( wc_get_coupon_type( $coupon->get_discount_type() ) ); ?>
@@ -168,26 +181,33 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 								</td>
 								<td class="text-right" data-title="<?php esc_attr_e( 'Actions', 'storesuite' ); ?>">
 									<?php
-									$storesuite_render_actions = static function () use ( $coupon_id ) {
+									$storesuite_render_actions = static function () use ( $coupon_id, $storesuite_can_edit, $storesuite_can_delete ) {
 										?>
+										<?php if ( $storesuite_can_edit ) : ?>
 										<li>
 											<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-coupon' ) . '%s', $coupon_id ) ); ?>" class="dropdown-link"><?php esc_html_e( 'Edit', 'storesuite' ); ?></a>
 										</li>
+										<?php endif; ?>
+										<?php if ( $storesuite_can_delete ) : ?>
 										<li>
 											<button type="button" class="inline-button dropdown-link storesuite-delete-coupon" data-coupon-id="<?php echo esc_attr( $coupon_id ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( '_storesuite_delete_coupon_' ) ); ?>"><?php esc_html_e( 'Delete', 'storesuite' ); ?></button>
 										</li>
+										<?php endif; ?>
 										<?php
 									};
 
-									storesuite_get_template_part(
-										'shared/row-actions',
-										'',
-										array(
-											'row_key'        => 'coupon-' . $coupon_id,
-											'row_label'      => $coupon->get_code(),
-											'render_actions' => $storesuite_render_actions,
-										)
-									);
+									// With only View there is nothing to offer.
+							if ( $storesuite_can_edit || $storesuite_can_delete ) {
+								storesuite_get_template_part(
+									'shared/row-actions',
+									'',
+									array(
+										'row_key'  => 'coupon-' . $coupon_id,
+										'row_label' => $coupon->get_code(),
+										'render_actions' => $storesuite_render_actions,
+									)
+								);
+							}
 							?>
 								</td>
 							</tr>
