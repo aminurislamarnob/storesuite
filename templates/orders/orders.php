@@ -205,6 +205,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 									array(
 										'title' => esc_html__( 'No order found!', 'storesuite' ),
 										'desc'  => esc_html__( 'There is nothing to display at the moment.', 'storesuite' ),
+										'icon'  => 'orders',
 									)
 								);
 								echo '</td></tr>';

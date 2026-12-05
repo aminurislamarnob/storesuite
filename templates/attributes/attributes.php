@@ -56,6 +56,7 @@ $attributes = wc_get_attribute_taxonomies();
 										array(
 											'title' => esc_html__( 'No attributes found!', 'storesuite' ),
 											'desc'  => esc_html__( 'There is nothing to display at the moment. Please try adding an attribute.', 'storesuite' ),
+											'icon'  => 'attributes',
 										)
 									);
 									?>

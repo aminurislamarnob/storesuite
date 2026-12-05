@@ -258,6 +258,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 						array(
 							'title' => esc_html__( 'No coupon found!', 'storesuite' ),
 							'desc'  => esc_html__( 'There is nothing to display at the moment. Please try adding a coupon.', 'storesuite' ),
+							'icon'  => 'coupons',
 						)
 					);
 				}

@@ -167,6 +167,8 @@ class Assets {
 				'roles' => $grantable['roles'] ?? array(),
 			),
 			'activityLogEnabled' => (bool) Settings::value( 'enable_activity_log' ),
+			// The empty-list illustration of this screen's list.
+			'emptyImage'         => storesuite_get_not_found_image( 'activity' === $view ? 'activity' : 'employees' ),
 		);
 	}
 

@@ -202,6 +202,7 @@ export default function EmployeeList() {
 	}
 
 	const showRows = list.loaded && ! list.error;
+	const empty = showRows && ! list.items.length;
 	const searching = query.search.trim() !== '';
 
 	return (
@@ -260,117 +261,123 @@ export default function EmployeeList() {
 				className="storesuite-table-responsive"
 				aria-busy={ list.loading }
 			>
-				<table className="my-storesuite-tbl storesuite-list-table storesuite-team-employees">
-					<thead>
-						<tr>
-							{ headings.map( ( label, index ) => (
-								<th
-									key={ label }
-									scope="col"
-									className={
-										index === headings.length - 1
-											? 'text-right'
-											: undefined
-									}
-								>
-									{ label }
-								</th>
-							) ) }
-						</tr>
-					</thead>
-					<tbody>
-						{ ! list.loaded && (
-							<TableSkeletonRows
-								headings={ headings }
-								count={ 3 }
-							/>
-						) }
-						{ showRows &&
-							list.items.map( ( employee ) => (
-								<tr
-									key={ employee.id }
-									className="storesuite-list-row"
-								>
-									<td data-title={ headings[ 0 ] }>
-										{ employee.name }
-										{ employee.is_current_user && (
-											<span className="storesuite-team-you">
-												{ __( '(you)', 'storesuite' ) }
-											</span>
-										) }
-									</td>
-									<td data-title={ headings[ 1 ] }>
-										{ employee.email }
-									</td>
-									<td data-title={ headings[ 2 ] }>
-										{ employee.role_label }
-									</td>
-									<td data-title={ headings[ 3 ] }>
-										{ employee.status === 'suspended' ? (
-											<span className="storesuite-badge storesuite-badge-danger">
-												{ __(
-													'Suspended',
-													'storesuite'
-												) }
-											</span>
-										) : (
-											<span className="storesuite-badge storesuite-badge-success">
-												{ __( 'Active', 'storesuite' ) }
-											</span>
-										) }
-									</td>
-									<td data-title={ headings[ 4 ] }>
-										{ employee.last_login_display || (
-											<>
-												<span aria-hidden="true">
-													—
-												</span>
-												<span className="screen-reader-text">
+				{ empty ? (
+					<EmptyState
+						title={
+							searching
+								? __( 'No employees found', 'storesuite' )
+								: __( 'No employees yet', 'storesuite' )
+						}
+						description={
+							searching
+								? __(
+										'Try another name or email address.',
+										'storesuite'
+								  )
+								: __(
+										'Add a team member to share the work of running the store.',
+										'storesuite'
+								  )
+						}
+					/>
+				) : (
+					<table className="my-storesuite-tbl storesuite-list-table storesuite-team-employees">
+						<thead>
+							<tr>
+								{ headings.map( ( label, index ) => (
+									<th
+										key={ label }
+										scope="col"
+										className={
+											index === headings.length - 1
+												? 'text-right'
+												: undefined
+										}
+									>
+										{ label }
+									</th>
+								) ) }
+							</tr>
+						</thead>
+						<tbody>
+							{ ! list.loaded && (
+								<TableSkeletonRows
+									headings={ headings }
+									count={ 3 }
+								/>
+							) }
+							{ showRows &&
+								list.items.map( ( employee ) => (
+									<tr
+										key={ employee.id }
+										className="storesuite-list-row"
+									>
+										<td data-title={ headings[ 0 ] }>
+											{ employee.name }
+											{ employee.is_current_user && (
+												<span className="storesuite-team-you">
 													{ __(
-														'Never',
+														'(you)',
 														'storesuite'
 													) }
 												</span>
-											</>
-										) }
-									</td>
-									<td
-										className="text-right"
-										data-title={ headings[ 5 ] }
-									>
-										<RowActions
-											label={ employee.name }
-											actions={ rowActions( employee ) }
-										/>
-									</td>
-								</tr>
-							) ) }
-						{ showRows && ! list.loading && ! list.items.length && (
-							<EmptyState
-								colSpan={ headings.length }
-								title={
-									searching
-										? __(
-												'No employees found',
-												'storesuite'
-										  )
-										: __( 'No employees yet', 'storesuite' )
-								}
-								description={
-									searching
-										? __(
-												'Try another name or email address.',
-												'storesuite'
-										  )
-										: __(
-												'Add a team member to share the work of running the store.',
-												'storesuite'
-										  )
-								}
-							/>
-						) }
-					</tbody>
-				</table>
+											) }
+										</td>
+										<td data-title={ headings[ 1 ] }>
+											{ employee.email }
+										</td>
+										<td data-title={ headings[ 2 ] }>
+											{ employee.role_label }
+										</td>
+										<td data-title={ headings[ 3 ] }>
+											{ employee.status ===
+											'suspended' ? (
+												<span className="storesuite-badge storesuite-badge-danger">
+													{ __(
+														'Suspended',
+														'storesuite'
+													) }
+												</span>
+											) : (
+												<span className="storesuite-badge storesuite-badge-success">
+													{ __(
+														'Active',
+														'storesuite'
+													) }
+												</span>
+											) }
+										</td>
+										<td data-title={ headings[ 4 ] }>
+											{ employee.last_login_display || (
+												<>
+													<span aria-hidden="true">
+														—
+													</span>
+													<span className="screen-reader-text">
+														{ __(
+															'Never',
+															'storesuite'
+														) }
+													</span>
+												</>
+											) }
+										</td>
+										<td
+											className="text-right"
+											data-title={ headings[ 5 ] }
+										>
+											<RowActions
+												label={ employee.name }
+												actions={ rowActions(
+													employee
+												) }
+											/>
+										</td>
+									</tr>
+								) ) }
+						</tbody>
+					</table>
+				) }
 			</div>
 			{ ! list.error && (
 				<Pagination

@@ -51,6 +51,20 @@ function storesuite_get_template_part( $slug, $name = '', $args = array() ) {
 }
 
 /**
+ * The empty-list illustration (`templates/not-found-image.php`) as markup,
+ * for the React apps' empty states.
+ *
+ * @param string $icon What is missing: products, orders, customers, …
+ *                     (see the template).
+ * @return string
+ */
+function storesuite_get_not_found_image( $icon = '' ) {
+	ob_start();
+	storesuite_get_template_part( 'not-found-image', '', array( 'icon' => $icon ) );
+	return (string) ob_get_clean();
+}
+
+/**
  * Storesuite_is_endpoint_url - Check if an endpoint is showing.
  *
  * @param string|false $endpoint Whether endpoint.

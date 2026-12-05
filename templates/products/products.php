@@ -265,6 +265,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 						array(
 							'title' => $has_filters ? __( 'No matching products.', 'storesuite' ) : __( 'No products yet.', 'storesuite' ),
 							'desc'  => $has_filters ? __( 'Try a different search or change the filters.', 'storesuite' ) : __( 'Add a product to see it here.', 'storesuite' ),
+							'icon'  => 'products',
 						)
 					);
 				}

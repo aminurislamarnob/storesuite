@@ -1,20 +1,23 @@
+import config from '../config';
+
 /**
- * The dashboard's empty-state block, spanning a table row.
+ * The dashboard's empty-list block (`templates/not-found.php`), shown in
+ * place of a list's table. Its illustration, with the icon of this screen's
+ * list, comes from `templates/not-found-image.php` through the config.
  *
  * @param {Object} props
  * @param {string} props.title       Heading.
  * @param {string} props.description One-line explanation.
- * @param {number} props.colSpan     Columns in the table.
  */
-export default function EmptyState( { title, description, colSpan } ) {
+export default function EmptyState( { title, description } ) {
 	return (
-		<tr>
-			<td colSpan={ colSpan }>
-				<div className="storesuite-no-data-found storesuite-team-empty">
-					<h2>{ title }</h2>
-					<p>{ description }</p>
-				</div>
-			</td>
-		</tr>
+		<div className="storesuite-no-data-found">
+			<div
+				className="not-found-image"
+				dangerouslySetInnerHTML={ { __html: config.emptyImage } }
+			/>
+			<h2>{ title }</h2>
+			<p>{ description }</p>
+		</div>
 	);
 }

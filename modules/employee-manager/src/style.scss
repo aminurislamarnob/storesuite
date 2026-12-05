@@ -6,8 +6,8 @@
 		margin: 0 0 16px;
 	}
 
-	// Rows stay visible while a reload runs.
-	.storesuite-table-responsive[aria-busy="true"] tbody {
+	// Rows (or the empty state) stay visible while a reload runs.
+	.storesuite-table-responsive[aria-busy="true"] :is(tbody, .storesuite-no-data-found) {
 		opacity: 0.6;
 		transition: opacity 0.2s;
 	}
@@ -106,10 +106,6 @@
 	width: var(--storesuite-placeholder-width, 6rem);
 	max-width: 100%;
 	height: 0.875rem;
-}
-
-.storesuite-team-empty.storesuite-no-data-found {
-	padding: 40px 0;
 }
 
 .storesuite-team-pagination {

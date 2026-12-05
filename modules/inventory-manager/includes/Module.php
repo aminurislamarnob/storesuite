@@ -340,6 +340,8 @@ class Module extends BaseModule {
 					'logPerPage' => (int) apply_filters( 'storesuite_stock_log_per_page', 30 ),
 					// The Inventory actions the user holds; without edit the list is read-only.
 					'can'        => Registry::current_user_actions( self::AREA ),
+					// The empty-list illustration, with the Inventory icon.
+					'emptyImage' => storesuite_get_not_found_image( 'inventory' ),
 				)
 			) . ';',
 			'before'

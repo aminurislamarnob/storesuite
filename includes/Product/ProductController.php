@@ -87,6 +87,7 @@ class ProductController {
 					'desc'         => __( 'This product could not be found.', 'storesuite' ),
 					'action_url'   => storesuite_get_navigation_url( 'products' ),
 					'action_label' => __( 'Back to Product List', 'storesuite' ),
+					'icon'         => 'products',
 				)
 			);
 			return;

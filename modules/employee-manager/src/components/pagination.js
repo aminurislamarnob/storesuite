@@ -34,8 +34,16 @@ export default function Pagination( {
 		.filter( ( number ) => number > 0 && number <= pages )
 		.sort( ( a, b ) => a - b );
 
+	// An empty list shows the empty state, as the product list does; its
+	// "0 …" count stays for screen readers only.
 	return (
-		<div className="storesuite-pagination-wrap storesuite-team-pagination">
+		<div
+			className={
+				total
+					? 'storesuite-pagination-wrap storesuite-team-pagination'
+					: 'screen-reader-text'
+			}
+		>
 			<div className="storesuite-result-text" aria-live="polite">
 				{ pages > 1 && ! loading
 					? sprintf(

@@ -75,6 +75,8 @@ class Assets {
 					'dateFormat'      => get_option( 'date_format' ),
 					'countries'       => WC()->countries->get_countries(),
 					'states'          => WC()->countries->get_states(),
+					// The empty-list illustration, with the Customers icon.
+					'emptyImage'      => storesuite_get_not_found_image( 'customers' ),
 				)
 			),
 			'before'

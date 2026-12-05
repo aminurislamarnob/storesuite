@@ -200,6 +200,7 @@ $terms = is_wp_error( $terms ) ? array() : $terms;
 													array(
 														'title' => esc_html__( 'No terms found!', 'storesuite' ),
 														'desc'  => esc_html__( 'There is nothing to display at the moment. Please try adding a term.', 'storesuite' ),
+														'icon'  => 'attribute-terms',
 													)
 												);
 												?>

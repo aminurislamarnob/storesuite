@@ -41,6 +41,7 @@ export default function ActivityLog() {
 		failure: __( 'The activity log could not be loaded.', 'storesuite' ),
 	} );
 	const showRows = list.loaded && ! list.error;
+	const empty = showRows && ! list.items.length;
 
 	function filterBy( value ) {
 		const id = parseInt( value, 10 ) || 0;
@@ -100,71 +101,71 @@ export default function ActivityLog() {
 				className="storesuite-table-responsive"
 				aria-busy={ list.loading }
 			>
-				<table className="my-storesuite-tbl storesuite-list-table">
-					<thead>
-						<tr>
-							{ headings.map( ( label ) => (
-								<th key={ label } scope="col">
-									{ label }
-								</th>
-							) ) }
-						</tr>
-					</thead>
-					<tbody>
-						{ ! list.loaded && (
-							<TableSkeletonRows
-								headings={ headings }
-								count={ 5 }
-							/>
-						) }
-						{ showRows &&
-							list.items.map( ( entry ) => (
-								<tr
-									key={ entry.id }
-									className="storesuite-list-row"
-								>
-									<td data-title={ headings[ 0 ] }>
-										{ entry.created_display }
-									</td>
-									<td data-title={ headings[ 1 ] }>
-										{ entry.user_name }
-									</td>
-									<td data-title={ headings[ 2 ] }>
-										<span className="storesuite-badge">
-											{ entry.action_label }
-										</span>
-									</td>
-									<td data-title={ headings[ 3 ] }>
-										{ entry.summary }
-									</td>
-								</tr>
-							) ) }
-						{ showRows && ! list.loading && ! list.items.length && (
-							<EmptyState
-								colSpan={ headings.length }
-								title={
-									employee
-										? __(
-												'No activity by this employee',
-												'storesuite'
-										  )
-										: __( 'No activity yet', 'storesuite' )
-								}
-								description={
-									employee
-										? __(
-												'Choose All employees to see the whole team.',
-												'storesuite'
-										  )
-										: __(
-												'Product, order, team, role and sign-in actions by your team appear here.',
-												'storesuite'
-										  )
-								}
-							/>
-						) }
-					</tbody>
-				</table>
+				{ empty ? (
+					<EmptyState
+						title={
+							employee
+								? __(
+										'No activity by this employee',
+										'storesuite'
+								  )
+								: __( 'No activity yet', 'storesuite' )
+						}
+						description={
+							employee
+								? __(
+										'Choose All employees to see the whole team.',
+										'storesuite'
+								  )
+								: __(
+										'Product, order, team, role and sign-in actions by your team appear here.',
+										'storesuite'
+								  )
+						}
+					/>
+				) : (
+					<table className="my-storesuite-tbl storesuite-list-table">
+						<thead>
+							<tr>
+								{ headings.map( ( label ) => (
+									<th key={ label } scope="col">
+										{ label }
+									</th>
+								) ) }
+							</tr>
+						</thead>
+						<tbody>
+							{ ! list.loaded && (
+								<TableSkeletonRows
+									headings={ headings }
+									count={ 5 }
+								/>
+							) }
+							{ showRows &&
+								list.items.map( ( entry ) => (
+									<tr
+										key={ entry.id }
+										className="storesuite-list-row"
+									>
+										<td data-title={ headings[ 0 ] }>
+											{ entry.created_display }
+										</td>
+										<td data-title={ headings[ 1 ] }>
+											{ entry.user_name }
+										</td>
+										<td data-title={ headings[ 2 ] }>
+											<span className="storesuite-badge">
+												{ entry.action_label }
+											</span>
+										</td>
+										<td data-title={ headings[ 3 ] }>
+											{ entry.summary }
+										</td>
+									</tr>
+								) ) }
+						</tbody>
+					</table>
+				) }
 			</div>
 			{ ! list.error && (
 				<Pagination
