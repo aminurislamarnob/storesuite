@@ -10,6 +10,7 @@
 
 namespace PluginizeLab\StoreSuite\Tests\EmployeeManager;
 
+use PluginizeLab\StoreSuite\Modules\EmployeeManager\ActivityLogger;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Assets;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\EmployeeManager;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Installer;
@@ -294,9 +295,20 @@ class ModuleTest extends WP_UnitTestCase {
 				'role'       => 'storesuite_read_only',
 			)
 		);
-		$former = self::factory()->user->create( array( 'display_name' => 'Former Member' ) );
+		$former   = self::factory()->user->create( array( 'display_name' => 'Former Member' ) );
+		$stranger = self::factory()->user->create( array( 'display_name' => 'Private Customer' ) );
+
+		// The former member is in the log; the stranger never was.
+		$viewer = get_current_user_id();
+		wp_set_current_user( $former );
+		( new ActivityLogger() )->log( 'product_updated', 'product', 1, 'Edited a product' );
+		wp_set_current_user( $viewer );
 
 		$_GET['view']     = 'activity';
+		$_GET['employee'] = (string) $stranger;
+		$config           = ( new Assets( '/path', 'https://example.test/module' ) )->get_config();
+		$this->assertNotContains( 'Private Customer', array_column( $config['teamMembers'], 'name' ), 'Only people in the log are named.' );
+
 		$_GET['employee'] = (string) $former;
 		$config           = ( new Assets( '/path', 'https://example.test/module' ) )->get_config();
 		unset( $_GET['employee'] );

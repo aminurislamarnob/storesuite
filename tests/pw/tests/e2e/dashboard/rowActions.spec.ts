@@ -69,7 +69,7 @@ for ( const [ device, viewport ] of Object.entries( viewports ) ) {
 			await expect( themeToggle ).toHaveAttribute( 'aria-pressed', 'true' );
 		}
 
-		const row = page.getByRole( 'row' ).filter( { hasText: 'Alice Tester' } );
+		const row = page.getByRole( 'row' ).filter( { hasText: seed.orderCustomer } );
 		const orderLink = row.getByRole( 'link', { name: /^#\d+$/ } );
 		const orderNumber = await orderLink.innerText();
 		const selectItem = row.getByRole( 'checkbox' );

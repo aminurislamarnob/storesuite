@@ -15,7 +15,16 @@ $storesuite_can_delete = storesuite_current_user_can( 'categories', 'delete', $c
 ?>
 <tr class="storesuite-list-row" id="category-row-<?php echo esc_attr( $category->term_id ); ?>">
 	<td class="check-column">
-		<?php storesuite_get_template_part( 'shared/list-bulk-checkbox', '', array( 'value' => $category->term_id ) ); ?>
+		<?php
+		storesuite_get_template_part(
+			'shared/list-bulk-checkbox',
+			'',
+			array(
+				'value'       => $category->term_id,
+				'object_type' => 'category',
+			)
+		);
+		?>
 	</td>
 	<td data-title="<?php esc_attr_e( 'Image', 'storesuite' ); ?>">
 		<?php

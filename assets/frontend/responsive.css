@@ -228,6 +228,16 @@
 		padding-bottom: 15px;
 	}
 
+	/* No bulk action for this user: the select cell is empty, so the
+	   card starts at the next cell. */
+	.storesuite-list-table tr.storesuite-list-row td.check-column:not(:has(input)) {
+		display: none;
+	}
+
+	.storesuite-list-table tr.storesuite-list-row td.check-column:not(:has(input)) + td {
+		border-top: 0 !important;
+	}
+
 	table.my-storesuite-product-list-table tbody tr td.tbl-product-name {
 		width: 100%;
 	}

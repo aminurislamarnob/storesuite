@@ -2,7 +2,8 @@ import type { Page } from '@playwright/test';
 import { test, expect } from '../../../utils/test';
 import { STAFF_STATES } from '../../../utils/authStates';
 import { isPluginActive } from '../../../utils/apiUtils';
-import { dashboardPath } from '../../../utils/testData';
+import { dashboardPath, seed } from '../../../utils/testData';
+import { openRowActions } from '../../../utils/listRows';
 
 /**
  * PDF invoice documents for staff who may only view orders (the Read Only
@@ -29,14 +30,13 @@ const REFUSALS = /sufficient permissions|not allowed|not yours|Access denied/i;
 test.use( { storageState: STAFF_STATES.readOnly } );
 
 /**
- * Open the details page of the seeded "Alice Tester" order.
+ * Open the details page of the seeded processing order.
  *
  * @param page The page.
  */
 async function openSeededOrder( page: Page ) {
 	await page.goto( `${ dashboardPath }/orders/?order_status=processing` );
-	const row = page.getByRole( 'row' ).filter( { hasText: 'Alice Tester' } );
-	await row.getByRole( 'button', { name: /^Actions for / } ).click();
+	const row = await openRowActions( page, seed.orderCustomer );
 	await row.getByRole( 'link', { name: 'View', exact: true } ).click();
 }
 

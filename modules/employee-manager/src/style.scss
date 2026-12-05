@@ -101,7 +101,7 @@
 		padding: 0;
 		border: 0;
 		border-radius: 5px;
-		background: #fff;
+		background: var(--storesuite-surface-bg);
 		color: var(--storesuite-text-color);
 		font: inherit;
 		cursor: pointer;
@@ -283,13 +283,13 @@
 
 .storesuite-team-field-error {
 	margin: 6px 0 0;
-	color: #9f1239;
+	color: var(--storesuite-field-error-color);
 	font-size: 13px;
 }
 
 .storesuite-team .storesuite-form-control[aria-invalid="true"],
 .storesuite-team-modal .storesuite-form-control[aria-invalid="true"] {
-	border-color: #9f1239;
+	border-color: var(--storesuite-field-error-color);
 }
 
 // Dialogs.
@@ -315,7 +315,7 @@ html.storesuite-team-modal-open {
 	}
 
 	&::backdrop {
-		background: rgb(15 23 42 / 55%);
+		background: var(--storesuite-dialog-backdrop, rgb(15 23 42 / 45%));
 	}
 
 	.storesuite-product-bulk-edit-scroll {
@@ -334,7 +334,7 @@ html.storesuite-team-modal-open {
 	}
 
 	.storesuite-product-bulk-modal-close.my-storesuite-button {
-		color: #9f1239;
+		color: var(--storesuite-field-error-color);
 	}
 
 	:is(button, a, input, select, [tabindex]):focus-visible {

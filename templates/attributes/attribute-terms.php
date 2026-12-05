@@ -172,7 +172,16 @@ $terms = is_wp_error( $terms ) ? array() : $terms;
 								<thead>
 									<tr>
 										<th class="check-column">
-											<?php storesuite_get_template_part( 'shared/list-bulk-checkbox', '', array( 'is_all' => true ) ); ?>
+											<?php
+											storesuite_get_template_part(
+												'shared/list-bulk-checkbox',
+												'',
+												array(
+													'is_all'      => true,
+													'object_type' => 'attribute_term',
+												)
+											);
+											?>
 										</th>
 										<th><?php esc_html_e( 'Name', 'storesuite' ); ?></th>
 										<th><?php esc_html_e( 'Slug', 'storesuite' ); ?></th>

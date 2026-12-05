@@ -356,8 +356,9 @@ class Roles {
 	}
 
 	/**
-	 * Remove every StoreSuite-managed role, reassigning holders to customer.
-	 * Called on module uninstall only.
+	 * Remove every StoreSuite-managed role, reassigning holders to customer,
+	 * and the record of which definition they were built from. Called on
+	 * module uninstall only.
 	 *
 	 * @return void
 	 */
@@ -366,5 +367,7 @@ class Roles {
 			self::reassign_users( $slug, 'customer' );
 			remove_role( $slug );
 		}
+
+		delete_option( self::VERSION_OPTION );
 	}
 }

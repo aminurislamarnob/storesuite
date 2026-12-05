@@ -78,6 +78,9 @@ class OrderScreensPermissionsTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( $edit_url, $list, 'No Edit.' );
 		$this->assertStringNotContainsString( 'value="mark_completed"', $list, 'No status change.' );
 		$this->assertStringNotContainsString( 'value="trash"', $list, 'No trash.' );
+		$this->assertStringNotContainsString( 'bulk-action-selector-top', $list, 'No bulk menu without a bulk action.' );
+		$this->assertStringNotContainsString( 'id="doaction"', $list, 'No Apply button.' );
+		$this->assertStringNotContainsString( 'type="checkbox"', $list, 'Nothing to select rows for.' );
 
 		$details = $this->render_details();
 		$this->assertStringContainsString( 'Packed.', $details );
@@ -92,6 +95,9 @@ class OrderScreensPermissionsTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( esc_url( storesuite_get_navigation_url( 'edit-order' ) . $this->order->get_id() ), $list );
 		$this->assertStringContainsString( 'value="mark_completed"', $list );
 		$this->assertStringNotContainsString( 'value="trash"', $list );
+		$this->assertStringContainsString( 'id="doaction"', $list );
+		$this->assertStringContainsString( 'cb-select-all-orders', $list );
+		$this->assertStringContainsString( 'name="bulk_order_ids[]"', $list );
 		$details = $this->render_details();
 		$this->assertStringContainsString( 'delete_note', $details );
 		$this->assertStringContainsString( 'add_order_note', $details );

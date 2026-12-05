@@ -57,6 +57,7 @@ class ProductListPermissionsTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'storesuite-toolbar-add', $html, 'No Add Product button.' );
 		$this->assertStringNotContainsString( 'storesuite-import-link', $html, 'No Import button.' );
 		$this->assertStringContainsString( 'storesuite-export-toggle', $html, 'Export needs only view.' );
+		$this->assertStringContainsString( 'id="storesuite-product-export-modal"', $html, 'The Export button has its dialog to open.' );
 		$this->assertStringNotContainsString( 'storesuite-item-inline-edit', $html, 'No Quick edit.' );
 		$this->assertStringNotContainsString( 'storesuite-delete-product', $html, 'No Delete.' );
 		$this->assertStringNotContainsString( '<option value="edit">', $html, 'No bulk edit.' );

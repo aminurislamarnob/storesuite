@@ -62,7 +62,7 @@ class ActivityLogger {
 		add_action( 'storesuite_role_updated', array( $this, 'on_role_updated' ), 10, 2 );
 		add_action( 'storesuite_role_deleted', array( $this, 'on_role_deleted' ), 10, 2 );
 
-		// Logins (only employees are recorded, inside log_login()).
+		// Sign-ins (only employees are recorded, inside on_login()).
 		add_action( 'wp_login', array( $this, 'on_login' ), 10, 2 );
 
 		// Daily purge of aged entries.
@@ -83,6 +83,21 @@ class ActivityLogger {
 	 * @return void
 	 */
 	public function log( $action, $object_type = '', $object_id = 0, $summary = '', $meta = array() ) {
+		$this->record( get_current_user_id(), $action, $object_type, $object_id, $summary, $meta );
+	}
+
+	/**
+	 * Insert a log row for a user, while the activity log is turned on.
+	 *
+	 * @param int    $user_id     Who did it.
+	 * @param string $action      Machine action key.
+	 * @param string $object_type Object type.
+	 * @param int    $object_id   Related object ID.
+	 * @param string $summary     Human summary.
+	 * @param array  $meta        Optional structured extras.
+	 * @return void
+	 */
+	private function record( $user_id, $action, $object_type = '', $object_id = 0, $summary = '', $meta = array() ) {
 		if ( ! (bool) Settings::value( 'enable_activity_log' ) ) {
 			return;
 		}
@@ -93,7 +108,7 @@ class ActivityLogger {
 		$wpdb->insert(
 			Installer::activity_log_table(),
 			array(
-				'user_id'     => get_current_user_id(),
+				'user_id'     => (int) $user_id,
 				'action'      => substr( (string) $action, 0, 64 ),
 				'object_type' => substr( (string) $object_type, 0, 32 ),
 				'object_id'   => (int) $object_id,
@@ -397,24 +412,9 @@ class ActivityLogger {
 		}
 		EmployeeManager::touch_last_login( $user->ID );
 
-		global $wpdb;
-		// Log directly against the logging-in user (get_current_user_id may not
-		// be populated yet at wp_login time).
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$wpdb->insert(
-			Installer::activity_log_table(),
-			array(
-				'user_id'     => $user->ID,
-				'action'      => 'login',
-				'object_type' => 'employee',
-				'object_id'   => $user->ID,
-				'summary'     => __( 'signed in', 'storesuite' ),
-				'meta'        => null,
-				'ip'          => self::client_ip(),
-				'created_at'  => current_time( 'mysql' ),
-			),
-			array( '%d', '%s', '%s', '%d', '%s', '%s', '%s', '%s' )
-		);
+		// Logged against the user signing in: nobody is the current user yet
+		// when WordPress announces a sign-in.
+		$this->record( $user->ID, 'login', 'employee', $user->ID, __( 'signed in', 'storesuite' ) );
 	}
 
 	/* -----------------------------------------------------------------

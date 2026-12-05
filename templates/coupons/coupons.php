@@ -20,6 +20,11 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 			<?php do_action( 'storesuite_dashboard_before_main_content' ); ?>
 			<div class="storesuite-table-header-part">
 				<div class="row align-items-center g-2">
+					<?php
+					// Without a bulk action there is nothing to select rows for.
+					$storesuite_has_bulk_actions = storesuite_current_user_can( 'coupons', 'edit' ) || storesuite_current_user_can( 'coupons', 'delete' );
+					?>
+					<?php if ( $storesuite_has_bulk_actions ) : ?>
 					<div class="col-md-auto storesuite-toolbar-bulk">
 						<div class="storesuite-form-group d-flex align-items-center storesuite-bulk-product-actions">
 							<select name="action" id="bulk-action-selector-coupons" class="storesuite-form-control" form="storesuite-coupon-bulk-actions" aria-label="<?php esc_attr_e( 'Bulk actions', 'storesuite' ); ?>">
@@ -34,6 +39,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 							<button type="submit" id="storesuite-coupon-doaction" class="my-storesuite-button" form="storesuite-coupon-bulk-actions" disabled><?php esc_html_e( 'Apply', 'storesuite' ); ?></button>
 						</div>
 					</div>
+					<?php endif; ?>
 					<div class="col-md storesuite-toolbar-search">
 						<form action="" method="get" role="search">
 							<?php storesuite_get_template_part( 'shared/list-search-input', '', array( 'label' => __( 'Search Coupon', 'storesuite' ) ) ); ?>
@@ -80,6 +86,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 					<thead>
 						<tr>
 							<th class="check-column">
+								<?php if ( $storesuite_has_bulk_actions ) : ?>
 								<label class="my-storesuite-checkbox">
 									<input type="checkbox" id="cb-select-all-coupons" class="my-storesuite-checkbox-input" aria-label="<?php esc_attr_e( 'Select all', 'storesuite' ); ?>">
 									<span class="my-storesuite-checkbox-back"></span>
@@ -89,6 +96,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 										</svg>
 									</span>
 								</label>
+								<?php endif; ?>
 							</th>
 							<th><?php esc_html_e( 'Code', 'storesuite' ); ?></th>
 							<th><?php esc_html_e( 'Type', 'storesuite' ); ?></th>
@@ -112,6 +120,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 							?>
 							<tr class="single-coupon-item storesuite-list-row">
 								<td class="check-column">
+									<?php if ( $storesuite_has_bulk_actions ) : ?>
 									<label class="my-storesuite-checkbox">
 										<input type="checkbox" name="bulk_coupon_ids[]" id="cb-select-<?php echo esc_attr( (string) $coupon_id ); ?>" value="<?php echo esc_attr( (string) $coupon_id ); ?>" class="my-storesuite-checkbox-input" aria-label="<?php esc_attr_e( 'Select item', 'storesuite' ); ?>">
 										<span class="my-storesuite-checkbox-back"></span>
@@ -121,6 +130,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 											</svg>
 										</span>
 									</label>
+									<?php endif; ?>
 								</td>
 								<td class="tbl-coupon-code" data-title="<?php esc_attr_e( 'Code', 'storesuite' ); ?>">
 									<?php if ( $storesuite_can_edit ) : ?>

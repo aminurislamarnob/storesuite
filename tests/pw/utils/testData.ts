@@ -40,6 +40,8 @@ export const seed = {
 		stickers: { name: 'Sticker Pack', sku: 'STICK-1', stock: 1 },
 	},
 	coupon: 'welcome10',
+	/** Billing name on the seeded processing order (Bob's is completed, Carol's on hold). */
+	orderCustomer: 'Alice Tester',
 	lowStockThreshold: 3,
 };
 

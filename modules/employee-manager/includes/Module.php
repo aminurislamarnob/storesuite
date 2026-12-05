@@ -165,19 +165,26 @@ class Module extends BaseModule {
 	}
 
 	/**
+	 * The Team views and their names, in menu order.
+	 *
+	 * @return array<string,string> View key => label.
+	 */
+	private static function view_labels() {
+		return array(
+			'employees' => __( 'Employees', 'storesuite' ),
+			'roles'     => __( 'Roles', 'storesuite' ),
+			'activity'  => __( 'Activity log', 'storesuite' ),
+		);
+	}
+
+	/**
 	 * Page title (and breadcrumb leaf) for the active Team view.
 	 *
 	 * @param string $title Incoming title (empty for this endpoint).
 	 * @return string
 	 */
 	public function endpoint_title( $title ) {
-		$titles = array(
-			'employees' => __( 'Employees', 'storesuite' ),
-			'roles'     => __( 'Roles', 'storesuite' ),
-			'activity'  => __( 'Activity log', 'storesuite' ),
-		);
-
-		return $titles[ self::get_current_view() ];
+		return self::view_labels()[ self::get_current_view() ];
 	}
 
 	/**
@@ -294,8 +301,7 @@ class Module extends BaseModule {
 		}
 
 		// Employees sign in and set their first password while signed out.
-		$entries['ajax:storesuite_employee_login']                     = array( 'needs' => 'public' );
-		$entries['form:LoginHandler::maybe_handle_login']              = array( 'needs' => 'public' );
+		$entries['form:LoginHandler::maybe_handle_login']          = array( 'needs' => 'public' );
 		$entries['form:LoginHandler::maybe_handle_password_setup'] = array( 'needs' => 'public' );
 
 		return $entries;
@@ -347,13 +353,8 @@ class Module extends BaseModule {
 
 		$url     = storesuite_get_navigation_url( self::ENDPOINT );
 		$submenu = array();
-		$labels  = array(
-			'employees' => __( 'Employees', 'storesuite' ),
-			'roles'     => __( 'Roles', 'storesuite' ),
-			'activity'  => __( 'Activity log', 'storesuite' ),
-		);
 
-		foreach ( $labels as $view => $label ) {
+		foreach ( self::view_labels() as $view => $label ) {
 			$submenu[ 'team-' . $view ] = array(
 				'title'      => $label,
 				'url'        => 'employees' === $view ? $url : add_query_arg( 'view', $view, $url ),

@@ -208,6 +208,22 @@ class AttributeController {
 	}
 
 	/**
+	 * End the request unless the taxonomy is a product attribute's own.
+	 *
+	 * The term requests take the taxonomy from the request, and the Attributes
+	 * permissions cover attribute terms only: categories, tags, brands and
+	 * every other taxonomy have their own.
+	 *
+	 * @param string $taxonomy Posted taxonomy.
+	 * @return void
+	 */
+	private function abort_unless_attribute_taxonomy( $taxonomy ) {
+		if ( ! in_array( $taxonomy, wc_get_attribute_taxonomy_names(), true ) || ! taxonomy_exists( $taxonomy ) ) {
+			wp_send_json_error( array( 'error' => __( 'That attribute could not be found.', 'storesuite' ) ) );
+		}
+	}
+
+	/**
 	 * Handle add term for a given attribute taxonomy.
 	 */
 	public function handle_add_term() {
@@ -229,10 +245,7 @@ class AttributeController {
 			wp_send_json_error( array( 'error' => __( 'Name and taxonomy are required.', 'storesuite' ) ) );
 		}
 
-		// Only a product attribute's own terms can be added here.
-		if ( ! in_array( $taxonomy, wc_get_attribute_taxonomy_names(), true ) || ! taxonomy_exists( $taxonomy ) ) {
-			wp_send_json_error( array( 'error' => __( 'That attribute could not be found.', 'storesuite' ) ) );
-		}
+		$this->abort_unless_attribute_taxonomy( $taxonomy );
 
 		if ( '' === $slug ) {
 			$slug = sanitize_title( $name );
@@ -287,6 +300,8 @@ class AttributeController {
 			wp_send_json_error( array( 'error' => __( 'Invalid term or taxonomy.', 'storesuite' ) ) );
 		}
 
+		$this->abort_unless_attribute_taxonomy( $taxonomy );
+
 		if ( '' === $name ) {
 			wp_send_json_error( array( 'error' => __( 'Term name is required.', 'storesuite' ) ) );
 		}
@@ -339,6 +354,8 @@ class AttributeController {
 		if ( ! $term_id || '' === $taxonomy ) {
 			wp_send_json_error( array( 'error' => __( 'Invalid term or taxonomy.', 'storesuite' ) ) );
 		}
+
+		$this->abort_unless_attribute_taxonomy( $taxonomy );
 
 		$result = wp_delete_term( $term_id, $taxonomy );
 

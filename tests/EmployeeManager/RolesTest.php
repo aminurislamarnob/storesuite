@@ -78,4 +78,16 @@ class RolesTest extends WP_UnitTestCase {
 		$this->assertTrue( Roles::delete_custom_role( 'storesuite_custom_packers' ) );
 		$this->assertNull( get_role( 'storesuite_custom_packers' ) );
 	}
+
+	public function test_removing_every_role_leaves_no_trace() {
+		Roles::install();
+		Roles::save_custom_role( 'Packers', array( 'orders' => array( 'view' ) ) );
+		$this->assertNotFalse( get_option( Roles::VERSION_OPTION ) );
+
+		Roles::remove_all();
+
+		$this->assertNull( get_role( 'storesuite_read_only' ) );
+		$this->assertNull( get_role( 'storesuite_custom_packers' ) );
+		$this->assertFalse( get_option( Roles::VERSION_OPTION ), 'The definition version goes with the roles.' );
+	}
 }

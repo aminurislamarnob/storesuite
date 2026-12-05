@@ -48,7 +48,16 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 					<thead>
 						<tr>
 							<th class="check-column">
-								<?php storesuite_get_template_part( 'shared/list-bulk-checkbox', '', array( 'is_all' => true ) ); ?>
+								<?php
+								storesuite_get_template_part(
+									'shared/list-bulk-checkbox',
+									'',
+									array(
+										'is_all'      => true,
+										'object_type' => 'tag',
+									)
+								);
+								?>
 							</th>
 							<th width="210"><?php echo esc_html__( 'Name', 'storesuite' ); ?></th>
 							<th><?php echo esc_html__( 'Description', 'storesuite' ); ?></th>
@@ -78,7 +87,16 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 								?>
 						<tr class="storesuite-list-row" id="tag-row-<?php echo esc_attr( $product_tag->term_id ); ?>">
 							<td class="check-column">
-								<?php storesuite_get_template_part( 'shared/list-bulk-checkbox', '', array( 'value' => $product_tag->term_id ) ); ?>
+								<?php
+								storesuite_get_template_part(
+									'shared/list-bulk-checkbox',
+									'',
+									array(
+										'value'       => $product_tag->term_id,
+										'object_type' => 'tag',
+									)
+								);
+								?>
 							</td>
 							<td data-title="<?php esc_attr_e( 'Name', 'storesuite' ); ?>">
 								<?php if ( $storesuite_can_edit ) : ?>

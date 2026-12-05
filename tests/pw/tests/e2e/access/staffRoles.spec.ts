@@ -1,12 +1,16 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 import { test, expect } from '../../../utils/test';
 import { STAFF_STATES } from '../../../utils/authStates';
 import { dashboardPath, seed, staff } from '../../../utils/testData';
+import { listRow, openRowActions } from '../../../utils/listRows';
 
 /**
  * The four ready-made staff roles (Employee Manager): each sees the dashboard
  * areas it may view, only the Add / Edit / Delete / Refund controls it holds,
  * and "Permission denied" on a page it may not open.
+ *
+ * Customers has no control on its list (its edit controls are on a customer's
+ * profile), so it is covered by the sidebar and the denied pages only.
  */
 
 type Role = keyof typeof staff;
@@ -17,6 +21,14 @@ type Controls = false | { add: boolean; edit: boolean; delete: boolean };
 const ALL: Controls = { add: true, edit: true, delete: true };
 const VIEW: Controls = { add: false, edit: false, delete: false };
 
+/** The term and attribute lists: page, Add button, and a row that is always there. */
+const TERM_LISTS = [
+	{ area: 'categories', endpoint: 'categories', add: 'Add Category', row: 'Uncategorized' },
+	{ area: 'tags', endpoint: 'tags', add: 'Add Tag', row: '' },
+	{ area: 'brands', endpoint: 'brands', add: 'Add Brand', row: '' },
+	{ area: 'attributes', endpoint: 'attributes', add: 'Add Attribute', row: '' },
+] as const;
+
 const ROLES: Record<
 	Role,
 	{
@@ -24,6 +36,12 @@ const ROLES: Record<
 		products: Controls;
 		orders: Controls;
 		coupons: Controls;
+		/** Categories, tags, brands and attributes: every ready-made role holds the same on all four. */
+		terms: Controls;
+		/** `null` means no access; otherwise whether the role may change stock. */
+		inventoryEdit: boolean | null;
+		/** `null` means no access; otherwise whether the role may add employees. */
+		teamAdd: boolean | null;
 		refund: boolean;
 		denied: string[];
 	}
@@ -33,6 +51,9 @@ const ROLES: Record<
 		products: ALL,
 		orders: ALL,
 		coupons: ALL,
+		terms: ALL,
+		inventoryEdit: true,
+		teamAdd: true,
 		refund: true,
 		// The role holds every dashboard permission; notifications stay with store owners.
 		denied: [ 'notifications' ],
@@ -42,6 +63,9 @@ const ROLES: Record<
 		products: ALL,
 		orders: false,
 		coupons: false,
+		terms: ALL,
+		inventoryEdit: true,
+		teamAdd: null,
 		refund: false,
 		denied: [ 'orders', 'coupons', 'employees' ],
 	},
@@ -50,14 +74,20 @@ const ROLES: Record<
 		products: false,
 		orders: { add: false, edit: true, delete: false },
 		coupons: false,
+		terms: false,
+		inventoryEdit: null,
+		teamAdd: null,
 		refund: false,
-		denied: [ 'products', 'add-new-order', 'coupons' ],
+		denied: [ 'products', 'categories', 'attributes', 'inventory', 'add-new-order', 'coupons' ],
 	},
 	readOnly: {
 		sidebar: [ 'Dashboard', 'Products', 'Orders', 'Coupons', 'Analytics', 'Customers', 'Inventory', 'Account', 'Visit Home', 'Logout' ],
 		products: VIEW,
 		orders: VIEW,
 		coupons: VIEW,
+		terms: VIEW,
+		inventoryEdit: false,
+		teamAdd: null,
 		refund: false,
 		denied: [ 'add-new-product', 'add-new-order', 'add-new-coupon', 'employees' ],
 	},
@@ -88,18 +118,6 @@ async function expectOffered( option: Locator, shown: boolean ) {
 	await expect( option ).toHaveCount( shown ? 1 : 0 );
 }
 
-/**
- * Open a row's action menu and return the row.
- *
- * @param page  The page.
- * @param match Text that identifies the row.
- */
-async function openRowActions( page: Page, match: Locator | string ) {
-	const row = page.getByRole( 'row' ).filter( typeof match === 'string' ? { hasText: match } : { has: match } );
-	await row.getByRole( 'button', { name: /^Actions for / } ).click();
-	return row;
-}
-
 for ( const [ key, role ] of Object.entries( ROLES ) as [ Role, ( typeof ROLES )[ Role ] ][] ) {
 	test.describe( `${ staff[ key ].role } staff`, () => {
 		test.use( { storageState: STAFF_STATES[ key ] } );
@@ -123,6 +141,10 @@ for ( const [ key, role ] of Object.entries( ROLES ) as [ Role, ( typeof ROLES )
 				await expectShown( row.getByRole( 'link', { name: 'Edit', exact: true } ), products.edit );
 				await expectShown( row.getByRole( 'button', { name: 'Quick edit', exact: true } ), products.edit );
 				await expectShown( row.getByRole( 'button', { name: 'Delete', exact: true } ), products.delete );
+
+				// Export needs only view, and its button has a dialog to open.
+				await page.getByRole( 'button', { name: 'Export', exact: true } ).click();
+				await expect( page.getByRole( 'dialog', { name: 'Export products to a CSV file' } ) ).toBeVisible();
 			}
 
 			const orders = role.orders;
@@ -130,12 +152,15 @@ for ( const [ key, role ] of Object.entries( ROLES ) as [ Role, ( typeof ROLES )
 				await page.goto( `${ dashboardPath }/orders/?order_status=processing` );
 				await expectShown( page.getByRole( 'link', { name: 'Add Order', exact: true } ), orders.add );
 
-				// Status changes need edit; moving to the trash needs delete.
+				// Status changes need edit; moving to the trash needs delete. With
+				// neither there is no bulk menu and nothing to select rows for.
 				const bulk = page.getByRole( 'combobox', { name: 'Bulk actions' } );
-				await expectOffered( bulk.locator( 'option[value="mark_completed"]' ), orders.edit );
-				await expectOffered( bulk.locator( 'option[value="trash"]' ), orders.delete );
+				await expectShown( bulk, orders.edit || orders.delete );
+				await expectOffered( bulk.locator( 'option', { hasText: 'Change status to completed' } ), orders.edit );
+				await expectOffered( bulk.locator( 'option', { hasText: 'Move to Trash' } ), orders.delete );
+				await expectShown( listRow( page, seed.orderCustomer ).getByRole( 'checkbox' ), orders.edit || orders.delete );
 
-				const row = await openRowActions( page, 'Alice Tester' );
+				const row = await openRowActions( page, seed.orderCustomer );
 				await expect( row.getByRole( 'link', { name: 'View', exact: true } ) ).toBeVisible();
 				await expectShown( row.getByRole( 'link', { name: 'Edit', exact: true } ), orders.edit );
 			}
@@ -144,6 +169,8 @@ for ( const [ key, role ] of Object.entries( ROLES ) as [ Role, ( typeof ROLES )
 			if ( coupons ) {
 				await page.goto( `${ dashboardPath }/coupons/` );
 				await expectShown( page.getByRole( 'link', { name: 'Add Coupon', exact: true } ), coupons.add );
+				await expectShown( page.getByRole( 'combobox', { name: 'Bulk actions' } ), coupons.edit || coupons.delete );
+				await expectShown( listRow( page, seed.coupon ).getByRole( 'checkbox' ), coupons.edit || coupons.delete );
 
 				if ( coupons.edit || coupons.delete ) {
 					const row = await openRowActions( page, seed.coupon );
@@ -151,7 +178,7 @@ for ( const [ key, role ] of Object.entries( ROLES ) as [ Role, ( typeof ROLES )
 					await expectShown( row.getByRole( 'button', { name: 'Delete', exact: true } ), coupons.delete );
 				} else {
 					// A coupon row has no View action, so there is no menu at all.
-					const row = page.getByRole( 'row' ).filter( { hasText: seed.coupon } );
+					const row = listRow( page, seed.coupon );
 					await expect( row ).toBeVisible();
 					await expect( row.getByRole( 'button', { name: /^Actions for / } ) ).toHaveCount( 0 );
 				}
@@ -161,11 +188,57 @@ for ( const [ key, role ] of Object.entries( ROLES ) as [ Role, ( typeof ROLES )
 		if ( role.orders && role.orders.edit ) {
 			test( `${ role.refund ? 'see' : 'do not see' } Refund on an order they can edit`, async ( { page } ) => {
 				await page.goto( `${ dashboardPath }/orders/?order_status=processing` );
-				const row = await openRowActions( page, 'Alice Tester' );
+				const row = await openRowActions( page, seed.orderCustomer );
 				await row.getByRole( 'link', { name: 'Edit', exact: true } ).click();
 
-				await expect( page.locator( '#woocommerce-order-items' ) ).toBeVisible();
+				await expect( page.getByRole( 'button', { name: 'Update Order', exact: true } ) ).toBeVisible();
 				await expectShown( page.getByRole( 'button', { name: 'Refund', exact: true } ), role.refund );
+			} );
+		}
+
+		if ( role.terms ) {
+			const terms = role.terms;
+
+			test( 'see only the category, tag, brand and attribute controls they hold', async ( { page } ) => {
+				for ( const list of TERM_LISTS ) {
+					await page.goto( `${ dashboardPath }/${ list.endpoint }/` );
+					await expect( page.getByRole( 'table' ), list.area ).toBeVisible();
+					await expectShown( page.getByRole( 'link', { name: list.add, exact: true } ), terms.add );
+
+					if ( list.row ) {
+						// The name opens the edit form only with edit; delete brings the bulk menu.
+						const row = listRow( page, list.row );
+						await expect( row, list.area ).toBeVisible();
+						await expectShown( row.getByRole( 'link', { name: list.row, exact: true } ), terms.edit );
+						await expectShown( page.getByRole( 'combobox', { name: 'Bulk actions' } ), terms.delete );
+						await expectShown( row.getByRole( 'checkbox' ), terms.delete );
+					}
+				}
+			} );
+		}
+
+		if ( role.inventoryEdit !== null ) {
+			const canEdit = role.inventoryEdit;
+
+			test( `${ canEdit ? 'can' : 'cannot' } change stock on the inventory list`, async ( { page } ) => {
+				await page.goto( `${ dashboardPath }/inventory/?search_by=${ seed.products.hoodie.sku }` );
+
+				const row = listRow( page, seed.products.hoodie.sku );
+				await expect( row ).toBeVisible();
+				await expectShown( row.getByRole( 'spinbutton', { name: 'Stock quantity' } ), canEdit );
+				await expectShown( row.getByRole( 'button', { name: 'Save', exact: true } ), canEdit );
+				await expectShown( page.getByRole( 'combobox', { name: 'Bulk action' } ), canEdit );
+			} );
+		}
+
+		if ( role.teamAdd !== null ) {
+			const canAdd = role.teamAdd;
+
+			test( `${ canAdd ? 'can' : 'cannot' } add employees on the Team page`, async ( { page } ) => {
+				await page.goto( `${ dashboardPath }/employees/` );
+
+				await expect( listRow( page, staff[ key ].username ) ).toBeVisible();
+				await expectShown( page.getByRole( 'button', { name: 'Add employee', exact: true } ), canAdd );
 			} );
 		}
 

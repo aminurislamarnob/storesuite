@@ -14,7 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Provides a frontend-only login experience so staff never touch wp-login.php:
  *  - a `[storesuite_employee_login]` shortcode rendering the login form;
- *  - an AJAX login (`storesuite_employee_login`) over wp_signon with throttling;
+ *  - the posted form signed in over wp_signon, with throttling;
  *  - a secure password-setup flow reached from the welcome email
  *    (`?action=setup&key=…&login=…`);
  *  - redirect + admin-block wiring so staff land on the dashboard.
@@ -33,8 +33,6 @@ class LoginHandler {
 	 */
 	public function register() {
 		add_shortcode( 'storesuite_employee_login', array( $this, 'render' ) );
-		add_action( 'wp_ajax_nopriv_storesuite_employee_login', array( $this, 'ajax_login' ) );
-		add_action( 'wp_ajax_storesuite_employee_login', array( $this, 'ajax_login' ) );
 
 		// Send non-logged-in dashboard visitors to our login page.
 		add_filter( 'storesuite_login_redirect_url', array( $this, 'login_url' ) );
@@ -97,7 +95,7 @@ class LoginHandler {
 
 		delete_transient( $throttle );
 
-		$redirect = ( user_can( $user, 'storesuite_access_dashboard' ) || user_can( $user, 'manage_woocommerce' ) )
+		$redirect = ( user_can( $user, storesuite_permission_cap( 'access_dashboard' ) ) || user_can( $user, 'manage_woocommerce' ) )
 			? storesuite_get_navigation_url()
 			: wc_get_page_permalink( 'myaccount' );
 
@@ -179,56 +177,6 @@ class LoginHandler {
 		}
 
 		return ob_get_clean();
-	}
-
-	/**
-	 * AJAX login handler (nopriv). Verifies nonce, throttles by IP, signs the
-	 * user in, and returns the dashboard redirect URL.
-	 *
-	 * @return void
-	 */
-	public function ajax_login() {
-		if ( ! isset( $_POST['security'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['security'] ) ), self::LOGIN_NONCE ) ) {
-			wp_send_json_error( array( 'error' => __( 'Security check failed. Please reload and try again.', 'storesuite' ) ) );
-		}
-
-		// Honeypot: bots fill hidden fields.
-		if ( ! empty( $_POST['website'] ) ) {
-			wp_send_json_error( array( 'error' => __( 'Login failed.', 'storesuite' ) ) );
-		}
-
-		$key = 'storesuite_login_throttle_' . md5( self::client_ip() );
-		if ( (int) get_transient( $key ) >= self::THROTTLE_MAX ) {
-			wp_send_json_error( array( 'error' => __( 'Too many attempts. Please try again later.', 'storesuite' ) ) );
-		}
-
-		$username = isset( $_POST['username'] ) ? sanitize_text_field( wp_unslash( $_POST['username'] ) ) : '';
-		$password = isset( $_POST['password'] ) ? (string) wp_unslash( $_POST['password'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- passwords must not be altered.
-		$remember = ! empty( $_POST['remember'] );
-
-		$user = wp_signon(
-			array(
-				'user_login'    => $username,
-				'user_password' => $password,
-				'remember'      => $remember,
-			),
-			is_ssl()
-		);
-
-		if ( is_wp_error( $user ) ) {
-			$attempts = (int) get_transient( $key );
-			set_transient( $key, $attempts + 1, self::THROTTLE_BLOCK );
-			wp_send_json_error( array( 'error' => __( 'Invalid username or password.', 'storesuite' ) ) );
-		}
-
-		delete_transient( $key );
-
-		// Route staff to the dashboard, others to My Account.
-		$redirect = ( user_can( $user, 'storesuite_access_dashboard' ) || user_can( $user, 'manage_woocommerce' ) )
-			? storesuite_get_navigation_url()
-			: wc_get_page_permalink( 'myaccount' );
-
-		wp_send_json_success( array( 'redirect' => $redirect ) );
 	}
 
 	/**

@@ -2,7 +2,7 @@
 
 namespace PluginizeLab\StoreSuite\Integration;
 
-use PluginizeLab\StoreSuite\Permission\Registry;
+use PluginizeLab\StoreSuite\Order\OrderPermissions;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -129,7 +129,7 @@ class ShipmentTrackingIntegration {
 	 * @return bool
 	 */
 	protected function staff_can( string $action ): bool {
-		return current_user_can( Registry::cap( 'access_dashboard' ) ) && storesuite_current_user_can( 'orders', $action );
+		return OrderPermissions::is_staff() && storesuite_current_user_can( 'orders', $action );
 	}
 
 	/**

@@ -57,7 +57,16 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 					<thead>
 						<tr>
 							<th class="check-column">
-								<?php storesuite_get_template_part( 'shared/list-bulk-checkbox', '', array( 'is_all' => true ) ); ?>
+								<?php
+								storesuite_get_template_part(
+									'shared/list-bulk-checkbox',
+									'',
+									array(
+										'is_all'      => true,
+										'object_type' => 'category',
+									)
+								);
+								?>
 							</th>
 							<th width="60"><?php echo esc_html__( 'Image', 'storesuite' ); ?></th>
 							<th width="210"><?php echo esc_html__( 'Name', 'storesuite' ); ?></th>

@@ -241,6 +241,55 @@ class TermPermissionsTest extends StoreSuiteAjaxTestCase {
 		$this->assertNull( wc_get_attribute( $attribute_id ) );
 	}
 
+	public function test_attribute_term_requests_only_reach_attribute_terms() {
+		$category = self::factory()->term->create(
+			array(
+				'taxonomy' => 'product_cat',
+				'name'     => 'Shirts',
+			)
+		);
+		$post_cat = self::factory()->term->create(
+			array(
+				'taxonomy' => 'category',
+				'name'     => 'News',
+			)
+		);
+
+		$this->owner_cap_at_write = array();
+
+		$this->sign_in_as_staff( 'attributes.view', 'attributes.edit', 'attributes.delete' );
+
+		foreach ( array( 'product_cat' => $category, 'category' => $post_cat ) as $taxonomy => $term_id ) {
+			$name    = get_term( $term_id, $taxonomy )->name;
+			$renamed = $this->do_ajax(
+				'storesuite_edit_attribute_term',
+				array(
+					'taxonomy'  => $taxonomy,
+					'term_id'   => $term_id,
+					'term_name' => 'Renamed',
+				),
+				'_storesuite_edit_attribute_term_',
+				'storesuite_edit_attribute_term_nonce'
+			);
+			$this->assertFalse( $renamed['success'], "Renaming a {$taxonomy} term is refused." );
+			$this->assertSame( $name, get_term( $term_id, $taxonomy )->name );
+
+			$removed = $this->do_ajax(
+				'storesuite_delete_attribute_term',
+				array(
+					'taxonomy' => $taxonomy,
+					'id'       => $term_id,
+				),
+				'_storesuite_delete_nonce_',
+				'storesuite_delete_attribute_term_nonce'
+			);
+			$this->assertFalse( $removed['success'], "Deleting a {$taxonomy} term is refused." );
+			$this->assertInstanceOf( \WP_Term::class, get_term( $term_id, $taxonomy ) );
+		}
+
+		$this->assertSame( array(), $this->owner_cap_at_write, 'Nothing was written.' );
+	}
+
 	/**
 	 * Each term list and the control that leads to each action.
 	 *
@@ -281,6 +330,7 @@ class TermPermissionsTest extends StoreSuiteAjaxTestCase {
 		$this->assertStringNotContainsString( 'storesuite-item-quick-edit', $html );
 		$this->assertStringNotContainsString( $delete, $html );
 		$this->assertStringNotContainsString( 'storesuite-bulk-action-select', $html );
+		$this->assertStringNotContainsString( 'type="checkbox"', $html, 'Nothing to select rows for.' );
 		$this->assertStringNotContainsString( $add_url, $html );
 
 		$this->sign_in_as_staff( $area . '.view', $area . '.edit' );
@@ -293,6 +343,8 @@ class TermPermissionsTest extends StoreSuiteAjaxTestCase {
 		$html = $this->render( $template );
 		$this->assertStringContainsString( $delete, $html );
 		$this->assertStringContainsString( 'storesuite-bulk-action-select', $html );
+		$this->assertStringContainsString( 'storesuite-bulk-select-all', $html );
+		$this->assertStringContainsString( 'storesuite-bulk-cb', $html );
 		$this->assertStringContainsString( $add_url, $html );
 		$this->assertStringNotContainsString( $edit_url, $html );
 	}

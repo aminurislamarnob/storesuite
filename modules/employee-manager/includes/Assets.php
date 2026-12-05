@@ -89,7 +89,9 @@ class Assets {
 
 	/**
 	 * Whom the activity log's employee filter lists: the team, A to Z, and a
-	 * former member the address asks for.
+	 * former member the address asks for. Only someone with entries in the
+	 * log is added, so the address cannot be used to look up other accounts'
+	 * names.
 	 *
 	 * @return array<int,array{id:int,name:string}>
 	 */
@@ -104,8 +106,18 @@ class Assets {
 
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only filter.
 		$requested = isset( $_GET['employee'] ) ? absint( $_GET['employee'] ) : 0;
-		$user      = $requested ? get_userdata( $requested ) : false;
-		if ( $user && ! in_array( $requested, wp_list_pluck( $members, 'id' ), true ) ) {
+		if ( ! $requested || in_array( $requested, wp_list_pluck( $members, 'id' ), true ) ) {
+			return $members;
+		}
+
+		$user   = get_userdata( $requested );
+		$logged = ActivityLogger::query(
+			array(
+				'user_id'  => $requested,
+				'per_page' => 1,
+			)
+		)['total'];
+		if ( $user && $logged > 0 ) {
 			$members[] = array(
 				'id'   => $requested,
 				'name' => $user->display_name,

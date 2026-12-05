@@ -284,10 +284,14 @@ class PermissionsEnforcer {
 
 	/**
 	 * The dashboard AJAX actions during which staff get the WooCommerce
-	 * capabilities of the permissions they hold: action => the area (or
-	 * areas) it belongs to. Other requests get none. Filterable so other
-	 * modules can register their own actions; their handlers check the
-	 * exact permission themselves, as core's do.
+	 * capabilities of the permissions they hold. Other requests get none.
+	 *
+	 * Only the keys decide: during a listed action staff get the caps of
+	 * every permission they hold, whatever its area, because one request can
+	 * reach into several (saving a product assigns terms). The value names
+	 * the area (or areas) the action belongs to, for readers. Each handler
+	 * checks its exact permission itself before doing anything. Filterable
+	 * so other modules can register their own actions.
 	 *
 	 * @return array<string,string|string[]>
 	 */

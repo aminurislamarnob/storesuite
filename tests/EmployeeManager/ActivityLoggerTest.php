@@ -14,6 +14,7 @@ use PluginizeLab\StoreSuite\Modules\EmployeeManager\Installer;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\PermissionsEnforcer;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\RestController;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Roles;
+use PluginizeLab\StoreSuite\Modules\EmployeeManager\Settings;
 use PluginizeLab\StoreSuite\Test\StoreSuiteAjaxTestCase;
 use WP_REST_Request;
 
@@ -289,5 +290,27 @@ class ActivityLoggerTest extends StoreSuiteAjaxTestCase {
 		$this->assertSame( 2, $hers['total'] );
 		$this->assertSame( array( $rina, $rina ), array_column( $hers['items'], 'user_id' ) );
 		$this->assertSame( 400, $refuse->get_status() );
+	}
+
+	public function test_sign_ins_are_recorded_for_employees_while_the_log_is_on() {
+		$employee = EmployeeManager::create(
+			array(
+				'email' => 'rina@example.test',
+				'role'  => 'storesuite_read_only',
+			)
+		);
+		$customer = self::factory()->user->create();
+		$wpdb     = $GLOBALS['wpdb'];
+		$wpdb->query( 'DELETE FROM ' . Installer::activity_log_table() ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		// Nobody is signed in yet when WordPress announces a sign-in.
+		wp_set_current_user( 0 );
+		do_action( 'wp_login', 'rina', get_userdata( $employee ) );
+		do_action( 'wp_login', 'someone', get_userdata( $customer ) );
+		$this->assertSame( array( array( 'login', $employee, 'signed in' ) ), $this->entries(), 'Only employees, logged against themselves.' );
+
+		Settings::update( array( 'enable_activity_log' => false ) );
+		do_action( 'wp_login', 'rina', get_userdata( $employee ) );
+		$this->assertCount( 1, $this->entries(), 'Nothing is recorded while the log is off.' );
 	}
 }

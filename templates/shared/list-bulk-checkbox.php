@@ -4,13 +4,20 @@
  *
  * @package StoreSuite
  *
- * @var bool   $is_all   Whether this is the header "select all" checkbox.
- * @var string $value    Row value (term/item ID) for per-row checkboxes.
- * @var string $input_id Optional checkbox ID.
+ * @var bool   $is_all      Whether this is the header "select all" checkbox.
+ * @var string $value       Row value (term/item ID) for per-row checkboxes.
+ * @var string $input_id    Optional checkbox ID.
+ * @var string $object_type Optional list type (category|tag|brand|attribute_term): the
+ *                          checkbox is left out when the user holds no bulk action on it.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
+}
+
+// Delete is the term lists' only bulk action: without it there is nothing to select rows for.
+if ( ! empty( $object_type ) && ! storesuite_current_user_can( \PluginizeLab\StoreSuite\ListTable\ListActions::area_for( $object_type ), 'delete' ) ) {
+	return;
 }
 
 $storesuite_cb_is_all = ! empty( $is_all );
