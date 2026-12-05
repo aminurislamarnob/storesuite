@@ -361,12 +361,24 @@
 			const trigger = '.storesuite-row-actions-trigger';
 			const expandedTrigger = trigger + '[aria-expanded="true"]';
 			const $document = $( document );
+			const releases = new WeakMap();
 
 			function setExpanded( $button, expanded ) {
-				$button
+				const menu = $button
 					.attr( 'aria-expanded', expanded ? 'true' : 'false' )
 					.siblings( '.storesuite-dropdown-menu' )
-					.prop( 'hidden', ! expanded );
+					.prop( 'hidden', ! expanded )[ 0 ];
+
+				if ( ! menu ) {
+					return;
+				}
+				if ( releases.has( menu ) ) {
+					releases.get( menu )();
+					releases.delete( menu );
+				}
+				if ( expanded ) {
+					releases.set( menu, floatRowMenu( $button[ 0 ], menu ) );
+				}
 			}
 
 			$document.on( 'click', trigger, function () {
@@ -407,6 +419,83 @@
 			);
 		},
 	};
+
+	/**
+	 * Float an open row menu over the page, under its trigger (over it when
+	 * the window has no room below), so the menu neither stretches its row
+	 * nor is cut off by the table's scroll box. A menu the layout shows in
+	 * place (the phone card layout) is left where it is.
+	 *
+	 * @param {HTMLElement} trigger The button that opened the menu.
+	 * @param {HTMLElement} menu    The open menu.
+	 * @return {Function} Puts the menu back in the layout and stops following the trigger.
+	 */
+	function floatRowMenu( trigger, menu ) {
+		const gap = 4;
+		const margin = 8;
+		let floating = false;
+
+		function clear() {
+			[ 'position', 'top', 'left', 'right', 'bottom' ].forEach(
+				function ( property ) {
+					menu.style.removeProperty( property );
+				}
+			);
+			floating = false;
+		}
+
+		function place() {
+			if ( menu.hidden || ! trigger.isConnected ) {
+				release();
+				return;
+			}
+
+			const anchor = trigger.getBoundingClientRect();
+			const height = menu.offsetHeight;
+			const below = anchor.bottom + gap;
+			const above = anchor.top - gap - height;
+			const fitsBelow = below + height <= window.innerHeight - margin;
+
+			menu.style.position = 'fixed';
+			menu.style.top =
+				( fitsBelow || above < margin ? below : above ) + 'px';
+			menu.style.left =
+				Math.max( margin, anchor.right - menu.offsetWidth ) + 'px';
+			menu.style.right = 'auto';
+			menu.style.bottom = 'auto';
+		}
+
+		// The layout decides whether the menu floats: check it afresh when
+		// the window size changes, since a breakpoint may have been crossed.
+		function update() {
+			clear();
+			floating = window.getComputedStyle( menu ).position === 'absolute';
+			if ( floating ) {
+				place();
+			}
+		}
+
+		function follow() {
+			if ( floating ) {
+				place();
+			}
+		}
+
+		function release() {
+			window.removeEventListener( 'scroll', follow, true );
+			window.removeEventListener( 'resize', update );
+			clear();
+		}
+
+		update();
+		window.addEventListener( 'scroll', follow, true );
+		window.addEventListener( 'resize', update );
+
+		return release;
+	}
+
+	// The Team app's React row menus share the placement.
+	window.StoreSuiteRowActions = { float: floatRowMenu };
 
 	StoreSuiteGlobal.init();
 } )( jQuery );

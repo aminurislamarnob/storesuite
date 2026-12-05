@@ -72,7 +72,10 @@ class Assets {
 
 		$asset = include $asset_file;
 
-		wp_enqueue_script( self::HANDLE, $build_url . '/script.js', $asset['dependencies'], $asset['version'], true );
+		// The row menus float through global.js (`StoreSuiteRowActions`).
+		$dependencies = array_merge( $asset['dependencies'], array( 'storesuite_global_script' ) );
+
+		wp_enqueue_script( self::HANDLE, $build_url . '/script.js', $dependencies, $asset['version'], true );
 
 		if ( file_exists( $build_dir . '/style-script.css' ) ) {
 			wp_enqueue_style( self::HANDLE, $build_url . '/style-script.css', array( 'wp-components' ), $asset['version'] );

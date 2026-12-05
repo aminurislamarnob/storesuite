@@ -1,4 +1,10 @@
-import { useEffect, useId, useRef, useState } from '@wordpress/element';
+import {
+	useEffect,
+	useId,
+	useLayoutEffect,
+	useRef,
+	useState,
+} from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 
 /**
@@ -11,6 +17,9 @@ import { __, sprintf } from '@wordpress/i18n';
  * Choosing an action closes the menu and focuses the trigger first, so a
  * dialog the action opens returns focus there.
  *
+ * The open menu floats over the page through global.js's
+ * `StoreSuiteRowActions.float()`, as the dashboard's own row menus do.
+ *
  * @param {Object} props
  * @param {string} props.label   Name of the row, for the trigger's label.
  * @param {Array}  props.actions `{ label, onSelect }` items; `{ label, href }` opens a page.
@@ -20,6 +29,17 @@ export default function RowActions( { label, actions } ) {
 	const menuId = useId();
 	const wrapperRef = useRef( null );
 	const triggerRef = useRef( null );
+	const menuRef = useRef( null );
+
+	useLayoutEffect( () => {
+		if ( ! open ) {
+			return undefined;
+		}
+		return window.StoreSuiteRowActions?.float(
+			triggerRef.current,
+			menuRef.current
+		);
+	}, [ open ] );
 
 	useEffect( () => {
 		if ( ! open ) {
@@ -72,6 +92,7 @@ export default function RowActions( { label, actions } ) {
 				</svg>
 			</button>
 			<ul
+				ref={ menuRef }
 				className="storesuite-dropdown-menu"
 				id={ menuId }
 				hidden={ ! open }
