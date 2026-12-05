@@ -65,6 +65,16 @@ class Capabilities {
 	}
 
 	/**
+	 * The areas the current user holds, and so may grant to a role or an
+	 * employee. Store managers (`manage_woocommerce`) hold every area.
+	 *
+	 * @return string[] Area identifiers.
+	 */
+	public static function grantable_areas() {
+		return array_values( array_filter( array_keys( self::all_areas() ), 'storesuite_current_user_can' ) );
+	}
+
+	/**
 	 * The real WP capability backing an area.
 	 *
 	 * @param string $area Area identifier.

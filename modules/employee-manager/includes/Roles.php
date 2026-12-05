@@ -116,11 +116,15 @@ class Roles {
 	}
 
 	/**
-	 * Create/update a custom role from a label + area list.
+	 * Create a custom role from a label + area list, or update one.
+	 *
+	 * A new role's slug comes from its label and must not exist yet. An update
+	 * only reaches an existing custom role, so no other WordPress role (such
+	 * as `administrator`) can be rewritten through this path.
 	 *
 	 * @param string   $label Display name.
 	 * @param string[] $areas Area identifiers.
-	 * @param string   $slug  Optional existing slug (for edits).
+	 * @param string   $slug  Existing custom role slug (for edits), or '' to create.
 	 * @return string|\WP_Error The role slug, or an error.
 	 */
 	public static function save_custom_role( $label, array $areas, $slug = '' ) {
@@ -130,13 +134,17 @@ class Roles {
 		}
 
 		if ( '' === $slug ) {
-			$key  = sanitize_key( str_replace( '-', '_', sanitize_title( $label ) ) );
-			$slug = self::CUSTOM_ROLE_PREFIX . $key;
-		}
+			$key = sanitize_key( str_replace( '-', '_', sanitize_title( $label ) ) );
+			if ( '' === $key ) {
+				return new \WP_Error( 'storesuite_invalid_role', __( 'Use letters or numbers in the role name.', 'storesuite' ) );
+			}
 
-		// Guard: never let a custom-role save overwrite a predefined role.
-		if ( isset( self::predefined()[ $slug ] ) ) {
-			return new \WP_Error( 'storesuite_reserved_role', __( 'That role name is reserved.', 'storesuite' ) );
+			$slug = self::CUSTOM_ROLE_PREFIX . $key;
+			if ( get_role( $slug ) ) {
+				return new \WP_Error( 'storesuite_role_exists', __( 'A role with that name already exists.', 'storesuite' ) );
+			}
+		} elseif ( ! self::is_custom_role( $slug ) ) {
+			return new \WP_Error( 'storesuite_not_custom', __( 'Only custom roles can be changed.', 'storesuite' ) );
 		}
 
 		self::upsert_role( $slug, $label, $areas );
@@ -145,21 +153,51 @@ class Roles {
 	}
 
 	/**
-	 * Delete a custom role, reassigning its users to a fallback.
+	 * Delete a custom role nobody on the team holds, moving any other users
+	 * with that role (assigned outside StoreSuite) to a fallback.
 	 *
 	 * @param string $slug     Role slug (must be a custom role).
 	 * @param string $fallback Role to move affected users to (default customer).
 	 * @return bool|\WP_Error
 	 */
 	public static function delete_custom_role( $slug, $fallback = 'customer' ) {
-		if ( 0 !== strpos( $slug, self::CUSTOM_ROLE_PREFIX ) ) {
+		if ( ! self::is_custom_role( $slug ) ) {
 			return new \WP_Error( 'storesuite_not_custom', __( 'Only custom roles can be deleted.', 'storesuite' ) );
+		}
+
+		$members = EmployeeManager::count_by_role()[ $slug ] ?? 0;
+		if ( $members > 0 ) {
+			return new \WP_Error(
+				'storesuite_role_in_use',
+				sprintf(
+					/* translators: %d: number of employees with the role. */
+					_n(
+						'%d employee has this role. Give them another role first.',
+						'%d employees have this role. Give them another role first.',
+						$members,
+						'storesuite'
+					),
+					$members
+				)
+			);
 		}
 
 		self::reassign_users( $slug, $fallback );
 		remove_role( $slug );
 
 		return true;
+	}
+
+	/**
+	 * Is $slug an existing custom StoreSuite role?
+	 *
+	 * @param string $slug Role slug.
+	 * @return bool
+	 */
+	public static function is_custom_role( $slug ) {
+		return is_string( $slug )
+			&& 0 === strpos( $slug, self::CUSTOM_ROLE_PREFIX )
+			&& null !== get_role( $slug );
 	}
 
 	/**

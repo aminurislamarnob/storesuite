@@ -82,6 +82,18 @@ class EmployeeManager {
 	}
 
 	/**
+	 * The display row for one employee, or null when the user is not staff.
+	 *
+	 * @param int $user_id User ID.
+	 * @return array|null
+	 */
+	public static function get( $user_id ) {
+		$user = get_userdata( (int) $user_id );
+
+		return $user && self::is_employee( $user->ID ) ? self::to_row( $user ) : null;
+	}
+
+	/**
 	 * Assemble the display row for an employee user.
 	 *
 	 * @param \WP_User $user User object.
@@ -93,14 +105,37 @@ class EmployeeManager {
 		$role   = $record['role'] ?? (string) reset( $user->roles );
 
 		return array(
-			'user_id'     => $user->ID,
-			'name'        => $user->display_name,
-			'email'       => $user->user_email,
-			'role'        => $role,
-			'role_label'  => isset( $roles[ $role ] ) ? $roles[ $role ]['label'] : $role,
-			'status'      => $record['status'] ?? 'active',
-			'last_login'  => $record['last_login'] ?? null,
+			'user_id'    => $user->ID,
+			'name'       => $user->display_name,
+			'first_name' => $user->first_name,
+			'last_name'  => $user->last_name,
+			'email'      => $user->user_email,
+			'role'       => $role,
+			'role_label' => isset( $roles[ $role ] ) ? $roles[ $role ]['label'] : $role,
+			'status'     => $record['status'] ?? 'active',
+			'last_login' => $record['last_login'] ?? null,
 		);
+	}
+
+	/**
+	 * How many employees hold each role.
+	 *
+	 * @return array<string,int> Role slug => employee count.
+	 */
+	public static function count_by_role() {
+		global $wpdb;
+
+		$table = Installer::employees_table();
+
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$rows = $wpdb->get_results( "SELECT role, COUNT(*) AS total FROM {$table} GROUP BY role", ARRAY_A );
+
+		$counts = array();
+		foreach ( (array) $rows as $row ) {
+			$counts[ $row['role'] ] = (int) $row['total'];
+		}
+
+		return $counts;
 	}
 
 	/**

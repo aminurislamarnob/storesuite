@@ -21,7 +21,8 @@ require_once __DIR__ . '/includes/ActivityLogger.php';
 require_once __DIR__ . '/includes/PermissionsEnforcer.php';
 require_once __DIR__ . '/includes/LoginHandler.php';
 require_once __DIR__ . '/includes/WelcomeEmail.php';
-require_once __DIR__ . '/includes/AjaxController.php';
+require_once __DIR__ . '/includes/RestController.php';
+require_once __DIR__ . '/includes/Assets.php';
 require_once __DIR__ . '/includes/Module.php';
 
 return new \PluginizeLab\StoreSuite\Modules\EmployeeManager\Module( __FILE__ );

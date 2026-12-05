@@ -7,6 +7,8 @@
 
 namespace PluginizeLab\StoreSuite\Modules\EmployeeManager;
 
+use PluginizeLab\StoreSuite\Module\SettingsRegistry;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -115,40 +117,10 @@ class Settings {
 			if ( ! array_key_exists( $key, $data ) ) {
 				continue;
 			}
-			$clean[ $key ] = self::sanitize_field( $data[ $key ], $field );
+			$clean[ $key ] = SettingsRegistry::sanitize_value( $data[ $key ], $field );
 		}
 
 		update_option( self::OPTION_KEY, $clean );
 		return $clean;
-	}
-
-	/**
-	 * Coerce a value to its schema type.
-	 *
-	 * @param mixed $value Raw value.
-	 * @param array $field Schema entry.
-	 * @return mixed
-	 */
-	private static function sanitize_field( $value, array $field ) {
-		$type = $field['type'] ?? 'text';
-
-		switch ( $type ) {
-			case 'toggle':
-				return (bool) $value;
-
-			case 'number':
-				$value = (int) $value;
-				if ( isset( $field['min'] ) ) {
-					$value = max( (int) $field['min'], $value );
-				}
-				if ( isset( $field['max'] ) ) {
-					$value = min( (int) $field['max'], $value );
-				}
-				return $value;
-
-			case 'text':
-			default:
-				return sanitize_text_field( (string) $value );
-		}
 	}
 }

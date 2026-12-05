@@ -145,6 +145,23 @@ class ActivityLogger {
 	}
 
 	/**
+	 * Readable names for the actions this logger records. Actions logged by
+	 * other code keep their key.
+	 *
+	 * @return array<string,string> Action key => label.
+	 */
+	public static function action_labels() {
+		return array(
+			'product.create'      => __( 'Product added', 'storesuite' ),
+			'product.update'      => __( 'Product updated', 'storesuite' ),
+			'order.status_change' => __( 'Order status changed', 'storesuite' ),
+			'employee.create'     => __( 'Team member added', 'storesuite' ),
+			'employee.status'     => __( 'Team member status changed', 'storesuite' ),
+			'login'               => __( 'Signed in', 'storesuite' ),
+		);
+	}
+
+	/**
 	 * Delete entries older than the configured retention window.
 	 *
 	 * @return void
