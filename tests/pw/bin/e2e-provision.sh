@@ -96,6 +96,11 @@ if [ "${E2E_WITH_PDF_INVOICES:-false}" = "true" ]; then
 		|| echo "PDF Invoices & Packing Slips setup did not run; its documents may be off."
 	$WP_CLI plugin install print-invoices-packing-slip-labels-for-woocommerce --activate \
 		|| echo "WebToffee PDF Invoices could not be installed here; its invoice spec will skip."
+	# Keep WebToffee's banners closed: the one it shows after the first print
+	# (set only while its option is missing) and its review request both widen
+	# wp-admin past a phone screen, which the admin Settings specs check.
+	$WP_CLI option update wt_pklist_banner_after_bulk_print_ipc 0
+	$WP_CLI option update wt_pklist_review_request 3
 fi
 
 # Optional: a deterministic AI text generator, so the AI Generate specs run
