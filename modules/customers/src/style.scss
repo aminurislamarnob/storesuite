@@ -7,36 +7,13 @@
 	}
 }
 
-.storesuite-crm,
-.storesuite-crm-modal {
-	--storesuite-crm-control-border: #78869a;
-}
-
 .my-storesuite-container :is(.storesuite-crm, .storesuite-crm-modal) :is(button, a, input, textarea, select, [tabindex]):focus-visible {
 	outline: 2px solid var(--storesuite-text-black);
 	outline-offset: 2px;
 }
 
-.my-storesuite-container :is(.storesuite-crm, .storesuite-crm-modal) .storesuite-form-control,
-.storesuite-crm .storesuite-table-search-input,
-.storesuite-crm .my-storesuite-button.my-storesuite-button-light {
-	border-color: var(--storesuite-crm-control-border);
-}
-
-.storesuite-crm .my-storesuite-button.my-storesuite-button-light {
-	color: var(--storesuite-text-color);
-}
-
-.storesuite-crm .my-storesuite-button.my-storesuite-button-light:hover {
-	color: var(--storesuite-button-text-hover-color);
-}
-
 .storesuite-crm button[aria-disabled="true"] {
 	cursor: wait;
-}
-
-.storesuite-crm input::placeholder {
-	color: var(--storesuite-text-color);
 }
 
 .storesuite-crm .storesuite-kpi-label,
@@ -539,7 +516,7 @@ html.storesuite-crm-modal-open {
 		position: relative;
 		height: 40px;
 		margin: 0;
-		border-color: var(--storesuite-crm-control-border) !important;
+		border-color: var(--storesuite-border-color) !important;
 		border-radius: 6px;
 	}
 
