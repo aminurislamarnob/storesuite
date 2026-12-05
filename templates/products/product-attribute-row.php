@@ -49,9 +49,9 @@ if ( $is_taxonomy ) {
 // Selected term labels for the read-only badge display.
 $selected_labels = array();
 if ( $is_taxonomy ) {
-	foreach ( $all_terms as $term ) {
-		if ( in_array( $term->term_id, $attr_options, true ) ) {
-			$selected_labels[] = $term->name;
+	foreach ( $all_terms as $storesuite_term ) {
+		if ( in_array( $storesuite_term->term_id, $attr_options, true ) ) {
+			$selected_labels[] = $storesuite_term->name;
 		}
 	}
 } else {
@@ -96,10 +96,10 @@ $is_editing = empty( $attr_options );
 					<select multiple class="storesuite-form-control storesuite-select2 storesuite-attribute-values"
 						name="attribute_values[<?php echo esc_attr( $i ); ?>][]"
 						data-placeholder="<?php esc_attr_e( 'Select terms', 'storesuite' ); ?>">
-						<?php foreach ( $all_terms as $term ) : ?>
-							<option value="<?php echo esc_attr( $term->term_id ); ?>"
-								<?php selected( in_array( $term->term_id, $attr_options, true ) ); ?>>
-								<?php echo esc_html( $term->name ); ?>
+						<?php foreach ( $all_terms as $storesuite_term ) : ?>
+							<option value="<?php echo esc_attr( $storesuite_term->term_id ); ?>"
+								<?php selected( in_array( $storesuite_term->term_id, $attr_options, true ) ); ?>>
+								<?php echo esc_html( $storesuite_term->name ); ?>
 							</option>
 						<?php endforeach; ?>
 					</select>

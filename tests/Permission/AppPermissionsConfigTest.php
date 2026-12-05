@@ -20,11 +20,58 @@ use PluginizeLab\StoreSuite\Test\StoreSuiteTestCase;
 class AppPermissionsConfigTest extends StoreSuiteTestCase {
 
 	/**
+	 * The stand-in build file this class wrote, if the real build was missing.
+	 *
+	 * @var string
+	 */
+	private static $stub_asset_file = '';
+
+	/**
+	 * Whether this class also created the build directory.
+	 *
+	 * @var bool
+	 */
+	private static $made_build_dir = false;
+
+	/**
 	 * Create the module tables outside any test transaction.
 	 */
 	public static function wpSetUpBeforeClass() {
 		CustomersInstaller::install();
 		InventoryInstaller::install();
+
+		// The Inventory app loads only when its build exists, and a checkout
+		// that never ran `npm run build` (CI) has none.
+		$asset_file = self::inventory_build_dir() . '/script.asset.php';
+		if ( ! file_exists( $asset_file ) ) {
+			self::$made_build_dir = ! is_dir( dirname( $asset_file ) );
+			wp_mkdir_p( dirname( $asset_file ) );
+			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+			file_put_contents( $asset_file, "<?php return array( 'dependencies' => array(), 'version' => 'test' );\n" );
+			self::$stub_asset_file = $asset_file;
+		}
+	}
+
+	/**
+	 * Remove the stand-in build.
+	 */
+	public static function wpTearDownAfterClass() {
+		if ( self::$stub_asset_file ) {
+			unlink( self::$stub_asset_file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
+			if ( self::$made_build_dir ) {
+				rmdir( dirname( self::$stub_asset_file ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
+			}
+			self::$stub_asset_file = '';
+		}
+	}
+
+	/**
+	 * Where the Inventory app's build lives.
+	 *
+	 * @return string
+	 */
+	private static function inventory_build_dir() {
+		return STORESUITE_DIR . '/modules/inventory-manager/assets/build';
 	}
 
 	/**
