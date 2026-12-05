@@ -174,6 +174,9 @@ for ( const [ key, role ] of Object.entries( ROLES ) as [ Role, ( typeof ROLES )
 				await page.goto( `${ dashboardPath }/${ endpoint }/` );
 
 				await expect( page.getByRole( 'heading', { name: 'Permission denied' } ), endpoint ).toBeVisible();
+				// The refusal sits inside the dashboard, so the role can move on.
+				const sidebar = page.getByRole( 'navigation', { name: 'Store dashboard navigation' } );
+				await expect( sidebar.locator( '.storesuite-dashboard-menu > li > a' ), endpoint ).toHaveText( role.sidebar );
 			}
 		} );
 	} );
