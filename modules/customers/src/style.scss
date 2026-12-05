@@ -7,11 +7,6 @@
 	}
 }
 
-.my-storesuite-container :is(.storesuite-crm, .storesuite-crm-modal) :is(button, a, input, textarea, select, [tabindex]):focus-visible {
-	outline: 2px solid var(--storesuite-text-black);
-	outline-offset: 2px;
-}
-
 .storesuite-crm button[aria-disabled="true"] {
 	cursor: wait;
 }
@@ -50,10 +45,6 @@
 	.storesuite-table-search-input {
 		flex: 1 1 230px;
 		min-width: 0;
-
-		&:focus-within {
-			border-color: var(--storesuite-primary-bg);
-		}
 
 		input {
 			font: inherit;
@@ -110,6 +101,11 @@
 
 .storesuite-crm-table-region {
 	overflow-wrap: anywhere;
+
+	&:focus-visible {
+		outline: 2px solid var(--storesuite-primary-bg);
+		outline-offset: 2px;
+	}
 
 	a {
 		text-decoration: underline !important;

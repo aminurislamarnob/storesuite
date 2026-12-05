@@ -1074,6 +1074,11 @@ form.storesuite-filters-form .row {
   text-decoration: none;
   outline: 0 !important;
 }
+/* Keyboard focus on a table link shows the ring the row menus use. */
+.my-storesuite-tbl a:focus-visible {
+  outline: 2px solid var(--storesuite-primary-bg) !important;
+  outline-offset: 2px;
+}
 .my-storesuite-tbl a:hover{
   color: var(--storesuite-primary-bg);
   text-decoration: none;
@@ -2678,7 +2683,7 @@ span.select2-selection__clear {
 }
 
 .my-storesuite-wrapper .storesuite-form-control:focus, .woocommerce_order_items_wrapper input[type="text"]:focus, .woocommerce_order_items_wrapper input[type="number"], .woocommerce_order_items_wrapper select:focus, .woocommerce_order_items_wrapper textarea:focus, .wc-order-refund-items input[type="text"]:focus,
-.storesuite-toolbar-search .storesuite-table-search-input:focus-within {
+.my-storesuite-container .storesuite-table-search-input:focus-within {
   outline: none;
   border-color: var(--storesuite-primary-bg);
   box-shadow: var(--storesuite-control-focus-ring);

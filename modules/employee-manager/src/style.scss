@@ -34,10 +34,6 @@
 		flex: 0 1 290px;
 		min-width: 0;
 
-		&:focus-within {
-			border-color: var(--storesuite-primary-bg);
-		}
-
 		input {
 			font: inherit;
 			height: 38px;
@@ -375,11 +371,6 @@ html.storesuite-team-modal-open {
 
 	.storesuite-product-bulk-modal-close.my-storesuite-button {
 		color: var(--storesuite-field-error-color);
-	}
-
-	:is(button, a, input, select, [tabindex]):focus-visible {
-		outline: 2px solid var(--storesuite-text-black);
-		outline-offset: 2px;
 	}
 }
 

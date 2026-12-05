@@ -87,6 +87,18 @@ table.storesuite-stock-list thead th {
 	outline-offset: 2px;
 }
 
+/* Focus looks as it does on the dashboard's own lists: fields keep their
+   primary border and add the soft ring; the switch and checkboxes, which
+   drop the browser outline, show the ring the row menus use. */
+.ss-ui :is([data-slot="input"], [data-slot="select-trigger"]):focus {
+	box-shadow: var(--storesuite-control-focus-ring);
+}
+
+.ss-ui :is([data-slot="switch"], [data-slot="checkbox"]):focus-visible {
+	outline: 2px solid var(--storesuite-primary-bg);
+	outline-offset: 2px;
+}
+
 /* Expose the tokens to Tailwind so `ss:bg-primary`, `ss:rounded-md`, etc. work.
    `inline` makes utilities emit the referenced value directly. */
 @theme inline {
