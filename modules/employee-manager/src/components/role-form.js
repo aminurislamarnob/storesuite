@@ -148,19 +148,37 @@ export default function RoleForm( { role, onSave, onCancel } ) {
 		const id = `${ noteId }-${ area.key }-${ action }`;
 		return (
 			<span key={ action } className="storesuite-team-grid-check">
-				<input
-					type="checkbox"
-					id={ id }
-					aria-label={ sprintf(
-						/* translators: 1: area name, 2: action name. */
-						__( '%1$s: %2$s', 'storesuite' ),
-						area.label,
-						name
-					) }
-					checked={ permissions[ area.key ].has( action ) }
-					disabled={ locked( area, action ) }
-					onChange={ () => toggle( area, action ) }
-				/>
+				<span className="my-storesuite-checkbox">
+					<input
+						type="checkbox"
+						id={ id }
+						className="my-storesuite-checkbox-input"
+						aria-label={ sprintf(
+							/* translators: 1: area name, 2: action name. */
+							__( '%1$s: %2$s', 'storesuite' ),
+							area.label,
+							name
+						) }
+						checked={ permissions[ area.key ].has( action ) }
+						disabled={ locked( area, action ) }
+						onChange={ () => toggle( area, action ) }
+					/>
+					<span
+						className="my-storesuite-checkbox-back"
+						aria-hidden="true"
+					/>
+					<span className="my-storesuite-tick" aria-hidden="true">
+						<svg
+							width="16"
+							height="16"
+							viewBox="0 0 16 16"
+							fill="currentColor"
+							focusable="false"
+						>
+							<path d="M10.97 4.97a.75.75 0 0 1 1.07 1.05l-3.99 4.99a.75.75 0 0 1-1.08.02L4.324 8.384a.75.75 0 1 1 1.06-1.06l2.094 2.093 3.473-4.425z" />
+						</svg>
+					</span>
+				</span>
 				<label
 					htmlFor={ id }
 					aria-hidden="true"

@@ -166,10 +166,24 @@
 		text-align: start;
 	}
 
-	input[type="checkbox"] {
-		width: 18px;
-		height: 18px;
-		margin: 0;
+	label {
+		cursor: pointer;
+	}
+}
+
+// The dashboard's checkbox (`.my-storesuite-checkbox`), plus the focus ring
+// and the disabled look the core rules leave out.
+.storesuite-team-grid-check {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	vertical-align: middle;
+
+	.my-storesuite-checkbox {
+		flex: 0 0 auto;
+	}
+
+	.my-storesuite-checkbox-input {
 		cursor: pointer;
 
 		&:disabled {
@@ -177,15 +191,25 @@
 		}
 	}
 
-	label {
-		cursor: pointer;
+	.my-storesuite-tick {
+		inset: 0;
+		display: grid;
+		place-items: center;
+		pointer-events: none;
 	}
-}
 
-.storesuite-team-grid-check {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
+	.my-storesuite-checkbox-input:focus-visible ~ .my-storesuite-checkbox-back {
+		outline: 2px solid var(--storesuite-primary-bg);
+		outline-offset: 2px;
+	}
+
+	.my-storesuite-checkbox:has(:disabled) {
+		opacity: 0.5;
+	}
+
+	&:has(:disabled) label {
+		cursor: not-allowed;
+	}
 }
 
 .storesuite-team-grid-extra {
