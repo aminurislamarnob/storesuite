@@ -80,6 +80,10 @@ class ProductAI {
 	 * - `length`              Target length in characters, shown as a counter (optional).
 	 * - `prompt_lines`        Callable ( array $context, array $request ): string[] adding
 	 *                         prompt lines from the request (optional).
+	 * - `permissions`         `area.action` permissions, any of which lets a user
+	 *                         generate this field (optional, default products
+	 *                         create or edit). A term form field names its
+	 *                         term areas' create and edit.
 	 *
 	 * Integrations add fields with the `storesuite_ai_text_fields` filter. The
 	 * built-in fields cannot be replaced, and definitions without a `target`
@@ -113,9 +117,14 @@ class ProductAI {
 					'intro'               => 'Write the following item.',
 					'needs_context'       => true,
 					'rows'                => 3,
+					'permissions'         => self::product_ai_permissions(),
 				),
 				$definition
 			);
+		}
+
+		foreach ( $builtin as $key => $definition ) {
+			$result[ $key ]['permissions'] = self::product_ai_permissions();
 		}
 
 		return $result;
@@ -256,7 +265,7 @@ class ProductAI {
 	public function render_field_button( $field ) {
 		$definition = self::get_field( $field );
 
-		if ( ! $definition || ! self::is_text_supported() || ! self::is_field_enabled( $field, $definition ) ) {
+		if ( ! $definition || ! self::is_text_supported() || ! self::is_field_enabled( $field, $definition ) || ! self::can_use_ai( (array) $definition['permissions'] ) ) {
 			return;
 		}
 		?>
@@ -349,14 +358,17 @@ class ProductAI {
 	 * Handle the AJAX request to generate a product field with AI.
 	 */
 	public function handle_generate() {
+		// Who may generate depends on the field: checked before the nonce.
+		$field      = isset( $_POST['field'] ) ? sanitize_key( wp_unslash( $_POST['field'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$definition = self::get_field( $field );
+		$this->require_ai_permission( $definition ? (array) $definition['permissions'] : self::product_ai_permissions() );
+
 		check_ajax_referer( '_storesuite_ai_', 'nonce' );
 		$this->guard_ai_request(
 			self::is_text_supported(),
 			__( 'AI generation is not available. Connect an AI provider to use this feature.', 'storesuite' )
 		);
 
-		$field      = isset( $_POST['field'] ) ? sanitize_key( wp_unslash( $_POST['field'] ) ) : '';
-		$definition = self::get_field( $field );
 		if ( ! $definition ) {
 			wp_send_json_error( array( 'message' => __( 'Invalid field.', 'storesuite' ) ) );
 		}
@@ -404,6 +416,7 @@ class ProductAI {
 	 * as context (hint -> title -> long description -> short description).
 	 */
 	public function handle_generate_bundle() {
+		$this->require_ai_permission();
 		check_ajax_referer( '_storesuite_ai_', 'nonce' );
 		$this->guard_ai_request(
 			self::is_text_supported() && self::is_bundle_enabled(),
@@ -537,7 +550,7 @@ class ProductAI {
 	 * Product and Edit Product pages when text generation is available.
 	 */
 	public function render_bundle_launcher() {
-		if ( ! self::is_text_supported() || ! self::is_bundle_enabled() ) {
+		if ( ! self::is_text_supported() || ! self::is_bundle_enabled() || ! self::can_use_ai( self::product_ai_permissions() ) ) {
 			return;
 		}
 

@@ -116,7 +116,7 @@ $is_editing = empty( $attr_options );
 				<div class="storesuite-attribute-terms-toggle">
 					<a href="#" class="my-storesuite-button my-storesuite-button-soft storesuite-select-all-terms"><?php esc_html_e( 'Select all', 'storesuite' ); ?></a>
 					<a href="#" class="my-storesuite-button my-storesuite-button-danger-soft storesuite-select-no-terms"><?php esc_html_e( 'Select none', 'storesuite' ); ?></a>
-					<?php if ( $is_taxonomy ) : ?>
+					<?php if ( $is_taxonomy && storesuite_current_user_can( 'attributes', 'create' ) ) : ?>
 						<a href="#" class="my-storesuite-button my-storesuite-button-soft storesuite-add-attribute-term"><?php esc_html_e( 'Add new term', 'storesuite' ); ?></a>
 					<?php endif; ?>
 				</div>

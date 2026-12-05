@@ -28,6 +28,19 @@ class ProductImportController {
 	}
 
 	/**
+	 * Whether the current user may run this import: importing adds products,
+	 * and with "Update existing products" on it also changes them.
+	 *
+	 * @return bool
+	 */
+	public static function current_user_can_import() {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Decides the permission only; each step verifies its own nonce.
+		$updates = ! empty( $_REQUEST['update_existing'] );
+
+		return storesuite_current_user_can( 'products', 'create' ) && ( ! $updates || storesuite_current_user_can( 'products', 'edit' ) );
+	}
+
+	/**
 	 * Render the import wizard page inside the dashboard shell.
 	 *
 	 * @param array $query_vars The query variables.
@@ -35,7 +48,7 @@ class ProductImportController {
 	 * @return void
 	 */
 	public function render( $query_vars ) {
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+		if ( ! self::current_user_can_import() ) {
 			storesuite_get_template_part( 'global/no-permission' );
 			return;
 		}
@@ -55,7 +68,7 @@ class ProductImportController {
 	 * @return void
 	 */
 	public function handle_step_submission() {
-		if ( ! storesuite_is_endpoint_url( 'import-products' ) || ! current_user_can( 'manage_woocommerce' ) ) {
+		if ( ! storesuite_is_endpoint_url( 'import-products' ) ) {
 			return;
 		}
 
@@ -64,6 +77,11 @@ class ProductImportController {
 		$step = isset( $_REQUEST['step'] ) ? sanitize_key( wp_unslash( $_REQUEST['step'] ) ) : 'upload'; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- nonce verified below.
 		if ( 'upload' !== $step || empty( $_REQUEST['save_step'] ) ) {
 			return;
+		}
+
+		// Checked before the nonce, like every dashboard form.
+		if ( ! self::current_user_can_import() ) {
+			storesuite_form_forbidden();
 		}
 
 		if ( ! isset( $_REQUEST['_wpnonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_REQUEST['_wpnonce'] ) ), 'woocommerce-csv-importer' ) ) {
@@ -84,16 +102,16 @@ class ProductImportController {
 	public function handle_ajax_import() {
 		global $wpdb;
 
-		check_ajax_referer( 'wc-product-import', 'security' );
-
 		// Only process requests from the frontend dashboard; defer wp-admin requests to WooCommerce's handler.
 		if ( substr( (string) wp_get_referer(), 0, strlen( get_admin_url() ) ) === get_admin_url() ) {
 			return;
 		}
 
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'message' => __( 'You do not have permission to import products.', 'storesuite' ) ) );
+		if ( ! self::current_user_can_import() ) {
+			storesuite_ajax_forbidden();
 		}
+
+		check_ajax_referer( 'wc-product-import', 'security' );
 
 		if ( empty( $_POST['file'] ) ) {
 			wp_send_json_error( array( 'message' => __( 'No file found for product import.', 'storesuite' ) ) );

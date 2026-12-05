@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { Notice } from '@wordpress/components';
 import { deleteRole, fetchRoles } from '../api';
-import config from '../config';
+import { summarize, userCan } from '../permissions';
 import ConfirmDialog from './confirm-dialog';
 import RoleForm from './role-form';
 import RowActions from './row-actions';
@@ -15,10 +15,6 @@ const headings = [
 	__( 'Type', 'storesuite' ),
 	__( 'Actions', 'storesuite' ),
 ];
-
-const areaLabels = Object.fromEntries(
-	config.areas.map( ( area ) => [ area.key, area.label ] )
-);
 
 /**
  * The staff roles table and the custom role form.
@@ -89,11 +85,36 @@ export default function RoleManager() {
 		}
 	}
 
-	function permissions( role ) {
-		return role.areas
-			.map( ( area ) => areaLabels[ area ] || area )
-			.join( ', ' );
+	// Row actions the user may take on a custom role.
+	function roleActions( role ) {
+		const actions = [];
+		if ( userCan( 'roles', 'edit' ) ) {
+			actions.push( {
+				label: __( 'Edit', 'storesuite' ),
+				onSelect: () => setEditing( role ),
+			} );
+		}
+		if ( userCan( 'roles', 'delete' ) ) {
+			actions.push( {
+				label: __( 'Delete', 'storesuite' ),
+				onSelect: () => setConfirm( role ),
+			} );
+		}
+		return actions;
 	}
+
+	function noActions( reason ) {
+		return (
+			<>
+				<span aria-hidden="true">—</span>
+				<span className="screen-reader-text">{ reason }</span>
+			</>
+		);
+	}
+
+	const showForm = editing
+		? userCan( 'roles', 'edit' )
+		: userCan( 'roles', 'create' );
 
 	return (
 		<section className="storesuite-team storesuite-team-roles">
@@ -160,7 +181,7 @@ export default function RoleManager() {
 											{ role.label }
 										</td>
 										<td data-title={ headings[ 1 ] }>
-											{ permissions( role ) }
+											{ summarize( role.permissions ) }
 										</td>
 										<td data-title={ headings[ 2 ] }>
 											{ role.members }
@@ -186,80 +207,68 @@ export default function RoleManager() {
 											className="text-right"
 											data-title={ headings[ 4 ] }
 										>
-											{ role.is_custom ? (
-												<RowActions
-													label={ role.label }
-													actions={ [
-														{
-															label: __(
-																'Edit',
-																'storesuite'
-															),
-															onSelect: () =>
-																setEditing(
-																	role
-																),
-														},
-														{
-															label: __(
-																'Delete',
-																'storesuite'
-															),
-															onSelect: () =>
-																setConfirm(
-																	role
-																),
-														},
-													] }
-												/>
-											) : (
-												<>
-													<span aria-hidden="true">
-														—
-													</span>
-													<span className="screen-reader-text">
-														{ __(
-															'Predefined roles can’t be changed',
-															'storesuite'
+											{ role.is_custom &&
+												roleActions( role ).length >
+													0 && (
+													<RowActions
+														label={ role.label }
+														actions={ roleActions(
+															role
 														) }
-													</span>
-												</>
-											) }
+													/>
+												) }
+											{ role.is_custom &&
+												! roleActions( role ).length &&
+												noActions(
+													__(
+														'You can’t change roles',
+														'storesuite'
+													)
+												) }
+											{ ! role.is_custom &&
+												noActions(
+													__(
+														'Predefined roles can’t be changed',
+														'storesuite'
+													)
+												) }
 										</td>
 									</tr>
 								) ) }
 						</tbody>
 					</table>
 				</div>
-				<RoleForm
-					key={ editing ? editing.slug : `new-${ formKey }` }
-					role={ editing }
-					onCancel={ closeForm }
-					onSave={ ( saved, created ) => {
-						closeForm();
-						setNotice( {
-							status: 'success',
-							message: created
-								? sprintf(
-										/* translators: %s: role name. */
-										__(
-											'The %s role was added.',
-											'storesuite'
-										),
-										saved.label
-								  )
-								: sprintf(
-										/* translators: %s: role name. */
-										__(
-											'The %s role was updated.',
-											'storesuite'
-										),
-										saved.label
-								  ),
-						} );
-						reload();
-					} }
-				/>
+				{ showForm && (
+					<RoleForm
+						key={ editing ? editing.slug : `new-${ formKey }` }
+						role={ editing }
+						onCancel={ closeForm }
+						onSave={ ( saved, created ) => {
+							closeForm();
+							setNotice( {
+								status: 'success',
+								message: created
+									? sprintf(
+											/* translators: %s: role name. */
+											__(
+												'The %s role was added.',
+												'storesuite'
+											),
+											saved.label
+									  )
+									: sprintf(
+											/* translators: %s: role name. */
+											__(
+												'The %s role was updated.',
+												'storesuite'
+											),
+											saved.label
+									  ),
+							} );
+							reload();
+						} }
+					/>
+				) }
 			</div>
 			{ confirm && confirm.members > 0 && (
 				<ConfirmDialog

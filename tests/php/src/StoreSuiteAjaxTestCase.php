@@ -68,11 +68,19 @@ abstract class StoreSuiteAjaxTestCase extends \WP_Ajax_UnitTestCase {
 			$post_fields
 		);
 
+		$buffers = ob_get_level();
+
 		try {
 			$this->_handleAjax( $action );
 		} catch ( \WPAjaxDieContinueException $e ) {
 			// wp_send_json_* ends with an empty wp_die(); this is the expected control flow.
 			unset( $e );
+		} finally {
+			// Some WooCommerce handlers open a buffer of their own and end
+			// the request with it still open.
+			while ( ob_get_level() > $buffers ) {
+				$this->_last_response .= ob_get_clean();
+			}
 		}
 
 		// Strip any debug output printed before or after the JSON payload.

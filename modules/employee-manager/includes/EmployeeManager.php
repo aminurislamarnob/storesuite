@@ -260,6 +260,13 @@ class EmployeeManager {
 			return new \WP_Error( 'storesuite_not_employee', __( 'That employee could not be found.', 'storesuite' ) );
 		}
 
+		// WP_User reads meta when asked, so keep the names as they are now.
+		$user   = get_userdata( $user_id );
+		$before = array(
+			'first_name' => $user->first_name,
+			'last_name'  => $user->last_name,
+			'role'       => self::get_record( $user_id )['role'] ?? '',
+		);
 		$fields = array( 'ID' => $user_id );
 		if ( isset( $data['first_name'] ) ) {
 			$fields['first_name'] = sanitize_text_field( $data['first_name'] );
@@ -268,7 +275,6 @@ class EmployeeManager {
 			$fields['last_name'] = sanitize_text_field( $data['last_name'] );
 		}
 		if ( isset( $data['first_name'] ) || isset( $data['last_name'] ) ) {
-			$user         = get_userdata( $user_id );
 			$display_name = trim( ( $fields['first_name'] ?? $user->first_name ) . ' ' . ( $fields['last_name'] ?? $user->last_name ) );
 
 			$fields['display_name'] = '' !== $display_name ? $display_name : $user->user_email;
@@ -285,6 +291,26 @@ class EmployeeManager {
 				return new \WP_Error( 'storesuite_invalid_role', __( 'Please choose a valid staff role.', 'storesuite' ) );
 			}
 			self::set_role( $user_id, $role );
+		}
+
+		$changes = array();
+		foreach ( array( 'first_name', 'last_name' ) as $key ) {
+			if ( isset( $fields[ $key ] ) && $before[ $key ] !== $fields[ $key ] ) {
+				$changes[ $key ] = $fields[ $key ];
+			}
+		}
+		if ( isset( $role ) && $before['role'] !== $role ) {
+			$changes['role'] = $role;
+		}
+
+		if ( $changes ) {
+			/**
+			 * Fires after an employee's name or role changed.
+			 *
+			 * @param int   $user_id Employee user ID.
+			 * @param array $changes Changed fields (first_name, last_name, role) => new value.
+			 */
+			do_action( 'storesuite_employee_updated', $user_id, $changes );
 		}
 
 		return true;

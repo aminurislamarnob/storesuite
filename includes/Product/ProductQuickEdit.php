@@ -24,6 +24,7 @@ class ProductQuickEdit {
 	 * @return void
 	 */
 	public function handle_product_quick_edit_ajax() {
+		storesuite_ajax_require( 'products', 'edit' );
 		check_ajax_referer( 'storesuite_product_quick_edit', 'security' );
 
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Field-level sanitization is handled while mapping inline quick edit fields.
@@ -196,6 +197,7 @@ class ProductQuickEdit {
 	 * @return void
 	 */
 	public function handle_get_product_quick_edit_form_ajax() {
+		storesuite_ajax_require( 'products', 'edit' );
 		check_ajax_referer( 'storesuite_product_quick_edit_form', 'security' );
 
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- absint after wp_unslash.

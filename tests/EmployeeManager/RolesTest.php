@@ -56,7 +56,7 @@ class RolesTest extends WP_UnitTestCase {
 	}
 
 	public function test_a_new_role_needs_an_unused_name_made_of_letters_or_numbers() {
-		$this->assertSame( 'storesuite_custom_packers', Roles::save_custom_role( 'Packers', array( 'orders' ) ) );
+		$this->assertSame( 'storesuite_custom_packers', Roles::save_custom_role( 'Packers', array( 'orders' => array( 'view' ) ) ) );
 
 		$this->assertSame( 'storesuite_role_exists', Roles::save_custom_role( 'Packers', array() )->get_error_code() );
 		$this->assertSame( 'storesuite_invalid_role', Roles::save_custom_role( '!!!', array() )->get_error_code() );
@@ -64,7 +64,7 @@ class RolesTest extends WP_UnitTestCase {
 	}
 
 	public function test_a_role_on_the_team_cannot_be_deleted() {
-		Roles::save_custom_role( 'Packers', array( 'orders' ) );
+		Roles::save_custom_role( 'Packers', array( 'orders' => array( 'view' ) ) );
 		$user_id = EmployeeManager::create(
 			array(
 				'email' => 'packer@example.test',

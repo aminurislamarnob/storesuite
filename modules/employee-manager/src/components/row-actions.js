@@ -13,7 +13,7 @@ import { __, sprintf } from '@wordpress/i18n';
  *
  * @param {Object} props
  * @param {string} props.label   Name of the row, for the trigger's label.
- * @param {Array}  props.actions `{ label, onSelect }` items.
+ * @param {Array}  props.actions `{ label, onSelect }` items; `{ label, href }` opens a page.
  */
 export default function RowActions( { label, actions } ) {
 	const [ open, setOpen ] = useState( false );
@@ -78,17 +78,23 @@ export default function RowActions( { label, actions } ) {
 			>
 				{ actions.map( ( action ) => (
 					<li key={ action.label }>
-						<button
-							type="button"
-							className="inline-button dropdown-link"
-							onClick={ () => {
-								triggerRef.current.focus();
-								setOpen( false );
-								action.onSelect();
-							} }
-						>
-							{ action.label }
-						</button>
+						{ action.href ? (
+							<a href={ action.href } className="dropdown-link">
+								{ action.label }
+							</a>
+						) : (
+							<button
+								type="button"
+								className="inline-button dropdown-link"
+								onClick={ () => {
+									triggerRef.current.focus();
+									setOpen( false );
+									action.onSelect();
+								} }
+							>
+								{ action.label }
+							</button>
+						) }
 					</li>
 				) ) }
 			</ul>

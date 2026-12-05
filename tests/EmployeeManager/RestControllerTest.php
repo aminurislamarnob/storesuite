@@ -71,6 +71,10 @@ class RestControllerTest extends WP_UnitTestCase {
 			}
 		);
 
+		// Module::boot() registers the Team and Roles areas.
+		$module = require STORESUITE_DIR . '/modules/employee-manager/module.php';
+		add_filter( 'storesuite_capability_registry', array( $module, 'register_areas' ) );
+
 		wp_set_current_user( self::$manager_id );
 	}
 
@@ -126,12 +130,21 @@ class RestControllerTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Sign in as an employee whose role holds only the manage-employees area.
+	 * The permissions of the team lead role: run the team and its roles,
+	 * nothing in the store.
+	 */
+	const TEAM_LEAD = array(
+		'team'  => array( 'view', 'create', 'edit' ),
+		'roles' => array( 'view', 'create', 'edit' ),
+	);
+
+	/**
+	 * Sign in as an employee whose role holds only Team and Roles permissions.
 	 *
 	 * @return int User ID.
 	 */
 	private function sign_in_as_team_lead() {
-		$this->assertSame( 'storesuite_custom_team_lead', Roles::save_custom_role( 'Team lead', array( 'manage_employees' ) ) );
+		$this->assertSame( 'storesuite_custom_team_lead', Roles::save_custom_role( 'Team lead', self::TEAM_LEAD ) );
 		$user_id = $this->add_employee( 'lead@example.test', 'storesuite_custom_team_lead' );
 		wp_set_current_user( $user_id );
 
@@ -157,7 +170,7 @@ class RestControllerTest extends WP_UnitTestCase {
 	|-----------------------------------------------------------------------
 	*/
 
-	public function test_every_route_needs_the_manage_employees_area() {
+	public function test_every_route_refuses_users_without_team_or_roles_permissions() {
 		$employee = $this->add_employee( 'rina@example.test' );
 
 		// Required params are checked before permissions, so send valid ones.
@@ -409,8 +422,47 @@ class RestControllerTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'storesuite_shop_manager', 'storesuite_order_fulfiller', 'storesuite_product_editor', 'storesuite_read_only' ), array_keys( $roles ) );
 		$this->assertSame( 2, $roles['storesuite_order_fulfiller']['members'] );
 		$this->assertSame( 0, $roles['storesuite_read_only']['members'] );
-		$this->assertSame( array( 'access_dashboard', 'orders' ), $roles['storesuite_order_fulfiller']['areas'] );
+		$this->assertSame( array( 'orders' => array( 'view', 'edit' ) ), $roles['storesuite_order_fulfiller']['permissions'] );
 		$this->assertFalse( $roles['storesuite_order_fulfiller']['is_custom'] );
+	}
+
+	public function test_the_ready_made_roles_hold_their_permission_sets() {
+		$crud  = array( 'view', 'create', 'edit', 'delete' );
+		$roles = array_column( $this->dispatch( 'GET', '/employees/roles' )->get_data(), 'permissions', 'slug' );
+
+		$this->assertSame( array( 'orders' => array( 'view', 'edit' ) ), $roles['storesuite_order_fulfiller'] );
+		$this->assertSame(
+			array(
+				'products'   => $crud,
+				'categories' => $crud,
+				'tags'       => $crud,
+				'brands'     => $crud,
+				'attributes' => $crud,
+			),
+			$roles['storesuite_product_editor'],
+			'Inventory is listed only while its module registers the area.'
+		);
+		$this->assertTrue( get_role( 'storesuite_product_editor' )->has_cap( 'storesuite_inventory_edit' ), 'The role holds Inventory edit for when the module is on.' );
+		$this->assertSame( array( 'view' ), array_unique( array_merge( ...array_values( $roles['storesuite_read_only'] ) ) ), 'Read Only holds view only.' );
+		$this->assertTrue( get_role( 'storesuite_read_only' )->has_cap( 'storesuite_customers_view' ) );
+		$this->assertFalse( get_role( 'storesuite_read_only' )->has_cap( 'storesuite_customers_export' ) );
+
+		$shop_manager = get_role( 'storesuite_shop_manager' );
+		foreach ( array( 'storesuite_orders_refund', 'storesuite_customers_export', 'storesuite_team_delete', 'storesuite_roles_delete', 'storesuite_analytics_view' ) as $cap ) {
+			$this->assertTrue( $shop_manager->has_cap( $cap ), $cap );
+		}
+	}
+
+	public function test_ready_made_roles_rebuild_when_their_definition_version_changes() {
+		get_role( 'storesuite_order_fulfiller' )->add_cap( 'storesuite_orders_refund' );
+
+		Roles::maybe_upgrade();
+		$this->assertTrue( get_role( 'storesuite_order_fulfiller' )->has_cap( 'storesuite_orders_refund' ), 'Same version: nothing is rebuilt.' );
+
+		update_option( Roles::VERSION_OPTION, '1' );
+		Roles::maybe_upgrade();
+		$this->assertFalse( get_role( 'storesuite_order_fulfiller' )->has_cap( 'storesuite_orders_refund' ) );
+		$this->assertSame( Roles::DEFINITION_VERSION, get_option( Roles::VERSION_OPTION ) );
 	}
 
 	public function test_creates_updates_and_deletes_a_custom_role() {
@@ -418,32 +470,158 @@ class RestControllerTest extends WP_UnitTestCase {
 			'POST',
 			'/employees/roles',
 			array(
-				'label' => 'Packers',
-				'areas' => array( 'orders', 'not-an-area' ),
+				'label'       => 'Packers',
+				'permissions' => array(
+					'orders'      => array( 'edit' ),
+					'coupons'     => array( 'fly' ),
+					'not-an-area' => array( 'view' ),
+				),
 			)
 		);
 		$this->assertSame( 201, $created->get_status() );
 		$this->assertSame( 'storesuite_custom_packers', $created->get_data()['slug'] );
-		$this->assertSame( array( 'access_dashboard', 'orders' ), $created->get_data()['areas'], 'Dashboard access comes with every role; unknown areas are dropped.' );
+		$this->assertSame( array( 'orders' => array( 'view', 'edit' ) ), $created->get_data()['permissions'], 'Edit implies view; unknown areas and actions are dropped.' );
 		$this->assertTrue( $created->get_data()['is_custom'] );
+		$this->assertSame( 0, $created->get_data()['members'] );
+		$this->assertTrue( get_role( 'storesuite_custom_packers' )->has_cap( 'storesuite_access_dashboard' ), 'Dashboard access comes with every role.' );
 
 		$this->assertError( 409, 'storesuite_role_exists', $this->dispatch( 'POST', '/employees/roles', array( 'label' => 'Packers' ) ) );
 		$this->assertError( 400, 'storesuite_invalid_role', $this->dispatch( 'POST', '/employees/roles', array( 'label' => '!!!' ) ) );
+
+		$renamed = $this->dispatch( 'PUT', '/employees/roles/storesuite_custom_packers', array( 'label' => 'Packing team' ) );
+		$this->assertSame( 'Packing team', $renamed->get_data()['label'] );
+		$this->assertSame( array( 'orders' => array( 'view', 'edit' ) ), $renamed->get_data()['permissions'], 'Permissions left out stay as they are.' );
 
 		$updated = $this->dispatch(
 			'PUT',
 			'/employees/roles/storesuite_custom_packers',
 			array(
-				'label' => 'Packing team',
-				'areas' => array( 'orders', 'coupons' ),
+				'label'       => 'Packing team',
+				'permissions' => array(
+					'orders'  => array( 'refund' ),
+					'coupons' => array( 'create' ),
+				),
 			)
 		);
 		$this->assertSame( 200, $updated->get_status() );
-		$this->assertSame( 'Packing team', $updated->get_data()['label'] );
-		$this->assertSame( array( 'access_dashboard', 'orders', 'coupons' ), $updated->get_data()['areas'] );
+		$this->assertSame(
+			array(
+				'orders'  => array( 'view', 'refund' ),
+				'coupons' => array( 'view', 'create' ),
+			),
+			$updated->get_data()['permissions']
+		);
+
+		$cleared = $this->dispatch(
+			'PUT',
+			'/employees/roles/storesuite_custom_packers',
+			array(
+				'label'       => 'Packing team',
+				'permissions' => (object) array(),
+			)
+		);
+		$this->assertSame( array(), $cleared->get_data()['permissions'], 'An empty map clears the role.' );
+		$this->dispatch(
+			'PUT',
+			'/employees/roles/storesuite_custom_packers',
+			array(
+				'label' => 'Packing team',
+				'areas' => array( 'orders' ),
+			)
+		);
+		$this->assertSame( array(), Roles::all()['storesuite_custom_packers']['permissions'], 'The old areas input is gone.' );
+		$this->assertArrayNotHasKey( 'areas', $cleared->get_data() );
 
 		$this->assertSame( array( 'deleted' => true ), $this->dispatch( 'DELETE', '/employees/roles/storesuite_custom_packers' )->get_data() );
 		$this->assertNull( get_role( 'storesuite_custom_packers' ) );
+	}
+
+	public function test_editing_a_role_keeps_what_it_holds_beyond_the_editor() {
+		Roles::save_custom_role(
+			'Refunders',
+			array(
+				'orders'   => array( 'view', 'edit', 'refund' ),
+				'products' => array( 'view' ),
+			)
+		);
+		$this->sign_in_as_team_lead();
+		Roles::save_custom_role( 'Team lead', self::TEAM_LEAD + array( 'orders' => array( 'view', 'edit' ) ), 'storesuite_custom_team_lead' );
+		wp_set_current_user( 0 );
+		wp_set_current_user( get_user_by( 'email', 'lead@example.test' )->ID );
+
+		$kept = $this->dispatch(
+			'PUT',
+			'/employees/roles/storesuite_custom_refunders',
+			array(
+				'label'       => 'Refunders',
+				'permissions' => array(
+					'orders'   => array( 'view', 'refund' ),
+					'products' => array( 'view' ),
+				),
+			)
+		);
+		$this->assertSame( 200, $kept->get_status(), 'Taking away Orders edit, which the lead holds, is fine.' );
+		$this->assertSame(
+			array(
+				'products' => array( 'view' ),
+				'orders'   => array( 'view', 'refund' ),
+			),
+			$kept->get_data()['permissions']
+		);
+
+		$this->assertError(
+			403,
+			'storesuite_cannot_grant',
+			$this->dispatch(
+				'PUT',
+				'/employees/roles/storesuite_custom_refunders',
+				array(
+					'label'       => 'Refunders',
+					'permissions' => array( 'orders' => array( 'view', 'refund' ) ),
+				)
+			),
+			'Taking away Products view, which the lead lacks, is refused.'
+		);
+	}
+
+	public function test_saving_a_role_keeps_permissions_of_modules_that_are_off() {
+		Roles::save_custom_role( 'Helpdesk', array( 'orders' => array( 'view' ) ) );
+		get_role( 'storesuite_custom_helpdesk' )->add_cap( 'storesuite_customers_export' );
+
+		$this->dispatch(
+			'PUT',
+			'/employees/roles/storesuite_custom_helpdesk',
+			array(
+				'label'       => 'Helpdesk',
+				'permissions' => array( 'orders' => array( 'view', 'edit' ) ),
+			)
+		);
+
+		$role = get_role( 'storesuite_custom_helpdesk' );
+		$this->assertTrue( $role->has_cap( 'storesuite_orders_edit' ) );
+		$this->assertTrue( $role->has_cap( 'storesuite_customers_export' ), 'Customers is off in the test install; its permission waits for it.' );
+	}
+
+	public function test_roles_say_whether_the_current_user_may_give_them() {
+		$this->sign_in_as_team_lead();
+		Roles::save_custom_role( 'Viewer', array() );
+
+		$roles = array_column( $this->dispatch( 'GET', '/employees/roles' )->get_data(), 'assignable', 'slug' );
+
+		$this->assertTrue( $roles['storesuite_custom_viewer'] );
+		$this->assertTrue( $roles['storesuite_custom_team_lead'] );
+		$this->assertFalse( $roles['storesuite_order_fulfiller'] );
+		$this->assertFalse( $roles['storesuite_read_only'], 'Read Only holds Customers and Inventory view, which the lead lacks.' );
+	}
+
+	public function test_listing_roles_is_open_to_whoever_may_add_or_edit_employees() {
+		Roles::save_custom_role( 'Recruiter', array( 'team' => array( 'create' ) ) );
+		wp_set_current_user( $this->add_employee( 'recruiter@example.test', 'storesuite_custom_recruiter' ) );
+
+		$this->assertSame( 200, $this->dispatch( 'GET', '/employees/roles' )->get_status() );
+		$this->assertError( 403, 'rest_forbidden', $this->dispatch( 'POST', '/employees/roles', array( 'label' => 'Packers' ) ), 'Adding a role needs Roles create.' );
+		$this->assertSame( 200, $this->dispatch( 'GET', '/employees/activity' )->get_status(), 'Team create comes with Team view.' );
+		$this->assertError( 403, 'rest_forbidden', $this->dispatch( 'DELETE', '/employees/' . $this->add_employee( 'leaver@example.test' ) ), 'Removing needs Team delete.' );
 	}
 
 	public function test_only_existing_custom_roles_can_be_changed() {
@@ -489,8 +667,8 @@ class RestControllerTest extends WP_UnitTestCase {
 				'POST',
 				'/employees/roles',
 				array(
-					'label' => 'Packers',
-					'areas' => array( 'orders' ),
+					'label'       => 'Packers',
+					'permissions' => array( 'orders' => array( 'view' ) ),
 				)
 			)
 		);
@@ -501,8 +679,8 @@ class RestControllerTest extends WP_UnitTestCase {
 				'PUT',
 				'/employees/roles/storesuite_custom_team_lead',
 				array(
-					'label' => 'Team lead',
-					'areas' => array( 'manage_employees', 'analytics' ),
+					'label'       => 'Team lead',
+					'permissions' => self::TEAM_LEAD + array( 'analytics' => array( 'view' ) ),
 				)
 			),
 			'The lead cannot widen their own role either.'
@@ -513,10 +691,45 @@ class RestControllerTest extends WP_UnitTestCase {
 				'POST',
 				'/employees/roles',
 				array(
-					'label' => 'Recruiters',
-					'areas' => array( 'manage_employees' ),
+					'label'       => 'Recruiters',
+					'permissions' => array( 'team' => array( 'create' ) ),
 				)
 			)->get_status()
+		);
+		$this->assertError(
+			403,
+			'storesuite_cannot_grant',
+			$this->dispatch(
+				'POST',
+				'/employees/roles',
+				array(
+					'label'       => 'Removers',
+					'permissions' => array( 'team' => array( 'delete' ) ),
+				)
+			),
+			'Permissions are checked per action, not per area.'
+		);
+	}
+
+	public function test_a_role_holding_a_permission_of_a_module_that_is_off_cannot_be_given_without_it() {
+		$this->sign_in_as_team_lead();
+
+		// Customers is off in the test install, so its area is not registered;
+		// the role still holds the capability for when it comes back on.
+		Roles::save_custom_role( 'Helpdesk', array() );
+		get_role( 'storesuite_custom_helpdesk' )->add_cap( 'storesuite_customers_view' );
+
+		$this->assertError(
+			403,
+			'storesuite_cannot_grant',
+			$this->dispatch(
+				'POST',
+				'/employees',
+				array(
+					'email' => 'help@example.test',
+					'role'  => 'storesuite_custom_helpdesk',
+				)
+			)
 		);
 	}
 

@@ -41,13 +41,26 @@ class ActivityLogger {
 		add_action( 'storesuite_new_product_added', array( $this, 'on_product_added' ), 10, 1 );
 		add_action( 'storesuite_product_updated', array( $this, 'on_product_updated' ), 10, 1 );
 		add_action( 'storesuite_product_quick_edit_updated', array( $this, 'on_product_updated' ), 10, 1 );
+		add_action( 'storesuite_product_deleted', array( $this, 'on_product_deleted' ), 10, 1 );
 
 		// WooCommerce order status changes.
 		add_action( 'woocommerce_order_status_changed', array( $this, 'on_order_status_changed' ), 10, 3 );
+		add_action( 'storesuite_order_created', array( $this, 'on_order_created' ), 10, 1 );
+		add_action( 'storesuite_order_updated', array( $this, 'on_order_updated' ), 10, 1 );
+		add_action( 'storesuite_order_deleted', array( $this, 'on_order_deleted' ), 10, 1 );
+		add_action( 'woocommerce_order_refunded', array( $this, 'on_order_refunded' ), 10, 2 );
 
 		// Employee lifecycle.
 		add_action( 'storesuite_employee_created', array( $this, 'on_employee_created' ), 10, 2 );
 		add_action( 'storesuite_employee_status_changed', array( $this, 'on_employee_status_changed' ), 10, 2 );
+		add_action( 'storesuite_employee_updated', array( $this, 'on_employee_updated' ), 10, 2 );
+		add_action( 'storesuite_employee_deleted', array( $this, 'on_employee_deleted' ), 10, 1 );
+		add_action( 'storesuite_employee_invite_resent', array( $this, 'on_employee_invite_resent' ), 10, 1 );
+
+		// Roles.
+		add_action( 'storesuite_role_created', array( $this, 'on_role_created' ), 10, 2 );
+		add_action( 'storesuite_role_updated', array( $this, 'on_role_updated' ), 10, 2 );
+		add_action( 'storesuite_role_deleted', array( $this, 'on_role_deleted' ), 10, 2 );
 
 		// Logins (only employees are recorded, inside log_login()).
 		add_action( 'wp_login', array( $this, 'on_login' ), 10, 2 );
@@ -133,7 +146,7 @@ class ActivityLogger {
 		$total     = (int) $wpdb->get_var( empty( $params ) ? $count_sql : $wpdb->prepare( $count_sql, $params ) );
 
 		$list_params = array_merge( $params, array( $per_page, $offset ) );
-		$list_sql    = "SELECT * FROM {$table} WHERE {$where_sql} ORDER BY created_at DESC LIMIT %d OFFSET %d";
+		$list_sql    = "SELECT * FROM {$table} WHERE {$where_sql} ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d";
 		$rows        = $wpdb->get_results( $wpdb->prepare( $list_sql, $list_params ), ARRAY_A );
 		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 
@@ -154,9 +167,20 @@ class ActivityLogger {
 		return array(
 			'product.create'      => __( 'Product added', 'storesuite' ),
 			'product.update'      => __( 'Product updated', 'storesuite' ),
+			'product.delete'      => __( 'Product deleted', 'storesuite' ),
+			'order.create'        => __( 'Order created', 'storesuite' ),
+			'order.update'        => __( 'Order updated', 'storesuite' ),
+			'order.delete'        => __( 'Order deleted', 'storesuite' ),
+			'order.refund'        => __( 'Order refunded', 'storesuite' ),
 			'order.status_change' => __( 'Order status changed', 'storesuite' ),
 			'employee.create'     => __( 'Team member added', 'storesuite' ),
+			'employee.update'     => __( 'Team member updated', 'storesuite' ),
 			'employee.status'     => __( 'Team member status changed', 'storesuite' ),
+			'employee.delete'     => __( 'Team member removed', 'storesuite' ),
+			'employee.invite'     => __( 'Invite sent', 'storesuite' ),
+			'role.create'         => __( 'Role added', 'storesuite' ),
+			'role.update'         => __( 'Role updated', 'storesuite' ),
+			'role.delete'         => __( 'Role deleted', 'storesuite' ),
 			'login'               => __( 'Signed in', 'storesuite' ),
 		);
 	}
@@ -201,6 +225,67 @@ class ActivityLogger {
 	}
 
 	/**
+	 * @param int $product_id Product ID.
+	 * @return void
+	 */
+	public function on_product_deleted( $product_id ) {
+		$this->log( 'product.delete', 'product', (int) $product_id, self::product_summary( $product_id, __( 'deleted product', 'storesuite' ) ) );
+	}
+
+	/**
+	 * @param int $order_id Order ID.
+	 * @return void
+	 */
+	public function on_order_created( $order_id ) {
+		/* translators: %d: order ID. */
+		$this->log( 'order.create', 'order', (int) $order_id, sprintf( __( 'created order #%d', 'storesuite' ), $order_id ) );
+	}
+
+	/**
+	 * @param int $order_id Order ID.
+	 * @return void
+	 */
+	public function on_order_updated( $order_id ) {
+		/* translators: %d: order ID. */
+		$this->log( 'order.update', 'order', (int) $order_id, sprintf( __( 'updated order #%d', 'storesuite' ), $order_id ) );
+	}
+
+	/**
+	 * @param int $order_id Order ID.
+	 * @return void
+	 */
+	public function on_order_deleted( $order_id ) {
+		/* translators: %d: order ID. */
+		$this->log( 'order.delete', 'order', (int) $order_id, sprintf( __( 'deleted order #%d', 'storesuite' ), $order_id ) );
+	}
+
+	/**
+	 * @param int $order_id  Order ID.
+	 * @param int $refund_id Refund ID.
+	 * @return void
+	 */
+	public function on_order_refunded( $order_id, $refund_id ) {
+		$refund = wc_get_order( $refund_id );
+		$amount = $refund instanceof \WC_Order_Refund ? $refund->get_amount() : 0;
+
+		$this->log(
+			'order.refund',
+			'order',
+			(int) $order_id,
+			sprintf(
+				/* translators: 1: refunded amount, 2: order ID. */
+				__( 'refunded %1$s on order #%2$d', 'storesuite' ),
+				html_entity_decode( wp_strip_all_tags( wc_price( $amount, array( 'currency' => $refund ? $refund->get_currency() : '' ) ) ), ENT_QUOTES, 'UTF-8' ),
+				$order_id
+			),
+			array(
+				'refund_id' => (int) $refund_id,
+				'amount'    => (string) $amount,
+			)
+		);
+	}
+
+	/**
 	 * @param int    $order_id   Order ID.
 	 * @param string $old_status Previous status.
 	 * @param string $new_status New status.
@@ -241,6 +326,64 @@ class ActivityLogger {
 	 */
 	public function on_employee_status_changed( $user_id, $status ) {
 		$this->log( 'employee.status', 'employee', (int) $user_id, sprintf( /* translators: %s: status */ __( 'set a team member to %s', 'storesuite' ), $status ) );
+	}
+
+	/**
+	 * @param int   $user_id Employee user ID.
+	 * @param array $changes Changed fields => new value.
+	 * @return void
+	 */
+	public function on_employee_updated( $user_id, $changes ) {
+		/* translators: %s: team member name. */
+		$this->log( 'employee.update', 'employee', (int) $user_id, sprintf( __( 'updated team member %s', 'storesuite' ), self::user_name( $user_id ) ), (array) $changes );
+	}
+
+	/**
+	 * @param int $user_id Former employee user ID.
+	 * @return void
+	 */
+	public function on_employee_deleted( $user_id ) {
+		/* translators: %s: team member name. */
+		$this->log( 'employee.delete', 'employee', (int) $user_id, sprintf( __( 'removed team member %s', 'storesuite' ), self::user_name( $user_id ) ) );
+	}
+
+	/**
+	 * @param int $user_id Employee user ID.
+	 * @return void
+	 */
+	public function on_employee_invite_resent( $user_id ) {
+		/* translators: %s: team member name. */
+		$this->log( 'employee.invite', 'employee', (int) $user_id, sprintf( __( 'sent the setup email to %s again', 'storesuite' ), self::user_name( $user_id ) ) );
+	}
+
+	/**
+	 * @param string $slug  Role slug.
+	 * @param string $label Role name.
+	 * @return void
+	 */
+	public function on_role_created( $slug, $label ) {
+		/* translators: %s: role name. */
+		$this->log( 'role.create', 'role', 0, sprintf( __( 'added role %s', 'storesuite' ), $label ), array( 'slug' => $slug ) );
+	}
+
+	/**
+	 * @param string $slug  Role slug.
+	 * @param string $label Role name.
+	 * @return void
+	 */
+	public function on_role_updated( $slug, $label ) {
+		/* translators: %s: role name. */
+		$this->log( 'role.update', 'role', 0, sprintf( __( 'updated role %s', 'storesuite' ), $label ), array( 'slug' => $slug ) );
+	}
+
+	/**
+	 * @param string $slug  Role slug.
+	 * @param string $label Role name.
+	 * @return void
+	 */
+	public function on_role_deleted( $slug, $label ) {
+		/* translators: %s: role name. */
+		$this->log( 'role.delete', 'role', 0, sprintf( __( 'deleted role %s', 'storesuite' ), $label ), array( 'slug' => $slug ) );
 	}
 
 	/**
@@ -288,6 +431,17 @@ class ActivityLogger {
 	private static function product_summary( $product_id, $verb ) {
 		$name = get_the_title( $product_id );
 		return $name ? sprintf( '%s "%s" (#%d)', $verb, $name, $product_id ) : sprintf( '%s #%d', $verb, $product_id );
+	}
+
+	/**
+	 * A user's display name, or their ID when the account is gone.
+	 *
+	 * @param int $user_id User ID.
+	 * @return string
+	 */
+	private static function user_name( $user_id ) {
+		$user = get_userdata( (int) $user_id );
+		return $user ? $user->display_name : '#' . (int) $user_id;
 	}
 
 	/**

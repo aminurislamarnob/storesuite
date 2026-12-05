@@ -10,8 +10,11 @@ const config =
 				perPage: 20,
 				logPerPage: 30,
 				areas: [],
-				grantable: [],
+				grantable: {},
+				can: { team: [], roles: [] },
 				activityLogEnabled: true,
+				activityUrl: '',
+				teamMembers: [],
 		  }
 		: storeSuiteTeamConfig;
 

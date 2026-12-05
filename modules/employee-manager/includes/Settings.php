@@ -23,6 +23,17 @@ class Settings {
 	const OPTION_KEY = 'storesuite_employee_manager_settings';
 
 	/**
+	 * Defaults that need no translation, so the module can read them while it
+	 * boots, before `init` (the welcome email subject is translated on demand).
+	 */
+	const DEFAULTS = array(
+		'enable_activity_log' => true,
+		'log_retention_days'  => 90,
+		'max_employees'       => 0,
+		'lock_wp_admin'       => true,
+	);
+
+	/**
 	 * Describe every configurable field.
 	 *
 	 * @return array
@@ -32,14 +43,14 @@ class Settings {
 			'enable_activity_log'   => array(
 				'type'        => 'toggle',
 				'label'       => __( 'Enable activity log', 'storesuite' ),
-				'description' => __( 'Record dashboard actions (product/order changes, logins) per employee.', 'storesuite' ),
-				'default'     => true,
+				'description' => __( 'Record dashboard actions per employee: product, order, team and role changes, and sign-ins.', 'storesuite' ),
+				'default'     => self::DEFAULTS['enable_activity_log'],
 			),
 			'log_retention_days'    => array(
 				'type'        => 'number',
 				'label'       => __( 'Activity log retention (days)', 'storesuite' ),
 				'description' => __( 'Older log entries are purged daily. Use 0 to keep entries forever.', 'storesuite' ),
-				'default'     => 90,
+				'default'     => self::DEFAULTS['log_retention_days'],
 				'min'         => 0,
 				'max'         => 3650,
 			),
@@ -47,7 +58,7 @@ class Settings {
 				'type'        => 'number',
 				'label'       => __( 'Maximum employees', 'storesuite' ),
 				'description' => __( 'Hard cap on staff accounts. Use 0 for unlimited.', 'storesuite' ),
-				'default'     => 0,
+				'default'     => self::DEFAULTS['max_employees'],
 				'min'         => 0,
 				'max'         => 10000,
 			),
@@ -61,7 +72,7 @@ class Settings {
 				'type'        => 'toggle',
 				'label'       => __( 'Lock employees out of wp-admin', 'storesuite' ),
 				'description' => __( 'Redirect staff roles away from the WordPress admin area to the frontend dashboard.', 'storesuite' ),
-				'default'     => true,
+				'default'     => self::DEFAULTS['lock_wp_admin'],
 			),
 		);
 	}
@@ -85,11 +96,17 @@ class Settings {
 	 * @return array
 	 */
 	public static function get() {
+		return array_merge( self::get_defaults(), self::stored() );
+	}
+
+	/**
+	 * The saved settings.
+	 *
+	 * @return array
+	 */
+	private static function stored() {
 		$stored = get_option( self::OPTION_KEY, array() );
-		if ( ! is_array( $stored ) ) {
-			$stored = array();
-		}
-		return array_merge( self::get_defaults(), $stored );
+		return is_array( $stored ) ? $stored : array();
 	}
 
 	/**
@@ -99,8 +116,14 @@ class Settings {
 	 * @return mixed
 	 */
 	public static function value( $key ) {
-		$all = self::get();
-		return $all[ $key ] ?? null;
+		$stored = self::stored();
+		if ( array_key_exists( $key, $stored ) ) {
+			return $stored[ $key ];
+		}
+		if ( array_key_exists( $key, self::DEFAULTS ) ) {
+			return self::DEFAULTS[ $key ];
+		}
+		return self::get_defaults()[ $key ] ?? null;
 	}
 
 	/**

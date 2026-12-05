@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { Notice } from '@wordpress/components';
 import { createEmployee, updateEmployee } from '../api';
-import config from '../config';
 import Dialog from './dialog';
 import Field from './field';
 
@@ -59,12 +58,9 @@ export default function EmployeeForm( {
 	const formRef = useRef( null );
 	const summaryRef = useRef( null );
 
-	// Offer the roles this user may hand out, plus the employee's own role.
-	const grantable = new Set( [ ...config.grantable, 'access_dashboard' ] );
+	// Offer the roles this user may give, plus the employee's own role.
 	const options = ( roles || [] ).filter(
-		( role ) =>
-			role.slug === employee?.role ||
-			role.areas.every( ( area ) => grantable.has( area ) )
+		( role ) => role.slug === employee?.role || role.assignable
 	);
 
 	useEffect( () => {

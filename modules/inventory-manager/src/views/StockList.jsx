@@ -44,6 +44,16 @@ import TableSkeleton from '../components/TableSkeleton';
 
 const cfg = window.StoreSuiteInventory || {};
 const PER_PAGE = cfg.perPage || 20;
+/**
+ * Whether the user may edit stock. Stock editing and bulk updates need
+ * Inventory edit; without it the list is read-only. The REST API checks
+ * again.
+ *
+ * @return {boolean} Whether the user holds Inventory edit.
+ */
+function userCanEdit() {
+	return ( cfg.can || [] ).includes( 'edit' );
+}
 
 // Skeleton widths per column: checkbox, product, sku, status, stock, threshold.
 const SKELETON_COLUMNS = [
@@ -96,7 +106,7 @@ function syncUrl( filters ) {
 }
 
 // One editable table row (owns its quantity input state).
-function Row( { item, checked, onToggle, onSaved } ) {
+function Row( { item, checked, onToggle, onSaved, canEdit } ) {
 	const [ qty, setQty ] = useState( item.stock_qty );
 	const [ saving, setSaving ] = useState( false );
 	const status = STATUS[ item.stock_status ] || {
@@ -123,13 +133,15 @@ function Row( { item, checked, onToggle, onSaved } ) {
 			role="row"
 			className={ `storesuite-list-row${ item.is_low ? ' ss:bg-warning-bg/40!' : '' }` }
 		>
-			<TableCell role="cell" className="check-column ss:w-10">
-				<Checkbox
-					aria-label={ __( 'Select stock row', 'storesuite' ) }
-					checked={ checked }
-					onCheckedChange={ () => onToggle( item.id ) }
-				/>
-			</TableCell>
+			{ canEdit && (
+				<TableCell role="cell" className="check-column ss:w-10">
+					<Checkbox
+						aria-label={ __( 'Select stock row', 'storesuite' ) }
+						checked={ checked }
+						onCheckedChange={ () => onToggle( item.id ) }
+					/>
+				</TableCell>
+			) }
 			<TableCell role="cell" data-title={ HEADINGS[ 0 ] }>
 				<a
 					href={ item.edit_url }
@@ -143,23 +155,27 @@ function Row( { item, checked, onToggle, onSaved } ) {
 				<Badge variant={ status.variant }>{ status.label }</Badge>
 			</TableCell>
 			<TableCell role="cell" data-title={ HEADINGS[ 3 ] } className="storesuite-stock-quantity-cell">
-				<div className="ss:flex ss:max-w-full ss:items-center ss:gap-2">
-					<Input
-						type="number"
-						aria-label={ __( 'Stock quantity', 'storesuite' ) }
-						value={ qty }
-						onChange={ ( e ) => setQty( e.target.value ) }
-						className="ss:h-9 ss:w-24 ss:min-w-0"
-					/>
-					<Button
-						size="sm"
-						variant={ isDirty ? 'default' : 'outline' }
-						disabled={ saving || ! isDirty }
-						onClick={ save }
-					>
-						{ __( 'Save', 'storesuite' ) }
-					</Button>
-				</div>
+				{ canEdit ? (
+					<div className="ss:flex ss:max-w-full ss:items-center ss:gap-2">
+						<Input
+							type="number"
+							aria-label={ __( 'Stock quantity', 'storesuite' ) }
+							value={ qty }
+							onChange={ ( e ) => setQty( e.target.value ) }
+							className="ss:h-9 ss:w-24 ss:min-w-0"
+						/>
+						<Button
+							size="sm"
+							variant={ isDirty ? 'default' : 'outline' }
+							disabled={ saving || ! isDirty }
+							onClick={ save }
+						>
+							{ __( 'Save', 'storesuite' ) }
+						</Button>
+					</div>
+				) : (
+					item.stock_qty
+				) }
 			</TableCell>
 			<TableCell role="cell" data-title={ HEADINGS[ 4 ] }>{ item.low_stock }</TableCell>
 		</TableRow>
@@ -167,6 +183,7 @@ function Row( { item, checked, onToggle, onSaved } ) {
 }
 
 export default function StockList() {
+	const canEdit = userCanEdit();
 	const [ filters, setFilters ] = useState( initialFilters );
 	const [ searchInput, setSearchInput ] = useState( filters.search );
 	const [ data, setData ] = useState( { items: [], total: 0, total_pages: 0, low: 0 } );
@@ -317,33 +334,37 @@ export default function StockList() {
 			{ /* Toolbar — mirrors the Products list: bulk group (left),
 			     search (middle), filters (right). */ }
 			<div className="ss:mb-4 ss:flex ss:flex-wrap ss:items-center ss:gap-3">
-				{ /* Bulk update group */ }
-				<Select value={ bulkOp } onValueChange={ setBulkOp }>
-					<SelectTrigger aria-label={ __( 'Bulk action', 'storesuite' ) } className="ss:w-40">
-						<SelectValue />
-					</SelectTrigger>
-					<SelectContent>
-						<SelectItem value="none">{ __( 'Bulk actions', 'storesuite' ) }</SelectItem>
-						<SelectItem value="set">{ __( 'Set stock to', 'storesuite' ) }</SelectItem>
-						<SelectItem value="increase">{ __( 'Increase by', 'storesuite' ) }</SelectItem>
-						<SelectItem value="decrease">{ __( 'Decrease by', 'storesuite' ) }</SelectItem>
-					</SelectContent>
-				</Select>
-				<Input
-					type="number"
-					aria-label={ __( 'Bulk quantity', 'storesuite' ) }
-					min={ minQuantity }
-					step={ 1 }
-					value={ bulkQty }
-					onChange={ ( e ) => setBulkQty( e.target.value ) }
-					className="ss:w-20"
-				/>
-				<Button
-					disabled={ ! canApplyBulk }
-					onClick={ () => setConfirmOpen( true ) }
-				>
-					{ __( 'Apply', 'storesuite' ) }
-				</Button>
+				{ /* Bulk update group: needs Inventory edit. */ }
+				{ canEdit && (
+					<>
+						<Select value={ bulkOp } onValueChange={ setBulkOp }>
+							<SelectTrigger aria-label={ __( 'Bulk action', 'storesuite' ) } className="ss:w-40">
+								<SelectValue />
+							</SelectTrigger>
+							<SelectContent>
+								<SelectItem value="none">{ __( 'Bulk actions', 'storesuite' ) }</SelectItem>
+								<SelectItem value="set">{ __( 'Set stock to', 'storesuite' ) }</SelectItem>
+								<SelectItem value="increase">{ __( 'Increase by', 'storesuite' ) }</SelectItem>
+								<SelectItem value="decrease">{ __( 'Decrease by', 'storesuite' ) }</SelectItem>
+							</SelectContent>
+						</Select>
+						<Input
+							type="number"
+							aria-label={ __( 'Bulk quantity', 'storesuite' ) }
+							min={ minQuantity }
+							step={ 1 }
+							value={ bulkQty }
+							onChange={ ( e ) => setBulkQty( e.target.value ) }
+							className="ss:w-20"
+						/>
+						<Button
+							disabled={ ! canApplyBulk }
+							onClick={ () => setConfirmOpen( true ) }
+						>
+							{ __( 'Apply', 'storesuite' ) }
+						</Button>
+					</>
+				) }
 
 				{ /* Search box with leading magnifier icon */ }
 				<div className="ss:relative ss:w-full ss:max-w-[290px]">
@@ -412,17 +433,19 @@ export default function StockList() {
 			>
 				<TableHeader role="rowgroup">
 					<TableRow role="row">
-						<TableHead role="columnheader" scope="col" className="ss:w-10">
-							<label className="ss:flex ss:items-center ss:gap-2">
-								<Checkbox
-									aria-label={ SELECT_ALL_LABEL }
-									checked={ showResult && allChecked }
-									disabled={ ! showResult || ! data.items.length }
-									onCheckedChange={ toggleAll }
-								/>
-								<span className="storesuite-stock-select-all-label">{ SELECT_ALL_LABEL }</span>
-							</label>
-						</TableHead>
+						{ canEdit && (
+							<TableHead role="columnheader" scope="col" className="ss:w-10">
+								<label className="ss:flex ss:items-center ss:gap-2">
+									<Checkbox
+										aria-label={ SELECT_ALL_LABEL }
+										checked={ showResult && allChecked }
+										disabled={ ! showResult || ! data.items.length }
+										onCheckedChange={ toggleAll }
+									/>
+									<span className="storesuite-stock-select-all-label">{ SELECT_ALL_LABEL }</span>
+								</label>
+							</TableHead>
+						) }
 						{ HEADINGS.map( ( heading ) => (
 							<TableHead key={ heading } role="columnheader" scope="col">{ heading }</TableHead>
 						) ) }
@@ -430,7 +453,7 @@ export default function StockList() {
 				</TableHeader>
 				<TableBody role="rowgroup">
 					{ loading && (
-						<TableSkeleton rows={ 8 } columns={ SKELETON_COLUMNS } />
+						<TableSkeleton rows={ 8 } columns={ canEdit ? SKELETON_COLUMNS : SKELETON_COLUMNS.slice( 1 ) } />
 					) }
 					{ showResult && ! data.items.length && (
 						<TableRow>
@@ -460,6 +483,7 @@ export default function StockList() {
 								checked={ selected.includes( item.id ) }
 								onToggle={ toggle }
 								onSaved={ patchRow }
+								canEdit={ canEdit }
 							/>
 						) ) }
 				</TableBody>

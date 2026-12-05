@@ -5,7 +5,15 @@ import Card from './card';
 import Field from './field';
 import { addNote, deleteNote, fetchNotes } from '../api';
 
-export default function NotesPanel( { customerId } ) {
+/**
+ * Internal notes on a customer. Adding and deleting need Customers edit;
+ * without it the notes are read-only.
+ *
+ * @param {Object}  props
+ * @param {number}  props.customerId Customer ID.
+ * @param {boolean} props.canEdit    Whether the user may add and delete notes.
+ */
+export default function NotesPanel( { customerId, canEdit = false } ) {
 	const [ notes, setNotes ] = useState( null );
 	const [ draft, setDraft ] = useState( '' );
 	const [ busy, setBusy ] = useState( false );
@@ -66,37 +74,39 @@ export default function NotesPanel( { customerId } ) {
 					{ error }
 				</Notice>
 			) }
-			<form
-				ref={ form }
-				className="storesuite-crm-note-form"
-				onSubmit={ ( event ) => {
-					event.preventDefault();
-					save(
-						async () => {
-							await addNote( customerId, draft );
-							setDraft( '' );
-						},
-						__( 'Note added.', 'storesuite' )
-					);
-				} }
-			>
-				<Field
-					as="textarea"
-					name="note"
-					rows={ 3 }
-					label={ __( 'Private note', 'storesuite' ) }
-					value={ draft }
-					onChange={ setDraft }
-					maxLength={ 5000 }
-				/>
-				<button
-					className="my-storesuite-button"
-					type="submit"
-					disabled={ busy || ! draft.trim() }
+			{ canEdit && (
+				<form
+					ref={ form }
+					className="storesuite-crm-note-form"
+					onSubmit={ ( event ) => {
+						event.preventDefault();
+						save(
+							async () => {
+								await addNote( customerId, draft );
+								setDraft( '' );
+							},
+							__( 'Note added.', 'storesuite' )
+						);
+					} }
 				>
-					{ __( 'Add note', 'storesuite' ) }
-				</button>
-			</form>
+					<Field
+						as="textarea"
+						name="note"
+						rows={ 3 }
+						label={ __( 'Private note', 'storesuite' ) }
+						value={ draft }
+						onChange={ setDraft }
+						maxLength={ 5000 }
+					/>
+					<button
+						className="my-storesuite-button"
+						type="submit"
+						disabled={ busy || ! draft.trim() }
+					>
+						{ __( 'Add note', 'storesuite' ) }
+					</button>
+				</form>
+			) }
 			{ ! notes && (
 				<span aria-hidden="true">
 					<Spinner />
@@ -116,24 +126,32 @@ export default function NotesPanel( { customerId } ) {
 								<span>
 									{ note.author } · { note.created_h }
 								</span>
-								<button
-									type="button"
-									className="inline-button storesuite-crm-delete-note"
-									aria-label={ sprintf(
-										/* translators: %s: excerpt from the note. */
-										__( 'Delete note “%s”', 'storesuite' ),
-										note.note.trim().slice( 0, 60 )
-									) }
-									disabled={ busy }
-									onClick={ () =>
-										save(
-											() => deleteNote( note.id ),
-											__( 'Note deleted.', 'storesuite' )
-										)
-									}
-								>
-									{ __( 'Delete note', 'storesuite' ) }
-								</button>
+								{ canEdit && (
+									<button
+										type="button"
+										className="inline-button storesuite-crm-delete-note"
+										aria-label={ sprintf(
+											/* translators: %s: excerpt from the note. */
+											__(
+												'Delete note “%s”',
+												'storesuite'
+											),
+											note.note.trim().slice( 0, 60 )
+										) }
+										disabled={ busy }
+										onClick={ () =>
+											save(
+												() => deleteNote( note.id ),
+												__(
+													'Note deleted.',
+													'storesuite'
+												)
+											)
+										}
+									>
+										{ __( 'Delete note', 'storesuite' ) }
+									</button>
+								) }
 							</div>
 						</li>
 					) ) }

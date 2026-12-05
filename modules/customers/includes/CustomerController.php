@@ -110,23 +110,23 @@ class CustomerController extends WP_REST_Controller {
 
 		register_rest_route(
 			$this->namespace, $base, array(
-				$this->route( WP_REST_Server::READABLE, 'get_items', $filters + $pagination ),
-				$this->route( WP_REST_Server::CREATABLE, 'create_item', $create ),
+				$this->route( WP_REST_Server::READABLE, 'get_items', 'view', $filters + $pagination ),
+				$this->route( WP_REST_Server::CREATABLE, 'create_item', 'create', $create ),
 			)
 		);
 		register_rest_route(
 			$this->namespace, $profile, array(
-				$this->route( WP_REST_Server::READABLE, 'get_item' ),
-				$this->route( WP_REST_Server::EDITABLE, 'update_item', $update ),
+				$this->route( WP_REST_Server::READABLE, 'get_item', 'view' ),
+				$this->route( WP_REST_Server::EDITABLE, 'update_item', 'edit', $update ),
 			)
 		);
-		register_rest_route( $this->namespace, $profile . '/orders', $this->route( WP_REST_Server::READABLE, 'get_orders', $pagination ) );
+		register_rest_route( $this->namespace, $profile . '/orders', $this->route( WP_REST_Server::READABLE, 'get_orders', 'view', $pagination ) );
 		register_rest_route(
 			$this->namespace, $base . '/export', array(
 				'methods'             => WP_REST_Server::READABLE,
 				'callback'            => array( $this, 'export' ),
 				'permission_callback' => static function () {
-					return storesuite_current_user_can( Module::AREA ) && storesuite_current_user_can( Module::EXPORT );
+					return storesuite_current_user_can( Module::AREA, 'export' );
 				},
 				'args'                => $filters,
 			)
@@ -134,19 +134,20 @@ class CustomerController extends WP_REST_Controller {
 	}
 
 	/**
-	 * Build a REST route restricted to customer management staff.
+	 * Build a REST route requiring one Customers action.
 	 *
-	 * @param string $methods Accepted HTTP verbs.
+	 * @param string $methods  Accepted HTTP verbs.
 	 * @param string $callback Endpoint method.
-	 * @param array  $args Request schema.
+	 * @param string $action   Customers action the route needs.
+	 * @param array  $args     Request schema.
 	 * @return array
 	 */
-	private function route( $methods, $callback, array $args = array() ) {
+	private function route( $methods, $callback, $action, array $args = array() ) {
 		return array(
 			'methods'             => $methods,
 			'callback'            => array( $this, $callback ),
-			'permission_callback' => static function () {
-				return storesuite_current_user_can( Module::AREA );
+			'permission_callback' => static function () use ( $action ) {
+				return storesuite_current_user_can( Module::AREA, $action );
 			},
 			'args'                => $args,
 		);
@@ -383,7 +384,7 @@ class CustomerController extends WP_REST_Controller {
 		$profile = $this->directory->with_metrics( array( $record ) )[0];
 		if ( $record['user_id'] ) {
 			$customer = new WC_Customer( $record['user_id'] );
-			$profile['can_edit']   = self::can_edit_account( $record['user_id'] );
+			$profile['can_edit']   = storesuite_current_user_can( Module::AREA, 'edit' ) && self::can_edit_account( $record['user_id'] );
 			$profile['first_name'] = $customer->get_first_name();
 			$profile['last_name']  = $customer->get_last_name();
 			$profile['billing']    = $customer->get_billing( 'edit' );

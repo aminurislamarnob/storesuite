@@ -7,6 +7,8 @@
 
 namespace PluginizeLab\StoreSuite\Modules\EmployeeManager;
 
+use PluginizeLab\StoreSuite\Permission\Registry;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -56,7 +58,7 @@ class Assets {
 	 * @return void
 	 */
 	public function enqueue() {
-		if ( ! storesuite_is_endpoint_url( Module::ENDPOINT ) || ! storesuite_current_user_can( Module::AREA ) ) {
+		if ( ! storesuite_is_endpoint_url( Module::ENDPOINT ) || ! Module::can_open_view( Module::get_current_view() ) ) {
 			return;
 		}
 
@@ -86,27 +88,69 @@ class Assets {
 	}
 
 	/**
+	 * Whom the activity log's employee filter lists: the team, A to Z, and a
+	 * former member the address asks for.
+	 *
+	 * @return array<int,array{id:int,name:string}>
+	 */
+	public static function team_members() {
+		$members = array();
+		foreach ( EmployeeManager::list( array( 'per_page' => 1000 ) )['items'] as $row ) {
+			$members[] = array(
+				'id'   => (int) $row['user_id'],
+				'name' => $row['name'],
+			);
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only filter.
+		$requested = isset( $_GET['employee'] ) ? absint( $_GET['employee'] ) : 0;
+		$user      = $requested ? get_userdata( $requested ) : false;
+		if ( $user && ! in_array( $requested, wp_list_pluck( $members, 'id' ), true ) ) {
+			$members[] = array(
+				'id'   => $requested,
+				'name' => $user->display_name,
+			);
+		}
+
+		return $members;
+	}
+
+	/**
 	 * Settings the app reads on load.
 	 *
 	 * @return array
 	 */
 	public function get_config() {
 		$areas = array();
-		foreach ( Capabilities::all_areas() as $key => $label ) {
+		foreach ( Registry::areas() as $key => $area ) {
 			$areas[] = array(
-				'key'   => $key,
-				'label' => $label,
+				'key'     => $key,
+				'label'   => $area['label'],
+				'actions' => $area['actions'],
 			);
 		}
+
+		// A user can put into a role only what they hold themselves.
+		$grantable = Registry::current_user_permissions();
+
+		$view = Module::get_current_view();
 
 		return array(
 			'apiRoot'            => esc_url_raw( rest_url() ),
 			'nonce'              => wp_create_nonce( 'wp_rest' ),
-			'view'               => Module::get_current_view(),
+			'view'               => $view,
+			// The activity log, which `employee=<user ID>` filters.
+			'activityUrl'        => esc_url_raw( add_query_arg( 'view', 'activity', storesuite_get_navigation_url( Module::ENDPOINT ) ) ),
+			'teamMembers'        => 'activity' === $view ? self::team_members() : array(),
 			'perPage'            => self::page_size( 'storesuite_employees_per_page', 20 ),
 			'logPerPage'         => self::page_size( 'storesuite_activity_log_per_page', 30 ),
 			'areas'              => $areas,
-			'grantable'          => Capabilities::grantable_areas(),
+			'grantable'          => (object) $grantable,
+			// What the user may do on the Team screens themselves.
+			'can'                => array(
+				'team'  => $grantable['team'] ?? array(),
+				'roles' => $grantable['roles'] ?? array(),
+			),
 			'activityLogEnabled' => (bool) Settings::value( 'enable_activity_log' ),
 		);
 	}

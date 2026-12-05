@@ -16,13 +16,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 /**
  * Customer CRM module: a WooCommerce-admin React list + profile view shipped to
  * the frontend dashboard (like Analytics), backed by module-owned notes and
- * tags. Registered area: `customers` (cap `storesuite_manage_customers`).
+ * tags. Registers the `customers` permission area: view, create (add a
+ * customer), edit (profile, notes and tags) and export.
  */
 class Module extends BaseModule {
 
 	const ENDPOINT = 'customers';
-	const AREA     = 'manage_customers';
-	const EXPORT   = 'export_customers';
+	const AREA     = 'customers';
 
 	/**
 	 * {@inheritDoc}
@@ -80,6 +80,7 @@ class Module extends BaseModule {
 		// role editor both know about it.
 		add_filter( 'storesuite_endpoint_capability_map', array( $this, 'register_endpoint_area' ) );
 		add_filter( 'storesuite_capability_registry', array( $this, 'register_capability' ) );
+		add_filter( 'storesuite_permission_list', array( $this, 'register_permission_list' ) );
 
 		( new Assets() )->register();
 	}
@@ -124,23 +125,65 @@ class Module extends BaseModule {
 	 */
 	public function register_endpoint_area( $map ) {
 		if ( is_array( $map ) ) {
-			$map[ self::ENDPOINT ] = self::AREA;
+			$map[ self::ENDPOINT ] = array( self::AREA, 'view' );
 		}
 		return $map;
 	}
 
 	/**
-	 * Register the CRM area in the capability registry (for the role editor).
+	 * Register the Customers permission area (for the role editor and checks).
 	 *
-	 * @param array $areas Area => label.
+	 * @param array $areas Area key => definition.
 	 * @return array
 	 */
 	public function register_capability( $areas ) {
 		if ( is_array( $areas ) ) {
-			$areas[ self::AREA ]   = __( 'Manage customers', 'storesuite' );
-			$areas[ self::EXPORT ] = __( 'Export customers', 'storesuite' );
+			$areas[ self::AREA ] = array(
+				'label'   => __( 'Customers', 'storesuite' ),
+				'actions' => array( 'view', 'create', 'edit', 'export' ),
+				'order'   => 90,
+			);
 		}
 		return $areas;
+	}
+
+	/**
+	 * Describe what the Customers page and routes need (see
+	 * Permission\PermissionList).
+	 *
+	 * @param array $entries Key => entry.
+	 * @return array
+	 */
+	public function register_permission_list( $entries ) {
+		if ( ! is_array( $entries ) ) {
+			return $entries;
+		}
+
+		$base    = 'storesuite/v1/customers';
+		$profile = $base . '/(?P<id>' . CustomerDirectory::KEY_PATTERN . ')';
+
+		$entries[ 'endpoint:' . self::ENDPOINT ] = array( 'needs' => 'customers.view' );
+
+		$routes = array(
+			'GET /' . $base                          => 'customers.view',
+			'POST /' . $base                         => 'customers.create',
+			'GET /' . $profile                       => 'customers.view',
+			'POST,PUT,PATCH /' . $profile            => 'customers.edit',
+			'GET /' . $profile . '/orders'           => 'customers.view',
+			'GET /' . $base . '/export'              => 'customers.export',
+			'GET /' . $profile . '/notes'            => 'customers.view',
+			'POST /' . $profile . '/notes'           => 'customers.edit',
+			'DELETE /' . $base . '/notes/(?P<note_id>\\d+)' => 'customers.edit',
+			'GET /' . $profile . '/tags'             => 'customers.view',
+			'POST,PUT,PATCH /' . $profile . '/tags'  => 'customers.edit',
+			'GET /' . $base . '/tags'                => 'customers.view',
+		);
+
+		foreach ( $routes as $route => $needs ) {
+			$entries[ 'rest:' . $route ] = array( 'needs' => $needs );
+		}
+
+		return $entries;
 	}
 
 	/**
@@ -168,7 +211,7 @@ class Module extends BaseModule {
 		$customer_menu = array(
 			'title'      => __( 'Customers', 'storesuite' ),
 			'url'        => storesuite_get_navigation_url( self::ENDPOINT ),
-			'permission' => 'storesuite_' . self::AREA,
+			'permission' => storesuite_permission_cap( self::AREA ),
 			'target'     => '_self',
 			'pos'        => 25,
 			'icon'       => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M12,12A6,6,0,1,0,6,6,6,6,0,0,0,12,12ZM12,2A4,4,0,1,1,8,6,4,4,0,0,1,12,2Z"/><path d="M12,14a9,9,0,0,0-9,9,1,1,0,0,0,2,0,7,7,0,0,1,14,0,1,1,0,0,0,2,0A9,9,0,0,0,12,14Z"/></svg>',

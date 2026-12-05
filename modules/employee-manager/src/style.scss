@@ -44,6 +44,12 @@
 		}
 	}
 
+	.storesuite-team-filter {
+		flex: 0 1 290px;
+		min-width: 0;
+		height: 38px;
+	}
+
 	.my-storesuite-button svg {
 		width: 11px;
 		height: 11px;
@@ -112,21 +118,14 @@
 	margin-inline-end: 8px;
 }
 
-// Roles: the table beside the form on wide screens, stacked below that.
+// Roles: the table, then the form below it; the permission grid needs the
+// full width.
 .storesuite-team-roles-layout {
 	display: grid;
 	gap: 24px;
-	align-items: start;
 }
 
-@container storesuite-team (width >= 900px) {
-
-	.storesuite-team-roles-layout {
-		grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
-	}
-}
-
-.storesuite-team-areas {
+.storesuite-team-permissions {
 	min-width: 0;
 	margin: 0 0 20px;
 	padding: 0;
@@ -137,9 +136,134 @@
 		color: var(--storesuite-text-black);
 		font-weight: 500;
 	}
+}
 
-	.storesuite-form-switch {
-		margin-bottom: 12px;
+.storesuite-team-grid {
+	width: 100%;
+	margin: 0 0 8px;
+	border-collapse: collapse;
+
+	th,
+	td {
+		padding: 8px 10px;
+		border-bottom: 1px solid var(--storesuite-border-color, #e5e7eb);
+		text-align: center;
+		vertical-align: middle;
+	}
+
+	thead th {
+		color: var(--storesuite-text-color-light);
+		font-size: 13px;
+		font-weight: 500;
+	}
+
+	tbody th {
+		color: var(--storesuite-text-black);
+		font-weight: 500;
+	}
+
+	th:first-child {
+		text-align: start;
+	}
+
+	input[type="checkbox"] {
+		width: 18px;
+		height: 18px;
+		margin: 0;
+		cursor: pointer;
+
+		&:disabled {
+			cursor: not-allowed;
+		}
+	}
+
+	label {
+		cursor: pointer;
+	}
+}
+
+.storesuite-team-grid-check {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+}
+
+.storesuite-team-grid-extra {
+	white-space: nowrap;
+
+	.storesuite-team-grid-check + .storesuite-team-grid-check {
+		margin-inline-start: 12px;
+	}
+}
+
+.storesuite-team-grid-na {
+	color: var(--storesuite-text-color-light);
+}
+
+// The action name beside each box shows only in the phone layout, where
+// there are no column headings.
+.storesuite-team-grid-name {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+	white-space: nowrap;
+}
+
+// Phones: each area becomes a card listing its actions.
+@container storesuite-team (width < 560px) {
+
+	.storesuite-team-grid {
+
+		&,
+		tbody,
+		tr,
+		th,
+		td {
+			display: block;
+		}
+
+		thead {
+			display: none;
+		}
+
+		tr {
+			margin-bottom: 12px;
+			padding: 12px;
+			border: 1px solid var(--storesuite-border-color, #e5e7eb);
+			border-radius: 6px;
+		}
+
+		tbody th {
+			padding: 0 0 8px;
+			border: 0;
+		}
+
+		td {
+			display: inline-block;
+			min-width: 0;
+			margin: 4px 16px 4px 0;
+			padding: 0;
+			border: 0;
+			text-align: start;
+		}
+
+		td.storesuite-team-grid-extra:has(> .storesuite-team-grid-na) {
+			display: none;
+		}
+
+		.storesuite-team-grid-name {
+			position: static;
+			width: auto;
+			height: auto;
+			overflow: visible;
+			clip-path: none;
+		}
+
+		.storesuite-team-grid-na .storesuite-team-grid-name {
+			margin-inline-end: 6px;
+		}
 	}
 }
 

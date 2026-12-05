@@ -28,16 +28,8 @@ class CouponBulkEdit {
 	 * @return void
 	 */
 	public function handle_bulk_edit_coupons_ajax() {
+		storesuite_ajax_require( 'coupons', 'edit' );
 		check_ajax_referer( 'storesuite_bulk_edit_coupons', 'security' );
-
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error(
-				array(
-					'message' => __( 'You are not allowed to bulk edit coupons.', 'storesuite' ),
-				),
-				403
-			);
-		}
 
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Array sanitized below.
 		$coupon_ids = isset( $_POST['post'] ) ? (array) wp_unslash( $_POST['post'] ) : array();
@@ -111,16 +103,8 @@ class CouponBulkEdit {
 	 * @return void
 	 */
 	public function handle_bulk_trash_coupons_ajax() {
+		storesuite_ajax_require( 'coupons', 'delete' );
 		check_ajax_referer( 'storesuite_bulk_trash_coupons', 'security' );
-
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error(
-				array(
-					'message' => __( 'You are not allowed to delete coupons.', 'storesuite' ),
-				),
-				403
-			);
-		}
 
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Array sanitized below.
 		$coupon_ids = isset( $_POST['coupon_ids'] ) ? (array) wp_unslash( $_POST['coupon_ids'] ) : array();

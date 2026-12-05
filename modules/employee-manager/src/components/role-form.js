@@ -3,12 +3,47 @@ import { __, sprintf } from '@wordpress/i18n';
 import { Notice } from '@wordpress/components';
 import { createRole, updateRole } from '../api';
 import config from '../config';
+import { actionLabel, canGrant, COLUMNS, EXTRA } from '../permissions';
 import Field from './field';
 
-const DASHBOARD = 'access_dashboard';
+/**
+ * A role's permissions as area key => Set of actions.
+ *
+ * @param {Object<string,string[]>} permissions Area => actions.
+ * @return {Object<string,Set<string>>} Working copy.
+ */
+function toSets( permissions ) {
+	return Object.fromEntries(
+		config.areas.map( ( area ) => [
+			area.key,
+			new Set( permissions?.[ area.key ] || [] ),
+		] )
+	);
+}
 
 /**
- * Add a custom role, or edit one, in the card beside the roles table.
+ * The permissions map the REST API takes, in registry order, leaving out
+ * areas with nothing ticked.
+ *
+ * @param {Object<string,Set<string>>} sets Working copy.
+ * @return {Object<string,string[]>} Area => actions.
+ */
+function toMap( sets ) {
+	const map = {};
+	config.areas.forEach( ( area ) => {
+		const held = area.actions.filter( ( action ) =>
+			sets[ area.key ].has( action )
+		);
+		if ( held.length ) {
+			map[ area.key ] = held;
+		}
+	} );
+	return map;
+}
+
+/**
+ * Add a custom role, or edit one, in the card below the roles table: a name
+ * and a grid of areas and actions.
  *
  * @param {Object}   props
  * @param {Object}   props.role     Custom role to edit; omit to add one.
@@ -17,17 +52,16 @@ const DASHBOARD = 'access_dashboard';
  */
 export default function RoleForm( { role, onSave, onCancel } ) {
 	const [ label, setLabel ] = useState( role?.label || '' );
-	const [ areas, setAreas ] = useState(
-		() => new Set( [ DASHBOARD, ...( role?.areas || [] ) ] )
+	const [ permissions, setPermissions ] = useState( () =>
+		toSets( role?.permissions )
 	);
 	const [ saving, setSaving ] = useState( false );
 	const [ error, setError ] = useState( '' );
 	const labelRef = useRef( null );
 	const errorRef = useRef( null );
 	const noteId = useId();
-	const grantable = new Set( config.grantable );
-	const restricted = config.areas.some(
-		( area ) => area.key !== DASHBOARD && ! grantable.has( area.key )
+	const restricted = config.areas.some( ( area ) =>
+		area.actions.some( ( action ) => ! canGrant( area.key, action ) )
 	);
 
 	// Opening a role for editing puts the cursor in its name.
@@ -43,14 +77,46 @@ export default function RoleForm( { role, onSave, onCancel } ) {
 		}
 	}, [ error ] );
 
-	function toggle( key ) {
-		const next = new Set( areas );
-		if ( next.has( key ) ) {
-			next.delete( key );
-		} else {
-			next.add( key );
+	/**
+	 * Whether a cell can't be changed: the user doesn't hold that permission,
+	 * or it is View while the row holds an action the user can't take away
+	 * (every action needs View).
+	 *
+	 * @param {Object} area   Registry area.
+	 * @param {string} action Action key.
+	 * @return {boolean} Whether the cell is locked.
+	 */
+	function locked( area, action ) {
+		if ( ! canGrant( area.key, action ) ) {
+			return true;
 		}
-		setAreas( next );
+		return (
+			action === 'view' &&
+			area.actions.some(
+				( other ) =>
+					other !== 'view' &&
+					permissions[ area.key ].has( other ) &&
+					! canGrant( area.key, other )
+			)
+		);
+	}
+
+	// Any action ticks View; unticking View clears what can be cleared.
+	function toggle( area, action ) {
+		const held = new Set( permissions[ area.key ] );
+		if ( held.has( action ) ) {
+			if ( action === 'view' ) {
+				area.actions
+					.filter( ( other ) => canGrant( area.key, other ) )
+					.forEach( ( other ) => held.delete( other ) );
+			} else {
+				held.delete( action );
+			}
+		} else {
+			held.add( action );
+			held.add( 'view' );
+		}
+		setPermissions( { ...permissions, [ area.key ]: held } );
 	}
 
 	async function submit( event ) {
@@ -59,7 +125,7 @@ export default function RoleForm( { role, onSave, onCancel } ) {
 			return;
 		}
 
-		const data = { label, areas: [ ...areas ] };
+		const data = { label, permissions: toMap( permissions ) };
 		setSaving( true );
 		setError( '' );
 		try {
@@ -76,6 +142,61 @@ export default function RoleForm( { role, onSave, onCancel } ) {
 			);
 		}
 	}
+
+	function checkbox( area, action, withLabel ) {
+		const name = actionLabel( area.key, action );
+		const id = `${ noteId }-${ area.key }-${ action }`;
+		return (
+			<span key={ action } className="storesuite-team-grid-check">
+				<input
+					type="checkbox"
+					id={ id }
+					aria-label={ sprintf(
+						/* translators: 1: area name, 2: action name. */
+						__( '%1$s: %2$s', 'storesuite' ),
+						area.label,
+						name
+					) }
+					checked={ permissions[ area.key ].has( action ) }
+					disabled={ locked( area, action ) }
+					onChange={ () => toggle( area, action ) }
+				/>
+				<label
+					htmlFor={ id }
+					aria-hidden="true"
+					className={
+						withLabel ? undefined : 'storesuite-team-grid-name'
+					}
+				>
+					{ name }
+				</label>
+			</span>
+		);
+	}
+
+	function unavailable( action ) {
+		return (
+			<span className="storesuite-team-grid-na">
+				{ action && (
+					<span
+						aria-hidden="true"
+						className="storesuite-team-grid-name"
+					>
+						{ actionLabel( '', action ) }
+					</span>
+				) }
+				<span aria-hidden="true">—</span>
+				<span className="screen-reader-text">
+					{ __( 'Not available', 'storesuite' ) }
+				</span>
+			</span>
+		);
+	}
+
+	const columnLabels = [
+		...COLUMNS.map( ( action ) => actionLabel( '', action ) ),
+		__( 'Extra', 'storesuite' ),
+	];
 
 	return (
 		<div className="storesuite-card storesuite-card-with-header storesuite-team-role-form">
@@ -118,47 +239,74 @@ export default function RoleForm( { role, onSave, onCancel } ) {
 							) }
 						</Field>
 						<fieldset
-							className="storesuite-team-areas"
+							className="storesuite-team-permissions"
 							aria-describedby={ noteId }
 						>
 							<legend>
 								{ __( 'Permissions', 'storesuite' ) }
 							</legend>
-							{ config.areas.map( ( area ) => {
-								const locked = area.key === DASHBOARD;
-								const id = `${ noteId }-${ area.key }`;
-								return (
-									<div
-										key={ area.key }
-										className="storesuite-form-group storesuite-form-switch"
-									>
-										<input
-											type="checkbox"
-											className="storesuite-form-control"
-											id={ id }
-											checked={
-												locked || areas.has( area.key )
-											}
-											disabled={
-												locked ||
-												! grantable.has( area.key )
-											}
-											onChange={ () =>
-												toggle( area.key )
-											}
-										/>
-										<label htmlFor={ id }>
-											{ area.label }
-										</label>
-									</div>
-								);
-							} ) }
+							<table className="storesuite-team-grid">
+								<thead>
+									<tr>
+										<th scope="col">
+											{ __( 'Area', 'storesuite' ) }
+										</th>
+										{ columnLabels.map( ( heading ) => (
+											<th key={ heading } scope="col">
+												{ heading }
+											</th>
+										) ) }
+									</tr>
+								</thead>
+								<tbody>
+									{ config.areas.map( ( area ) => {
+										const extra = EXTRA.filter(
+											( action ) =>
+												area.actions.includes( action )
+										);
+										return (
+											<tr key={ area.key }>
+												<th scope="row">
+													{ area.label }
+												</th>
+												{ COLUMNS.map( ( action ) => (
+													<td key={ action }>
+														{ area.actions.includes(
+															action
+														)
+															? checkbox(
+																	area,
+																	action,
+																	false
+															  )
+															: unavailable(
+																	action
+															  ) }
+													</td>
+												) ) }
+												<td className="storesuite-team-grid-extra">
+													{ extra.length
+														? extra.map(
+																( action ) =>
+																	checkbox(
+																		area,
+																		action,
+																		true
+																	)
+														  )
+														: unavailable() }
+												</td>
+											</tr>
+										);
+									} ) }
+								</tbody>
+							</table>
 							<small
 								id={ noteId }
 								className="storesuite-form-text"
 							>
 								{ __(
-									'Dashboard access is always on, so the role can sign in.',
+									'Add, Edit, Delete, Refund and Export include View. Every role can sign in to the dashboard.',
 									'storesuite'
 								) }
 								{ restricted &&

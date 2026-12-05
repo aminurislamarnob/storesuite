@@ -29,7 +29,7 @@ class ProductHooks {
 	 */
 	public function render_title_add_product_button() {
 		$query = pluginizelab_storesuite()->get_storesuite_query();
-		if ( ! $query || 'products' !== $query->get_current_endpoint() ) {
+		if ( ! $query || 'products' !== $query->get_current_endpoint() || ! storesuite_current_user_can( 'products', 'create' ) ) {
 			return;
 		}
 

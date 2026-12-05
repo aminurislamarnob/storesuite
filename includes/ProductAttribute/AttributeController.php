@@ -53,6 +53,10 @@ class AttributeController {
 	}
 
 	private function render_add_button( $url, $label, $extra_class = '' ) {
+		if ( ! storesuite_current_user_can( 'attributes', 'create' ) ) {
+			return;
+		}
+
 		$class = trim( 'my-storesuite-button ' . $extra_class );
 		?>
 		<a href="<?php echo esc_url( $url ); ?>" class="<?php echo esc_attr( $class ); ?>">
@@ -68,14 +72,11 @@ class AttributeController {
 	 * Handle add global product attribute.
 	 */
 	public function handle_add_attribute() {
+		storesuite_ajax_require( 'attributes', 'create' );
+
 		// Verify the nonce.
 		if ( ! isset( $_POST['storesuite_add_product_attribute_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['storesuite_add_product_attribute_nonce'] ) ), '_storesuite_add_product_attribute_' ) ) {
 			wp_send_json_error( array( 'error' => __( 'Nonce verification failed.', 'storesuite' ) ) );
-		}
-
-		// Check user permissions.
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'error' => __( 'You do not have permission to perform this action.', 'storesuite' ) ) );
 		}
 
 		$attribute_label = isset( $_POST['attribute_label'] ) ? wc_clean( wp_unslash( $_POST['attribute_label'] ) ) : '';
@@ -127,14 +128,11 @@ class AttributeController {
 	 * Handle edit global product attribute.
 	 */
 	public function handle_edit_attribute() {
+		storesuite_ajax_require( 'attributes', 'edit' );
+
 		// Verify the nonce.
 		if ( ! isset( $_POST['storesuite_edit_product_attribute_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['storesuite_edit_product_attribute_nonce'] ) ), '_storesuite_edit_product_attribute_' ) ) {
 			wp_send_json_error( array( 'error' => __( 'Nonce verification failed.', 'storesuite' ) ) );
-		}
-
-		// Check user permissions.
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'error' => __( 'You do not have permission to perform this action.', 'storesuite' ) ) );
 		}
 
 		$attribute_id    = isset( $_POST['attribute_id'] ) ? absint( $_POST['attribute_id'] ) : 0;
@@ -183,14 +181,11 @@ class AttributeController {
 	 * Handle delete global product attribute.
 	 */
 	public function handle_delete_attribute() {
+		storesuite_ajax_require( 'attributes', 'delete' );
+
 		// Verify the nonce.
 		if ( ! isset( $_POST['storesuite_delete_product_attribute_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['storesuite_delete_product_attribute_nonce'] ) ), '_storesuite_delete_nonce_' ) ) {
 			wp_send_json_error( array( 'error' => __( 'Nonce verification failed.', 'storesuite' ) ) );
-		}
-
-		// Check user permissions.
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'error' => __( 'You do not have permission to perform this action.', 'storesuite' ) ) );
 		}
 
 		$attribute_id = isset( $_POST['id'] ) ? absint( $_POST['id'] ) : 0;
@@ -216,14 +211,13 @@ class AttributeController {
 	 * Handle add term for a given attribute taxonomy.
 	 */
 	public function handle_add_term() {
+		// Used by the Attributes screen and by the product form's "Add new
+		// term"; both create a global term.
+		storesuite_ajax_require( 'attributes', 'create' );
+
 		// Verify the nonce.
 		if ( ! isset( $_POST['storesuite_add_attribute_term_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['storesuite_add_attribute_term_nonce'] ) ), '_storesuite_add_attribute_term_' ) ) {
 			wp_send_json_error( array( 'error' => __( 'Nonce verification failed.', 'storesuite' ) ) );
-		}
-
-		// Check user permissions.
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'error' => __( 'You do not have permission to perform this action.', 'storesuite' ) ) );
 		}
 
 		$taxonomy = isset( $_POST['taxonomy'] ) ? sanitize_text_field( wp_unslash( $_POST['taxonomy'] ) ) : '';
@@ -233,6 +227,11 @@ class AttributeController {
 
 		if ( '' === $taxonomy || '' === $name ) {
 			wp_send_json_error( array( 'error' => __( 'Name and taxonomy are required.', 'storesuite' ) ) );
+		}
+
+		// Only a product attribute's own terms can be added here.
+		if ( ! in_array( $taxonomy, wc_get_attribute_taxonomy_names(), true ) || ! taxonomy_exists( $taxonomy ) ) {
+			wp_send_json_error( array( 'error' => __( 'That attribute could not be found.', 'storesuite' ) ) );
 		}
 
 		if ( '' === $slug ) {
@@ -271,14 +270,11 @@ class AttributeController {
 	 * Handle edit attribute term.
 	 */
 	public function handle_edit_term() {
+		storesuite_ajax_require( 'attributes', 'edit' );
+
 		// Verify the nonce.
 		if ( ! isset( $_POST['storesuite_edit_attribute_term_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['storesuite_edit_attribute_term_nonce'] ) ), '_storesuite_edit_attribute_term_' ) ) {
 			wp_send_json_error( array( 'error' => __( 'Nonce verification failed.', 'storesuite' ) ) );
-		}
-
-		// Check user permissions.
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'error' => __( 'You do not have permission to perform this action.', 'storesuite' ) ) );
 		}
 
 		$taxonomy = isset( $_POST['taxonomy'] ) ? sanitize_text_field( wp_unslash( $_POST['taxonomy'] ) ) : '';
@@ -330,14 +326,11 @@ class AttributeController {
 	 * Handle delete attribute term.
 	 */
 	public function handle_delete_term() {
+		storesuite_ajax_require( 'attributes', 'delete' );
+
 		// Verify the nonce.
 		if ( ! isset( $_POST['storesuite_delete_attribute_term_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['storesuite_delete_attribute_term_nonce'] ) ), '_storesuite_delete_nonce_' ) ) {
 			wp_send_json_error( array( 'error' => __( 'Nonce verification failed.', 'storesuite' ) ) );
-		}
-
-		// Check user permissions.
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'error' => __( 'You do not have permission to perform this action.', 'storesuite' ) ) );
 		}
 
 		$taxonomy = isset( $_POST['taxonomy'] ) ? sanitize_text_field( wp_unslash( $_POST['taxonomy'] ) ) : '';

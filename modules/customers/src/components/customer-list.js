@@ -4,6 +4,7 @@ import { Notice } from '@wordpress/components';
 import { downloadCustomers, fetchCustomers, fetchTags } from '../api';
 import { formatDate, formatMoney } from '../util/format';
 import { profileUrl } from '../util/navigation';
+import { userCan } from '../util/permissions';
 import config from '../config';
 import CustomerForm from './customer-form';
 import Pagination from './pagination';
@@ -219,7 +220,7 @@ export default function CustomerList( {
 					</div>
 				</div>
 				<div className="storesuite-crm-actions">
-					{ config.canExport && (
+					{ userCan( 'export' ) && (
 						<button
 							type="button"
 							className="my-storesuite-button my-storesuite-button-light"
@@ -231,20 +232,22 @@ export default function CustomerList( {
 								: __( 'Export CSV', 'storesuite' ) }
 						</button>
 					) }
-					<button
-						type="button"
-						className="my-storesuite-button"
-						onClick={ () => setAdding( true ) }
-					>
-						<svg
-							viewBox="0 0 24 24"
-							aria-hidden="true"
-							focusable="false"
+					{ userCan( 'create' ) && (
+						<button
+							type="button"
+							className="my-storesuite-button"
+							onClick={ () => setAdding( true ) }
 						>
-							<path d="M11 1h2v10h10v2H13v10h-2V13H1v-2h10z" />
-						</svg>
-						{ __( 'Add customer', 'storesuite' ) }
-					</button>
+							<svg
+								viewBox="0 0 24 24"
+								aria-hidden="true"
+								focusable="false"
+							>
+								<path d="M11 1h2v10h10v2H13v10h-2V13H1v-2h10z" />
+							</svg>
+							{ __( 'Add customer', 'storesuite' ) }
+						</button>
+					) }
 				</div>
 			</div>
 			<span className="screen-reader-text" role="status">

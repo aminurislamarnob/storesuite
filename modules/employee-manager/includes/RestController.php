@@ -7,6 +7,7 @@
 
 namespace PluginizeLab\StoreSuite\Modules\EmployeeManager;
 
+use PluginizeLab\StoreSuite\Permission\Registry;
 use WP_Error;
 use WP_REST_Controller;
 use WP_REST_Request;
@@ -18,9 +19,12 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Employees, staff roles and the activity log under `storesuite/v1/employees`.
  *
- * Every route needs the manage-employees area. On top of that, nobody can
- * change their own role or status or remove themselves, and a role or an
- * employee can only be given areas the current user holds.
+ * Employee routes need the Team action for their method (view, create, edit,
+ * delete), role routes the Roles action, and listing roles is also open to
+ * whoever may add or edit employees, so the employee form can offer roles.
+ * On top of that, nobody can change their own role or status or remove
+ * themselves, and a role or an employee can only be given permissions the
+ * current user holds.
  */
 class RestController extends WP_REST_Controller {
 
@@ -78,7 +82,7 @@ class RestController extends WP_REST_Controller {
 				array(
 					'methods'             => WP_REST_Server::READABLE,
 					'callback'            => array( $this, 'get_items' ),
-					'permission_callback' => array( $this, 'permissions_check' ),
+					'permission_callback' => $this->allow( 'team', 'view' ),
 					'args'                => $this->page_args( 20 ) + array(
 						'search' => array(
 							'type'              => 'string',
@@ -90,7 +94,7 @@ class RestController extends WP_REST_Controller {
 				array(
 					'methods'             => WP_REST_Server::CREATABLE,
 					'callback'            => array( $this, 'create_item' ),
-					'permission_callback' => array( $this, 'permissions_check' ),
+					'permission_callback' => $this->allow( 'team', 'create' ),
 					'args'                => array(
 						'email'      => array(
 							'type'      => 'string',
@@ -113,7 +117,7 @@ class RestController extends WP_REST_Controller {
 				array(
 					'methods'             => WP_REST_Server::EDITABLE,
 					'callback'            => array( $this, 'update_item' ),
-					'permission_callback' => array( $this, 'permissions_check' ),
+					'permission_callback' => $this->allow( 'team', 'edit' ),
 					'args'                => array(
 						'first_name' => $name,
 						'last_name'  => $name,
@@ -127,7 +131,7 @@ class RestController extends WP_REST_Controller {
 				array(
 					'methods'             => WP_REST_Server::DELETABLE,
 					'callback'            => array( $this, 'delete_item' ),
-					'permission_callback' => array( $this, 'permissions_check' ),
+					'permission_callback' => $this->allow( 'team', 'delete' ),
 				),
 			)
 		);
@@ -140,7 +144,7 @@ class RestController extends WP_REST_Controller {
 				array(
 					'methods'             => WP_REST_Server::CREATABLE,
 					'callback'            => array( $this, 'send_invite' ),
-					'permission_callback' => array( $this, 'permissions_check' ),
+					'permission_callback' => $this->allow( 'team', 'edit' ),
 				),
 			)
 		);
@@ -152,12 +156,12 @@ class RestController extends WP_REST_Controller {
 				array(
 					'methods'             => WP_REST_Server::READABLE,
 					'callback'            => array( $this, 'get_roles' ),
-					'permission_callback' => array( $this, 'permissions_check' ),
+					'permission_callback' => array( $this, 'can_list_roles' ),
 				),
 				array(
 					'methods'             => WP_REST_Server::CREATABLE,
 					'callback'            => array( $this, 'create_role' ),
-					'permission_callback' => array( $this, 'permissions_check' ),
+					'permission_callback' => $this->allow( 'roles', 'create' ),
 					'args'                => $this->role_args(),
 				),
 			)
@@ -170,13 +174,13 @@ class RestController extends WP_REST_Controller {
 				array(
 					'methods'             => WP_REST_Server::EDITABLE,
 					'callback'            => array( $this, 'update_role' ),
-					'permission_callback' => array( $this, 'permissions_check' ),
+					'permission_callback' => $this->allow( 'roles', 'edit' ),
 					'args'                => $this->role_args(),
 				),
 				array(
 					'methods'             => WP_REST_Server::DELETABLE,
 					'callback'            => array( $this, 'delete_role' ),
-					'permission_callback' => array( $this, 'permissions_check' ),
+					'permission_callback' => $this->allow( 'roles', 'delete' ),
 				),
 			)
 		);
@@ -188,22 +192,42 @@ class RestController extends WP_REST_Controller {
 				array(
 					'methods'             => WP_REST_Server::READABLE,
 					'callback'            => array( $this, 'get_activity' ),
-					'permission_callback' => array( $this, 'permissions_check' ),
-					'args'                => $this->page_args( 30 ),
+					'permission_callback' => $this->allow( 'team', 'view' ),
+					'args'                => $this->page_args( 30 ) + array(
+						'employee' => array(
+							'description' => __( 'Only entries by this user.', 'storesuite' ),
+							'type'        => 'integer',
+							'minimum'     => 1,
+						),
+					),
 				),
 			)
 		);
 	}
 
 	/**
-	 * Every route needs the manage-employees area.
+	 * A permission callback requiring one Team or Roles action.
 	 *
-	 * @param WP_REST_Request $request Request.
+	 * @param string $area   Area key (`team` or `roles`).
+	 * @param string $action Action key.
+	 * @return callable
+	 */
+	private function allow( $area, $action ) {
+		return static function () use ( $area, $action ) {
+			return storesuite_current_user_can( $area, $action );
+		};
+	}
+
+	/**
+	 * Listing roles needs Roles view, or Team create or edit, so the employee
+	 * form can offer roles to someone who can't change them.
+	 *
 	 * @return bool
 	 */
-	public function permissions_check( $request ) {
-		unset( $request );
-		return storesuite_current_user_can( Module::AREA );
+	public function can_list_roles() {
+		return storesuite_current_user_can( 'roles', 'view' )
+			|| storesuite_current_user_can( 'team', 'create' )
+			|| storesuite_current_user_can( 'team', 'edit' );
 	}
 
 	/* -----------------------------------------------------------------
@@ -360,6 +384,13 @@ class RestController extends WP_REST_Controller {
 			return $this->error( new WP_Error( 'storesuite_email_failed', __( 'The email could not be sent. Check your site email configuration.', 'storesuite' ) ) );
 		}
 
+		/**
+		 * Fires after the account setup email was sent to an employee again.
+		 *
+		 * @param int $user_id Employee user ID.
+		 */
+		do_action( 'storesuite_employee_invite_resent', $user_id );
+
 		return rest_ensure_response( array( 'sent' => true ) );
 	}
 
@@ -377,7 +408,10 @@ class RestController extends WP_REST_Controller {
 		$roles  = array();
 
 		foreach ( Roles::all() as $slug => $role ) {
-			$roles[] = $role + array( 'members' => $counts[ $slug ] ?? 0 );
+			$roles[] = $role + array(
+				'members'    => $counts[ $slug ] ?? 0,
+				'assignable' => true === $this->check_role_grant( $slug ),
+			);
 		}
 
 		return rest_ensure_response( $roles );
@@ -390,13 +424,13 @@ class RestController extends WP_REST_Controller {
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function create_role( $request ) {
-		$areas = (array) $request['areas'];
-		$grant = $this->check_grant( $areas );
+		$permissions = $this->requested_permissions( $request, array() );
+		$grant       = $this->check_grant( $permissions, array() );
 		if ( is_wp_error( $grant ) ) {
 			return $grant;
 		}
 
-		$slug = Roles::save_custom_role( $request['label'], $areas );
+		$slug = Roles::save_custom_role( $request['label'], $permissions );
 		if ( is_wp_error( $slug ) ) {
 			return $this->error( $slug );
 		}
@@ -408,7 +442,8 @@ class RestController extends WP_REST_Controller {
 	}
 
 	/**
-	 * PUT/PATCH a custom role's name and areas.
+	 * PUT/PATCH a custom role's name and permissions. Permissions left out of
+	 * the request stay as they are.
 	 *
 	 * @param WP_REST_Request $request Request.
 	 * @return WP_REST_Response|WP_Error
@@ -419,13 +454,14 @@ class RestController extends WP_REST_Controller {
 			return $this->error( new WP_Error( 'storesuite_not_custom', __( 'Only custom roles can be changed.', 'storesuite' ) ) );
 		}
 
-		$areas = (array) $request['areas'];
-		$grant = $this->check_grant( $areas );
+		$current     = Roles::all()[ $slug ]['permissions'];
+		$permissions = $this->requested_permissions( $request, $current );
+		$grant       = $this->check_grant( $permissions, $current );
 		if ( is_wp_error( $grant ) ) {
 			return $grant;
 		}
 
-		$saved = Roles::save_custom_role( $request['label'], $areas, $slug );
+		$saved = Roles::save_custom_role( $request['label'], $permissions, $slug );
 		if ( is_wp_error( $saved ) ) {
 			return $this->error( $saved );
 		}
@@ -463,6 +499,7 @@ class RestController extends WP_REST_Controller {
 			array(
 				'paged'    => $request['page'],
 				'per_page' => $request['per_page'],
+				'user_id'  => (int) $request['employee'],
 			)
 		);
 
@@ -533,7 +570,8 @@ class RestController extends WP_REST_Controller {
 	}
 
 	/**
-	 * One role with its employee count.
+	 * One role with its employee count and whether the current user may
+	 * give it to an employee.
 	 *
 	 * @param string $slug Role slug.
 	 * @return array
@@ -541,40 +579,76 @@ class RestController extends WP_REST_Controller {
 	private function prepare_role( $slug ) {
 		$roles = Roles::all();
 
-		return $roles[ $slug ] + array( 'members' => EmployeeManager::count_by_role()[ $slug ] ?? 0 );
+		return $roles[ $slug ] + array(
+			'members'    => EmployeeManager::count_by_role()[ $slug ] ?? 0,
+			'assignable' => true === $this->check_role_grant( $slug ),
+		);
 	}
 
 	/**
-	 * Refuse areas the current user does not hold, so nobody can hand out
-	 * (or, through a teammate's account, gain) more access than they have.
+	 * The permissions a role request asks for, normalised: unknown areas and
+	 * actions dropped, view added to every area holding another action.
 	 *
-	 * Unknown areas are left out, as Capabilities::caps_from_areas() drops them,
-	 * and dashboard access comes with every role.
+	 * @param WP_REST_Request        $request  Request.
+	 * @param array<string,string[]> $fallback Permissions when the request names none.
+	 * @return array<string,string[]>
+	 */
+	private function requested_permissions( $request, array $fallback ) {
+		return Registry::normalize( null !== $request['permissions'] ? (array) $request['permissions'] : $fallback );
+	}
+
+	/**
+	 * Refuse a role change that adds or takes away a permission the current
+	 * user does not hold, so nobody can hand out (or, through a teammate's
+	 * account, gain) more access than they have. What a role already holds
+	 * beyond the user stays as it is.
 	 *
-	 * @param string[] $areas Area identifiers.
+	 * @param array<string,string[]> $permissions Requested permissions, normalised.
+	 * @param array<string,string[]> $current     What the role holds now.
 	 * @return true|WP_Error
 	 */
-	private function check_grant( array $areas ) {
-		$known = array_intersect( $areas, array_keys( Capabilities::all_areas() ) );
-
-		if ( array_diff( $known, Capabilities::grantable_areas(), array( 'access_dashboard' ) ) ) {
-			return $this->error( new WP_Error( 'storesuite_cannot_grant', __( 'You can only give permissions you have yourself.', 'storesuite' ) ) );
+	private function check_grant( array $permissions, array $current ) {
+		foreach ( Registry::all() as $area => $actions ) {
+			foreach ( $actions as $action ) {
+				$changed = in_array( $action, $permissions[ $area ] ?? array(), true ) !== in_array( $action, $current[ $area ] ?? array(), true );
+				if ( $changed && ! storesuite_current_user_can( $area, $action ) ) {
+					return $this->cannot_grant();
+				}
+			}
 		}
 
 		return true;
 	}
 
 	/**
-	 * Run check_grant() on a staff role's areas. An unknown role passes here;
-	 * EmployeeManager rejects it with its own message.
+	 * Refuse giving a staff role holding anything the current user lacks,
+	 * including areas of modules that are off right now. An unknown role
+	 * passes here; EmployeeManager rejects it with its own message.
 	 *
 	 * @param string $role Role slug.
 	 * @return true|WP_Error
 	 */
 	private function check_role_grant( $role ) {
-		$roles = Roles::all();
+		if ( ! isset( Roles::all()[ $role ] ) ) {
+			return true;
+		}
 
-		return isset( $roles[ $role ] ) ? $this->check_grant( $roles[ $role ]['areas'] ) : true;
+		foreach ( Roles::held_permissions( $role ) as $permission ) {
+			if ( ! storesuite_current_user_can( $permission[0], $permission[1] ) ) {
+				return $this->cannot_grant();
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * The error for giving permissions you don't hold.
+	 *
+	 * @return WP_Error
+	 */
+	private function cannot_grant() {
+		return $this->error( new WP_Error( 'storesuite_cannot_grant', __( 'You can only give permissions you have yourself.', 'storesuite' ) ) );
 	}
 
 	/**
@@ -630,19 +704,21 @@ class RestController extends WP_REST_Controller {
 	 */
 	private function role_args() {
 		return array(
-			'label' => array(
+			'label'       => array(
 				'type'              => 'string',
 				'required'          => true,
 				'maxLength'         => 100,
 				'sanitize_callback' => 'sanitize_text_field',
 			),
-			'areas' => array(
-				'type'     => 'array',
-				'default'  => array(),
-				'maxItems' => 50,
-				'items'    => array(
-					'type'      => 'string',
-					'maxLength' => 64,
+			'permissions' => array(
+				'type'                 => 'object',
+				'additionalProperties' => array(
+					'type'     => 'array',
+					'maxItems' => count( Registry::ACTIONS ),
+					'items'    => array(
+						'type'      => 'string',
+						'maxLength' => 20,
+					),
 				),
 			),
 		);

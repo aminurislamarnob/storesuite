@@ -42,11 +42,8 @@ class ProductExportController {
 	 * @return void
 	 */
 	public function handle_product_export() {
+		storesuite_ajax_require( 'products', 'view' );
 		check_ajax_referer( self::EXPORT_NONCE, 'security' );
-
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'error' => __( 'You do not have permission to perform this action.', 'storesuite' ) ) );
-		}
 
 		$step     = isset( $_POST['step'] ) ? absint( wp_unslash( $_POST['step'] ) ) : 1;
 		$exporter = new ProductExporter();
@@ -118,12 +115,10 @@ class ProductExportController {
 	 * @return void
 	 */
 	public function handle_download() {
+		storesuite_ajax_require( 'products', 'view' );
+
 		if ( ! isset( $_GET['nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_GET['nonce'] ) ), self::DOWNLOAD_NONCE ) ) {
 			wp_die( esc_html__( 'Security verification failed.', 'storesuite' ) );
-		}
-
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_die( esc_html__( 'You do not have permission to perform this action.', 'storesuite' ) );
 		}
 
 		$filename = isset( $_GET['filename'] ) ? sanitize_file_name( wp_unslash( $_GET['filename'] ) ) : '';

@@ -10,6 +10,7 @@ import NotesPanel from './notes-panel';
 import Pagination from './pagination';
 import TableSkeletonRows from './table-skeleton-rows';
 import TagsEditor from './tags-editor';
+import { userCan } from '../util/permissions';
 
 function AddressCard( { title, address = {} } ) {
 	const location = [
@@ -427,7 +428,10 @@ export default function CustomerProfile( { customerId, onBack } ) {
 					<div className="storesuite-profile-columns">
 						<div className="storesuite-crm-stack">
 							<OrderHistory customerId={ customer.id } />
-							<NotesPanel customerId={ customer.id } />
+							<NotesPanel
+								customerId={ customer.id }
+								canEdit={ userCan( 'edit' ) }
+							/>
 						</div>
 						<div className="storesuite-crm-stack">
 							<AddressCard
@@ -452,7 +456,10 @@ export default function CustomerProfile( { customerId, onBack } ) {
 								}
 								address={ customer.shipping }
 							/>
-							<TagsEditor customerId={ customer.id } />
+							<TagsEditor
+								customerId={ customer.id }
+								canEdit={ userCan( 'edit' ) }
+							/>
 						</div>
 					</div>
 					{ editing && (

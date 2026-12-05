@@ -25,7 +25,7 @@ async function expectNoSideScroll( page: Page ) {
 
 /**
  * Settings sections in sidebar order, with the heading each one renders.
- * The provisioner activates Customer CRM and Inventory Manager.
+ * The provisioner activates Customer CRM, Inventory Manager and Employee Manager.
  */
 const SECTIONS = [
 	[ 'General', 'general', 'General Settings' ],
@@ -35,6 +35,7 @@ const SECTIONS = [
 	[ 'Notifications', 'notifications', 'Notification Settings' ],
 	[ 'Customers', 'customers', 'Customer Settings' ],
 	[ 'Inventory', 'inventory-manager', 'Inventory Settings' ],
+	[ 'Team', 'employee-manager', 'Team Settings' ],
 ];
 
 /**

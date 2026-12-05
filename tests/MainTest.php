@@ -41,7 +41,7 @@ class MainTest extends WP_UnitTestCase {
 
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'shop_manager' ) ) );
 
-		$this->assertTrue( current_user_can( 'storesuite_manage_inventory' ) );
+		$this->assertTrue( current_user_can( 'storesuite_inventory_view' ) );
 		$this->assertTrue( current_user_can( 'storesuite_anything_at_all' ), 'Any storesuite_-prefixed cap is granted on demand to managers.' );
 		$this->assertFalse( current_user_can( 'some_other_cap' ), 'Non-StoreSuite caps are untouched.' );
 	}
@@ -51,7 +51,7 @@ class MainTest extends WP_UnitTestCase {
 
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'customer' ) ) );
 
-		$this->assertFalse( current_user_can( 'storesuite_manage_inventory' ) );
+		$this->assertFalse( current_user_can( 'storesuite_inventory_view' ) );
 	}
 
 	/*
@@ -69,36 +69,49 @@ class MainTest extends WP_UnitTestCase {
 		$this->assertTrue( storesuite_current_user_can( 'products' ) );
 	}
 
-	public function test_area_check_honors_a_granular_capability_for_staff_users() {
+	public function test_permission_check_honors_the_exact_area_and_action_capability() {
 		$user = self::factory()->user->create( array( 'role' => 'customer' ) );
 		wp_set_current_user( $user );
 
 		$this->assertFalse( storesuite_current_user_can( 'products' ) );
 
-		get_user_by( 'id', $user )->add_cap( 'storesuite_products' );
+		get_user_by( 'id', $user )->add_cap( 'storesuite_products_edit' );
 		// wp_set_current_user() is a no-op for the already-current ID, keeping
 		// the stale capability set — bounce through 0 to force a fresh WP_User.
 		wp_set_current_user( 0 );
 		wp_set_current_user( $user );
 
-		$this->assertTrue( storesuite_current_user_can( 'products' ) );
+		$this->assertTrue( storesuite_current_user_can( 'products', 'edit' ) );
+		$this->assertFalse( storesuite_current_user_can( 'products' ), 'No action implies another at check time.' );
+		$this->assertFalse( storesuite_current_user_can( 'products', 'delete' ) );
 	}
 
-	public function test_area_check_lets_the_filter_decide_for_non_managers() {
+	public function test_dashboard_access_is_its_own_base_permission() {
+		$user = self::factory()->user->create( array( 'role' => 'customer' ) );
+		get_user_by( 'id', $user )->add_cap( 'storesuite_access_dashboard' );
+		wp_set_current_user( $user );
+
+		$this->assertTrue( storesuite_current_user_can( 'access_dashboard' ) );
+		$this->assertSame( 'storesuite_access_dashboard', storesuite_permission_cap( 'access_dashboard', 'edit' ) );
+		$this->assertSame( 'storesuite_orders_refund', storesuite_permission_cap( 'orders', 'refund' ) );
+	}
+
+	public function test_permission_check_lets_the_filter_decide_for_non_managers() {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'customer' ) ) );
 
 		add_filter(
 			'storesuite_user_can',
-			function ( $allowed, $area, $user_id, $object_id ) {
-				return 'orders' === $area && 5 === $object_id;
+			function ( $allowed, $area, $action, $user_id, $object_id ) {
+				return 'orders' === $area && 'refund' === $action && 5 === $object_id;
 			},
 			10,
-			4
+			5
 		);
 
-		$this->assertTrue( storesuite_current_user_can( 'orders', 5 ) );
-		$this->assertFalse( storesuite_current_user_can( 'orders', 6 ) );
-		$this->assertFalse( storesuite_current_user_can( 'products', 5 ) );
+		$this->assertTrue( storesuite_current_user_can( 'orders', 'refund', 5 ) );
+		$this->assertFalse( storesuite_current_user_can( 'orders', 'refund', 6 ) );
+		$this->assertFalse( storesuite_current_user_can( 'orders', 'view', 5 ) );
+		$this->assertFalse( storesuite_current_user_can( 'products', 'refund', 5 ) );
 	}
 
 	/*

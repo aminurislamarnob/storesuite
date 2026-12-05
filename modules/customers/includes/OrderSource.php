@@ -132,7 +132,7 @@ class OrderSource extends ReportsDataStore {
 				'status_class' => storesuite_get_order_status_class( $order->get_status() ),
 				'total'    => $order->get_total(),
 				'currency' => $order->get_currency(),
-				'url'      => storesuite_current_user_can( 'orders', $order->get_id() )
+				'url'      => storesuite_current_user_can( 'orders', 'view', $order->get_id() )
 					? storesuite_get_navigation_url( 'order-details' ) . $order->get_id() . '/'
 					: '',
 			);

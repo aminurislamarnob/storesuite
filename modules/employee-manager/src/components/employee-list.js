@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { Notice } from '@wordpress/components';
+import { addQueryArgs } from '@wordpress/url';
 import {
 	fetchEmployees,
 	fetchRoles,
@@ -10,6 +11,7 @@ import {
 } from '../api';
 import config from '../config';
 import usePagedList from '../hooks/use-paged-list';
+import { userCan } from '../permissions';
 import ConfirmDialog from './confirm-dialog';
 import EmployeeForm from './employee-form';
 import EmptyState from './empty-state';
@@ -49,7 +51,15 @@ export default function EmployeeList() {
 	const searchRef = useRef( null );
 	const focusSearchAfterLoad = useRef( false );
 
+	const canAdd = userCan( 'team', 'create' );
+	const canEdit = userCan( 'team', 'edit' );
+	const canRemove = userCan( 'team', 'delete' );
+
+	// The role picker is needed only by users who may add or edit.
 	useEffect( () => {
+		if ( ! canAdd && ! canEdit ) {
+			return;
+		}
 		fetchRoles()
 			.then( setRoles )
 			.catch( () => {
@@ -61,7 +71,7 @@ export default function EmployeeList() {
 					)
 				);
 			} );
-	}, [] );
+	}, [ canAdd, canEdit ] );
 
 	useEffect( () => {
 		if ( ! list.loading && focusSearchAfterLoad.current ) {
@@ -131,46 +141,62 @@ export default function EmployeeList() {
 		focusSearchAfterLoad.current = removed;
 	}
 
+	// Row actions the user may take: View activity comes with Team view, as
+	// the list does; Edit, Resend invite, Suspend and Reactivate need Team
+	// edit; Remove needs Team delete.
 	function rowActions( employee ) {
 		const actions = [
 			{
-				label: __( 'Edit', 'storesuite' ),
-				onSelect: () => setForm( { employee } ),
-			},
-			{
-				label: __( 'Resend invite', 'storesuite' ),
-				onSelect: () =>
-					run(
-						() => resendInvite( employee.id ),
-						sprintf(
-							/* translators: %s: email address. */
-							__( 'Setup email sent to %s.', 'storesuite' ),
-							employee.email
-						)
-					),
+				label: __( 'View activity', 'storesuite' ),
+				href: addQueryArgs( config.activityUrl, {
+					employee: employee.id,
+				} ),
 			},
 		];
+		const others = ! employee.is_current_user;
 
-		if ( employee.is_current_user ) {
-			return actions;
+		if ( canEdit ) {
+			actions.push(
+				{
+					label: __( 'Edit', 'storesuite' ),
+					onSelect: () => setForm( { employee } ),
+				},
+				{
+					label: __( 'Resend invite', 'storesuite' ),
+					onSelect: () =>
+						run(
+							() => resendInvite( employee.id ),
+							sprintf(
+								/* translators: %s: email address. */
+								__( 'Setup email sent to %s.', 'storesuite' ),
+								employee.email
+							)
+						),
+				}
+			);
 		}
 
-		actions.push(
-			employee.status === 'suspended'
-				? {
-						label: __( 'Reactivate', 'storesuite' ),
-						onSelect: () => setStatus( employee, 'active' ),
-				  }
-				: {
-						label: __( 'Suspend', 'storesuite' ),
-						onSelect: () =>
-							setConfirm( { kind: 'suspend', employee } ),
-				  },
-			{
+		if ( canEdit && others ) {
+			actions.push(
+				employee.status === 'suspended'
+					? {
+							label: __( 'Reactivate', 'storesuite' ),
+							onSelect: () => setStatus( employee, 'active' ),
+					  }
+					: {
+							label: __( 'Suspend', 'storesuite' ),
+							onSelect: () =>
+								setConfirm( { kind: 'suspend', employee } ),
+					  }
+			);
+		}
+
+		if ( canRemove && others ) {
+			actions.push( {
 				label: __( 'Remove', 'storesuite' ),
 				onSelect: () => setConfirm( { kind: 'remove', employee } ),
-			}
-		);
+			} );
+		}
 
 		return actions;
 	}
@@ -191,20 +217,22 @@ export default function EmployeeList() {
 					value={ query.search }
 					onChange={ ( search ) => setQuery( { search, page: 1 } ) }
 				/>
-				<button
-					type="button"
-					className="my-storesuite-button"
-					onClick={ () => setForm( { employee: null } ) }
-				>
-					<svg
-						viewBox="0 0 24 24"
-						aria-hidden="true"
-						focusable="false"
+				{ canAdd && (
+					<button
+						type="button"
+						className="my-storesuite-button"
+						onClick={ () => setForm( { employee: null } ) }
 					>
-						<path d="M11 1h2v10h10v2H13v10h-2V13H1v-2h10z" />
-					</svg>
-					{ __( 'Add employee', 'storesuite' ) }
-				</button>
+						<svg
+							viewBox="0 0 24 24"
+							aria-hidden="true"
+							focusable="false"
+						>
+							<path d="M11 1h2v10h10v2H13v10h-2V13H1v-2h10z" />
+						</svg>
+						{ __( 'Add employee', 'storesuite' ) }
+					</button>
+				) }
 			</div>
 			{ notice && (
 				<Notice

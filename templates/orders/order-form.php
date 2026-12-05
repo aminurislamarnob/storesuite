@@ -37,7 +37,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 					</div>
 				</div>
 
-				<div id="woocommerce-order-items" class="storesuite-card storesuite-order-items-box">
+				<?php // WooCommerce's refund rows always carry a delete link; hide it from staff who can't refund. ?>
+				<div id="woocommerce-order-items" class="storesuite-card storesuite-order-items-box<?php echo \PluginizeLab\StoreSuite\Order\OrderPermissions::current_user_can_refund() ? '' : ' storesuite-cannot-refund'; ?>">
 					<div class="inside">
 						<?php
 						if ( $order->get_item_count() > 0 ) {
