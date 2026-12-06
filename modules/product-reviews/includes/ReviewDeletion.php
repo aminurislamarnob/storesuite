@@ -54,12 +54,24 @@ class ReviewDeletion {
 	}
 
 	/**
-	 * Delete a comment for good with every reply under it, in any status.
+	 * Delete one reply for good. The replies under it stay: WordPress moves
+	 * them up to the deleted reply's parent, so a customer's answer to a
+	 * store reply is never lost with it.
+	 *
+	 * @param WP_Comment $reply Reply.
+	 * @return bool Whether it was deleted.
+	 */
+	public static function delete_reply( WP_Comment $reply ) {
+		return (bool) wp_delete_comment( (int) $reply->comment_ID, true );
+	}
+
+	/**
+	 * Delete a review for good with every reply under it, in any status.
 	 * The replies go first, deepest first: WordPress moves the replies of a
 	 * deleted comment up to its parent, so a review deleted on its own would
 	 * leave its replies behind as comments of their own on the product.
 	 *
-	 * @param WP_Comment $comment A review, or a reply.
+	 * @param WP_Comment $comment A review.
 	 * @return bool Whether everything was deleted.
 	 */
 	public static function delete_thread( WP_Comment $comment ) {

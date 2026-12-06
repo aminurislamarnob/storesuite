@@ -518,19 +518,21 @@ class ReplyTest extends StoreSuiteTestCase {
 		$this->assertSame( array( $kept ), array_column( $data['replies'], 'id' ) );
 	}
 
-	public function test_the_replies_under_a_deleted_store_reply_go_with_it() {
+	public function test_the_replies_under_a_deleted_store_reply_move_up_to_its_parent() {
 		$review = $this->add_review();
-		$other  = $this->add_reply( $review, $this->customer_id, array( 'comment_content' => 'Other.' ) );
-		$reply  = $this->add_reply( $review, $this->shop_manager_id );
-		$answer = $this->add_reply( $reply, $this->customer_id, array( 'comment_content' => 'Thanks!' ) );
-		$deeper = $this->add_reply( $answer, $this->shop_manager_id, array( 'comment_content' => 'Welcome.' ) );
+		$other  = $this->add_reply( $review, $this->customer_id, array( 'comment_date' => '2030-01-01 10:00:00' ) );
+		$reply  = $this->add_reply( $review, $this->shop_manager_id, array( 'comment_date' => '2030-01-01 11:00:00' ) );
+		$answer = $this->add_reply( $reply, $this->customer_id, array( 'comment_date' => '2030-01-01 12:00:00' ) );
+		$deeper = $this->add_reply( $answer, $this->shop_manager_id, array( 'comment_date' => '2030-01-01 13:00:00' ) );
 		$this->sign_in_as_replier();
 
 		$response = $this->delete_reply( $reply );
 
-		$this->assertNull( get_comment( $answer ) );
-		$this->assertNull( get_comment( $deeper ) );
-		$this->assertSame( array( $other ), array_column( $response->get_data()['replies'], 'id' ), 'No answer is left behind as a reply to the review.' );
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertNull( get_comment( $reply ) );
+		$this->assertSame( $review, (int) get_comment( $answer )->comment_parent, 'A customer answer moves up to the review, as WordPress does.' );
+		$this->assertSame( $answer, (int) get_comment( $deeper )->comment_parent, 'Deeper replies stay where they were.' );
+		$this->assertSame( array( $other, $answer, $deeper ), array_column( $response->get_data()['replies'], 'id' ) );
 	}
 
 	public function test_deleting_a_reply_fires_reply_deleted_with_the_reply_as_it_was() {

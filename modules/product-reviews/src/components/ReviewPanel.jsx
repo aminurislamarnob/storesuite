@@ -206,7 +206,7 @@ function Reply( { reply, onReplied, onModerated } ) {
 						description={ sprintf(
 							/* translators: %s: reply author name. */
 							__(
-								'The reply by %s and any reply under it will be deleted. This cannot be undone.',
+								'The reply by %s will be deleted. Any reply under it stays in the thread. This cannot be undone.',
 								'storesuite'
 							),
 							author

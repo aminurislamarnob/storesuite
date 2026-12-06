@@ -160,8 +160,9 @@ export function updateReply( id, content ) {
 }
 
 /**
- * DELETE a store reply permanently, with any replies under it. Resolves
- * with the review the reply was under, as getReview() returns it.
+ * DELETE a store reply permanently; the replies under it move up to its
+ * parent. Resolves with the review the reply was under, as getReview()
+ * returns it.
  *
  * @param {number} id Reply ID.
  * @return {Promise<Object>} The review.

@@ -664,7 +664,8 @@ class RestController extends WP_REST_Controller {
 	}
 
 	/**
-	 * DELETE a store reply permanently, with any replies under it.
+	 * DELETE a store reply permanently. The replies under it move up to its
+	 * parent, as when WordPress deletes a comment.
 	 *
 	 * @param \WP_REST_Request $request Request.
 	 * @return \WP_REST_Response|WP_Error The review the reply was under, with
@@ -679,7 +680,7 @@ class RestController extends WP_REST_Controller {
 
 		$review = ReviewRepository::review_of_reply( $reply );
 
-		if ( ! ReviewDeletion::delete_thread( $reply ) ) {
+		if ( ! ReviewDeletion::delete_reply( $reply ) ) {
 			return new WP_Error(
 				'storesuite_review_reply_delete_failed',
 				__( 'The reply could not be deleted.', 'storesuite' ),
