@@ -242,7 +242,7 @@ A module can declare required plugins via `get_requires()`.
 npm run test:unit
 ```
 
-Runs `wp-scripts test-unit-js` (Jest + jsdom) over `tests/js/` — no database,
+Runs `wp-scripts test-unit-jest` (Jest + jsdom) over `tests/js/` — no database,
 no browser, no local site needed. It covers the JS that has real logic in it:
 
 - **`js/context/`** — `SettingsContext` (fetch/save against

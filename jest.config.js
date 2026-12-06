@@ -1,4 +1,3 @@
-const defaultConfig = require( '@wordpress/scripts/config/jest-unit.config' );
 const presetConfig = require( '@wordpress/jest-preset-default/jest-preset' );
 
 // The preset is flattened into this config instead of referenced via the
@@ -7,9 +6,13 @@ const presetConfig = require( '@wordpress/jest-preset-default/jest-preset' );
 // (which writes to `window`, absent in node-environment test files).
 module.exports = {
 	...presetConfig,
-	...defaultConfig,
 	preset: undefined,
-	transform: defaultConfig.transform || presetConfig.transform,
+	transform: {
+		'\\.[jt]sx?$': [
+			'babel-jest',
+			{ presets: [ '@wordpress/babel-preset-default' ] },
+		],
+	},
 	// Only the JS unit suite — keeps Jest away from the PHPUnit suite in
 	// tests/ and the Playwright specs in tests/e2e/.
 	testMatch: [ '<rootDir>/tests/js/**/?(*.)test.js' ],
