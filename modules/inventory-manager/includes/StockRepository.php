@@ -44,8 +44,9 @@ class StockRepository {
 		$posts    = $wpdb->posts;
 		$meta     = $wpdb->postmeta;
 		$joins    = array();
-		$where    = array( "p.post_type IN ('product','product_variation')", "p.post_status = 'publish'" );
-		$params   = array();
+		// The base filters are placeholders too, so every query below is prepared.
+		$where    = array( 'p.post_type IN (%s, %s)', 'p.post_status = %s' );
+		$params   = array( 'product', 'product_variation', 'publish' );
 
 		$joins[] = "INNER JOIN {$meta} mms ON mms.post_id = p.ID AND mms.meta_key = '_manage_stock' AND mms.meta_value = 'yes'";
 		$joins[] = "LEFT JOIN {$meta} ms ON ms.post_id = p.ID AND ms.meta_key = '_stock'";
@@ -74,15 +75,20 @@ class StockRepository {
 		$where_sql = implode( ' AND ', $where );
 
 		// $join_sql/$where_sql are built only from the fixed fragments above;
-		// user input flows through $params.
-		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$count_sql   = "SELECT COUNT(*) FROM {$posts} p {$join_sql} WHERE {$where_sql}";
-		$total       = (int) $wpdb->get_var( $params ? $wpdb->prepare( $count_sql, $params ) : $count_sql );
+		// user input, and every placeholder value, flows through $params, which
+		// the placeholder sniffs cannot count.
+		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$total = (int) $wpdb->get_var(
+			$wpdb->prepare( "SELECT COUNT(*) FROM {$posts} p {$join_sql} WHERE {$where_sql}", $params )
+		);
 
-		$list_sql    = "SELECT p.ID FROM {$posts} p {$join_sql} WHERE {$where_sql} ORDER BY p.post_title ASC LIMIT %d OFFSET %d";
-		$list_params = array_merge( $params, array( $per_page, $offset ) );
-		$ids         = $wpdb->get_col( $wpdb->prepare( $list_sql, $list_params ) );
-		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$ids = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT p.ID FROM {$posts} p {$join_sql} WHERE {$where_sql} ORDER BY p.post_title ASC LIMIT %d OFFSET %d",
+				array_merge( $params, array( $per_page, $offset ) )
+			)
+		);
+		// phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 
 		$items = array();
 		foreach ( (array) $ids as $id ) {
