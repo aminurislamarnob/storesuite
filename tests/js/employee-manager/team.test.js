@@ -992,7 +992,9 @@ describe( 'Team navigation', () => {
 		leftToBrowser( sidebarLink( 'Activity log' ) );
 
 		expect( window.location.search ).toBe( '?view=activity' );
-		expect( filter ).toHaveValue( '0' );
+		expect(
+			screen.getByRole( 'combobox', { name: 'Filter by employee' } )
+		).toHaveValue( '0' );
 		await waitFor( () =>
 			expect( api.fetchActivity ).toHaveBeenLastCalledWith( {
 				page: 1,

@@ -113,6 +113,35 @@ class ModuleTest extends WP_UnitTestCase {
 		unset( $_GET['view'] );
 	}
 
+	public function test_the_app_config_names_both_views_for_switching_in_place() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'shop_manager' ) ) );
+
+		$config = $this->make_module()->get_app_config();
+
+		$this->assertSame( storesuite_get_navigation_url( 'inventory' ), $config['baseUrl'] );
+		$this->assertSame(
+			array(
+				array(
+					'key'   => 'list',
+					'label' => 'Stock list',
+				),
+				array(
+					'key'   => 'log',
+					'label' => 'Movement log',
+				),
+			),
+			$config['views'],
+			'Both views need Inventory view, so the app may switch to either.'
+		);
+
+		$menus = $this->make_module()->register_menu( array() );
+		$this->assertSame(
+			array_column( $config['views'], 'label' ),
+			array_values( wp_list_pluck( $menus['inventory']['submenu'], 'title' ) ),
+			'The sidebar names the views as the title does.'
+		);
+	}
+
 	/**
 	 * Render load_template() output for the current user.
 	 *

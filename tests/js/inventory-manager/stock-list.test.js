@@ -4,6 +4,7 @@
  * client.
  */
 import { render, screen } from '@testing-library/react';
+import { BrowserRouter } from 'react-router-dom';
 
 jest.mock( '../../../modules/inventory-manager/src/lib/api', () => ( {
 	getStock: jest.fn(),
@@ -45,7 +46,7 @@ describe( 'Inventory stock list', () => {
 
 	it( 'is read-only for a view-only staff member', async () => {
 		window.StoreSuiteInventory.can = [ 'view' ];
-		render( <StockList /> );
+		render( <StockList />, { wrapper: BrowserRouter } );
 
 		expect( await screen.findByText( 'Wool Scarf' ) ).toBeVisible();
 		expect( screen.getByRole( 'cell', { name: '14' } ) ).toBeVisible();
@@ -68,7 +69,7 @@ describe( 'Inventory stock list', () => {
 
 	it( 'offers stock editing and bulk updates with edit', async () => {
 		window.StoreSuiteInventory.can = [ 'view', 'edit' ];
-		render( <StockList /> );
+		render( <StockList />, { wrapper: BrowserRouter } );
 
 		await screen.findByText( 'Wool Scarf' );
 		expect(

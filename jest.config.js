@@ -21,6 +21,8 @@ module.exports = {
 		// The @woocommerce/* packages are webpack externals (window.wc.*) and
 		// are not installed as npm dependencies, so Jest needs stand-ins.
 		'^@woocommerce\\/(.*)$': '<rootDir>/tests/js/__mocks__/woocommerce/$1.js',
+		// Shared primitives module bundles import (webpack alias).
+		'^@storesuite\\/components\\/(.*)$': '<rootDir>/src/Components/$1',
 	},
 	setupFiles: [
 		'<rootDir>/tests/js/setup-window-shim.js',

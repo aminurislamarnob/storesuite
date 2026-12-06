@@ -1,73 +1,31 @@
-import { useEffect, useRef, useState } from '@wordpress/element';
-import { useLocation, useNavigate } from 'react-router-dom';
+// eslint-disable-next-line import/no-unresolved -- webpack alias to src/Components.
+import useInPlaceViews from '@storesuite/components/InPlaceViews';
 import ActivityLog from './components/activity-log';
 import EmployeeList from './components/employee-list';
 import RoleManager from './components/role-manager';
-import {
-	canOpenView,
-	inAppDestination,
-	settleAfterNavigation,
-	syncShell,
-	viewFromSearch,
-} from './navigation';
+import config from './config';
 
+/**
+ * Every Team view, as Module::VIEWS; the first is the default.
+ */
 const views = {
 	employees: EmployeeList,
 	roles: RoleManager,
 	activity: ActivityLog,
 };
 
-const sameAddress = ( destination ) =>
-	destination.pathname === window.location.pathname &&
-	destination.search === window.location.search &&
-	destination.hash === window.location.hash;
-
 /**
  * The Team view named by `?view=`. Links to another view the user may open
  * (the sidebar's Team items, the breadcrumb, a row's View activity) switch
- * it in place through the router instead of loading the page; following the
- * link to the open view reloads that view.
+ * it in place through React Router instead of loading the page.
  */
 export default function App() {
-	const location = useLocation();
-	const navigate = useNavigate();
-	const view = viewFromSearch( location.search );
-	const allowed = canOpenView( view );
-	const [ visit, setVisit ] = useState( 0 );
-	const followedLink = useRef( false );
-
-	useEffect( () => {
-		function followInPlace( event ) {
-			const destination = inAppDestination( event );
-			if ( ! destination ) {
-				return;
-			}
-			event.preventDefault();
-			followedLink.current = true;
-			if ( sameAddress( destination ) ) {
-				setVisit( ( count ) => count + 1 );
-			} else {
-				navigate( destination );
-			}
-		}
-
-		document.addEventListener( 'click', followInPlace );
-		return () => document.removeEventListener( 'click', followInPlace );
-	}, [ navigate ] );
-
-	useEffect( () => {
-		// Back or forward to a view the user may not open: let the server
-		// answer, as it did for the first page.
-		if ( ! allowed ) {
-			window.location.reload();
-			return;
-		}
-		syncShell( view );
-		if ( followedLink.current ) {
-			followedLink.current = false;
-			settleAfterNavigation();
-		}
-	}, [ location, visit, view, allowed ] );
+	const { view, allowed, visit } = useInPlaceViews( {
+		endpoint: 'employees',
+		baseUrl: config.baseUrl,
+		known: Object.keys( views ),
+		views: config.views,
+	} );
 
 	if ( ! allowed ) {
 		return null;

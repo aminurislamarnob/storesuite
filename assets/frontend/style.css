@@ -2316,6 +2316,11 @@ span.storesuite-sidebar-trigger svg {
   font-size: 20px;
   color: var(--storesuite-text-color);
 }
+/* Apps that switch views in place (Team, Inventory) focus the title so
+   screen readers announce the new view; it is not a control, so no ring. */
+.storesuite-page-main-title[tabindex="-1"]:focus {
+  outline: none;
+}
 .storesuite-title-view-link {
   display: inline-flex;
   align-items: center;

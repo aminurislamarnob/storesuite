@@ -3,6 +3,7 @@
  * inline quantity editing and a bulk update action.
  */
 import { useState, useEffect, useRef } from '@wordpress/element';
+import { useNavigate } from 'react-router-dom';
 import { __ } from '@wordpress/i18n';
 import { Notice } from '@wordpress/components';
 import { Search } from 'lucide-react';
@@ -92,8 +93,8 @@ function initialFilters() {
 	};
 }
 
-// Reflect the current filters back into the URL (no reload).
-function syncUrl( filters ) {
+// The address for the current filters, or null when it already shows them.
+function filtersSearch( filters ) {
 	const q = new URLSearchParams( window.location.search );
 	q.set( 'view', 'list' );
 	filters.search ? q.set( 'search_by', filters.search ) : q.delete( 'search_by' );
@@ -102,7 +103,8 @@ function syncUrl( filters ) {
 		: q.delete( 'stock_status' );
 	filters.low_only ? q.set( 'low_only', '1' ) : q.delete( 'low_only' );
 	filters.page > 1 ? q.set( 'paged', filters.page ) : q.delete( 'paged' );
-	window.history.replaceState( null, '', '?' + q.toString() );
+	const search = '?' + q.toString();
+	return search === window.location.search ? null : search;
 }
 
 // One editable table row (owns its quantity input state).
@@ -210,12 +212,21 @@ export default function StockList() {
 		return () => clearTimeout( t );
 	}, [ searchInput ] );
 
+	// Reflect the filters in the address (no reload) through the router, so
+	// the sidebar's links and back/forward see the same address.
+	const navigate = useNavigate();
+	useEffect( () => {
+		const search = filtersSearch( filters );
+		if ( search ) {
+			navigate( { search }, { replace: true } );
+		}
+	}, [ filters, navigate ] );
+
 	// Fetch whenever filters change.
 	useEffect( () => {
 		let active = true;
 		setLoading( true );
 		setError( '' );
-		syncUrl( filters );
 		getStock( {
 			search: filters.search,
 			stock_status: filters.stock_status,

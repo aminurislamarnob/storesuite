@@ -209,6 +209,7 @@ class Module extends BaseModule {
 		}
 
 		$list_url = storesuite_get_navigation_url( self::ENDPOINT );
+		$labels   = self::view_labels();
 
 		$menu = array(
 			'title'      => __( 'Inventory', 'storesuite' ),
@@ -217,7 +218,7 @@ class Module extends BaseModule {
 			'icon'       => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M21,4H3A3,3,0,0,0,0,7v10a3,3,0,0,0,3,3H21a3,3,0,0,0,3-3V7A3,3,0,0,0,21,4Zm1,13a1,1,0,0,1-1,1H3a1,1,0,0,1-1-1V7A1,1,0,0,1,3,6H21a1,1,0,0,1,1,1ZM6,9a1,1,0,0,0-1,1v4a1,1,0,0,0,2,0V10A1,1,0,0,0,6,9Zm5,0a1,1,0,0,0-1,1v4a1,1,0,0,0,2,0V10A1,1,0,0,0,11,9Zm5,0a1,1,0,0,0-1,1v4a1,1,0,0,0,2,0V10A1,1,0,0,0,16,9Z"/></svg>',
 			'submenu'    => array(
 				'stock-list'   => array(
-					'title'      => __( 'Stock list', 'storesuite' ),
+					'title'      => $labels['list'],
 					'url'        => $list_url,
 					'permission' => storesuite_permission_cap( self::AREA ),
 					'endpoint'   => self::ENDPOINT,
@@ -225,7 +226,7 @@ class Module extends BaseModule {
 					'default'    => true,
 				),
 				'movement-log' => array(
-					'title'      => __( 'Movement log', 'storesuite' ),
+					'title'      => $labels['log'],
 					'url'        => add_query_arg( 'view', 'log', $list_url ),
 					'permission' => storesuite_permission_cap( self::AREA ),
 					'endpoint'   => self::ENDPOINT,
@@ -251,6 +252,19 @@ class Module extends BaseModule {
 	}
 
 	/**
+	 * The inventory views and their names, in menu order; the first is the
+	 * default.
+	 *
+	 * @return array<string,string> View key => label.
+	 */
+	public static function view_labels() {
+		return array(
+			'list' => __( 'Stock list', 'storesuite' ),
+			'log'  => __( 'Movement log', 'storesuite' ),
+		);
+	}
+
+	/**
 	 * Supply the dashboard page title (and breadcrumb leaf) for the inventory
 	 * endpoint. The endpoint hosts two views on one page, switched via `?view=`,
 	 * so the title reflects the active view.
@@ -260,11 +274,10 @@ class Module extends BaseModule {
 	 */
 	public function endpoint_title( $title ) {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only view switch for the page title.
-		$view = isset( $_GET['view'] ) ? sanitize_key( wp_unslash( $_GET['view'] ) ) : 'list';
+		$view   = isset( $_GET['view'] ) ? sanitize_key( wp_unslash( $_GET['view'] ) ) : '';
+		$labels = self::view_labels();
 
-		return ( 'log' === $view )
-			? __( 'Movement log', 'storesuite' )
-			: __( 'Stock list', 'storesuite' );
+		return $labels[ $view ] ?? $labels['list'];
 	}
 
 	/**
@@ -283,8 +296,8 @@ class Module extends BaseModule {
 			return;
 		}
 
-		// The React app renders both the stock list and the movement log; the
-		// active view is switched client-side via `?view=`.
+		// The React app renders both the stock list and the movement log, as
+		// `?view=` names, and switches between them without a page load.
 		$template = $this->get_path() . '/templates/inventory.php';
 
 		if ( file_exists( $template ) ) {
@@ -332,22 +345,41 @@ class Module extends BaseModule {
 
 		wp_add_inline_script(
 			$handle,
-			'window.StoreSuiteInventory = ' . wp_json_encode(
-				array(
-					'root'       => esc_url_raw( rest_url() ),
-					'nonce'      => wp_create_nonce( 'wp_rest' ),
-					'perPage'    => (int) apply_filters( 'storesuite_inventory_per_page', 20 ),
-					'logPerPage' => (int) apply_filters( 'storesuite_stock_log_per_page', 30 ),
-					// The Inventory actions the user holds; without edit the list is read-only.
-					'can'        => Registry::current_user_actions( self::AREA ),
-					// The empty-list illustration, with the Inventory icon.
-					'emptyImage' => storesuite_get_not_found_image( 'inventory' ),
-				)
-			) . ';',
+			'window.StoreSuiteInventory = ' . wp_json_encode( $this->get_app_config() ) . ';',
 			'before'
 		);
 
 		wp_set_script_translations( $handle, 'storesuite' );
+	}
+
+	/**
+	 * Settings the inventory app reads on load.
+	 *
+	 * @return array
+	 */
+	public function get_app_config() {
+		// Both views need Inventory view, which opening the page already
+		// took, so the app may switch to either in place.
+		$views = array();
+		foreach ( self::view_labels() as $key => $label ) {
+			$views[] = array(
+				'key'   => $key,
+				'label' => $label,
+			);
+		}
+
+		return array(
+			'root'       => esc_url_raw( rest_url() ),
+			'nonce'      => wp_create_nonce( 'wp_rest' ),
+			'baseUrl'    => esc_url_raw( storesuite_get_navigation_url( self::ENDPOINT ) ),
+			'views'      => $views,
+			'perPage'    => (int) apply_filters( 'storesuite_inventory_per_page', 20 ),
+			'logPerPage' => (int) apply_filters( 'storesuite_stock_log_per_page', 30 ),
+			// The Inventory actions the user holds; without edit the list is read-only.
+			'can'        => Registry::current_user_actions( self::AREA ),
+			// The empty-list illustration, with the Inventory icon.
+			'emptyImage' => storesuite_get_not_found_image( 'inventory' ),
+		);
 	}
 
 	/**
