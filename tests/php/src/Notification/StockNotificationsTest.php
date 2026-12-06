@@ -167,7 +167,7 @@ class StockNotificationsTest extends StoreSuiteTestCase {
 		$this->assertSame( 'low_stock', $notices[0]['type'] );
 		$this->assertSame( 'Low stock', $notices[0]['title'] );
 		$this->assertStringContainsString( 'Blue Mug', $notices[0]['message'] );
-		$this->assertStringContainsString( '2 left', $notices[0]['message'] );
+		$this->assertStringContainsString( 'Current stock: 2.', $notices[0]['message'] );
 	}
 
 	public function test_shop_managers_see_the_notice_too() {
@@ -198,7 +198,23 @@ class StockNotificationsTest extends StoreSuiteTestCase {
 		$this->assertSame( array( 'out_of_stock', 'low_stock' ), array_column( $notices, 'type' ) );
 		$this->assertSame( 'Out of stock', $notices[0]['title'] );
 		$this->assertStringContainsString( 'Blue Mug', $notices[0]['message'] );
-		$this->assertStringContainsString( '0 left', $notices[0]['message'] );
+		$this->assertStringContainsString( 'Current stock: 0.', $notices[0]['message'] );
+	}
+
+	public function test_a_notice_read_after_a_restock_still_says_what_happened_and_the_current_stock() {
+		$product = $this->stocked_product( 5 );
+		$this->sell( $product, 3 );
+		$this->sell( $product, 2 );
+
+		$this->restock( $product, 40 );
+
+		$this->assertSame(
+			array(
+				'"Blue Mug" ran out of stock. Current stock: 40.',
+				'"Blue Mug" ran low on stock. Current stock: 40.',
+			),
+			array_column( $this->stock_notices(), 'message' )
+		);
 	}
 
 	public function test_restocking_from_zero_to_a_still_low_number_records_nothing() {
@@ -323,7 +339,7 @@ class StockNotificationsTest extends StoreSuiteTestCase {
 
 		$notices = $this->stock_notices();
 		$this->assertSame( array( 'low_stock' ), array_column( $notices, 'type' ) );
-		$this->assertStringContainsString( '"Mug" is low on stock: 1 left.', $notices[0]['message'] );
+		$this->assertStringContainsString( '"Mug" ran low on stock. Current stock: 1.', $notices[0]['message'] );
 
 		$this->restock( $parent, 10 );
 		$this->sell( $large, 8 );

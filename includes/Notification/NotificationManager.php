@@ -404,8 +404,9 @@ class NotificationManager {
 				$title   = __( 'Low stock', 'storesuite' );
 				$product = wc_get_product( $row->object_id );
 				if ( $product ) {
-					/* translators: 1: product name, 2: units left in stock */
-					$message = sprintf( __( '"%1$s" is low on stock: %2$s left.', 'storesuite' ), $product->get_name(), wc_stock_amount( $product->get_stock_quantity() ) );
+					// Read at any later time: says what happened, then the stock now.
+					/* translators: 1: product name, 2: units in stock now */
+					$message = sprintf( __( '"%1$s" ran low on stock. Current stock: %2$s.', 'storesuite' ), $product->get_name(), wc_stock_amount( $product->get_stock_quantity() ) );
 					$url     = $this->get_stock_notice_url( $product );
 				} else {
 					$message = __( 'A product ran low on stock (product no longer exists).', 'storesuite' );
@@ -416,8 +417,8 @@ class NotificationManager {
 				$title   = __( 'Out of stock', 'storesuite' );
 				$product = wc_get_product( $row->object_id );
 				if ( $product ) {
-					/* translators: 1: product name, 2: units left in stock */
-					$message = sprintf( __( '"%1$s" is out of stock: %2$s left.', 'storesuite' ), $product->get_name(), wc_stock_amount( $product->get_stock_quantity() ) );
+					/* translators: 1: product name, 2: units in stock now */
+					$message = sprintf( __( '"%1$s" ran out of stock. Current stock: %2$s.', 'storesuite' ), $product->get_name(), wc_stock_amount( $product->get_stock_quantity() ) );
 					$url     = $this->get_stock_notice_url( $product );
 				} else {
 					$message = __( 'A product ran out of stock (product no longer exists).', 'storesuite' );
