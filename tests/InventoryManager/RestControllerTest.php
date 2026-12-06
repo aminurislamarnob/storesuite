@@ -459,6 +459,149 @@ class RestControllerTest extends WP_UnitTestCase {
 		$this->assertSame( 0, StockLog::query( array( 'product_id' => $product->get_id() ) )['total'] );
 	}
 
+	public function test_a_rows_own_low_stock_amount_can_be_set_and_the_row_comes_back_low() {
+		update_option( 'woocommerce_notify_low_stock_amount', 2 );
+		$product = $this->create_product( 'Five Left', 5 );
+
+		$response = $this->dispatch( 'POST', '/inventory/' . $product->get_id() . '/stock', array( 'low_stock_amount' => 6 ) );
+		$item     = $response->get_data()['item'];
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( 6, $item['low_stock'] );
+		$this->assertTrue( $item['is_low'], 'Five left is at or below its own amount of six.' );
+		$this->assertSame( 5, $item['stock_qty'], 'The quantity was not sent, so it stays.' );
+		$this->assertSame( 6, wc_get_product( $product->get_id() )->get_low_stock_amount() );
+	}
+
+	public function test_clearing_a_rows_own_low_stock_amount_brings_back_the_store_wide_threshold() {
+		update_option( 'woocommerce_notify_low_stock_amount', 3 );
+		$product = $this->create_product( 'Five Left', 5 );
+		$product->set_low_stock_amount( 8 );
+		$product->save();
+
+		$item = $this->dispatch( 'POST', '/inventory/' . $product->get_id() . '/stock', array( 'low_stock_amount' => '' ) )->get_data()['item'];
+
+		$this->assertSame( 3, $item['low_stock'], 'The row shows the store-wide number.' );
+		$this->assertFalse( $item['is_low'] );
+		$this->assertSame( '', wc_get_product( $product->get_id() )->get_low_stock_amount() );
+	}
+
+	public function test_a_low_stock_amount_that_is_not_a_whole_number_of_zero_or_more_is_refused() {
+		$product = $this->create_product( 'Five Left', 5 );
+		$product->set_low_stock_amount( 4 );
+		$product->save();
+
+		foreach ( array( 'abc', -1, '2.5' ) as $amount ) {
+			$response = $this->dispatch( 'POST', '/inventory/' . $product->get_id() . '/stock', array( 'low_stock_amount' => $amount ) );
+
+			$this->assertSame( 400, $response->get_status(), "Amount {$amount} is refused." );
+			$this->assertSame( 'rest_invalid_param', $response->as_error()->get_error_code() );
+		}
+		$this->assertSame( 4, wc_get_product( $product->get_id() )->get_low_stock_amount() );
+
+		$this->assertSame(
+			0,
+			$this->dispatch( 'POST', '/inventory/' . $product->get_id() . '/stock', array( 'low_stock_amount' => '0' ) )->get_data()['item']['low_stock'],
+			'Zero is an amount of its own, not a cleared one.'
+		);
+	}
+
+	public function test_a_rows_backorder_setting_can_be_changed_and_the_row_comes_back_with_its_new_status() {
+		$product = $this->create_product( 'Sold Out', 0 );
+		$this->assertSame( 'outofstock', wc_get_product( $product->get_id() )->get_stock_status() );
+
+		$item = $this->dispatch( 'POST', '/inventory/' . $product->get_id() . '/stock', array( 'backorders' => 'notify' ) )->get_data()['item'];
+		$this->assertSame( 'notify', $item['backorders'] );
+		$this->assertSame( 'onbackorder', $item['stock_status'], 'With backorders allowed, no stock means on backorder.' );
+
+		$item = $this->dispatch( 'POST', '/inventory/' . $product->get_id() . '/stock', array( 'backorders' => 'yes' ) )->get_data()['item'];
+		$this->assertSame( 'yes', $item['backorders'] );
+
+		$item = $this->dispatch( 'POST', '/inventory/' . $product->get_id() . '/stock', array( 'backorders' => 'no' ) )->get_data()['item'];
+		$this->assertSame( 'no', $item['backorders'] );
+		$this->assertSame( 'outofstock', $item['stock_status'] );
+		$this->assertSame( 'no', wc_get_product( $product->get_id() )->get_backorders() );
+
+		$response = $this->dispatch( 'POST', '/inventory/' . $product->get_id() . '/stock', array( 'backorders' => 'maybe' ) );
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'rest_invalid_param', $response->as_error()->get_error_code() );
+	}
+
+	public function test_low_stock_amount_and_backorders_are_refused_for_a_product_without_stock_management() {
+		$product = $this->create_unmanaged_product( 'Marked In' );
+
+		foreach ( array( array( 'low_stock_amount' => 4 ), array( 'backorders' => 'yes' ) ) as $params ) {
+			$response = $this->dispatch( 'POST', '/inventory/' . $product->get_id() . '/stock', $params );
+
+			$this->assertSame( 400, $response->get_status() );
+			$this->assertSame( 'storesuite_stock_not_managed', $response->as_error()->get_error_code() );
+			$this->assertSame( 'Stock is not managed for this product.', $response->as_error()->get_error_message() );
+		}
+
+		$fresh = wc_get_product( $product->get_id() );
+		$this->assertFalse( $fresh->get_manage_stock(), 'The inventory screen never switches stock management on.' );
+		$this->assertSame( '', $fresh->get_low_stock_amount() );
+		$this->assertSame( 'no', $fresh->get_backorders() );
+		$this->assertSame( 'instock', $fresh->get_stock_status() );
+	}
+
+	public function test_one_save_changes_the_quantity_and_the_other_fields_together() {
+		update_option( 'woocommerce_notify_low_stock_amount', 2 );
+		$product = $this->create_product( 'Five Left', 5 );
+		( new StockLog() )->register(); // Capture changes made outside the screen too, as on a live store.
+
+		$response = $this->dispatch(
+			'POST',
+			'/inventory/' . $product->get_id() . '/stock',
+			array(
+				'qty'              => 3,
+				'low_stock_amount' => 4,
+				'backorders'       => 'notify',
+			)
+		);
+		$item     = $response->get_data()['item'];
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( 3, $item['stock_qty'] );
+		$this->assertSame( 4, $item['low_stock'] );
+		$this->assertTrue( $item['is_low'] );
+		$this->assertSame( 'notify', $item['backorders'] );
+
+		$log = StockLog::query( array( 'product_id' => $product->get_id() ) );
+		$this->assertSame( 1, $log['total'], 'Only the quantity change is logged, once.' );
+		$this->assertSame( 'manual', $log['items'][0]['change_type'] );
+		$this->assertSame( '5', (string) $log['items'][0]['qty_before'] );
+		$this->assertSame( '3', (string) $log['items'][0]['qty_after'] );
+	}
+
+	public function test_low_stock_amount_and_backorder_edits_add_no_movement_log_row() {
+		$product = $this->create_product( 'Sold Out', 0 );
+		( new StockLog() )->register(); // Capture changes made outside the screen too, as on a live store.
+
+		$this->dispatch( 'POST', '/inventory/' . $product->get_id() . '/stock', array( 'low_stock_amount' => 4 ) );
+		$this->dispatch( 'POST', '/inventory/' . $product->get_id() . '/stock', array( 'backorders' => 'yes' ) );
+		$this->dispatch(
+			'POST',
+			'/inventory/' . $product->get_id() . '/stock',
+			array(
+				'low_stock_amount' => '',
+				'backorders'       => 'no',
+			)
+		);
+
+		$this->assertSame( 0, StockLog::query( array( 'product_id' => $product->get_id() ) )['total'] );
+	}
+
+	public function test_set_item_stock_refuses_a_request_that_changes_nothing() {
+		$product = $this->create_product( 'Five Left', 5 );
+
+		$response = $this->dispatch( 'POST', '/inventory/' . $product->get_id() . '/stock' );
+
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'storesuite_nothing_to_update', $response->as_error()->get_error_code() );
+		$this->assertSame( 0, StockLog::query( array( 'product_id' => $product->get_id() ) )['total'] );
+	}
+
 	public function test_set_item_stock_returns_400_for_unknown_products() {
 		$response = $this->dispatch( 'POST', '/inventory/999999/stock', array( 'qty' => 9 ) );
 

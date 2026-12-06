@@ -51,7 +51,7 @@ class RestController extends WP_REST_Controller {
 			)
 		);
 
-		// Set a single item's stock quantity.
+		// Change one item's stock fields: any of those in item_args().
 		register_rest_route(
 			$this->namespace,
 			'/' . $this->rest_base . '/(?P<id>\d+)/stock',
@@ -60,13 +60,7 @@ class RestController extends WP_REST_Controller {
 					'methods'             => WP_REST_Server::CREATABLE,
 					'callback'            => array( $this, 'set_item_stock' ),
 					'permission_callback' => $edit,
-					'args'                => array(
-						'qty' => array(
-							'required'          => true,
-							'type'              => 'number',
-							'sanitize_callback' => 'wc_stock_amount',
-						),
-					),
+					'args'                => $this->item_args(),
 				),
 			)
 		);
@@ -173,6 +167,46 @@ class RestController extends WP_REST_Controller {
 	}
 
 	/**
+	 * Argument schema for the single-item write route. Every field is
+	 * optional; the ones sent are the changes (see StockRepository::update_item()).
+	 *
+	 * @return array
+	 */
+	private function item_args() {
+		return array(
+			'qty'              => array(
+				'type'              => 'number',
+				'sanitize_callback' => 'wc_stock_amount',
+			),
+			'low_stock_amount' => array(
+				'description'       => __( 'The item\'s own low-stock amount; empty clears it, so the store-wide threshold applies.', 'storesuite' ),
+				'type'              => array( 'integer', 'string', 'null' ),
+				'validate_callback' => static function ( $value, $request, $param ) {
+					unset( $request );
+					$whole = ( is_int( $value ) && $value >= 0 ) || ( is_string( $value ) && ctype_digit( $value ) );
+					if ( null === $value || '' === $value || $whole ) {
+						return true;
+					}
+
+					return new \WP_Error(
+						'rest_invalid_param',
+						/* translators: %s: parameter name */
+						sprintf( __( '%s must be a whole number of 0 or more, or empty.', 'storesuite' ), $param )
+					);
+				},
+				'sanitize_callback' => static function ( $value ) {
+					return ( null === $value || '' === $value ) ? '' : absint( $value );
+				},
+			),
+			'backorders'       => array(
+				'description' => __( 'Whether the item sells without stock: not allowed, allowed with a notice to the customer, or allowed.', 'storesuite' ),
+				'type'        => 'string',
+				'enum'        => array( 'no', 'notify', 'yes' ),
+			),
+		);
+	}
+
+	/**
 	 * A permission callback requiring one Inventory action: view to read the
 	 * stock list and log, edit to change stock.
 	 *
@@ -235,16 +269,28 @@ class RestController extends WP_REST_Controller {
 	}
 
 	/**
-	 * POST — set a single item's stock quantity.
+	 * POST — change one item's stock fields: the ones the request sends.
 	 *
 	 * @param \WP_REST_Request $request Request.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function set_item_stock( $request ) {
-		$id  = absint( $request->get_param( 'id' ) );
-		$qty = wc_stock_amount( $request->get_param( 'qty' ) );
+		$id      = absint( $request->get_param( 'id' ) );
+		$changes = array();
+		foreach ( array_keys( $this->item_args() ) as $field ) {
+			if ( $request->has_param( $field ) ) {
+				$changes[ $field ] = $request->get_param( $field );
+			}
+		}
+		if ( ! $changes ) {
+			return new \WP_Error(
+				'storesuite_nothing_to_update',
+				__( 'Nothing to update.', 'storesuite' ),
+				array( 'status' => 400 )
+			);
+		}
 
-		$result = StockRepository::set_quantity( $id, $qty, 'manual' );
+		$result = StockRepository::update_item( $id, $changes );
 		if ( is_wp_error( $result ) ) {
 			$result->add_data( array( 'status' => 400 ) );
 			return $result;

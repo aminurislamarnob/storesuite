@@ -214,6 +214,45 @@ class StockRepository {
 	}
 
 	/**
+	 * Change one item's stock fields in a single save. Only a quantity change
+	 * is logged (as a manual edit); the low-stock amount and backorder mode do
+	 * not change what is in stock.
+	 *
+	 * @param int   $id      Product/variation ID.
+	 * @param array $changes Field => value; any of `qty`, `low_stock_amount`
+	 *                       (`''` clears it) and `backorders`.
+	 * @return true|\WP_Error
+	 */
+	public static function update_item( $id, array $changes ) {
+		$product = wc_get_product( $id );
+		if ( ! $product ) {
+			return new \WP_Error( 'storesuite_no_product', __( 'Product not found.', 'storesuite' ) );
+		}
+
+		// Fields only a kept count has; the inventory screen never switches
+		// stock management on to accept them.
+		$managed_only = array( 'qty', 'low_stock_amount', 'backorders' );
+		if ( ! self::is_managed( $product ) && array_intersect( $managed_only, array_keys( $changes ) ) ) {
+			return new \WP_Error( 'storesuite_stock_not_managed', __( 'Stock is not managed for this product.', 'storesuite' ) );
+		}
+
+		if ( array_key_exists( 'low_stock_amount', $changes ) ) {
+			$product->set_low_stock_amount( $changes['low_stock_amount'] );
+		}
+		if ( array_key_exists( 'backorders', $changes ) ) {
+			$product->set_backorders( $changes['backorders'] );
+		}
+
+		if ( array_key_exists( 'qty', $changes ) ) {
+			return self::save_quantity( $product, $changes['qty'], 'manual' );
+		}
+
+		$product->save();
+
+		return true;
+	}
+
+	/**
 	 * Set an item's stock quantity, logging the movement.
 	 *
 	 * @param int    $id     Product/variation ID.
@@ -233,6 +272,19 @@ class StockRepository {
 			return new \WP_Error( 'storesuite_stock_not_managed', __( 'Stock is not managed for this product.', 'storesuite' ) );
 		}
 
+		return self::save_quantity( $product, $qty, $reason );
+	}
+
+	/**
+	 * Save a stock-managed item with a new quantity, along with any other
+	 * change already set on it, and log the movement.
+	 *
+	 * @param \WC_Product $product Product/variation.
+	 * @param int         $qty     New quantity.
+	 * @param string      $reason  Change type for the log.
+	 * @return int New quantity.
+	 */
+	private static function save_quantity( $product, $qty, $reason ) {
 		$before = $product->get_stock_quantity();
 		$qty    = wc_stock_amount( $qty );
 
