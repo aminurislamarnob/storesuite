@@ -211,6 +211,26 @@ for ( const width of [ 320, 390, 834, 1440 ] ) {
 	} );
 }
 
+test( 'on a phone a row without stock management has no empty Actions line, and statuses read as WooCommerce writes them', async ( { page } ) => {
+	const { beanie, candle } = stockCheck.products;
+	const inventory = new InventoryPage( page );
+	await page.setViewportSize( { width: 390, height: 844 } );
+	await inventory.goto( { search_by: stockCheck.search } );
+
+	const beanieRow = inventory.stockRow( beanie.name );
+	const candleRow = inventory.stockRow( candle.name );
+	// As shown, not just as written in the page: "Out of stock", as in the
+	// status select's options and WooCommerce.
+	await expect( beanieRow.getByRole( 'combobox', { name: 'Stock status' } ) ).toHaveText( 'Out of stock', { useInnerText: true } );
+	await expect( candleRow.getByText( 'Out of stock', { exact: true } ) ).toHaveText( 'Out of stock', { useInnerText: true } );
+
+	// Each cell is a labelled line of the card. A row without stock
+	// management has nothing to save, so no "Actions" line.
+	await expect( candleRow.locator( 'td[data-title="Actions"]' ) ).toBeVisible();
+	await expect( beanieRow.locator( 'td[data-title="Actions"]' ) ).toBeHidden();
+	await expect( beanieRow.locator( 'td[data-title="Backorders"]' ) ).toBeVisible();
+} );
+
 test( 'Bulk stock updates require a selected row, an action, and a valid quantity', async ( { page } ) => {
 	await page.goto( `${ inventoryPath }?search_by=${ seed.products.hoodie.sku }` );
 

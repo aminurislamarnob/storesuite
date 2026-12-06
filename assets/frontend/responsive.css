@@ -306,6 +306,12 @@
 		flex-wrap: wrap;
 	}
 
+	/* A row without stock management has nothing to save: no empty
+	   "Actions" line on its card. */
+	.storesuite-stock-list tr.storesuite-list-row td:empty {
+		display: none;
+	}
+
 	.storesuite-list-table .storesuite-dropdown {
 		display: contents;
 	}

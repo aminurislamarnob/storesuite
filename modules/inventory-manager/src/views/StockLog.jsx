@@ -216,7 +216,7 @@ export default function StockLog() {
 								</TableCell>
 								<TableCell>{ change( row ) }</TableCell>
 								<TableCell>
-									<Badge className="ss:normal-case">
+									<Badge>
 										{ row.change_type_label }
 									</Badge>
 								</TableCell>
