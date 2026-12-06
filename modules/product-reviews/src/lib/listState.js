@@ -17,6 +17,12 @@ const FIELDS = {
 		fallback: 1,
 		read: ( value ) => Math.max( 1, parseInt( value, 10 ) || 1 ),
 	},
+	// The review open in the panel; 0 when none is.
+	review: {
+		arg: 'review',
+		fallback: 0,
+		read: ( value ) => Math.max( 0, parseInt( value, 10 ) || 0 ),
+	},
 };
 
 /**

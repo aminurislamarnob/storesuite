@@ -1,15 +1,15 @@
 /**
- * All reviews — a paginated table of product reviews, newest first. The
- * list state (the page, for now) lives in the address; see lib/listState.
+ * All reviews — a paginated table of product reviews, newest first. Clicking
+ * a row opens the review in a panel over the list. The list state (the page
+ * and the open review, for now) lives in the address; see lib/listState.
  */
 import { useState, useEffect } from '@wordpress/element';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { __ } from '@wordpress/i18n';
 import { Notice } from '@wordpress/components';
-import { BadgeCheck } from 'lucide-react';
 import { getReviews } from '../lib/api';
 import { readListState, listSearch } from '../lib/listState';
-import { Badge } from '../components/ui/badge';
+import { cn } from '../lib/utils';
 import {
 	Table,
 	TableHeader,
@@ -22,6 +22,8 @@ import { EmptyState } from '../components/EmptyState';
 import Pagination from '../components/Pagination';
 import TableSkeleton from '../components/TableSkeleton';
 import Stars from '../components/Stars';
+import { StatusBadge, VerifiedOwner } from '../components/ReviewBadges';
+import ReviewPanel from '../components/ReviewPanel';
 
 /**
  * The app config the PHP enqueue provides.
@@ -51,36 +53,41 @@ const SKELETON_COLUMNS = [
 	'ss:h-6 ss:w-16',
 ];
 
-// A review status → badge variant + label.
-const STATUS = {
-	pending: { variant: 'warning', label: __( 'Pending', 'storesuite' ) },
-	approved: { variant: 'success', label: __( 'Approved', 'storesuite' ) },
-	spam: { variant: 'danger', label: __( 'Spam', 'storesuite' ) },
-	trash: { variant: 'neutral', label: __( 'Trash', 'storesuite' ) },
-};
+// Clicks on these do their own thing instead of opening the review.
+const CONTROLS = 'a, button, input, select, textarea, label, [role="checkbox"]';
 
-function Row( { review } ) {
-	const status = STATUS[ review.status ] || {
-		variant: 'neutral',
-		label: review.status,
-	};
+function Row( { review, isOpen, onOpen } ) {
+	// The row is a mouse shortcut; keyboard users open the review with the
+	// reviewer button, which is in the row's tab order.
+	function openFromRow( event ) {
+		// Selecting text in a row is not a click on it.
+		const selection = event.currentTarget.ownerDocument.defaultView
+			.getSelection()
+			.toString();
+		if ( event.target.closest( CONTROLS ) || selection ) {
+			return;
+		}
+		onOpen( review.id );
+	}
 
 	return (
-		<TableRow className="storesuite-list-row">
+		<TableRow
+			className={ cn(
+				'storesuite-list-row storesuite-review-row',
+				isOpen && 'is-open'
+			) }
+			onClick={ openFromRow }
+		>
 			<TableCell data-title={ HEADINGS.author }>
-				<div className="ss:font-medium ss:text-foreground">
-					{ review.author }
-				</div>
-				{ review.verified && (
-					<span className="ss:mt-1 ss:inline-flex ss:items-center ss:gap-1 ss:text-xs ss:text-success">
-						<BadgeCheck
-							aria-hidden="true"
-							focusable="false"
-							className="ss:h-3.5 ss:w-3.5"
-						/>
-						{ __( 'Verified owner', 'storesuite' ) }
-					</span>
-				) }
+				<button
+					type="button"
+					className="storesuite-review-open ss:block ss:p-0 ss:text-left ss:font-medium ss:text-foreground ss:hover:underline"
+					aria-haspopup="dialog"
+					onClick={ () => onOpen( review.id ) }
+				>
+					{ review.author || __( 'Anonymous', 'storesuite' ) }
+				</button>
+				{ review.verified && <VerifiedOwner className="ss:mt-1" /> }
 			</TableCell>
 			<TableCell data-title={ HEADINGS.product }>
 				{ review.product.url ? (
@@ -107,7 +114,7 @@ function Row( { review } ) {
 				<time dateTime={ review.date_gmt }>{ review.date }</time>
 			</TableCell>
 			<TableCell data-title={ HEADINGS.status }>
-				<Badge variant={ status.variant }>{ status.label }</Badge>
+				<StatusBadge status={ review.status } />
 			</TableCell>
 		</TableRow>
 	);
@@ -248,7 +255,12 @@ export default function ReviewList() {
 					) }
 					{ showResult &&
 						data.items.map( ( review ) => (
-							<Row key={ review.id } review={ review } />
+							<Row
+								key={ review.id }
+								review={ review }
+								isOpen={ review.id === state.review }
+								onOpen={ ( id ) => change( { review: id } ) }
+							/>
 						) ) }
 				</TableBody>
 			</Table>
@@ -260,6 +272,13 @@ export default function ReviewList() {
 					page={ state.page }
 					perPage={ perPage }
 					onChange={ ( page ) => change( { page } ) }
+				/>
+			) }
+
+			{ state.review > 0 && (
+				<ReviewPanel
+					reviewId={ state.review }
+					onClose={ () => change( { review: 0 } ) }
 				/>
 			) }
 		</div>

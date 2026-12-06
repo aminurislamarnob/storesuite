@@ -80,6 +80,46 @@ table.storesuite-review-list thead th {
 	color: var( --border );
 }
 
+/* A row opens its review in the panel. */
+.ss-ui tr.storesuite-review-row {
+	cursor: pointer;
+}
+
+.ss-ui tr.storesuite-review-row:hover > td,
+.ss-ui tr.storesuite-review-row.is-open > td {
+	background-color: color-mix( in srgb, var( --primary ) 6%, var( --background ) );
+}
+
+.ss-ui button.storesuite-review-open {
+	line-height: inherit;
+	letter-spacing: inherit;
+}
+
+.ss-ui button.storesuite-review-open:focus-visible {
+	outline: 2px solid var( --ring );
+	outline-offset: 2px;
+	border-radius: 2px;
+}
+
+/* The review panel. */
+.ss-ui.storesuite-review-panel dl,
+.ss-ui.storesuite-review-panel dd {
+	margin: 0;
+}
+
+.ss-ui.storesuite-review-panel a.storesuite-review-product-link {
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+
+.ss-ui .storesuite-review-reply.is-store {
+	border-inline-start: 3px solid var( --primary );
+}
+
+.ss-ui.storesuite-review-panel .storesuite-reviews-notice {
+	margin: 0;
+}
+
 .ss-ui .storesuite-reviews-scroll-hint {
 	margin-block-end: 8px;
 	color: var(--storesuite-text-color);
