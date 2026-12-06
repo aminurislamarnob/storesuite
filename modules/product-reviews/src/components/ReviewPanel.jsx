@@ -5,8 +5,8 @@
 import { useState, useEffect, useRef } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { Notice } from '@wordpress/components';
-import { Pencil, Store, User } from 'lucide-react';
-import { getReview, createReply, updateReply } from '../lib/api';
+import { Pencil, Store, Trash2, User } from 'lucide-react';
+import { getReview, createReply, updateReply, deleteReply } from '../lib/api';
 import { cn } from '../lib/utils';
 import Stars from './Stars';
 import { StatusBadge, VerifiedOwner } from './ReviewBadges';
@@ -14,6 +14,7 @@ import ModerationButtons from './ModerationButtons';
 import { canDelete, canModerate } from '../lib/moderation';
 import ReviewEditForm from './ReviewEditForm';
 import ReplyForm from './ReplyForm';
+import ConfirmDialog from './ConfirmDialog';
 import { Button } from './ui/button';
 import { Skeleton } from './ui/skeleton';
 import { toast } from './ui/sonner';
@@ -80,15 +81,17 @@ function ReviewDetails( { review, children } ) {
 
 /**
  * One reply: who wrote it, whether that is the store or a customer, when,
- * its status and its text. Users who hold Reply edit a store reply in
- * place.
+ * its status and its text. Users who hold Reply edit and delete a store
+ * reply; users who hold Moderate moderate a customer reply.
  *
- * @param {Object}                                    props           Props.
- * @param {Object}                                    props.reply     A reply, as GET reviews/{id} returns it.
- * @param {(next: Object, message: string) => void} props.onReplied Called with the review
+ * @param {Object}                                  props             Props.
+ * @param {Object}                                  props.reply       A reply, as GET reviews/{id} returns it.
+ * @param {(next: Object, message: string) => void} props.onReplied   Called with the review
  *                                                                    and its replies after a reply change.
+ * @param {(res: Object) => void}                   props.onModerated Called with the status
+ *                                                                    route's response after a moderation action.
  */
-function Reply( { reply, onReplied } ) {
+function Reply( { reply, onReplied, onModerated } ) {
 	const KindIcon = reply.is_store_reply ? Store : User;
 	const [ editing, setEditing ] = useState( false );
 	const editButton = useRef( null );
@@ -109,6 +112,19 @@ function Reply( { reply, onReplied } ) {
 			setEditing( false );
 			onReplied( next, __( 'Reply updated.', 'storesuite' ) );
 		} );
+	}
+
+	function remove() {
+		deleteReply( reply.id )
+			.then( ( next ) =>
+				onReplied( next, __( 'Reply deleted.', 'storesuite' ) )
+			)
+			.catch( ( failure ) =>
+				toast.error(
+					failure?.message ||
+						__( 'The reply could not be deleted.', 'storesuite' )
+				)
+			);
 	}
 
 	return (
@@ -147,7 +163,7 @@ function Reply( { reply, onReplied } ) {
 						submitLabel={ __( 'Save reply', 'storesuite' ) }
 						busyLabel={ __( 'Saving…', 'storesuite' ) }
 						initial={ reply.content }
-						autoFocus
+						focusOnMount
 						onSubmit={ save }
 						onCancel={ () => setEditing( false ) }
 					/>
@@ -156,6 +172,14 @@ function Reply( { reply, onReplied } ) {
 				<p className="ss:mt-2 ss:whitespace-pre-line ss:break-words ss:text-sm">
 					{ reply.content }
 				</p>
+			) }
+			{ ! reply.is_store_reply && canModerate() && (
+				<ModerationButtons
+					review={ reply }
+					isReply
+					onChanged={ onModerated }
+					className="ss:mt-3"
+				/>
 			) }
 			{ ! editing && storeControls && (
 				<div className="storesuite-review-reply-actions ss:mt-3 ss:flex ss:flex-wrap ss:gap-2">
@@ -174,6 +198,37 @@ function Reply( { reply, onReplied } ) {
 						<Pencil aria-hidden="true" focusable="false" />
 						{ __( 'Edit', 'storesuite' ) }
 					</Button>
+					<ConfirmDialog
+						title={ __(
+							'Delete this reply permanently?',
+							'storesuite'
+						) }
+						description={ sprintf(
+							/* translators: %s: reply author name. */
+							__(
+								'The reply by %s and any reply under it will be deleted. This cannot be undone.',
+								'storesuite'
+							),
+							author
+						) }
+						confirmLabel={ __( 'Delete reply', 'storesuite' ) }
+						onConfirm={ remove }
+					>
+						<Button
+							type="button"
+							variant="outline"
+							size="sm"
+							className="ss:text-destructive"
+							aria-label={ sprintf(
+								/* translators: %s: reply author name. */
+								__( 'Delete the reply by %s', 'storesuite' ),
+								author
+							) }
+						>
+							<Trash2 aria-hidden="true" focusable="false" />
+							{ __( 'Delete', 'storesuite' ) }
+						</Button>
+					</ConfirmDialog>
 				</div>
 			) }
 		</li>
@@ -183,12 +238,14 @@ function Reply( { reply, onReplied } ) {
 /**
  * Every reply under the review, oldest first.
  *
- * @param {Object}                                    props           Props.
- * @param {Object[]}                                  props.replies   Replies.
- * @param {(next: Object, message: string) => void} props.onReplied Called with the review
+ * @param {Object}                                  props             Props.
+ * @param {Object[]}                                props.replies     Replies.
+ * @param {(next: Object, message: string) => void} props.onReplied   Called with the review
  *                                                                    and its replies after a reply change.
+ * @param {(res: Object) => void}                   props.onModerated Called with the status
+ *                                                                    route's response after a moderation action.
  */
-function ReplyList( { replies, onReplied } ) {
+function ReplyList( { replies, onReplied, onModerated } ) {
 	return (
 		<section className="storesuite-review-replies ss:mt-6 ss:border-t ss:border-border ss:pt-5">
 			<div className="ss:mb-3 ss:font-semibold ss:text-foreground">
@@ -209,6 +266,7 @@ function ReplyList( { replies, onReplied } ) {
 							key={ reply.id }
 							reply={ reply }
 							onReplied={ onReplied }
+							onModerated={ onModerated }
 						/>
 					) ) }
 				</ol>
@@ -479,6 +537,7 @@ export default function ReviewPanel( {
 							<ReplyList
 								replies={ review.replies }
 								onReplied={ replied }
+								onModerated={ moderated }
 							/>
 							{ userCan( 'reply' ) && (
 								<ReplyBox

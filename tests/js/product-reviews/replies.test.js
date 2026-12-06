@@ -145,7 +145,9 @@ describe( 'Replies in the review panel', () => {
 		).toBeInTheDocument();
 		expect( within( list ).getByText( 'Sam Staff' ) ).toBeInTheDocument();
 		expect( box ).toHaveValue( '' );
-		expect( await screen.findByText( 'Reply posted.' ) ).toBeInTheDocument();
+		expect(
+			await screen.findByText( 'Reply posted.' )
+		).toBeInTheDocument();
 		expect( getReview ).toHaveBeenCalledTimes( 1 );
 	} );
 
@@ -245,6 +247,183 @@ describe( 'Replies in the review panel', () => {
 		).toBeInTheDocument();
 	} );
 
+	it( 'deletes a store reply after a confirmation', async () => {
+		const user = userEvent.setup();
+		getReview.mockResolvedValue(
+			thread( {
+				replies: [
+					reply(),
+					reply( {
+						id: 42,
+						author: 'Bo',
+						content: 'Me too!',
+						is_store_reply: false,
+					} ),
+				],
+			} )
+		);
+		deleteReply.mockResolvedValue(
+			thread( {
+				replies: [
+					reply( {
+						id: 42,
+						author: 'Bo',
+						content: 'Me too!',
+						is_store_reply: false,
+					} ),
+				],
+			} )
+		);
+		open();
+		const dialog = await panel();
+		const deleteButton = within( dialog ).getByRole( 'button', {
+			name: 'Delete the reply by Sam Staff',
+		} );
+		expect(
+			within( dialog ).queryByRole( 'button', {
+				name: 'Delete the reply by Bo',
+			} )
+		).not.toBeInTheDocument();
+
+		// Cancel leaves the reply alone.
+		await user.click( deleteButton );
+		await user.click(
+			within(
+				await screen.findByRole( 'alertdialog', {
+					name: 'Delete this reply permanently?',
+				} )
+			).getByRole( 'button', { name: 'Cancel' } )
+		);
+		await waitFor( () =>
+			expect( screen.queryByRole( 'alertdialog' ) ).toBeNull()
+		);
+		expect( deleteReply ).not.toHaveBeenCalled();
+
+		await user.click( deleteButton );
+		await user.click(
+			within( await screen.findByRole( 'alertdialog' ) ).getByRole(
+				'button',
+				{ name: 'Delete reply' }
+			)
+		);
+
+		expect( deleteReply ).toHaveBeenCalledWith( 41 );
+		await waitFor( () =>
+			expect(
+				within( dialog ).queryByText( 'Thank you, Ann!' )
+			).not.toBeInTheDocument()
+		);
+		expect( within( dialog ).getByText( 'Me too!' ) ).toBeInTheDocument();
+		expect(
+			await screen.findByText( 'Reply deleted.' )
+		).toBeInTheDocument();
+	} );
+
+	it( 'moderates a customer reply like a review', async () => {
+		const user = userEvent.setup();
+		window.StoreSuiteReviews.can = [ 'view', 'moderate' ];
+		const customer = ( fields ) =>
+			reply( {
+				id: 42,
+				author: 'Bo',
+				content: 'Buy now!!!',
+				status: 'pending',
+				is_store_reply: false,
+				...fields,
+			} );
+		getReview.mockResolvedValue(
+			thread( { replies: [ reply(), customer() ] } )
+		);
+		setReviewStatus.mockResolvedValue( {
+			id: 42,
+			changed: true,
+			status: 'spam',
+			review: thread( {
+				replies: [ reply(), customer( { status: 'spam' } ) ],
+			} ),
+			pending_count: 0,
+		} );
+		open();
+		const dialog = await panel();
+		const [ store, bo ] = within(
+			within( dialog ).getByRole( 'list', { name: 'Replies' } )
+		).getAllByRole( 'listitem' );
+
+		expect(
+			within( store ).queryByRole( 'group', { name: /Moderate/ } )
+		).not.toBeInTheDocument();
+		const group = within( bo ).getByRole( 'group', {
+			name: 'Moderate the reply by Bo',
+		} );
+		expect(
+			within( group )
+				.getAllByRole( 'button' )
+				.map( ( button ) => button.textContent )
+		).toEqual( [ 'Approve', 'Spam', 'Trash' ] );
+
+		await user.click(
+			within( group ).getByRole( 'button', { name: 'Spam' } )
+		);
+
+		expect( setReviewStatus ).toHaveBeenCalledWith( 42, 'spam' );
+		expect(
+			await screen.findByText( 'Reply marked as spam.' )
+		).toBeInTheDocument();
+		// The panel shows the thread as it is now, and the list loads again.
+		const boNow = () =>
+			within(
+				within( dialog ).getByRole( 'list', { name: 'Replies' } )
+			).getAllByRole( 'listitem' )[ 1 ];
+		await waitFor( () =>
+			expect(
+				within( boNow() ).getByRole( 'button', { name: 'Restore' } )
+			).toBeInTheDocument()
+		);
+		expect(
+			within( boNow() ).getByText( 'Spam', { selector: 'span' } )
+		).toBeInTheDocument();
+		await waitFor( () => expect( getReviews ).toHaveBeenCalledTimes( 2 ) );
+		expect( getReview ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( 'offers no permanent delete on a customer reply, and nothing without Moderate', async () => {
+		window.StoreSuiteReviews.can = [ 'view', 'moderate', 'delete' ];
+		getReview.mockResolvedValue(
+			thread( {
+				replies: [
+					reply( {
+						id: 42,
+						author: 'Bo',
+						status: 'spam',
+						is_store_reply: false,
+					} ),
+				],
+			} )
+		);
+		const { unmount } = open();
+		let dialog = await panel();
+
+		expect(
+			within(
+				within( dialog ).getByRole( 'group', {
+					name: 'Moderate the reply by Bo',
+				} )
+			)
+				.getAllByRole( 'button' )
+				.map( ( button ) => button.textContent )
+		).toEqual( [ 'Restore' ] );
+		unmount();
+
+		window.StoreSuiteReviews.can = [ 'view', 'reply', 'delete' ];
+		open();
+		dialog = await panel();
+		expect(
+			within( dialog ).queryByRole( 'group', {
+				name: 'Moderate the reply by Bo',
+			} )
+		).not.toBeInTheDocument();
+	} );
+
 	it( 'leaves a store reply as it was when editing is cancelled', async () => {
 		const user = userEvent.setup();
 		getReview.mockResolvedValue( thread( { replies: [ reply() ] } ) );
@@ -265,6 +444,8 @@ describe( 'Replies in the review panel', () => {
 		);
 
 		expect( updateReply ).not.toHaveBeenCalled();
-		expect( within( dialog ).getByText( 'Thank you, Ann!' ) ).toBeInTheDocument();
+		expect(
+			within( dialog ).getByText( 'Thank you, Ann!' )
+		).toBeInTheDocument();
 	} );
 } );

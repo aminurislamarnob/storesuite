@@ -37,6 +37,18 @@ export const MODERATION = {
 };
 
 /**
+ * Status action → the toast after a change on a customer reply. A reply is
+ * moderated through the same status route; it is never deleted from here.
+ */
+export const REPLY_MODERATION = {
+	approve: __( 'Reply approved.', 'storesuite' ),
+	unapprove: __( 'Reply unapproved. It is pending again.', 'storesuite' ),
+	spam: __( 'Reply marked as spam.', 'storesuite' ),
+	trash: __( 'Reply moved to the trash.', 'storesuite' ),
+	restore: __( 'Reply restored.', 'storesuite' ),
+};
+
+/**
  * The actions the bulk menu offers, in order.
  */
 export const BULK_ACTIONS = [ 'approve', 'unapprove', 'spam', 'trash' ];

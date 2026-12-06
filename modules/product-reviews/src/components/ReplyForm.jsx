@@ -11,15 +11,15 @@ import { Textarea } from './ui/textarea';
 /**
  * The form.
  *
- * @param {Object}                            props               Props.
- * @param {string}                            props.label         The box's name.
- * @param {string}                            props.submitLabel   The send button's name.
- * @param {string}                            props.busyLabel     The send button's name while sending.
- * @param {string}                            [props.initial]     Text to start from.
- * @param {(text: string) => Promise<Object>} props.onSubmit      Sends the text.
- * @param {() => void}                        [props.onCancel]    Shows a Cancel button that calls it.
- * @param {boolean}                           [props.clearOnSave] Empty the box once sent.
- * @param {boolean}                           [props.autoFocus]   Focus the box on mount.
+ * @param {Object}                            props                Props.
+ * @param {string}                            props.label          The box's name.
+ * @param {string}                            props.submitLabel    The send button's name.
+ * @param {string}                            props.busyLabel      The send button's name while sending.
+ * @param {string}                            [props.initial]      Text to start from.
+ * @param {(text: string) => Promise<Object>} props.onSubmit       Sends the text.
+ * @param {() => void}                        [props.onCancel]     Shows a Cancel button that calls it.
+ * @param {boolean}                           [props.clearOnSave]  Empty the box once sent.
+ * @param {boolean}                           [props.focusOnMount] Focus the box on mount.
  */
 export default function ReplyForm( {
 	label,
@@ -29,7 +29,7 @@ export default function ReplyForm( {
 	onSubmit,
 	onCancel,
 	clearOnSave = false,
-	autoFocus = false,
+	focusOnMount = false,
 } ) {
 	const textId = useId();
 	const errorId = useId();
@@ -83,7 +83,7 @@ export default function ReplyForm( {
 				aria-describedby={ error ? errorId : undefined }
 				onChange={ ( event ) => setText( event.target.value ) }
 				// eslint-disable-next-line jsx-a11y/no-autofocus -- Only when the user asked to edit this text.
-				autoFocus={ autoFocus }
+				autoFocus={ focusOnMount }
 			/>
 			{ error && (
 				<p
