@@ -19,6 +19,10 @@
 }
 
 @media ( max-width: 767px ) {
+	.storesuite-team-role-form .storesuite-team-permission-options {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
 	/* Off-canvas sidebar */
 	.my-storesuite-container .my-storesuite-sidebar {
 		--storesuite-sidebar-current-width: var( --storesuite-sidebar-width-expanded );
@@ -711,6 +715,10 @@
 }
 
 @media ( max-width: 575px ) {
+	.storesuite-team-role-form .storesuite-team-permission-options {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
 	/* Header: icon-only Visit Home button */
 	.storesuite-header-right {
 		gap: 10px;

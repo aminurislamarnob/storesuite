@@ -2,7 +2,7 @@
 import useInPlaceViews from '@storesuite/components/InPlaceViews';
 import ActivityLog from './components/activity-log';
 import EmployeeList from './components/employee-list';
-import RoleManager from './components/role-manager';
+import Roles from './components/roles';
 import config from './config';
 
 /**
@@ -10,7 +10,7 @@ import config from './config';
  */
 const views = {
 	employees: EmployeeList,
-	roles: RoleManager,
+	roles: Roles,
 	activity: ActivityLog,
 };
 
