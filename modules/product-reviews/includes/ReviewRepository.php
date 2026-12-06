@@ -64,6 +64,11 @@ class ReviewRepository {
 	const SUMMARY_CACHE_KEY = 'reviews_summary';
 
 	/**
+	 * Comment meta that marks a reply posted from the dashboard.
+	 */
+	const STORE_REPLY_META = '_storesuite_store_reply';
+
+	/**
 	 * A page of reviews, newest first.
 	 *
 	 * @param array $args {
@@ -409,14 +414,21 @@ class ReviewRepository {
 	}
 
 	/**
-	 * Whether a reply is a store reply: written by a user with dashboard
-	 * access (store owners and staff). Any other reply, a guest's included,
+	 * Whether a reply is a store reply: posted from the dashboard (it carries
+	 * STORE_REPLY_META, so it stays the store's after its author loses
+	 * dashboard access or the account is deleted), or written anywhere else
+	 * by a user who has dashboard access now (store owners and staff, such
+	 * as a reply from WordPress admin). Any other reply, a guest's included,
 	 * is a customer reply.
 	 *
 	 * @param WP_Comment $reply Reply.
 	 * @return bool
 	 */
 	public static function is_store_reply( WP_Comment $reply ) {
+		if ( get_comment_meta( (int) $reply->comment_ID, self::STORE_REPLY_META, true ) ) {
+			return true;
+		}
+
 		$user_id = (int) $reply->user_id;
 
 		return $user_id > 0 && user_can( $user_id, storesuite_permission_cap( 'access_dashboard' ) );

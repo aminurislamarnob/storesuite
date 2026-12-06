@@ -21,7 +21,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  * emails go out as for a reply from WordPress admin. It is a plain comment by
  * the signed-in user with the review as its parent, and it is stored
  * approved whatever the site's moderation settings or the user's WordPress
- * capabilities are.
+ * capabilities are. It carries ReviewRepository::STORE_REPLY_META, so it
+ * stays a store reply after its author loses dashboard access.
  */
 class ReviewReplies {
 
@@ -67,6 +68,9 @@ class ReviewReplies {
 			'comment_author_url'   => $user->user_url,
 			'comment_content'      => (string) $content,
 			'comment_type'         => 'comment',
+			// Saved with the reply, before core's hooks run: the reply stays
+			// the store's whatever happens to its author later.
+			'comment_meta'         => array( ReviewRepository::STORE_REPLY_META => 1 ),
 		);
 
 		// Core exempts comment moderators from its flood check; staff who
