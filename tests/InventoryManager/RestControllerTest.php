@@ -1093,6 +1093,32 @@ class RestControllerTest extends WP_UnitTestCase {
 		$this->assertSame( 5, $this->dispatch( 'GET', '/inventory/log' )->get_data()['total'], 'No type lists every row.' );
 	}
 
+	public function test_log_pages_rows_written_in_the_same_second_newest_first_without_repeats() {
+		// A bulk update writes its rows within one second.
+		$ids = array();
+		for ( $i = 1; $i <= 10; $i++ ) {
+			$ids[] = StockLog::record( 700 + $i, 0, $i, 'bulk' );
+		}
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$wpdb->query( 'UPDATE ' . Installer::stock_log_table() . " SET created_at = '2026-01-05 09:30:00'" );
+
+		$paged = array();
+		for ( $page = 1; $page <= 4; $page++ ) {
+			$data  = $this->dispatch(
+				'GET',
+				'/inventory/log',
+				array(
+					'per_page' => 3,
+					'page'     => $page,
+				)
+			)->get_data();
+			$paged = array_merge( $paged, wp_list_pluck( $data['items'], 'id' ) );
+		}
+
+		$this->assertSame( array_reverse( $ids ), $paged, 'Every row once, the last written first.' );
+	}
+
 	public function test_log_names_the_product_it_is_filtered_to() {
 		$product = $this->create_product( 'Wool Scarf', 5 );
 		global $wpdb;

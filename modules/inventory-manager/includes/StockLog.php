@@ -409,9 +409,11 @@ class StockLog {
 			$wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE {$where_sql}", $params )
 		);
 
+		// Newest first; rows written in the same second (a bulk update) by ID,
+		// so a page never repeats or skips a row of the one before.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT * FROM %i WHERE {$where_sql} ORDER BY created_at DESC LIMIT %d OFFSET %d",
+				"SELECT * FROM %i WHERE {$where_sql} ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d",
 				array_merge( $params, array( $per_page, $offset ) )
 			),
 			ARRAY_A
