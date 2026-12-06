@@ -11,7 +11,10 @@ namespace PluginizeLab\StoreSuite\Tests\InventoryManager;
 use PluginizeLab\StoreSuite\Modules\InventoryManager\Installer;
 use PluginizeLab\StoreSuite\Modules\InventoryManager\Settings;
 use PluginizeLab\StoreSuite\Modules\InventoryManager\StockLog;
+use PluginizeLab\StoreSuite\Modules\InventoryManager\StockRepository;
 use WC_Product_Simple;
+use WC_Product_Variable;
+use WC_Product_Variation;
 use WP_UnitTestCase;
 
 /**
@@ -50,6 +53,28 @@ class StockLogTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Create a published variation that manages its own stock.
+	 *
+	 * @param int $qty Stock quantity.
+	 * @return WC_Product_Variation
+	 */
+	private function create_variation( $qty ) {
+		$parent = new WC_Product_Variable();
+		$parent->set_name( 'Logged Variable' );
+		$parent->save();
+
+		$variation = new WC_Product_Variation();
+		$variation->set_parent_id( $parent->get_id() );
+		$variation->set_regular_price( '5' );
+		$variation->set_manage_stock( true );
+		$variation->set_stock_quantity( $qty );
+		$variation->set_status( 'publish' );
+		$variation->save();
+
+		return $variation;
+	}
+
+	/**
 	 * Query log rows for one product.
 	 *
 	 * @param int $product_id Product ID.
@@ -57,6 +82,16 @@ class StockLogTest extends WP_UnitTestCase {
 	 */
 	private function rows_for( $product_id ) {
 		return StockLog::query( array( 'product_id' => $product_id ) )['items'];
+	}
+
+	/**
+	 * The parts of a log row that describe the movement.
+	 *
+	 * @param array $row Log row.
+	 * @return array Change type, quantity before, quantity after, reference.
+	 */
+	private function summary( array $row ) {
+		return array( $row['change_type'], $row['qty_before'], $row['qty_after'], $row['reference'] );
 	}
 
 	/**
@@ -127,8 +162,67 @@ class StockLogTest extends WP_UnitTestCase {
 		$rows = $this->rows_for( $product->get_id() );
 		$this->assertCount( 1, $rows );
 		$this->assertSame( 'adjustment', $rows[0]['change_type'] );
-		$this->assertNull( $rows[0]['qty_before'], 'The generic hook does not know the previous value.' );
-		$this->assertSame( 3, (int) $rows[0]['qty_after'] );
+		$this->assertSame( '10', $rows[0]['qty_before'] );
+		$this->assertSame( '3', $rows[0]['qty_after'] );
+	}
+
+	public function test_a_product_save_logs_the_quantity_before_and_after() {
+		( new StockLog() )->register();
+
+		$product = $this->create_product( 12 );
+		$this->clear_log();
+
+		// The product form path: set the quantity on the object and save it.
+		$product = wc_get_product( $product->get_id() );
+		$product->set_stock_quantity( 8 );
+		$product->save();
+
+		$rows = $this->rows_for( $product->get_id() );
+		$this->assertCount( 1, $rows );
+		$this->assertSame( 'adjustment', $rows[0]['change_type'] );
+		$this->assertSame( '12', $rows[0]['qty_before'] );
+		$this->assertSame( '8', $rows[0]['qty_after'] );
+	}
+
+	public function test_a_variation_stock_change_logs_the_quantity_before_and_after() {
+		( new StockLog() )->register();
+
+		$variation = $this->create_variation( 12 );
+		$this->clear_log();
+
+		$variation = wc_get_product( $variation->get_id() );
+		$variation->set_stock_quantity( 8 );
+		$variation->save();
+
+		$rows = $this->rows_for( $variation->get_id() );
+		$this->assertCount( 1, $rows );
+		$this->assertSame( 'adjustment', $rows[0]['change_type'] );
+		$this->assertSame( '12', $rows[0]['qty_before'] );
+		$this->assertSame( '8', $rows[0]['qty_after'] );
+	}
+
+	public function test_an_inventory_screen_change_is_logged_once_with_capture_on() {
+		( new StockLog() )->register();
+
+		$product = $this->create_product( 12 );
+		$this->clear_log();
+
+		StockRepository::set_quantity( $product->get_id(), 8, 'manual' );
+		StockRepository::set_quantity( $product->get_id(), 5, 'bulk' );
+
+		$rows = $this->rows_for( $product->get_id() );
+		$this->assertCount( 2, $rows, 'One row per change: the explicit one, not the WC-hook capture.' );
+		$by_type = array_column( $rows, null, 'change_type' );
+		$this->assertSame( array( 'manual', '12', '8', null ), $this->summary( $by_type['manual'] ) );
+		$this->assertSame( array( 'bulk', '8', '5', null ), $this->summary( $by_type['bulk'] ) );
+
+		// The next change made elsewhere is captured again, from the right quantity.
+		wc_update_product_stock( $product->get_id(), 4 );
+
+		$rows = $this->rows_for( $product->get_id() );
+		$this->assertCount( 3, $rows );
+		$by_type = array_column( $rows, null, 'change_type' );
+		$this->assertSame( array( 'adjustment', '5', '4', null ), $this->summary( $by_type['adjustment'] ) );
 	}
 
 	public function test_suppress_skips_the_next_hook_capture_for_a_product() {
@@ -185,6 +279,80 @@ class StockLogTest extends WP_UnitTestCase {
 		$this->assertSame( 'order_restore', $rows[0]['change_type'] );
 		$this->assertSame( 7, (int) $rows[0]['qty_before'] );
 		$this->assertSame( 10, (int) $rows[0]['qty_after'] );
+		$this->assertSame( '#' . $order->get_order_number(), $rows[0]['reference'] );
+	}
+
+	public function test_an_order_writes_one_attributed_row_per_item() {
+		( new StockLog() )->register();
+
+		$product   = $this->create_product( 10 );
+		$variation = $this->create_variation( 6 );
+		$order     = wc_create_order();
+		$order->add_product( wc_get_product( $product->get_id() ), 3 );
+		$order->add_product( wc_get_product( $variation->get_id() ), 2 );
+		$order->save();
+		$this->clear_log();
+
+		wc_reduce_stock_levels( $order );
+
+		$product_rows   = $this->rows_for( $product->get_id() );
+		$variation_rows = $this->rows_for( $variation->get_id() );
+		$this->assertCount( 1, $product_rows );
+		$this->assertCount( 1, $variation_rows );
+		$this->assertSame( array( 'order_reduce', '10', '7', '#' . $order->get_order_number() ), $this->summary( $product_rows[0] ) );
+		$this->assertSame( array( 'order_reduce', '6', '4', '#' . $order->get_order_number() ), $this->summary( $variation_rows[0] ) );
+
+		$this->clear_log();
+		wc_increase_stock_levels( $order );
+
+		$product_rows   = $this->rows_for( $product->get_id() );
+		$variation_rows = $this->rows_for( $variation->get_id() );
+		$this->assertCount( 1, $product_rows );
+		$this->assertCount( 1, $variation_rows );
+		$this->assertSame( array( 'order_restore', '7', '10', '#' . $order->get_order_number() ), $this->summary( $product_rows[0] ) );
+		$this->assertSame( array( 'order_restore', '4', '6', '#' . $order->get_order_number() ), $this->summary( $variation_rows[0] ) );
+	}
+
+	public function test_an_order_for_a_parent_managed_variation_writes_one_row_on_the_parent() {
+		( new StockLog() )->register();
+
+		$parent = new WC_Product_Variable();
+		$parent->set_name( 'Shared Stock' );
+		$parent->set_manage_stock( true );
+		$parent->set_stock_quantity( 10 );
+		$parent->save();
+
+		$variation = new WC_Product_Variation();
+		$variation->set_parent_id( $parent->get_id() );
+		$variation->set_regular_price( '5' );
+		$variation->set_status( 'publish' );
+		$variation->save();
+
+		$order = wc_create_order();
+		$order->add_product( wc_get_product( $variation->get_id() ), 3 );
+		$order->save();
+		$this->clear_log();
+
+		wc_reduce_stock_levels( $order );
+
+		// The stock lives on the parent, so the one row for this item is the parent's.
+		$this->assertCount( 0, $this->rows_for( $variation->get_id() ) );
+		$rows = $this->rows_for( $parent->get_id() );
+		$this->assertCount( 1, $rows );
+		$this->assertSame( 'order_reduce', $rows[0]['change_type'] );
+		$this->assertSame( '10', $rows[0]['qty_before'] );
+		$this->assertSame( '7', $rows[0]['qty_after'] );
+		$this->assertSame( '#' . $order->get_order_number(), $rows[0]['reference'] );
+
+		$this->clear_log();
+		wc_increase_stock_levels( $order );
+
+		$this->assertCount( 0, $this->rows_for( $variation->get_id() ) );
+		$rows = $this->rows_for( $parent->get_id() );
+		$this->assertCount( 1, $rows );
+		$this->assertSame( 'order_restore', $rows[0]['change_type'] );
+		$this->assertSame( '7', $rows[0]['qty_before'] );
+		$this->assertSame( '10', $rows[0]['qty_after'] );
 		$this->assertSame( '#' . $order->get_order_number(), $rows[0]['reference'] );
 	}
 
