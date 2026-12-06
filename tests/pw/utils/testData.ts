@@ -43,6 +43,24 @@ export const seed = {
 	/** Billing name on the seeded processing order (Bob's is completed, Carol's on hold). */
 	orderCustomer: 'Alice Tester',
 	lowStockThreshold: 3,
+	/**
+	 * Reviews of Green Scarf: two approved (5 and 4 stars) and one pending
+	 * (2 stars), so approving the pending one moves the average from 4.5
+	 * to 3.7.
+	 */
+	reviews: {
+		product: 'Green Scarf',
+		approved: [
+			{ author: 'Nadia Reviewer', email: 'e2e-nadia@example.com', rating: 5 },
+			{ author: 'Omar Reviewer', email: 'e2e-omar@example.com', rating: 4 },
+		],
+		pending: {
+			author: 'Petra Reviewer',
+			email: 'e2e-petra@example.com',
+			rating: 2,
+			content: 'The colour faded after one wash.',
+		},
+	},
 };
 
 export const dashboardPath = '/storesuite-dashboard';

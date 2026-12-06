@@ -225,6 +225,40 @@ if ( empty( $existing ) ) {
 echo "Seeded.\n";
 '
 
+# Product reviews for the reviews spec (utils/testData.ts `seed.reviews`): two
+# approved reviews and one pending review on Green Scarf. Re-runnable: each
+# reviewer's review is added once; the spec puts the pending one back to
+# pending itself. The Team activity log is switched on, so the spec can find
+# its approval there.
+$WP_CLI eval '
+$product_id = wc_get_product_id_by_sku( "SCARF-1" );
+$reviews    = [
+	[ "Nadia Reviewer", "e2e-nadia@example.com", 5, 1, "Warm and soft, exactly as pictured." ],
+	[ "Omar Reviewer", "e2e-omar@example.com", 4, 1, "A good scarf, if a little short." ],
+	[ "Petra Reviewer", "e2e-petra@example.com", 2, 0, "The colour faded after one wash." ],
+];
+foreach ( $reviews as $r ) {
+	$existing = get_comments( [ "post_id" => $product_id, "post_type" => "product", "type" => "review", "parent" => 0, "author_email" => $r[1], "status" => "any", "count" => true ] );
+	if ( $existing ) {
+		continue;
+	}
+	$id = wp_insert_comment( [
+		"comment_post_ID"      => $product_id,
+		"comment_type"         => "review",
+		"comment_approved"     => $r[3],
+		"comment_author"       => $r[0],
+		"comment_author_email" => $r[1],
+		"comment_content"      => $r[4],
+	] );
+	update_comment_meta( $id, "rating", $r[2] );
+}
+// The rating data WooCommerce stores on the product counts the ratings only
+// once they are saved.
+WC_Comments::clear_transients( $product_id );
+\PluginizeLab\StoreSuite\Modules\EmployeeManager\Settings::update( [ "enable_activity_log" => true ] );
+echo "Reviews seeded.\n";
+'
+
 # ACF field group covering every supported type, two conditional rules (equals
 # and pattern) and one unsupported type, plus a media-library image for the
 # image picker. Stored in
