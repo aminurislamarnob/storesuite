@@ -15,6 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 require_once __DIR__ . '/includes/Settings.php';
 require_once __DIR__ . '/includes/ReviewRepository.php';
 require_once __DIR__ . '/includes/ReviewModeration.php';
+require_once __DIR__ . '/includes/ReviewDeletion.php';
 require_once __DIR__ . '/includes/ProductRatings.php';
 require_once __DIR__ . '/includes/ReviewEditor.php';
 require_once __DIR__ . '/includes/RestController.php';
