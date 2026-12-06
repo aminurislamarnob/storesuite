@@ -46,6 +46,11 @@
 		height: 38px;
 	}
 
+	// A row of filters only, kept together at the start.
+	&.storesuite-team-filters {
+		justify-content: flex-start;
+	}
+
 	.my-storesuite-button svg {
 		width: 11px;
 		height: 11px;

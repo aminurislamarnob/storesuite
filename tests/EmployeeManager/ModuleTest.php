@@ -283,6 +283,35 @@ class ModuleTest extends WP_UnitTestCase {
 		);
 	}
 
+	public function test_the_app_config_lists_the_actions_the_activity_log_filters_by() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'shop_manager' ) ) );
+
+		$actions = ( new Assets( '/path', 'https://example.test/module' ) )->get_config()['activityActions'];
+
+		$this->assertSame(
+			array(
+				'key'   => 'product.create',
+				'label' => 'Product added',
+			),
+			$actions[0]
+		);
+		$this->assertContains(
+			array(
+				'key'   => 'review.approve',
+				'label' => 'Review approved',
+			),
+			$actions
+		);
+		$this->assertContains(
+			array(
+				'key'   => 'review_reply.create',
+				'label' => 'Reply posted',
+			),
+			$actions
+		);
+		$this->assertSame( array_keys( ActivityLogger::action_labels() ), array_column( $actions, 'key' ), 'Every action the feed can be filtered by.' );
+	}
+
 	public function test_the_app_config_lists_the_views_the_user_may_switch_to() {
 		Roles::install();
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'shop_manager' ) ) );

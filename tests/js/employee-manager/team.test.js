@@ -64,6 +64,11 @@ jest.mock( '../../../modules/employee-manager/src/config', () => {
 			activityLogEnabled: true,
 			activityUrl: 'https://shop.test/dashboard/employees/?view=activity',
 			teamMembers: [],
+			activityActions: [
+				{ key: 'login', label: 'Signed in' },
+				{ key: 'review.approve', label: 'Review approved' },
+				{ key: 'review_reply.create', label: 'Reply posted' },
+			],
 		},
 	};
 } );
@@ -866,6 +871,109 @@ describe( 'ActivityLog', () => {
 			expect( api.fetchActivity ).toHaveBeenCalledWith( {
 				page: 1,
 				employee: 7,
+				per_page: 30,
+			} )
+		);
+		window.history.replaceState( null, '', '/' );
+	} );
+
+	it( 'filters by action, with the employee, and keeps both in the address', async () => {
+		const user = userEvent.setup();
+		window.history.replaceState(
+			null,
+			'',
+			'/dashboard/employees/?view=activity&employee=7'
+		);
+		api.fetchActivity.mockResolvedValue( { items: [], total: 0 } );
+		render( <ActivityLog />, { wrapper: BrowserRouter } );
+
+		const filter = screen.getByRole( 'combobox', {
+			name: 'Filter by action',
+		} );
+		expect(
+			within( filter )
+				.getAllByRole( 'option' )
+				.map( ( option ) => option.textContent )
+		).toEqual( [
+			'All actions',
+			'Signed in',
+			'Review approved',
+			'Reply posted',
+		] );
+
+		await user.selectOptions( filter, 'Review approved' );
+		await waitFor( () =>
+			expect( api.fetchActivity ).toHaveBeenLastCalledWith( {
+				page: 1,
+				employee: 7,
+				action: 'review.approve',
+				per_page: 30,
+			} )
+		);
+		expect( window.location.search ).toBe(
+			'?view=activity&employee=7&action=review.approve'
+		);
+		expect(
+			await screen.findByText( 'No matching activity' )
+		).toBeInTheDocument();
+
+		await user.selectOptions(
+			screen.getByRole( 'combobox', { name: 'Filter by employee' } ),
+			'All employees'
+		);
+		await waitFor( () =>
+			expect( api.fetchActivity ).toHaveBeenLastCalledWith( {
+				page: 1,
+				action: 'review.approve',
+				per_page: 30,
+			} )
+		);
+
+		await user.selectOptions( filter, 'All actions' );
+		await waitFor( () =>
+			expect( api.fetchActivity ).toHaveBeenLastCalledWith( {
+				page: 1,
+				per_page: 30,
+			} )
+		);
+		expect( window.location.search ).toBe( '?view=activity' );
+	} );
+
+	it( 'opens filtered by the action in the address, ignoring an unknown one', async () => {
+		window.history.replaceState(
+			null,
+			'',
+			'/dashboard/employees/?view=activity&action=review_reply.create'
+		);
+		api.fetchActivity.mockResolvedValue( { items: [], total: 0 } );
+		const { unmount } = render( <ActivityLog />, {
+			wrapper: BrowserRouter,
+		} );
+
+		expect(
+			screen.getByRole( 'combobox', { name: 'Filter by action' } )
+		).toHaveValue( 'review_reply.create' );
+		await waitFor( () =>
+			expect( api.fetchActivity ).toHaveBeenCalledWith( {
+				page: 1,
+				action: 'review_reply.create',
+				per_page: 30,
+			} )
+		);
+		unmount();
+
+		window.history.replaceState(
+			null,
+			'',
+			'/dashboard/employees/?view=activity&action=nope'
+		);
+		render( <ActivityLog />, { wrapper: BrowserRouter } );
+		expect(
+			screen.getByRole( 'combobox', { name: 'Filter by action' } )
+		).toHaveValue( '' );
+		await waitFor( () =>
+			expect( api.fetchActivity ).toHaveBeenLastCalledWith( {
+				page: 1,
 				per_page: 30,
 			} )
 		);

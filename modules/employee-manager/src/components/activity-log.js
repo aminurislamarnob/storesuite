@@ -18,22 +18,46 @@ const headings = [
 ];
 
 /**
- * What the team did, newest first, for everyone or one employee. The
- * employee is kept in the address (`employee=<user ID>`), so a filtered log
- * can be bookmarked; each employee row's "View activity" opens it.
+ * The action the address asks for, when the log can be filtered by it.
+ *
+ * @param {string|null} value The `action` query arg.
+ * @return {string} The action key, or '' for every action.
+ */
+function knownAction( value ) {
+	return ( config.activityActions || [] ).some(
+		( action ) => action.key === value
+	)
+		? value
+		: '';
+}
+
+/**
+ * What the team did, newest first, for everyone or one employee, and for
+ * every action or one. Both filters are kept in the address
+ * (`employee=<user ID>`, `action=<action key>`), so a filtered log can be
+ * bookmarked; each employee row's "View activity" opens it.
  */
 export default function ActivityLog() {
 	const [ searchParams, setSearchParams ] = useSearchParams();
 	const employee = parseInt( searchParams.get( 'employee' ), 10 ) || 0;
-	// A page belongs to the filter it was chosen under; another filter,
-	// picked here or reached through a link, starts on page 1.
-	const [ paging, setPaging ] = useState( { employee, page: 1 } );
-	const page = paging.employee === employee ? paging.page : 1;
-	const setPage = ( value ) => setPaging( { employee, page: value } );
+	const action = knownAction( searchParams.get( 'action' ) );
+	const filter = `${ employee }:${ action }`;
+	// A page belongs to the filters it was chosen under; other filters,
+	// picked here or reached through a link, start on page 1.
+	const [ paging, setPaging ] = useState( { filter, page: 1 } );
+	const page = paging.filter === filter ? paging.page : 1;
+	const setPage = ( value ) => setPaging( { filter, page: value } );
 	const members = getTeamMembers();
+	const query = { page };
+	if ( employee ) {
+		query.employee = employee;
+	}
+	if ( action ) {
+		query.action = action;
+	}
 	const list = usePagedList( {
 		load: fetchActivity,
-		query: employee ? { page, employee } : { page },
+		query,
 		perPage: config.logPerPage,
 		onPageOutOfRange: setPage,
 		failure: __( 'The activity log could not be loaded.', 'storesuite' ),
@@ -41,15 +65,20 @@ export default function ActivityLog() {
 	const showRows = list.loaded && ! list.error;
 	const empty = showRows && ! list.items.length;
 
-	function filterBy( value ) {
-		const id = parseInt( value, 10 ) || 0;
+	/**
+	 * Keep one filter in the address; an empty value drops it.
+	 *
+	 * @param {string}        key   Query arg.
+	 * @param {string|number} value Its new value.
+	 */
+	function filterBy( key, value ) {
 		setSearchParams(
 			( current ) => {
 				const next = new URLSearchParams( current );
-				if ( id ) {
-					next.set( 'employee', id );
+				if ( value ) {
+					next.set( key, value );
 				} else {
-					next.delete( 'employee' );
+					next.delete( key );
 				}
 				return next;
 			},
@@ -57,14 +86,38 @@ export default function ActivityLog() {
 		);
 	}
 
+	let emptyTitle = __( 'No activity yet', 'storesuite' );
+	let emptyDescription = __(
+		'Product, order, review, team, role and sign-in actions by your team appear here.',
+		'storesuite'
+	);
+	if ( action ) {
+		emptyTitle = __( 'No matching activity', 'storesuite' );
+		emptyDescription = __(
+			'Choose All actions to see every kind of action.',
+			'storesuite'
+		);
+	} else if ( employee ) {
+		emptyTitle = __( 'No activity by this employee', 'storesuite' );
+		emptyDescription = __(
+			'Choose All employees to see the whole team.',
+			'storesuite'
+		);
+	}
+
 	return (
 		<section className="storesuite-team">
-			<div className="storesuite-table-header-part storesuite-team-toolbar">
+			<div className="storesuite-table-header-part storesuite-team-toolbar storesuite-team-filters">
 				<select
 					className="storesuite-form-control storesuite-team-filter"
 					aria-label={ __( 'Filter by employee', 'storesuite' ) }
 					value={ employee }
-					onChange={ ( event ) => filterBy( event.target.value ) }
+					onChange={ ( event ) =>
+						filterBy(
+							'employee',
+							parseInt( event.target.value, 10 ) || 0
+						)
+					}
 				>
 					<option value={ 0 }>
 						{ __( 'All employees', 'storesuite' ) }
@@ -72,6 +125,23 @@ export default function ActivityLog() {
 					{ members.map( ( member ) => (
 						<option key={ member.id } value={ member.id }>
 							{ member.name }
+						</option>
+					) ) }
+				</select>
+				<select
+					className="storesuite-form-control storesuite-team-filter"
+					aria-label={ __( 'Filter by action', 'storesuite' ) }
+					value={ action }
+					onChange={ ( event ) =>
+						filterBy( 'action', event.target.value )
+					}
+				>
+					<option value="">
+						{ __( 'All actions', 'storesuite' ) }
+					</option>
+					{ ( config.activityActions || [] ).map( ( option ) => (
+						<option key={ option.key } value={ option.key }>
+							{ option.label }
 						</option>
 					) ) }
 				</select>
@@ -105,25 +175,8 @@ export default function ActivityLog() {
 				{ empty ? (
 					<EmptyState
 						image="activity"
-						title={
-							employee
-								? __(
-										'No activity by this employee',
-										'storesuite'
-								  )
-								: __( 'No activity yet', 'storesuite' )
-						}
-						description={
-							employee
-								? __(
-										'Choose All employees to see the whole team.',
-										'storesuite'
-								  )
-								: __(
-										'Product, order, team, role and sign-in actions by your team appear here.',
-										'storesuite'
-								  )
-						}
+						title={ emptyTitle }
+						description={ emptyDescription }
 					/>
 				) : (
 					<table className="my-storesuite-tbl storesuite-list-table">
