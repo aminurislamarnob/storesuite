@@ -47,7 +47,7 @@ const ROLES: Record<
 	}
 > = {
 	shopManager: {
-		sidebar: [ 'Dashboard', 'Products', 'Orders', 'Coupons', 'Analytics', 'Customers', 'Inventory', 'Team', 'Account', 'Visit Home', 'Logout' ],
+		sidebar: [ 'Dashboard', 'Products', 'Orders', 'Coupons', 'Reviews', 'Analytics', 'Customers', 'Inventory', 'Team', 'Account', 'Visit Home', 'Logout' ],
 		products: ALL,
 		orders: ALL,
 		coupons: ALL,
@@ -59,7 +59,7 @@ const ROLES: Record<
 		denied: [ 'notifications' ],
 	},
 	productEditor: {
-		sidebar: [ 'Dashboard', 'Products', 'Inventory', 'Account', 'Visit Home', 'Logout' ],
+		sidebar: [ 'Dashboard', 'Products', 'Reviews', 'Inventory', 'Account', 'Visit Home', 'Logout' ],
 		products: ALL,
 		orders: false,
 		coupons: false,
@@ -78,10 +78,10 @@ const ROLES: Record<
 		inventoryEdit: null,
 		teamAdd: null,
 		refund: false,
-		denied: [ 'products', 'categories', 'attributes', 'inventory', 'add-new-order', 'coupons' ],
+		denied: [ 'products', 'categories', 'attributes', 'inventory', 'reviews', 'add-new-order', 'coupons' ],
 	},
 	readOnly: {
-		sidebar: [ 'Dashboard', 'Products', 'Orders', 'Coupons', 'Analytics', 'Customers', 'Inventory', 'Account', 'Visit Home', 'Logout' ],
+		sidebar: [ 'Dashboard', 'Products', 'Orders', 'Coupons', 'Reviews', 'Analytics', 'Customers', 'Inventory', 'Account', 'Visit Home', 'Logout' ],
 		products: VIEW,
 		orders: VIEW,
 		coupons: VIEW,
