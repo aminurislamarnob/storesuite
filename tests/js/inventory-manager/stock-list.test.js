@@ -231,6 +231,33 @@ describe( 'Inventory stock list', () => {
 		} );
 	} );
 
+	it( 'filters by the stock status picked in its labelled filter', async () => {
+		window.history.pushState( {}, '', '/?view=list&pg=2' );
+		getStock.mockResolvedValue( { ...stock, total: 45, total_pages: 3 } );
+		render( <StockList />, { wrapper: BrowserRouter } );
+		await screen.findByText( 'Wool Scarf' );
+
+		const filter = screen.getByRole( 'combobox', {
+			name: 'Filter by stock status',
+		} );
+		expect( filter ).toHaveTextContent( 'All stock statuses' );
+		fireEvent.keyDown( filter, { key: 'Enter' } );
+		fireEvent.click(
+			await screen.findByRole( 'option', { name: 'Out of stock' } )
+		);
+		await screen.findByText( 'Wool Scarf' );
+
+		// A new filter starts again from page 1.
+		expect( getStock ).toHaveBeenLastCalledWith(
+			expect.objectContaining( { stock_status: 'outofstock', page: 1 } )
+		);
+		expect( filter ).toHaveTextContent( 'Out of stock' );
+		expect( window.location.search ).toBe(
+			'?view=list&stock_status=outofstock'
+		);
+		window.history.pushState( {}, '', '/' );
+	} );
+
 	it( 'shows a dash and no quantity input on a row without stock management', async () => {
 		window.StoreSuiteInventory.can = [ 'view', 'edit' ];
 		getStock.mockResolvedValue( { ...stock, items: [ unmanaged ] } );
