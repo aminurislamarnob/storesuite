@@ -138,11 +138,35 @@ class RestController extends WP_REST_Controller {
 	}
 
 	/**
-	 * Argument schema for the list route.
+	 * Argument schema for the list route: the stock query plus paging.
 	 *
 	 * @return array
 	 */
 	private function list_args() {
+		return array_merge(
+			$this->stock_query_args(),
+			array(
+				'page'     => array(
+					'type'              => 'integer',
+					'default'           => 1,
+					'sanitize_callback' => 'absint',
+				),
+				'per_page' => array(
+					'type'              => 'integer',
+					'default'           => 20,
+					'sanitize_callback' => 'absint',
+				),
+			)
+		);
+	}
+
+	/**
+	 * Argument schema for which stock items to read and in what order: search,
+	 * filters and sort, shared by every route that reads the stock list.
+	 *
+	 * @return array
+	 */
+	private function stock_query_args() {
 		return array(
 			'search'       => array(
 				'type'              => 'string',
@@ -159,16 +183,33 @@ class RestController extends WP_REST_Controller {
 				'default'           => false,
 				'sanitize_callback' => 'rest_sanitize_boolean',
 			),
-			'page'         => array(
-				'type'              => 'integer',
-				'default'           => 1,
-				'sanitize_callback' => 'absint',
+			'orderby'      => array(
+				'type'    => 'string',
+				'enum'    => StockRepository::ORDERBY,
+				'default' => StockRepository::ORDERBY[0],
 			),
-			'per_page'     => array(
-				'type'              => 'integer',
-				'default'           => 20,
-				'sanitize_callback' => 'absint',
+			'order'        => array(
+				'type'    => 'string',
+				'enum'    => StockRepository::ORDER,
+				'default' => StockRepository::ORDER[0],
 			),
+		);
+	}
+
+	/**
+	 * The StockRepository::get_paginated() arguments a request names through
+	 * stock_query_args(), without paging.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return array
+	 */
+	private function stock_query( $request ) {
+		return array(
+			'search'       => (string) $request->get_param( 'search' ),
+			'stock_status' => (string) $request->get_param( 'stock_status' ),
+			'low_only'     => (bool) $request->get_param( 'low_only' ),
+			'orderby'      => (string) $request->get_param( 'orderby' ),
+			'order'        => (string) $request->get_param( 'order' ),
 		);
 	}
 
@@ -192,17 +233,13 @@ class RestController extends WP_REST_Controller {
 	 * @return \WP_REST_Response
 	 */
 	public function get_list( $request ) {
-		$per_page = max( 1, (int) $request->get_param( 'per_page' ) );
-		$paged    = max( 1, (int) $request->get_param( 'page' ) );
-		$low_only = (bool) $request->get_param( 'low_only' );
+		$query    = $this->stock_query( $request );
+		$low_only = $query['low_only'];
 
 		$result = StockRepository::get_paginated(
-			array(
-				'search'       => (string) $request->get_param( 'search' ),
-				'stock_status' => (string) $request->get_param( 'stock_status' ),
-				'low_only'     => $low_only,
-				'paged'        => $paged,
-				'per_page'     => $per_page,
+			$query + array(
+				'paged'    => max( 1, (int) $request->get_param( 'page' ) ),
+				'per_page' => max( 1, (int) $request->get_param( 'per_page' ) ),
 			)
 		);
 

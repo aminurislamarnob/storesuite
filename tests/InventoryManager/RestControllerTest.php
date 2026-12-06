@@ -425,6 +425,137 @@ class RestControllerTest extends WP_UnitTestCase {
 
 	/*
 	|-----------------------------------------------------------------------
+	| GET /inventory — sorting
+	|-----------------------------------------------------------------------
+	*/
+
+	/**
+	 * A catalogue for the sort tests: four counted products, two of them
+	 * tied, and two without a quantity, one of which still carries a `_stock`
+	 * value from before its stock management was switched off.
+	 */
+	private function create_sort_catalogue() {
+		$this->create_product( 'Elder', 7 );
+		$this->create_unmanaged_product( 'Fig', 'outofstock' );
+		$this->create_product( 'Apple', 7 );
+		$this->create_product( 'Cherry', -2 ); // Sold on backorder.
+		$banana = $this->create_unmanaged_product( 'Banana' );
+		update_post_meta( $banana->get_id(), '_stock', '0' );
+		$this->create_product( 'Date', 0 );
+	}
+
+	/**
+	 * The listed names, page by page.
+	 *
+	 * @param array $params   List route params.
+	 * @param int   $per_page Rows per page.
+	 * @return string[][]
+	 */
+	private function listed_pages( array $params, $per_page ) {
+		$pages = array();
+		$page  = 1;
+		do {
+			$data    = $this->dispatch( 'GET', '/inventory', $params + array( 'page' => $page, 'per_page' => $per_page ) )->get_data();
+			$pages[] = wp_list_pluck( $data['items'], 'name' );
+			++$page;
+		} while ( $page <= $data['total_pages'] );
+
+		return $pages;
+	}
+
+	public function test_sorting_by_stock_lowest_first_lists_rows_without_a_quantity_last_across_pages() {
+		$this->create_sort_catalogue();
+
+		$this->assertSame(
+			array(
+				array( 'Cherry', 'Date', 'Apple', 'Elder' ),
+				array( 'Banana', 'Fig' ),
+			),
+			$this->listed_pages(
+				array(
+					'orderby' => 'stock',
+					'order'   => 'asc',
+				),
+				4
+			),
+			'Lowest stock first, ties by name; rows without a quantity come last, by name.'
+		);
+	}
+
+	public function test_sorting_by_stock_highest_first_still_lists_rows_without_a_quantity_last() {
+		$this->create_sort_catalogue();
+
+		$this->assertSame(
+			array(
+				array( 'Apple', 'Elder', 'Date', 'Cherry' ),
+				array( 'Banana', 'Fig' ),
+			),
+			$this->listed_pages(
+				array(
+					'orderby' => 'stock',
+					'order'   => 'desc',
+				),
+				4
+			)
+		);
+	}
+
+	public function test_the_list_is_sorted_by_name_a_to_z_unless_asked_otherwise() {
+		$this->create_sort_catalogue();
+
+		$this->assertSame(
+			array(
+				array( 'Apple', 'Banana', 'Cherry', 'Date' ),
+				array( 'Elder', 'Fig' ),
+			),
+			$this->listed_pages( array(), 4 ),
+			'Name A to Z by default.'
+		);
+		$this->assertSame(
+			array(
+				array( 'Fig', 'Elder', 'Date', 'Cherry' ),
+				array( 'Banana', 'Apple' ),
+			),
+			$this->listed_pages(
+				array(
+					'orderby' => 'name',
+					'order'   => 'desc',
+				),
+				4
+			),
+			'Name Z to A.'
+		);
+	}
+
+	public function test_the_sort_applies_to_the_searched_and_filtered_list() {
+		$this->create_sort_catalogue();
+		$sort = array(
+			'orderby' => 'stock',
+			'order'   => 'desc',
+		);
+
+		$this->assertSame(
+			array( array( 'Date', 'Cherry', 'Fig' ) ),
+			$this->listed_pages( $sort + array( 'stock_status' => 'outofstock' ), 20 ),
+			'Out of stock, highest stock first, the product marked out of stock by hand last.'
+		);
+		$this->assertSame(
+			array( array( 'Date', 'Cherry' ) ),
+			$this->listed_pages( $sort + array( 'low_only' => true ), 20 )
+		);
+		$this->assertSame(
+			array( array( 'Apple', 'Date', 'Banana' ) ),
+			$this->listed_pages( $sort + array( 'search' => 'a' ), 20 )
+		);
+	}
+
+	public function test_the_list_refuses_a_sort_it_does_not_know() {
+		$this->assertSame( 400, $this->dispatch( 'GET', '/inventory', array( 'orderby' => 'price' ) )->get_status() );
+		$this->assertSame( 400, $this->dispatch( 'GET', '/inventory', array( 'order' => 'sideways' ) )->get_status() );
+	}
+
+	/*
+	|-----------------------------------------------------------------------
 	| POST /inventory/{id}/stock
 	|-----------------------------------------------------------------------
 	*/
