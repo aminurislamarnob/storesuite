@@ -120,6 +120,13 @@ class StockLog {
 			return 0;
 		}
 
+		// A quantity row shows before → after. Without a quantity after the
+		// change (no stock management), or with the one it had before, there
+		// is no change to show. A `status` row has no quantities by design.
+		if ( 'status' !== $type && ( null === $after || ( null !== $before && (int) $before === (int) $after ) ) ) {
+			return 0;
+		}
+
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$inserted = $wpdb->insert(

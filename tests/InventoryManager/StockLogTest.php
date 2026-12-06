@@ -201,6 +201,29 @@ class StockLogTest extends WP_UnitTestCase {
 		$this->assertSame( '8', $rows[0]['qty_after'] );
 	}
 
+	public function test_a_product_without_stock_management_logs_no_quantity_change() {
+		( new StockLog() )->register();
+
+		$product = new WC_Product_Simple();
+		$product->set_name( 'Gift Card' );
+		$product->set_regular_price( '10' );
+		$product->save();
+
+		$this->assertSame( array(), $this->rows_for( $product->get_id() ), 'Created without a quantity: no change to show.' );
+
+		$counted = $this->create_product( 5 );
+		$this->clear_log();
+		wc_update_product_stock( $counted, 5 );
+
+		$this->assertSame( array(), $this->rows_for( $counted->get_id() ), 'The same quantity as before: no change to show.' );
+
+		$counted = wc_get_product( $counted->get_id() );
+		$counted->set_manage_stock( false );
+		$counted->save();
+
+		$this->assertSame( array(), $this->rows_for( $counted->get_id() ), 'No quantity after the change: nothing to show.' );
+	}
+
 	public function test_an_inventory_screen_change_is_logged_once_with_capture_on() {
 		( new StockLog() )->register();
 
