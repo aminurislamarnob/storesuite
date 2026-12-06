@@ -21,11 +21,11 @@ class StockNotificationsTest extends StoreSuiteTestCase {
 	const POLL_ROUTE = '/storesuite/v1/notifications/poll';
 
 	/**
-	 * Dashboard page every notice link is built on.
+	 * Module registry to restore after a test that switched a module on.
 	 *
-	 * @var int
+	 * @var array|null
 	 */
-	private $dashboard_page_id;
+	private $saved_module_registry = null;
 
 	/**
 	 * Store-wide WooCommerce thresholds and a dashboard page; read the bell as
@@ -40,9 +40,48 @@ class StockNotificationsTest extends StoreSuiteTestCase {
 		update_option( 'woocommerce_notify_low_stock_amount', 2 );
 		update_option( 'woocommerce_notify_no_stock_amount', 0 );
 
-		$this->dashboard_page_id = $this->create_dashboard_page();
+		$this->create_dashboard_page();
 
 		wp_set_current_user( $this->admin_id );
+	}
+
+	/**
+	 * Put back the module registry a test replaced.
+	 *
+	 * @return void
+	 */
+	public function tear_down() {
+		if ( null !== $this->saved_module_registry ) {
+			$this->swap_module_registry( $this->saved_module_registry['discovered'], $this->saved_module_registry['modules'] );
+			$this->saved_module_registry = null;
+		}
+
+		parent::tear_down();
+	}
+
+	/**
+	 * Replace the module manager's memoized registry.
+	 *
+	 * @param bool  $discovered Whether discovery has run.
+	 * @param array $modules    Registered modules, keyed by slug.
+	 * @return array The registry it replaced: `discovered` and `modules`.
+	 */
+	private function swap_module_registry( $discovered, array $modules ) {
+		$manager    = pluginizelab_storesuite()->modules;
+		$reflection = new \ReflectionClass( $manager );
+		$previous   = array();
+
+		foreach ( array(
+			'discovered' => $discovered,
+			'modules'    => $modules,
+		) as $property => $value ) {
+			$prop = $reflection->getProperty( $property );
+			$prop->setAccessible( true );
+			$previous[ $property ] = $prop->getValue( $manager );
+			$prop->setValue( $manager, $value );
+		}
+
+		return $previous;
 	}
 
 	/**
@@ -328,11 +367,25 @@ class StockNotificationsTest extends StoreSuiteTestCase {
 	/**
 	 * Switch the Inventory Manager module on. The suite loads WooCommerce
 	 * directly, so it is listed as an active plugin to meet the module's
-	 * requirement.
+	 * requirement. The module manager memoizes discovery (and includes each
+	 * bundled module only once), and earlier tests may have left it holding
+	 * fixture modules, so it discovers again with the module registered;
+	 * tear_down() puts the previous registry back.
 	 *
 	 * @return void
 	 */
 	private function activate_inventory_module() {
+		$this->saved_module_registry = $this->swap_module_registry( false, array() );
+
+		$module = new \PluginizeLab\StoreSuite\Modules\InventoryManager\Module( STORESUITE_DIR . '/modules/inventory-manager/module.php' );
+		add_filter(
+			'storesuite_register_modules',
+			function ( $registered ) use ( $module ) {
+				$registered['inventory-manager'] = $module;
+				return $registered;
+			}
+		);
+
 		add_filter(
 			'option_active_plugins',
 			function ( $plugins ) {
