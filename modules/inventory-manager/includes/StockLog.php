@@ -21,6 +21,11 @@ class StockLog {
 	const CRON_HOOK = 'storesuite_inventory_manager_purge_log';
 
 	/**
+	 * Separates the old and new status in a `status` row's note.
+	 */
+	const STATUS_SEPARATOR = ' -> ';
+
+	/**
 	 * Guards against double-logging when our own setter also triggers the WC
 	 * stock hook.
 	 *
@@ -133,6 +138,53 @@ class StockLog {
 		);
 
 		return $inserted ? (int) $wpdb->insert_id : 0;
+	}
+
+	/**
+	 * Log a stock-status change made on the inventory screen: a `status` row
+	 * without quantities, the old and new status in its note.
+	 *
+	 * @param int    $product_id Product/variation ID.
+	 * @param string $before     Status before.
+	 * @param string $after      Status after.
+	 * @return int Inserted row ID, or 0 when logging is disabled/failed.
+	 */
+	public static function record_status( $product_id, $before, $after ) {
+		return self::record( $product_id, null, null, 'status', '', $before . self::STATUS_SEPARATOR . $after );
+	}
+
+	/**
+	 * The old and new status a `status` row records, or null for any other row.
+	 *
+	 * @param array $row Log row as stored.
+	 * @return array{before:string,after:string}|null
+	 */
+	public static function status_change( array $row ) {
+		if ( 'status' !== $row['change_type'] || empty( $row['note'] ) ) {
+			return null;
+		}
+		$statuses = explode( self::STATUS_SEPARATOR, (string) $row['note'], 2 );
+		if ( 2 !== count( $statuses ) ) {
+			return null;
+		}
+
+		return array(
+			'before' => $statuses[0],
+			'after'  => $statuses[1],
+		);
+	}
+
+	/**
+	 * The name of a stock status, as WooCommerce shows it; a status without
+	 * one is returned as stored.
+	 *
+	 * @param string $status Stock status slug.
+	 * @return string
+	 */
+	public static function status_label( $status ) {
+		$labels = wc_get_product_stock_status_options();
+
+		return $labels[ $status ] ?? (string) $status;
 	}
 
 	/**

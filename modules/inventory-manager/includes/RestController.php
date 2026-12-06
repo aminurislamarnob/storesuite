@@ -21,6 +21,19 @@ if ( ! defined( 'ABSPATH' ) ) {
 class RestController extends WP_REST_Controller {
 
 	/**
+	 * The fields the single-item route writes, each with whether it needs
+	 * stock management on (true) or off (false). A field sent for an item it
+	 * does not apply to refuses the whole request.
+	 *
+	 * @var array<string,bool>
+	 */
+	const ITEM_FIELDS = array(
+		'qty'          => true,
+		// WooCommerce derives a stock-managed item's status from its quantity.
+		'stock_status' => false,
+	);
+
+	/**
 	 * Constructor.
 	 */
 	public function __construct() {
@@ -51,7 +64,7 @@ class RestController extends WP_REST_Controller {
 			)
 		);
 
-		// Set a single item's stock quantity.
+		// Change one item's stock: any of the ITEM_FIELDS that apply to it.
 		register_rest_route(
 			$this->namespace,
 			'/' . $this->rest_base . '/(?P<id>\d+)/stock',
@@ -61,10 +74,13 @@ class RestController extends WP_REST_Controller {
 					'callback'            => array( $this, 'set_item_stock' ),
 					'permission_callback' => $edit,
 					'args'                => array(
-						'qty' => array(
-							'required'          => true,
+						'qty'          => array(
 							'type'              => 'number',
 							'sanitize_callback' => 'wc_stock_amount',
+						),
+						'stock_status' => array(
+							'type' => 'string',
+							'enum' => array( 'instock', 'outofstock', 'onbackorder' ),
 						),
 					),
 				),
@@ -235,16 +251,42 @@ class RestController extends WP_REST_Controller {
 	}
 
 	/**
-	 * POST — set a single item's stock quantity.
+	 * POST — change one item's stock: the quantity of a stock-managed item,
+	 * the stock status of one without stock management. Every field sent is
+	 * checked before anything is written.
 	 *
 	 * @param \WP_REST_Request $request Request.
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function set_item_stock( $request ) {
-		$id  = absint( $request->get_param( 'id' ) );
-		$qty = wc_stock_amount( $request->get_param( 'qty' ) );
+		$id      = absint( $request->get_param( 'id' ) );
+		$product = wc_get_product( $id );
+		if ( ! $product ) {
+			return new \WP_Error( 'storesuite_no_product', __( 'Product not found.', 'storesuite' ), array( 'status' => 400 ) );
+		}
 
-		$result = StockRepository::set_quantity( $id, $qty, 'manual' );
+		$changes = array();
+		foreach ( array_keys( self::ITEM_FIELDS ) as $field ) {
+			if ( $request->has_param( $field ) ) {
+				$changes[ $field ] = $request->get_param( $field );
+			}
+		}
+		if ( empty( $changes ) ) {
+			return new \WP_Error( 'storesuite_nothing_to_update', __( 'Nothing to update.', 'storesuite' ), array( 'status' => 400 ) );
+		}
+
+		$refused = $this->refuse_item_changes( $product, $changes );
+		if ( $refused ) {
+			return $refused;
+		}
+
+		$result = null;
+		if ( array_key_exists( 'qty', $changes ) ) {
+			$result = StockRepository::set_quantity( $id, wc_stock_amount( $changes['qty'] ), 'manual' );
+		}
+		if ( array_key_exists( 'stock_status', $changes ) ) {
+			$result = StockRepository::set_stock_status( $id, (string) $changes['stock_status'] );
+		}
 		if ( is_wp_error( $result ) ) {
 			$result->add_data( array( 'status' => 400 ) );
 			return $result;
@@ -256,6 +298,31 @@ class RestController extends WP_REST_Controller {
 				'item'    => StockRepository::describe( $id ),
 			)
 		);
+	}
+
+	/**
+	 * The 400 for a change that does not apply to the item: a field that
+	 * needs stock management on an item without its own count, or one that
+	 * needs it off on an item whose status follows a quantity (its own, or
+	 * its parent's).
+	 *
+	 * @param \WC_Product $product Product or variation.
+	 * @param array       $changes Field => value, for the fields sent.
+	 * @return \WP_Error|null
+	 */
+	private function refuse_item_changes( $product, array $changes ) {
+		foreach ( array_keys( $changes ) as $field ) {
+			$needs_management = self::ITEM_FIELDS[ $field ];
+
+			if ( $needs_management && ! StockRepository::is_managed( $product ) ) {
+				return new \WP_Error( 'storesuite_stock_not_managed', __( 'Stock is not managed for this product.', 'storesuite' ), array( 'status' => 400 ) );
+			}
+			if ( ! $needs_management && StockRepository::status_follows_quantity( $product ) ) {
+				return new \WP_Error( 'storesuite_stock_managed', __( 'The stock status of this product follows its stock quantity.', 'storesuite' ), array( 'status' => 400 ) );
+			}
+		}
+
+		return null;
 	}
 
 	/**
@@ -350,7 +417,8 @@ class RestController extends WP_REST_Controller {
 		$date_format = get_option( 'date_format' ) . ' ' . get_option( 'time_format' );
 		$items       = array();
 		foreach ( $result['items'] as $row ) {
-			$user = get_userdata( (int) $row['user_id'] );
+			$user   = get_userdata( (int) $row['user_id'] );
+			$status = StockLog::status_change( $row );
 
 			$items[] = array(
 				'id'                => (int) $row['id'],
@@ -358,6 +426,9 @@ class RestController extends WP_REST_Controller {
 				'product_name'      => $this->log_product_name( (int) $row['product_id'] ),
 				'qty_before'        => null === $row['qty_before'] ? null : (int) $row['qty_before'],
 				'qty_after'         => null === $row['qty_after'] ? null : (int) $row['qty_after'],
+				// A status change has no quantities: the statuses it moved between.
+				'status_before'     => $status ? StockLog::status_label( $status['before'] ) : null,
+				'status_after'      => $status ? StockLog::status_label( $status['after'] ) : null,
 				'change_type'       => $row['change_type'],
 				'change_type_label' => StockLog::type_label( $row['change_type'] ),
 				'reference'         => $row['reference'],
