@@ -49,6 +49,11 @@ class ReviewRepository {
 	);
 
 	/**
+	 * The product statuses the module reads: any but trash and auto-draft.
+	 */
+	const PRODUCT_STATUSES = array( 'publish', 'private', 'draft', 'pending', 'future' );
+
+	/**
 	 * Cache key of the number of reviews waiting for approval.
 	 */
 	const PENDING_COUNT_CACHE_KEY = 'reviews_pending_count';
@@ -227,7 +232,7 @@ class ReviewRepository {
 	public static function lookup_products( $search = '', array $ids = array() ) {
 		$args = array(
 			'post_type'              => 'product',
-			'post_status'            => array( 'publish', 'private', 'draft', 'pending', 'future' ),
+			'post_status'            => self::PRODUCT_STATUSES,
 			'posts_per_page'         => self::LOOKUP_LIMIT,
 			'orderby'                => 'title',
 			'order'                  => 'ASC',
@@ -693,6 +698,17 @@ class ReviewRepository {
 	}
 
 	/**
+	 * Whether a comment is in Spam or Trash: it takes no reply, it may be
+	 * restored, and a review there may be deleted for good.
+	 *
+	 * @param WP_Comment $comment Comment.
+	 * @return bool
+	 */
+	public static function is_spam_or_trash( WP_Comment $comment ) {
+		return in_array( self::status_of( $comment ), array( 'spam', 'trash' ), true );
+	}
+
+	/**
 	 * The reviewed product: its name and, for users who may edit products,
 	 * its page in the dashboard.
 	 *
@@ -731,12 +747,12 @@ class ReviewRepository {
 	}
 
 	/**
-	 * Stored comment text as plain text: no tags, entities decoded.
+	 * Stored text as plain text: no tags, entities decoded.
 	 *
 	 * @param string $text Text.
 	 * @return string
 	 */
-	private static function plain_text( $text ) {
+	public static function plain_text( $text ) {
 		return html_entity_decode( wp_strip_all_tags( (string) $text ), ENT_QUOTES, 'UTF-8' );
 	}
 }

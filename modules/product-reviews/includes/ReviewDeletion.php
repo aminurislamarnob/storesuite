@@ -23,18 +23,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 class ReviewDeletion {
 
 	/**
-	 * The statuses a review may be deleted from.
-	 */
-	const DELETABLE_STATUSES = array( 'spam', 'trash' );
-
-	/**
 	 * Delete a review permanently. Only a review in Spam or Trash.
 	 *
 	 * @param WP_Comment $review Review.
 	 * @return true|WP_Error
 	 */
 	public static function delete( WP_Comment $review ) {
-		if ( ! in_array( ReviewRepository::status_of( $review ), self::DELETABLE_STATUSES, true ) ) {
+		if ( ! ReviewRepository::is_spam_or_trash( $review ) ) {
 			return new WP_Error(
 				'storesuite_review_not_deletable',
 				__( 'Only a review in Spam or Trash can be deleted permanently.', 'storesuite' ),

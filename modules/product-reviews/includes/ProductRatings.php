@@ -61,7 +61,7 @@ class ProductRatings {
 		$query = new WP_Query(
 			array(
 				'post_type'              => 'product',
-				'post_status'            => array( 'publish', 'private', 'draft', 'pending', 'future' ),
+				'post_status'            => ReviewRepository::PRODUCT_STATUSES,
 				'posts_per_page'         => $per_page,
 				'paged'                  => $page,
 				'ignore_sticky_posts'    => true,
@@ -104,7 +104,7 @@ class ProductRatings {
 
 		return array(
 			'id'             => $id,
-			'name'           => html_entity_decode( wp_strip_all_tags( (string) $post->post_title ), ENT_QUOTES, 'UTF-8' ),
+			'name'           => ReviewRepository::plain_text( $post->post_title ),
 			'average_rating' => round( (float) get_post_meta( $id, '_wc_average_rating', true ), 2 ),
 			'review_count'   => (int) get_post_meta( $id, '_wc_review_count', true ),
 		);

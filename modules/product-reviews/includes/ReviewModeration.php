@@ -48,6 +48,16 @@ class ReviewModeration {
 	);
 
 	/**
+	 * The actions the bulk route takes: every one but restore, which the
+	 * dashboard offers on one review at a time.
+	 *
+	 * @return string[]
+	 */
+	public static function bulk_actions() {
+		return array_keys( self::TARGETS );
+	}
+
+	/**
 	 * Apply a moderation action to a comment. A comment already in the
 	 * status the action leads to is left alone and reported unchanged.
 	 *
@@ -67,7 +77,7 @@ class ReviewModeration {
 			);
 		}
 
-		if ( 'restore' === $action && ! in_array( $before, array( 'spam', 'trash' ), true ) ) {
+		if ( 'restore' === $action && ! ReviewRepository::is_spam_or_trash( $comment ) ) {
 			return new WP_Error(
 				'storesuite_review_not_restorable',
 				__( 'Only a review in Spam or Trash can be restored.', 'storesuite' ),

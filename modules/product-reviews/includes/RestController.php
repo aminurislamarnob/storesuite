@@ -115,13 +115,7 @@ class RestController extends WP_REST_Controller {
 					'methods'             => WP_REST_Server::READABLE,
 					'callback'            => array( $this, 'get_item' ),
 					'permission_callback' => $this->allow( 'view' ),
-					'args'                => array(
-						'id' => array(
-							'type'              => 'integer',
-							'minimum'           => 1,
-							'sanitize_callback' => 'absint',
-						),
-					),
+					'args'                => array( 'id' => $this->id_arg() ),
 				),
 				array(
 					'methods'             => WP_REST_Server::EDITABLE,
@@ -133,13 +127,7 @@ class RestController extends WP_REST_Controller {
 					'methods'             => WP_REST_Server::DELETABLE,
 					'callback'            => array( $this, 'delete_item' ),
 					'permission_callback' => $this->allow( 'delete' ),
-					'args'                => array(
-						'id' => array(
-							'type'              => 'integer',
-							'minimum'           => 1,
-							'sanitize_callback' => 'absint',
-						),
-					),
+					'args'                => array( 'id' => $this->id_arg() ),
 				),
 			)
 		);
@@ -153,11 +141,7 @@ class RestController extends WP_REST_Controller {
 					'callback'            => array( $this, 'change_status' ),
 					'permission_callback' => $this->allow( 'moderate' ),
 					'args'                => array(
-						'id'     => array(
-							'type'              => 'integer',
-							'minimum'           => 1,
-							'sanitize_callback' => 'absint',
-						),
+						'id'     => $this->id_arg(),
 						'action' => array(
 							'type'     => 'string',
 							'enum'     => array_keys( ReviewModeration::ACTIONS ),
@@ -195,13 +179,7 @@ class RestController extends WP_REST_Controller {
 					'methods'             => WP_REST_Server::DELETABLE,
 					'callback'            => array( $this, 'delete_reply' ),
 					'permission_callback' => $this->allow( 'reply' ),
-					'args'                => array(
-						'id' => array(
-							'type'              => 'integer',
-							'minimum'           => 1,
-							'sanitize_callback' => 'absint',
-						),
-					),
+					'args'                => array( 'id' => $this->id_arg() ),
 				),
 			)
 		);
@@ -215,10 +193,9 @@ class RestController extends WP_REST_Controller {
 					'callback'            => array( $this, 'bulk_change_status' ),
 					'permission_callback' => $this->allow( 'moderate' ),
 					'args'                => array(
-						// Restore is offered on one review only.
 						'action' => array(
 							'type'     => 'string',
-							'enum'     => array( 'approve', 'unapprove', 'spam', 'trash' ),
+							'enum'     => ReviewModeration::bulk_actions(),
 							'required' => true,
 						),
 						// At most one list page of reviews.
@@ -256,6 +233,19 @@ class RestController extends WP_REST_Controller {
 				array( 'status' => rest_authorization_required_code() )
 			);
 		};
+	}
+
+	/**
+	 * Argument schema of the comment ID in a route's path.
+	 *
+	 * @return array
+	 */
+	private function id_arg() {
+		return array(
+			'type'              => 'integer',
+			'minimum'           => 1,
+			'sanitize_callback' => 'absint',
+		);
 	}
 
 	/**
@@ -347,11 +337,7 @@ class RestController extends WP_REST_Controller {
 	 */
 	private function edit_args() {
 		return array(
-			'id'      => array(
-				'type'              => 'integer',
-				'minimum'           => 1,
-				'sanitize_callback' => 'absint',
-			),
+			'id'      => $this->id_arg(),
 			'content' => array(
 				'description'       => __( 'The review text.', 'storesuite' ),
 				'type'              => 'string',
@@ -376,11 +362,7 @@ class RestController extends WP_REST_Controller {
 	 */
 	private function reply_args() {
 		return array(
-			'id'      => array(
-				'type'              => 'integer',
-				'minimum'           => 1,
-				'sanitize_callback' => 'absint',
-			),
+			'id'      => $this->id_arg(),
 			'content' => array(
 				'description'       => __( 'The reply text.', 'storesuite' ),
 				'type'              => 'string',
@@ -588,7 +570,7 @@ class RestController extends WP_REST_Controller {
 			return $this->review_not_found();
 		}
 
-		if ( in_array( ReviewRepository::status_of( $review ), array( 'spam', 'trash' ), true ) ) {
+		if ( ReviewRepository::is_spam_or_trash( $review ) ) {
 			return new WP_Error(
 				'storesuite_review_not_repliable',
 				__( 'A review in Spam or Trash cannot be replied to. Restore it first.', 'storesuite' ),
