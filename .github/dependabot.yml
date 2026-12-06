@@ -1,0 +1,15 @@
+# Security updates only: npm security fixes arrive as one grouped pull
+# request against the default branch. Version updates are switched off
+# (open-pull-requests-limit: 0); schedule is still a required key.
+version: 2
+updates:
+    - package-ecosystem: 'npm'
+      directory: '/'
+      schedule:
+          interval: 'weekly'
+      open-pull-requests-limit: 0
+      groups:
+          npm-security:
+              applies-to: security-updates
+              patterns:
+                  - '*'
