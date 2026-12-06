@@ -129,6 +129,18 @@ class RestController extends WP_REST_Controller {
 					'permission_callback' => $this->allow( 'edit' ),
 					'args'                => $this->edit_args(),
 				),
+				array(
+					'methods'             => WP_REST_Server::DELETABLE,
+					'callback'            => array( $this, 'delete_item' ),
+					'permission_callback' => $this->allow( 'delete' ),
+					'args'                => array(
+						'id' => array(
+							'type'              => 'integer',
+							'minimum'           => 1,
+							'sanitize_callback' => 'absint',
+						),
+					),
+				),
 			)
 		);
 
@@ -526,6 +538,43 @@ class RestController extends WP_REST_Controller {
 	}
 
 	/**
+	 * DELETE a review for good: `{ id, deleted, pending_count }`.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|WP_Error
+	 */
+	public function delete_item( $request ) {
+		$review = ReviewRepository::find( (int) $request->get_param( 'id' ) );
+
+		if ( ! $review ) {
+			return $this->review_not_found();
+		}
+
+		$deleted = ReviewDeletion::delete( $review );
+
+		if ( is_wp_error( $deleted ) ) {
+			return $deleted;
+		}
+
+		/**
+		 * Fires after a review and its replies were deleted for good from
+		 * the dashboard. Deletes made in WordPress admin do not fire it.
+		 *
+		 * @param int         $review_id Review (comment) ID.
+		 * @param \WP_Comment $review    The review as it was before the delete.
+		 */
+		do_action( 'storesuite_review_deleted', (int) $review->comment_ID, $review );
+
+		return rest_ensure_response(
+			array(
+				'id'            => (int) $review->comment_ID,
+				'deleted'       => true,
+				'pending_count' => ReviewRepository::pending_count(),
+			)
+		);
+	}
+
+	/**
 	 * POST a store reply to a review, written by the signed-in user.
 	 *
 	 * @param \WP_REST_Request $request Request.
@@ -615,7 +664,7 @@ class RestController extends WP_REST_Controller {
 	}
 
 	/**
-	 * DELETE a store reply permanently.
+	 * DELETE a store reply permanently, with any replies under it.
 	 *
 	 * @param \WP_REST_Request $request Request.
 	 * @return \WP_REST_Response|WP_Error The review the reply was under, with
@@ -628,11 +677,14 @@ class RestController extends WP_REST_Controller {
 			return $reply;
 		}
 
-		$review  = ReviewRepository::review_of_reply( $reply );
-		$deleted = ReviewReplies::delete( $reply );
+		$review = ReviewRepository::review_of_reply( $reply );
 
-		if ( is_wp_error( $deleted ) ) {
-			return $deleted;
+		if ( ! ReviewDeletion::delete_thread( $reply ) ) {
+			return new WP_Error(
+				'storesuite_review_reply_delete_failed',
+				__( 'The reply could not be deleted.', 'storesuite' ),
+				array( 'status' => 500 )
+			);
 		}
 
 		/**

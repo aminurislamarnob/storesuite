@@ -120,25 +120,6 @@ class ReviewReplies {
 	}
 
 	/**
-	 * Delete a reply permanently, not to the trash. Replies under it move up
-	 * to its parent, so they stay in the review's thread.
-	 *
-	 * @param WP_Comment $reply Reply.
-	 * @return true|WP_Error
-	 */
-	public static function delete( WP_Comment $reply ) {
-		if ( ! wp_delete_comment( (int) $reply->comment_ID, true ) ) {
-			return new WP_Error(
-				'storesuite_review_reply_delete_failed',
-				__( 'The reply could not be deleted.', 'storesuite' ),
-				array( 'status' => 500 )
-			);
-		}
-
-		return true;
-	}
-
-	/**
 	 * `pre_comment_approved` while a reply is saved: approved, whatever the
 	 * moderation settings decided. A refusal (WP_Error) still stands.
 	 *

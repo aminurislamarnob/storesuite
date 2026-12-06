@@ -112,6 +112,21 @@ export function setReviewStatus( id, action ) {
 }
 
 /**
+ * DELETE a review in Spam or Trash for good, with its replies:
+ * `{ id, deleted, pending_count }`. A review in any other status rejects
+ * with the code `storesuite_review_not_deletable`.
+ *
+ * @param {number} id Review ID.
+ * @return {Promise<Object>} The result.
+ */
+export function deleteReview( id ) {
+	return apiFetch( {
+		path: `${ BASE }/${ id }`,
+		method: 'DELETE',
+	} );
+}
+
+/**
  * POST a store reply to a review, written by the signed-in user. Resolves
  * with the review and its replies as getReview() returns it; empty text
  * rejects with the code `storesuite_review_reply_invalid`.
@@ -145,8 +160,8 @@ export function updateReply( id, content ) {
 }
 
 /**
- * DELETE a store reply permanently. Resolves with the review the reply was
- * under, as getReview() returns it.
+ * DELETE a store reply permanently, with any replies under it. Resolves
+ * with the review the reply was under, as getReview() returns it.
  *
  * @param {number} id Reply ID.
  * @return {Promise<Object>} The review.

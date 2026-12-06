@@ -11,7 +11,7 @@ import { cn } from '../lib/utils';
 import Stars from './Stars';
 import { StatusBadge, VerifiedOwner } from './ReviewBadges';
 import ModerationButtons from './ModerationButtons';
-import { canModerate } from '../lib/moderation';
+import { canDelete, canModerate } from '../lib/moderation';
 import ReviewEditForm from './ReviewEditForm';
 import ReplyForm from './ReplyForm';
 import { Button } from './ui/button';
@@ -381,12 +381,16 @@ export default function ReviewPanel( {
 		toast.success( message );
 	}
 
-	// The response carries the review as it is now.
-	function moderated( res ) {
+	// The response carries the review as it is now. A review deleted for
+	// good has nothing left to show, so the panel closes.
+	function moderated( res, action ) {
 		if ( res?.review ) {
 			setReview( res.review );
 		}
 		onChanged?.( res );
+		if ( action === 'delete' ) {
+			onClose();
+		}
 	}
 
 	return (
@@ -404,7 +408,7 @@ export default function ReviewPanel( {
 							{ review.verified && <VerifiedOwner /> }
 						</div>
 					) }
-					{ review && canModerate() && (
+					{ review && ( canModerate() || canDelete() ) && (
 						<ModerationButtons
 							review={ review }
 							onChanged={ moderated }

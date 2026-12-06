@@ -1,17 +1,27 @@
 /**
- * ModerationButtons — the moderation actions that fit a review's status
- * (lib/moderation), used by a list row (icon buttons) and the review panel
- * (labelled buttons). A click changes the status through the REST route,
- * toasts the result and hands the response to `onChanged`.
+ * ModerationButtons — the actions that fit a review's status and that the
+ * user holds (lib/moderation), used by a list row (icon buttons) and the
+ * review panel (labelled buttons). A click changes the status through the
+ * REST route, toasts the result and hands the response to `onChanged`.
+ * "Delete permanently" asks for a confirmation first, then deletes the
+ * review.
  *
- * Render it only for users who hold Reviews moderate.
+ * Render it only for users who hold Reviews moderate or Reviews delete.
  */
 import { useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
-import { Check, EyeOff, RotateCcw, ShieldAlert, Trash2 } from 'lucide-react';
-import { setReviewStatus } from '../lib/api';
+import {
+	Check,
+	CircleX,
+	EyeOff,
+	RotateCcw,
+	ShieldAlert,
+	Trash2,
+} from 'lucide-react';
+import { deleteReview, setReviewStatus } from '../lib/api';
 import { MODERATION, actionsFor } from '../lib/moderation';
 import { cn } from '../lib/utils';
+import ConfirmDialog from './ConfirmDialog';
 import { Button } from './ui/button';
 import { toast } from './ui/sonner';
 
@@ -21,18 +31,22 @@ const ICONS = {
 	spam: ShieldAlert,
 	trash: Trash2,
 	restore: RotateCcw,
+	delete: CircleX,
 };
 
 /**
  * The review's moderation buttons.
  *
- * @param {Object}                props           Props.
- * @param {Object}                props.review    `{ id, author, status }`.
- * @param {boolean}               props.compact   Icon buttons (a list row) instead of
- *                                                labelled ones.
- * @param {(res: Object) => void} props.onChanged Called with the status route's response
- *                                                after a change.
- * @param {string}                props.className Extra classes for the group.
+ * @param {Object}                                props           Props.
+ * @param {Object}                                props.review    `{ id, author, status }`.
+ * @param {boolean}                               props.compact   Icon buttons (a list row) instead of
+ *                                                                labelled ones.
+ * @param {(res: Object, action: string) => void} props.onChanged Called with the route's
+ *                                                                response and the action
+ *                                                                after a change; `delete`
+ *                                                                answers `{ id, deleted,
+ *                                                                pending_count }`.
+ * @param {string}                                props.className Extra classes for the group.
  */
 export default function ModerationButtons( {
 	review,
@@ -47,19 +61,26 @@ export default function ModerationButtons( {
 		return null;
 	}
 
+	const name = review.author || __( 'Anonymous', 'storesuite' );
+
 	async function run( action ) {
 		setBusy( action );
 		try {
-			const res = await setReviewStatus( review.id, action );
+			const res =
+				action === 'delete'
+					? await deleteReview( review.id )
+					: await setReviewStatus( review.id, action );
 			toast.success( MODERATION[ action ].done );
 			onChanged?.( res, action );
 		} catch ( failure ) {
 			toast.error(
 				failure?.message ||
-					__(
-						'The review status could not be changed.',
-						'storesuite'
-					)
+					( action === 'delete'
+						? __( 'The review could not be deleted.', 'storesuite' )
+						: __(
+								'The review status could not be changed.',
+								'storesuite'
+							) )
 			);
 		} finally {
 			setBusy( '' );
@@ -72,7 +93,7 @@ export default function ModerationButtons( {
 			aria-label={ sprintf(
 				/* translators: %s: reviewer name. */
 				__( 'Moderate the review by %s', 'storesuite' ),
-				review.author || __( 'Anonymous', 'storesuite' )
+				name
 			) }
 			className={ cn(
 				'storesuite-review-moderation ss:flex ss:flex-wrap ss:items-center',
@@ -83,8 +104,9 @@ export default function ModerationButtons( {
 			{ actions.map( ( action ) => {
 				const Icon = ICONS[ action ];
 				const { label } = MODERATION[ action ];
+				const isDelete = action === 'delete';
 
-				return (
+				const button = (
 					<Button
 						key={ action }
 						type="button"
@@ -92,16 +114,42 @@ export default function ModerationButtons( {
 						size={ compact ? 'icon' : 'sm' }
 						className={ cn(
 							`storesuite-review-${ action }`,
-							compact && 'ss:h-8 ss:w-8'
+							compact && 'ss:h-8 ss:w-8',
+							isDelete && 'ss:text-destructive'
 						) }
 						aria-label={ compact ? label : undefined }
 						title={ compact ? label : undefined }
 						disabled={ !! busy }
-						onClick={ () => run( action ) }
+						// Delete runs from the confirmation dialog instead.
+						onClick={ isDelete ? undefined : () => run( action ) }
 					>
 						<Icon aria-hidden="true" focusable="false" />
 						{ ! compact && label }
 					</Button>
+				);
+
+				return isDelete ? (
+					<ConfirmDialog
+						key={ action }
+						title={ __(
+							'Delete this review permanently?',
+							'storesuite'
+						) }
+						description={ sprintf(
+							/* translators: %s: reviewer name. */
+							__(
+								'The review by %s and every reply under it will be deleted. This cannot be undone.',
+								'storesuite'
+							),
+							name
+						) }
+						confirmLabel={ label }
+						onConfirm={ () => run( action ) }
+					>
+						{ button }
+					</ConfirmDialog>
+				) : (
+					button
 				);
 			} ) }
 		</div>

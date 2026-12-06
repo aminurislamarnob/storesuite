@@ -331,8 +331,9 @@ describe( 'Review moderation', () => {
 		);
 	} );
 
+	// Reviews delete alone is in delete.test.js: it brings the actions column.
 	it( 'offers no moderation, bulk menu or row checkboxes without Reviews moderate', async () => {
-		window.StoreSuiteReviews.can = [ 'view', 'reply', 'edit', 'delete' ];
+		window.StoreSuiteReviews.can = [ 'view', 'reply', 'edit' ];
 		open( '?review=31' );
 
 		const panel = await screen.findByRole( 'dialog', {

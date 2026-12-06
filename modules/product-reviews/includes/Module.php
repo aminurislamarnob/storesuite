@@ -166,6 +166,7 @@ class Module extends BaseModule {
 			'GET /' . $base . '/products'       => 'reviews.view',
 			'GET /' . $review                   => 'reviews.view',
 			'POST,PUT,PATCH /' . $review        => 'reviews.edit',
+			'DELETE /' . $review                => 'reviews.delete',
 			'POST /' . $review . '/status'      => 'reviews.moderate',
 			'POST /' . $base . '/bulk'          => 'reviews.moderate',
 			'POST /' . $review . '/replies'     => 'reviews.reply',

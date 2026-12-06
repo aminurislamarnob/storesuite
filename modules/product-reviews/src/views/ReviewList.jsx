@@ -51,7 +51,7 @@ import ReviewPanel from '../components/ReviewPanel';
 import ModerationButtons from '../components/ModerationButtons';
 import BulkActions from '../components/BulkActions';
 import { Checkbox } from '../components/ui/checkbox';
-import { canModerate } from '../lib/moderation';
+import { canDelete, canModerate } from '../lib/moderation';
 import { setPendingBadge } from '../lib/menuBadge';
 import RatingSummary from '../components/RatingSummary';
 
@@ -83,7 +83,8 @@ const SKELETON_COLUMNS = [
 	'ss:h-6 ss:w-16',
 ];
 
-// The checkbox and moderation columns, for users who may moderate.
+// The checkbox column, for users who may moderate, and the actions column,
+// for users who may moderate or delete.
 const ACTIONS_HEADING = __( 'Actions', 'storesuite' );
 const ACTIONS_SKELETON = 'ss:h-8 ss:w-24';
 const CHECK_SKELETON = 'ss:h-4 ss:w-4';
@@ -129,6 +130,7 @@ function Row( {
 	isOpen,
 	onOpen,
 	moderate,
+	actions,
 	onChanged,
 	selected,
 	onSelect,
@@ -205,7 +207,7 @@ function Row( {
 			<TableCell data-title={ HEADINGS.status }>
 				<StatusBadge status={ review.status } />
 			</TableCell>
-			{ moderate && (
+			{ actions && (
 				<TableCell data-title={ ACTIONS_HEADING }>
 					<ModerationButtons
 						review={ review }
@@ -236,6 +238,7 @@ export default function ReviewList() {
 	const [ saves, setSaves ] = useState( 0 );
 	const [ searchText, setSearchText ] = useState( state.search );
 	const moderate = canModerate();
+	const actions = moderate || canDelete();
 	// The rows picked for a bulk change, by review ID.
 	const [ selected, setSelected ] = useState( [] );
 	// A reload after an action keeps the rows on screen until it arrives.
@@ -391,11 +394,13 @@ export default function ReviewList() {
 	const showResult = ! loading && ! error;
 	const hasFilters = Object.keys( filters ).length > 0;
 	const headings = Object.values( HEADINGS ).concat(
-		moderate ? [ ACTIONS_HEADING ] : []
+		actions ? [ ACTIONS_HEADING ] : []
 	);
-	const skeletonColumns = moderate
-		? [ CHECK_SKELETON, ...SKELETON_COLUMNS, ACTIONS_SKELETON ]
-		: SKELETON_COLUMNS;
+	const skeletonColumns = [
+		...( moderate ? [ CHECK_SKELETON ] : [] ),
+		...SKELETON_COLUMNS,
+		...( actions ? [ ACTIONS_SKELETON ] : [] ),
+	];
 	const pageSelection = data.items.filter( ( item ) =>
 		selected.includes( item.id )
 	).length;
@@ -659,6 +664,7 @@ export default function ReviewList() {
 											change( { review: id } )
 										}
 										moderate={ moderate }
+										actions={ actions }
 										onChanged={ changed }
 										selected={ selected.includes(
 											review.id
