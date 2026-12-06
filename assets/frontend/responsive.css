@@ -278,6 +278,18 @@
 		clip-path: inset(50%);
 	}
 
+	/* The sortable headings stay on screen, in a line above the cards. */
+	.storesuite-stock-list thead th.storesuite-stock-sortable {
+		position: static;
+		display: inline-block;
+		width: auto;
+		height: auto;
+		padding: 8px 16px 8px 0 !important;
+		overflow: visible;
+		clip-path: none;
+		border: 0;
+	}
+
 	.storesuite-stock-list .storesuite-stock-select-all-label {
 		display: inline;
 	}

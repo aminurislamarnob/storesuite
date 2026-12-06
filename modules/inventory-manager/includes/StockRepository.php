@@ -20,12 +20,25 @@ if ( ! defined( 'ABSPATH' ) ) {
 class StockRepository {
 
 	/**
+	 * What the list can be sorted by: the product name or the stock quantity.
+	 * The first is the default.
+	 */
+	const ORDERBY = array( 'name', 'stock' );
+
+	/**
+	 * Sort directions; the first is the default.
+	 */
+	const ORDER = array( 'asc', 'desc' );
+
+	/**
 	 * Paginated list of published products/variations that carry stock.
 	 *
 	 * @param array $args {
 	 *     @type string $search       Title/SKU search.
 	 *     @type string $stock_status Filter by stock status.
 	 *     @type bool   $low_only     Only items at/below their threshold.
+	 *     @type string $orderby      `name` (default) or `stock`; see order_by_clause().
+	 *     @type string $order        `asc` (default) or `desc`.
 	 *     @type int    $paged        Page (1-based).
 	 *     @type int    $per_page     Rows per page.
 	 * }
@@ -40,6 +53,10 @@ class StockRepository {
 		$search    = isset( $args['search'] ) ? trim( (string) $args['search'] ) : '';
 		$status    = isset( $args['stock_status'] ) ? sanitize_text_field( $args['stock_status'] ) : '';
 		$low_only  = ! empty( $args['low_only'] );
+		$order_by  = self::order_by_clause(
+			isset( $args['orderby'] ) ? (string) $args['orderby'] : '',
+			isset( $args['order'] ) ? (string) $args['order'] : ''
+		);
 		// WooCommerce's store-wide low-stock amount, the fallback
 		// wc_get_low_stock_amount() uses for an item without its own.
 		$threshold = (int) get_option( 'woocommerce_notify_low_stock_amount', 2 );
@@ -85,9 +102,9 @@ class StockRepository {
 		$join_sql  = implode( "\n", $joins );
 		$where_sql = implode( ' AND ', $where );
 
-		// $join_sql/$where_sql are built only from the fixed fragments above;
-		// user input, and every placeholder value, flows through $params, which
-		// the placeholder sniffs cannot count.
+		// $join_sql/$where_sql/$order_by are built only from the fixed fragments
+		// above; user input, and every placeholder value, flows through $params,
+		// which the placeholder sniffs cannot count.
 		// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$total = (int) $wpdb->get_var(
 			$wpdb->prepare( "SELECT COUNT(*) FROM {$posts} p {$join_sql} WHERE {$where_sql}", $params )
@@ -95,7 +112,7 @@ class StockRepository {
 
 		$ids = $wpdb->get_col(
 			$wpdb->prepare(
-				"SELECT p.ID FROM {$posts} p {$join_sql} WHERE {$where_sql} ORDER BY p.post_title ASC LIMIT %d OFFSET %d",
+				"SELECT p.ID FROM {$posts} p {$join_sql} WHERE {$where_sql} ORDER BY {$order_by} LIMIT %d OFFSET %d",
 				array_merge( $params, array( $per_page, $offset ) )
 			)
 		);
@@ -114,6 +131,33 @@ class StockRepository {
 			'total'       => $total,
 			'total_pages' => (int) ceil( $total / $per_page ),
 		);
+	}
+
+	/**
+	 * The ORDER BY for a sort, over `p` (the item), `mms` (its `_manage_stock`)
+	 * and `ms` (its `_stock`). An unknown field or direction falls back to the
+	 * default, name A to Z. Every order ends on the item ID, so a page never
+	 * repeats or skips a row of the one before.
+	 *
+	 * - `name`: by product name, ties by ID, both in the given direction.
+	 * - `stock`: by quantity in the given direction, ties by name A to Z.
+	 *   Rows without a quantity (no stock management, whatever `_stock` was
+	 *   left behind) come after every row with one in both directions, by name.
+	 *
+	 * @param string $orderby `name` or `stock`.
+	 * @param string $order   `asc` or `desc`.
+	 * @return string
+	 */
+	private static function order_by_clause( $orderby, $order ) {
+		$dir = 'desc' === strtolower( $order ) ? 'DESC' : 'ASC';
+
+		if ( 'stock' === $orderby ) {
+			$qty = "CASE WHEN mms.meta_value = 'yes' AND ms.meta_value <> '' THEN CAST(ms.meta_value AS SIGNED) END";
+
+			return "{$qty} IS NULL, {$qty} {$dir}, p.post_title ASC, p.ID ASC";
+		}
+
+		return "p.post_title {$dir}, p.ID {$dir}";
 	}
 
 	/**
@@ -217,9 +261,9 @@ class StockRepository {
 	}
 
 	/**
-	 * Change one item's stock fields in a single save. Only a quantity change
-	 * is logged (as a manual edit); the low-stock amount and backorder mode do
-	 * not change what is in stock.
+	 * Change a stock-managed item's stock fields in a single save. Only a
+	 * quantity change is logged (as a manual edit); the low-stock amount and
+	 * backorder mode do not change what is in stock.
 	 *
 	 * @param int   $id      Product/variation ID.
 	 * @param array $changes Field => value; any of `qty`, `low_stock_amount`
@@ -234,8 +278,7 @@ class StockRepository {
 
 		// Fields only a kept count has; the inventory screen never switches
 		// stock management on to accept them.
-		$managed_only = array( 'qty', 'low_stock_amount', 'backorders' );
-		if ( ! self::is_managed( $product ) && array_intersect( $managed_only, array_keys( $changes ) ) ) {
+		if ( ! self::is_managed( $product ) ) {
 			return new \WP_Error( 'storesuite_stock_not_managed', __( 'Stock is not managed for this product.', 'storesuite' ) );
 		}
 
@@ -253,6 +296,18 @@ class StockRepository {
 		$product->save();
 
 		return true;
+	}
+
+	/**
+	 * Whether WooCommerce derives the item's stock status from a quantity:
+	 * its own, or its parent's for a variation that follows the parent's
+	 * stock. Only an item where it does not can have its status set by hand.
+	 *
+	 * @param \WC_Product $product Product or variation.
+	 * @return bool
+	 */
+	public static function status_follows_quantity( $product ) {
+		return (bool) $product->get_manage_stock();
 	}
 
 	/**
@@ -303,5 +358,37 @@ class StockRepository {
 		StockLog::record( $product->get_id(), $before, $qty, $reason );
 
 		return (int) $qty;
+	}
+
+	/**
+	 * Set the stock status of an item without stock management, logging the
+	 * change. A stock-managed item's status follows its quantity, so it is
+	 * refused.
+	 *
+	 * @param int    $id     Product/variation ID.
+	 * @param string $status instock|outofstock|onbackorder.
+	 * @return string|\WP_Error New status, or error.
+	 */
+	public static function set_stock_status( $id, $status ) {
+		$product = wc_get_product( $id );
+		if ( ! $product ) {
+			return new \WP_Error( 'storesuite_no_product', __( 'Product not found.', 'storesuite' ) );
+		}
+
+		if ( self::status_follows_quantity( $product ) ) {
+			return new \WP_Error( 'storesuite_stock_managed', __( 'The stock status of this product follows its stock quantity.', 'storesuite' ) );
+		}
+
+		$before = $product->get_stock_status();
+		if ( $before === $status ) {
+			return $before;
+		}
+
+		$product->set_stock_status( $status );
+		$product->save();
+
+		StockLog::record_status( $product->get_id(), $before, $product->get_stock_status() );
+
+		return $product->get_stock_status();
 	}
 }

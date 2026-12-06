@@ -84,6 +84,36 @@ describe( 'Inventory movement log', () => {
 		expect( screen.queryByText( 'order_reduce' ) ).not.toBeInTheDocument();
 	} );
 
+	it( 'shows a status change as the old and new status', async () => {
+		getLog.mockResolvedValue(
+			logPage( [
+				movement( {
+					qty_before: null,
+					qty_after: null,
+					status_before: 'In stock',
+					status_after: 'Out of stock',
+					change_type: 'status',
+					change_type_label: 'Status change',
+					reference: null,
+					user_name: 'Shop Manager',
+				} ),
+			] )
+		);
+		renderLog( '/?view=log' );
+
+		const row = ( await screen.findByText( 'Status change' ) ).closest(
+			'tr'
+		);
+		expect(
+			within( row ).getByRole( 'cell', {
+				name: 'In stock → Out of stock',
+			} )
+		).toBeVisible();
+		expect(
+			within( row ).getByRole( 'cell', { name: 'Shop Manager' } )
+		).toBeVisible();
+	} );
+
 	it( 'narrows the log to one type and keeps it in the address', async () => {
 		const user = userEvent.setup();
 		getLog.mockResolvedValue( logPage( [ movement() ] ) );

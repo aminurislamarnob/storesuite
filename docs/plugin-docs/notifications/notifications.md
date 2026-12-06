@@ -45,13 +45,16 @@ If you haven't had any activity yet, you'll see a friendly **No notifications ye
 
 ## What Gets a Notification
 
-Three kinds of events, all switched on by default:
+Four kinds of events, all switched on by default:
 
 | Event | When it fires |
 |-------|---------------|
 | **New order** | A customer places an order |
 | **New customer registration** | Someone creates an account on your store |
 | **New product review** | A customer reviews one of your products |
+| **Low stock and out of stock** | An order takes a stock-managed product down to its low-stock amount, or sells its last unit |
+
+A stock notice names the product and how many are left. It is sent once per drop: further sales while the product stays low add nothing, and neither does a restock that leaves it low. Once you restock above the low-stock amount, the next drop notifies you again. "Low" means the product's own low-stock amount, or WooCommerce's store-wide low-stock threshold when the product has none — the same rule WooCommerce's low-stock emails follow. Clicking the notice opens the Inventory stock list showing that product when the Inventory Manager module is on, otherwise the product's edit page.
 
 ![Notification settings in the WordPress admin](../settings/screenshots/screenshot-47.png)
 
