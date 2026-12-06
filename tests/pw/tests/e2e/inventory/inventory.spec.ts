@@ -9,29 +9,46 @@ const inventoryPath = `${ dashboardPath }/inventory/`;
 test.use( { storageState: MANAGER_STATE } );
 
 for ( const width of [ 320, 390, 834, 1440 ] ) {
-	test( `stock quantity and Save fit together at ${ width }px`, async ( { page } ) => {
+	test( `a stock row's fields and Save fit the row at ${ width }px`, async ( { page } ) => {
 		await page.setViewportSize( { width, height: 900 } );
 		await page.goto( `${ inventoryPath }?search_by=${ seed.products.hoodie.sku }` );
 
 		const product = page.getByRole( 'link', { name: seed.products.hoodie.name } );
 		const row = page.getByRole( 'row' ).filter( { has: product } );
-		const quantity = row.getByRole( 'spinbutton' );
+		const quantity = row.getByRole( 'spinbutton', { name: 'Stock quantity' } );
+		const fields = [
+			quantity,
+			row.getByRole( 'spinbutton', { name: 'Low stock amount' } ),
+			row.getByRole( 'combobox', { name: 'Backorders' } ),
+		];
 		const save = row.getByRole( 'button', { name: 'Save', exact: true } );
 		await expect( row.getByText( seed.products.hoodie.sku ) ).toBeVisible();
 		await expect( row.getByText( 'In stock', { exact: true } ) ).toBeVisible();
-		await expect( quantity ).toBeVisible();
-		await expect( save ).toBeVisible();
+		for ( const control of [ ...fields, save ] ) {
+			await expect( control ).toBeVisible();
+		}
 
 		const rowBox = ( await row.boundingBox() )!;
 		const productBox = ( await product.boundingBox() )!;
 		const quantityBox = ( await quantity.boundingBox() )!;
 		const saveBox = ( await save.boundingBox() )!;
-		expect( quantityBox.x ).toBeGreaterThanOrEqual( rowBox.x );
-		expect( saveBox.x + saveBox.width ).toBeLessThanOrEqual( rowBox.x + rowBox.width );
-		expect( saveBox.x + saveBox.width ).toBeLessThanOrEqual( width );
-		expect( Math.abs( quantityBox.y - saveBox.y ) ).toBeLessThan( 2 );
+		for ( const control of [ ...fields, save ] ) {
+			const box = ( await control.boundingBox() )!;
+			expect( box.x ).toBeGreaterThanOrEqual( rowBox.x );
+			expect( box.x + box.width ).toBeLessThanOrEqual( rowBox.x + rowBox.width );
+		}
 		if ( width < 768 ) {
+			// A card: every field on screen, the Save below them.
+			for ( const control of [ ...fields, save ] ) {
+				const box = ( await control.boundingBox() )!;
+				expect( box.x + box.width ).toBeLessThanOrEqual( width );
+			}
 			expect( quantityBox.y ).toBeGreaterThan( productBox.y + productBox.height );
+			expect( saveBox.y ).toBeGreaterThan( quantityBox.y + quantityBox.height );
+		} else {
+			// A table row: the Save ends the row, level with the quantity.
+			expect( Math.abs( quantityBox.y - saveBox.y ) ).toBeLessThan( 2 );
+			expect( saveBox.x ).toBeGreaterThan( quantityBox.x );
 		}
 	} );
 }
@@ -146,7 +163,7 @@ test( 'a quantity saved from a phone updates its stock row only', async ( { page
 		const quantity = target.getByRole( 'spinbutton', { name: 'Stock quantity' } );
 		const save = target.getByRole( 'button', { name: 'Save', exact: true } );
 		const otherQuantity = stockRow( otherName ).getByRole( 'spinbutton', { name: 'Stock quantity' } );
-		await expect( target.getByText( '7', { exact: true } ) ).toBeVisible();
+		await expect( target.getByRole( 'spinbutton', { name: 'Low stock amount' } ) ).toHaveValue( '7' );
 		await expect( quantity ).toHaveValue( '12' );
 		await expect( otherQuantity ).toHaveValue( '20' );
 

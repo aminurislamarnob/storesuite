@@ -68,7 +68,7 @@ const SKELETON_COLUMNS = [
 	'ss:h-6 ss:w-20',
 	'ss:h-9 ss:w-24',
 	'ss:h-9 ss:w-20',
-	'ss:h-9 ss:w-48',
+	'ss:h-9 ss:w-60',
 	'ss:h-9 ss:w-14',
 ];
 
@@ -242,7 +242,13 @@ function Row( { item, checked, onToggle, onSaved, canEdit } ) {
 				) }
 				{ item.managed && ! canEdit && item.low_stock }
 			</TableCell>
-			<TableCell role="cell" data-title={ HEADINGS[ 5 ] }>
+			{ /* On a phone the select moves below its label when both do
+			     not fit on one line. */ }
+			<TableCell
+				role="cell"
+				data-title={ HEADINGS[ 5 ] }
+				className="ss:flex-wrap"
+			>
 				{ ! item.managed && NO_VALUE }
 				{ editable && (
 					<Select
@@ -251,7 +257,7 @@ function Row( { item, checked, onToggle, onSaved, canEdit } ) {
 					>
 						<SelectTrigger
 							aria-label={ __( 'Backorders', 'storesuite' ) }
-							className="ss:h-9 ss:w-52"
+							className="ss:h-9 ss:w-60 ss:max-w-full"
 						>
 							<SelectValue />
 						</SelectTrigger>
