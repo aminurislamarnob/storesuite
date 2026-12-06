@@ -27,6 +27,28 @@ class ReviewRepository {
 	const EXCERPT_LENGTH = 140;
 
 	/**
+	 * WP_Comment_Query var that carries the list search to search_clause().
+	 */
+	const SEARCH_VAR = 'storesuite_review_search';
+
+	/**
+	 * Products a product lookup returns at most.
+	 */
+	const LOOKUP_LIMIT = 20;
+
+	/**
+	 * List status => WP_Comment_Query `status`. "All" is pending plus
+	 * approved, as in WordPress admin.
+	 */
+	const STATUSES = array(
+		'all'      => 'all',
+		'pending'  => 'hold',
+		'approved' => 'approve',
+		'spam'     => 'spam',
+		'trash'    => 'trash',
+	);
+
+	/**
 	 * Cache key of the number of reviews waiting for approval.
 	 */
 	const PENDING_COUNT_CACHE_KEY = 'reviews_pending_count';
@@ -35,39 +57,64 @@ class ReviewRepository {
 	 * A page of reviews, newest first.
 	 *
 	 * @param array $args {
-	 *     @type int $page     Page number, from 1.
-	 *     @type int $per_page Rows per page.
+	 *     @type int    $page     Page number, from 1.
+	 *     @type int    $per_page Rows per page.
+	 *     @type string $status   A STATUSES key; default `all`.
 	 * }
-	 * @return array{items:array[],total:int,total_pages:int}
+	 * @return array{items:array[],total:int,total_pages:int,counts:array<string,int>}
 	 */
 	public static function query( array $args ) {
 		$per_page = max( 1, (int) ( $args['per_page'] ?? 20 ) );
 		$page     = max( 1, (int) ( $args['page'] ?? 1 ) );
+		$status   = isset( self::STATUSES[ $args['status'] ?? '' ] ) ? $args['status'] : 'all';
 
-		$vars  = self::review_query_args();
-		$query = new WP_Comment_Query(
+		$vars   = self::filter_query_args( $args );
+		$counts = self::status_counts( $vars );
+		$query  = new WP_Comment_Query(
 			array_merge(
 				$vars,
 				array(
+					'status'        => self::STATUSES[ $status ],
 					'orderby'       => 'comment_date_gmt',
 					'order'         => 'DESC',
 					'number'        => $per_page,
 					'offset'        => ( $page - 1 ) * $per_page,
-					'no_found_rows' => false,
+					'no_found_rows' => true,
 				)
 			)
 		);
 
-		// WordPress counts the matches only when the page has any.
-		$total = $query->comments
-			? (int) $query->found_comments
-			: (int) ( new WP_Comment_Query() )->query( array_merge( $vars, array( 'count' => true ) ) );
-
 		return array(
 			'items'       => array_map( array( self::class, 'format_row' ), $query->comments ),
-			'total'       => $total,
-			'total_pages' => (int) ceil( $total / $per_page ),
+			'total'       => $counts[ $status ],
+			'total_pages' => (int) ceil( $counts[ $status ] / $per_page ),
+			'counts'      => $counts,
 		);
+	}
+
+	/**
+	 * How many reviews each status tab holds under the other filters.
+	 *
+	 * @param array $vars WP_Comment_Query vars without a status.
+	 * @return array<string,int> STATUSES key => count.
+	 */
+	private static function status_counts( array $vars ) {
+		$counts = array();
+		foreach ( self::STATUSES as $key => $status ) {
+			if ( 'all' !== $key ) {
+				$counts[ $key ] = (int) ( new WP_Comment_Query() )->query(
+					array_merge(
+						$vars,
+						array(
+							'status' => $status,
+							'count'  => true,
+						)
+					)
+				);
+			}
+		}
+
+		return array( 'all' => $counts['pending'] + $counts['approved'] ) + $counts;
 	}
 
 	/**
@@ -82,6 +129,128 @@ class ReviewRepository {
 			'post_type' => 'product',
 			'type'      => 'review',
 			'parent'    => 0,
+		);
+	}
+
+	/**
+	 * The review query vars for the list filters other than the status.
+	 *
+	 * @param array $args {
+	 *     @type int    $rating     Stars, 1 to 5; anything else means any rating.
+	 *     @type int    $product_id Reviewed product; 0 means any product.
+	 *     @type string $search     Text to find in the review, the reviewer
+	 *                              name or the reviewer email.
+	 * }
+	 * @return array
+	 */
+	private static function filter_query_args( array $args ) {
+		$vars       = self::review_query_args();
+		$rating     = (int) ( $args['rating'] ?? 0 );
+		$product_id = (int) ( $args['product_id'] ?? 0 );
+		$search     = trim( (string) ( $args['search'] ?? '' ) );
+
+		if ( $product_id > 0 ) {
+			$vars['post_id'] = $product_id;
+		}
+
+		if ( '' !== $search ) {
+			// Core's `search` also matches the reviewer URL and IP, so the
+			// search is added by search_clause(). WordPress keys its query
+			// cache on core vars only; the cache domain keeps each search
+			// apart.
+			$vars[ self::SEARCH_VAR ] = $search;
+			$vars['cache_domain']     = 'storesuite_reviews_search_' . md5( $search );
+
+			if ( ! has_filter( 'comments_clauses', array( self::class, 'search_clause' ) ) ) {
+				add_filter( 'comments_clauses', array( self::class, 'search_clause' ), 10, 2 );
+			}
+		}
+
+		if ( $rating >= 1 && $rating <= 5 ) {
+			$vars['meta_query'] = array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Star rating filter; comment meta has no other index.
+				array(
+					'key'     => 'rating',
+					'value'   => $rating,
+					'compare' => '=',
+					'type'    => 'NUMERIC',
+				),
+			);
+		}
+
+		return $vars;
+	}
+
+	/**
+	 * Limit a review query that carries a list search to the reviews whose
+	 * text, reviewer name or reviewer email contains it.
+	 *
+	 * @param array            $clauses Query clauses.
+	 * @param WP_Comment_Query $query   Query.
+	 * @return array
+	 */
+	public static function search_clause( $clauses, $query ) {
+		$search = $query->query_vars[ self::SEARCH_VAR ] ?? '';
+
+		if ( ! is_string( $search ) || '' === $search ) {
+			return $clauses;
+		}
+
+		global $wpdb;
+
+		$like = '%' . $wpdb->esc_like( $search ) . '%';
+		$sql  = $wpdb->prepare(
+			"({$wpdb->comments}.comment_content LIKE %s OR {$wpdb->comments}.comment_author LIKE %s OR {$wpdb->comments}.comment_author_email LIKE %s)",
+			$like,
+			$like,
+			$like
+		);
+
+		$clauses['where'] = '' === trim( (string) $clauses['where'] ) ? $sql : $clauses['where'] . ' AND ' . $sql;
+
+		return $clauses;
+	}
+
+	/**
+	 * Products for the list's product filter, by name: only their ID and
+	 * name. Any product that is not trashed, never a variation.
+	 *
+	 * @param string $search  Words to find in the product name.
+	 * @param int[]  $ids     Only these product IDs, e.g. to name the
+	 *                        product a filter already holds.
+	 * @return array<int,array{id:int,name:string}>
+	 */
+	public static function lookup_products( $search = '', array $ids = array() ) {
+		$args = array(
+			'post_type'              => 'product',
+			'post_status'            => array( 'publish', 'private', 'draft', 'pending', 'future' ),
+			'posts_per_page'         => self::LOOKUP_LIMIT,
+			'orderby'                => 'title',
+			'order'                  => 'ASC',
+			'ignore_sticky_posts'    => true,
+			'no_found_rows'          => true,
+			'update_post_meta_cache' => false,
+			'update_post_term_cache' => false,
+		);
+
+		$search = trim( (string) $search );
+		if ( '' !== $search ) {
+			$args['s']              = $search;
+			$args['search_columns'] = array( 'post_title' );
+		}
+
+		$ids = array_values( array_filter( array_map( 'absint', $ids ) ) );
+		if ( $ids ) {
+			$args['post__in'] = $ids;
+		}
+
+		return array_map(
+			static function ( $post ) {
+				return array(
+					'id'   => (int) $post->ID,
+					'name' => self::plain_text( $post->post_title ),
+				);
+			},
+			( new \WP_Query( $args ) )->posts
 		);
 	}
 

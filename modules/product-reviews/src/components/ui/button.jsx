@@ -43,9 +43,7 @@ const Button = forwardRef(
 			<Comp
 				ref={ ref }
 				data-slot="button"
-				className={ cn(
-					buttonVariants( { variant, size, className } )
-				) }
+				className={ cn( buttonVariants( { variant, size, className } ) ) }
 				{ ...props }
 			/>
 		);

@@ -276,7 +276,8 @@ describe( 'Review panel', () => {
 		await waitFor( () =>
 			expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument()
 		);
-		expect( window.location.search ).toBe( '?pg=2&view=list' );
+		// The list args follow the others, in a fixed order (lib/listState).
+		expect( window.location.search ).toBe( '?view=list&pg=2' );
 		expect( getReviews ).toHaveBeenCalledTimes( 1 );
 		expect( screen.getByText( 'Bo' ) ).toBeInTheDocument();
 	} );
