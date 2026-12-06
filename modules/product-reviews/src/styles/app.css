@@ -80,6 +80,11 @@ table.storesuite-review-list thead th {
 	color: var( --border );
 }
 
+/* The rating summary's bar per star level, in the star color. */
+.ss-ui .storesuite-rating-bar-fill {
+	background-color: rgb( 245 158 11 );
+}
+
 /* A row opens its review in the panel. */
 .ss-ui tr.storesuite-review-row {
 	cursor: pointer;
@@ -128,6 +133,31 @@ table.storesuite-review-list thead th {
 	margin: 0;
 }
 
+/* The review edit form. */
+.ss-ui .storesuite-review-edit-form textarea {
+	font: inherit;
+	line-height: 1.5;
+	resize: vertical;
+}
+
+.ss-ui .storesuite-review-edit-form textarea[aria-invalid="true"] {
+	border-color: var( --destructive );
+}
+
+.ss-ui .storesuite-review-edit-error {
+	color: var( --destructive );
+}
+
+.ss-ui .storesuite-review-star-picker label:has( input:focus-visible ) {
+	outline: 2px solid var( --ring );
+	outline-offset: 1px;
+	border-radius: 4px;
+}
+
+.ss-ui .storesuite-review-star-picker input:disabled + svg {
+	opacity: 0.55;
+}
+
 .ss-ui .storesuite-reviews-scroll-hint {
 	margin-block-end: 8px;
 	color: var(--storesuite-text-color);
@@ -136,6 +166,30 @@ table.storesuite-review-list thead th {
 
 .ss-ui .storesuite-reviews-notice {
 	margin: 0 0 16px;
+}
+
+/* Ratings by product: the same type as the reviews list; sortable headings. */
+table.storesuite-ratings-list {
+	font-size: inherit;
+	line-height: inherit;
+}
+
+table.storesuite-ratings-list thead th {
+	font-size: inherit;
+	line-height: inherit;
+	letter-spacing: normal;
+}
+
+.ss-ui button.storesuite-ratings-sort {
+	line-height: inherit;
+	letter-spacing: inherit;
+	text-transform: inherit;
+}
+
+.ss-ui button.storesuite-ratings-sort:focus-visible {
+	outline: 2px solid var( --ring );
+	outline-offset: 2px;
+	border-radius: 2px;
 }
 
 .ss-ui .storesuite-table-responsive[tabindex="0"]:focus-visible {

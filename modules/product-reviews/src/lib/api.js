@@ -41,6 +41,33 @@ export function lookupProducts( params ) {
 }
 
 /**
+ * GET the rating summary of the store, or of one product:
+ * `{ product, total, average, stars, pending }`. `product` is `{ id, name }`
+ * or null, `total` counts approved reviews and `stars` maps 5 down to 1 to
+ * how many of them give that many stars. A product that does not exist
+ * rejects with the code `storesuite_review_product_not_found`.
+ *
+ * @param {Object} params Query args: `product_id`, or none for the store.
+ * @return {Promise<Object>} The summary.
+ */
+export function getRatingSummary( params ) {
+	return apiFetch( { path: addQueryArgs( `${ BASE }/summary`, params ) } );
+}
+
+/**
+ * GET a page of the products that have reviews:
+ * `{ items: [ { id, name, average_rating, review_count } ], total,
+ * total_pages }`.
+ *
+ * @param {Object} params Query args (page, per_page, orderby
+ *                        `review_count`|`average_rating`, order `asc`|`desc`).
+ * @return {Promise<Object>} The page.
+ */
+export function getProductRatings( params ) {
+	return apiFetch( { path: addQueryArgs( `${ BASE }/products`, params ) } );
+}
+
+/**
  * GET one review with its replies. A missing review rejects with the code
  * `storesuite_review_not_found`.
  *
@@ -49,6 +76,23 @@ export function lookupProducts( params ) {
  */
 export function getReview( id ) {
 	return apiFetch( { path: `${ BASE }/${ id }` } );
+}
+
+/**
+ * PUT a review's new text, stars or both. Resolves with the saved review as
+ * getReview() returns it; invalid changes reject with the code
+ * `storesuite_review_invalid` and a message to show.
+ *
+ * @param {number} id      Review ID.
+ * @param {Object} changes `{ content?: string, rating?: number }`.
+ * @return {Promise<Object>} The saved review.
+ */
+export function updateReview( id, changes ) {
+	return apiFetch( {
+		path: `${ BASE }/${ id }`,
+		method: 'PUT',
+		data: changes,
+	} );
 }
 
 /**

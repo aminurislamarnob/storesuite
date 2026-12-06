@@ -53,6 +53,7 @@ import BulkActions from '../components/BulkActions';
 import { Checkbox } from '../components/ui/checkbox';
 import { canModerate } from '../lib/moderation';
 import { setPendingBadge } from '../lib/menuBadge';
+import RatingSummary from '../components/RatingSummary';
 
 /**
  * The app config the PHP enqueue provides.
@@ -231,6 +232,8 @@ export default function ReviewList() {
 	const [ loading, setLoading ] = useState( true );
 	const [ error, setError ] = useState( '' );
 	const [ attempt, setAttempt ] = useState( 0 );
+	// Reviews saved in the panel; the rating summary loads again after each.
+	const [ saves, setSaves ] = useState( 0 );
 	const [ searchText, setSearchText ] = useState( state.search );
 	const moderate = canModerate();
 	// The rows picked for a bulk change, by review ID.
@@ -366,6 +369,25 @@ export default function ReviewList() {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [ requestKey, attempt ] );
 
+	// A review saved in the panel: its row takes the saved values of the
+	// fields it shows (write routes answer with every row field).
+	function updateRow( saved ) {
+		setSaves( ( count ) => count + 1 );
+		setData( ( current ) => ( {
+			...current,
+			items: current.items.map( ( item ) =>
+				item.id === saved.id
+					? Object.fromEntries(
+							Object.keys( item ).map( ( key ) => [
+								key,
+								key in saved ? saved[ key ] : item[ key ],
+							] )
+						)
+					: item
+			),
+		} ) );
+	}
+
 	const showResult = ! loading && ! error;
 	const hasFilters = Object.keys( filters ).length > 0;
 	const headings = Object.values( HEADINGS ).concat(
@@ -397,6 +419,11 @@ export default function ReviewList() {
 					) }
 				</Notice>
 			) }
+
+			<RatingSummary
+				productId={ state.product }
+				refresh={ attempt + saves }
+			/>
 
 			<Tabs
 				value={ state.status }
@@ -658,6 +685,7 @@ export default function ReviewList() {
 				<ReviewPanel
 					reviewId={ state.review }
 					onClose={ () => change( { review: 0 } ) }
+					onChange={ updateRow }
 					onChanged={ changed }
 				/>
 			) }

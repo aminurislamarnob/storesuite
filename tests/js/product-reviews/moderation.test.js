@@ -13,6 +13,7 @@ jest.mock( '../../../modules/product-reviews/src/lib/api', () => ( {
 	getReviews: jest.fn(),
 	getReview: jest.fn(),
 	lookupProducts: jest.fn(),
+	getRatingSummary: jest.fn( () => new Promise( () => {} ) ),
 	setReviewStatus: jest.fn(),
 	bulkReviewStatus: jest.fn(),
 } ) );
@@ -30,6 +31,7 @@ window.StoreSuiteReviews = {
 const {
 	getReviews,
 	getReview,
+	getRatingSummary,
 	setReviewStatus,
 	bulkReviewStatus,
 } = require( '../../../modules/product-reviews/src/lib/api' );
@@ -224,6 +226,8 @@ describe( 'Review moderation', () => {
 			screen.getByRole( 'tab', { name: /Approved/ } )
 		).toHaveTextContent( 'Approved2' );
 		expect( badgeNumber() ).toBe( '2' );
+		// The rating summary above the list loads again too.
+		expect( getRatingSummary ).toHaveBeenCalledTimes( 2 );
 	} );
 
 	it( 'says so when a change fails and leaves the list as it was', async () => {

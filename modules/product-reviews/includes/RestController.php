@@ -73,6 +73,40 @@ class RestController extends WP_REST_Controller {
 			)
 		);
 
+		// Ratings by product: the rating data WooCommerce stores on each
+		// product that has a review.
+		register_rest_route(
+			$this->namespace,
+			'/' . $this->rest_base . '/products',
+			array(
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'get_product_ratings' ),
+					'permission_callback' => $this->allow( 'view' ),
+					'args'                => $this->product_ratings_args(),
+				),
+			)
+		);
+
+		register_rest_route(
+			$this->namespace,
+			'/' . $this->rest_base . '/summary',
+			array(
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'get_summary' ),
+					'permission_callback' => $this->allow( 'view' ),
+					'args'                => array(
+						// One product's summary; the store's without it.
+						'product_id' => array(
+							'type'    => 'integer',
+							'minimum' => 1,
+						),
+					),
+				),
+			)
+		);
+
 		register_rest_route(
 			$this->namespace,
 			'/' . $this->rest_base . '/(?P<id>\d+)',
@@ -88,6 +122,12 @@ class RestController extends WP_REST_Controller {
 							'sanitize_callback' => 'absint',
 						),
 					),
+				),
+				array(
+					'methods'             => WP_REST_Server::EDITABLE,
+					'callback'            => array( $this, 'update_item' ),
+					'permission_callback' => $this->allow( 'edit' ),
+					'args'                => $this->edit_args(),
 				),
 			)
 		);
@@ -214,6 +254,96 @@ class RestController extends WP_REST_Controller {
 	}
 
 	/**
+	 * Argument schema for the ratings by product route.
+	 *
+	 * @return array
+	 */
+	private function product_ratings_args() {
+		return array(
+			'page'     => array(
+				'type'              => 'integer',
+				'default'           => 1,
+				'minimum'           => 1,
+				'sanitize_callback' => 'absint',
+			),
+			// Defaults to the "Reviews per page" setting.
+			'per_page' => array(
+				'type'              => 'integer',
+				'minimum'           => 1,
+				'maximum'           => 100,
+				'sanitize_callback' => 'absint',
+			),
+			// Most reviews first by default.
+			'orderby'  => array(
+				'type'    => 'string',
+				'enum'    => array_keys( ProductRatings::ORDERBY ),
+				'default' => 'review_count',
+			),
+			'order'    => array(
+				'type'    => 'string',
+				'enum'    => array( 'asc', 'desc' ),
+				'default' => 'desc',
+			),
+		);
+	}
+
+	/**
+	 * Argument schema for the edit route. The text and the rating are
+	 * checked by the handler (ReviewEditor::validate()), which says what is
+	 * wrong in words a store owner reads; a null `sanitize_callback` keeps
+	 * WordPress's own type check from answering first.
+	 *
+	 * @return array
+	 */
+	private function edit_args() {
+		return array(
+			'id'      => array(
+				'type'              => 'integer',
+				'minimum'           => 1,
+				'sanitize_callback' => 'absint',
+			),
+			'content' => array(
+				'description'       => __( 'The review text.', 'storesuite' ),
+				'type'              => 'string',
+				'sanitize_callback' => null,
+			),
+			'rating'  => array(
+				'description'       => __( 'The star rating, 1 to 5.', 'storesuite' ),
+				'type'              => 'integer',
+				'minimum'           => 1,
+				'maximum'           => 5,
+				'sanitize_callback' => null,
+			),
+		);
+	}
+
+	/**
+	 * GET a page of products that have reviews, with their average rating
+	 * and review count.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response
+	 */
+	public function get_product_ratings( $request ) {
+		$per_page = (int) $request->get_param( 'per_page' );
+
+		$result = ProductRatings::query(
+			array(
+				'page'     => (int) $request->get_param( 'page' ),
+				'per_page' => $per_page > 0 ? $per_page : Settings::per_page(),
+				'orderby'  => (string) $request->get_param( 'orderby' ),
+				'order'    => (string) $request->get_param( 'order' ),
+			)
+		);
+
+		$response = rest_ensure_response( $result );
+		$response->header( 'X-WP-Total', (string) $result['total'] );
+		$response->header( 'X-WP-TotalPages', (string) $result['total_pages'] );
+
+		return $response;
+	}
+
+	/**
 	 * GET a page of reviews.
 	 *
 	 * @param \WP_REST_Request $request Request.
@@ -256,6 +386,29 @@ class RestController extends WP_REST_Controller {
 	}
 
 	/**
+	 * GET the rating summary of the store, or of the product `product_id`
+	 * names: `{ product, total, average, stars, pending }`, where `product`
+	 * is `{ id, name }` or null and `stars` maps 5 down to 1 to the number
+	 * of approved reviews giving that many stars.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|WP_Error
+	 */
+	public function get_summary( $request ) {
+		$summary = ReviewRepository::summary( (int) $request->get_param( 'product_id' ) );
+
+		if ( null === $summary ) {
+			return new WP_Error(
+				'storesuite_review_product_not_found',
+				__( 'This product does not exist.', 'storesuite' ),
+				array( 'status' => 404 )
+			);
+		}
+
+		return rest_ensure_response( $summary );
+	}
+
+	/**
 	 * GET one review with its replies.
 	 *
 	 * @param \WP_REST_Request $request Request.
@@ -269,6 +422,47 @@ class RestController extends WP_REST_Controller {
 		}
 
 		return rest_ensure_response( ReviewRepository::format_thread( $review ) );
+	}
+
+	/**
+	 * PUT a review's new text, star rating or both.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|WP_Error The review with its replies, as GET returns it.
+	 */
+	public function update_item( $request ) {
+		$review = ReviewRepository::find( (int) $request->get_param( 'id' ) );
+
+		if ( ! $review ) {
+			return $this->review_not_found();
+		}
+
+		$changes = array(
+			'content' => $request->get_param( 'content' ),
+			'rating'  => $request->get_param( 'rating' ),
+		);
+		$invalid = ReviewEditor::validate( $changes );
+
+		if ( $invalid ) {
+			return $invalid;
+		}
+
+		$saved = ReviewEditor::update( $review, $changes );
+
+		if ( is_wp_error( $saved ) ) {
+			return $saved;
+		}
+
+		/**
+		 * Fires after a review's text or stars were changed from the
+		 * dashboard. Edits made in WordPress admin do not fire it.
+		 *
+		 * @param int         $review_id Review (comment) ID.
+		 * @param \WP_Comment $review    The saved review.
+		 */
+		do_action( 'storesuite_review_updated', (int) $saved->comment_ID, $saved );
+
+		return rest_ensure_response( ReviewRepository::format_thread( $saved ) );
 	}
 
 	/**

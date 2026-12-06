@@ -87,7 +87,7 @@ class ModuleTest extends StoreSuiteTestCase {
 		$this->assertSame( 'Reviews', $item['title'] );
 		$this->assertSame( storesuite_get_navigation_url( 'reviews' ), $item['url'] );
 		$this->assertSame( 'storesuite_reviews_view', $item['permission'] );
-		$this->assertSame( array( 'all-reviews' ), array_keys( $item['submenu'] ) );
+		$this->assertSame( array( 'all-reviews', 'ratings-by-product' ), array_keys( $item['submenu'] ) );
 		$this->assertSame(
 			array(
 				'title'      => 'All reviews',
@@ -99,6 +99,42 @@ class ModuleTest extends StoreSuiteTestCase {
 			),
 			$item['submenu']['all-reviews']
 		);
+	}
+
+	public function test_the_menu_item_has_a_ratings_by_product_view() {
+		$menus = $this->make_module()->register_menu( array() );
+
+		$this->assertSame(
+			array(
+				'title'      => 'Ratings by product',
+				'url'        => add_query_arg( 'view', 'ratings', storesuite_get_navigation_url( 'reviews' ) ),
+				'permission' => 'storesuite_reviews_view',
+				'endpoint'   => 'reviews',
+				'view'       => 'ratings',
+			),
+			$menus['reviews']['submenu']['ratings-by-product']
+		);
+	}
+
+	public function test_both_views_and_the_ratings_route_are_on_the_permission_list() {
+		$entries = $this->make_module()->register_permission_list( array() );
+
+		$this->assertSame(
+			array(
+				array(
+					'label'   => 'reviews list',
+					'request' => array(),
+					'needs'   => 'reviews.view',
+				),
+				array(
+					'label'   => 'ratings by product',
+					'request' => array( 'view' => 'ratings' ),
+					'needs'   => 'reviews.view',
+				),
+			),
+			$entries['endpoint:reviews']['variants']
+		);
+		$this->assertSame( array( 'needs' => 'reviews.view' ), $entries['rest:GET /storesuite/v1/reviews/products'] );
 	}
 
 	public function test_the_menu_item_follows_coupons() {
@@ -122,6 +158,9 @@ class ModuleTest extends StoreSuiteTestCase {
 		$module = $this->make_module();
 
 		$this->assertSame( 'All reviews', $module->endpoint_title( '' ) );
+
+		$_GET['view'] = 'ratings';
+		$this->assertSame( 'Ratings by product', $module->endpoint_title( '' ) );
 
 		$_GET['view'] = 'unknown';
 		$this->assertSame( 'All reviews', $module->endpoint_title( '' ), 'Unknown views fall back to the list.' );
@@ -154,6 +193,18 @@ class ModuleTest extends StoreSuiteTestCase {
 		$this->assertStringContainsString( 'id="storesuite-reviews-app"', $html );
 	}
 
+	public function test_the_ratings_view_needs_reviews_view() {
+		$_GET['view'] = 'ratings';
+
+		$this->sign_in_as_staff( 'products.view' );
+		$this->assertStringContainsString( 'Permission denied', $this->render_template( array( 'reviews' => '' ) ) );
+
+		$this->sign_in_as_staff( 'reviews.view' );
+		$this->assertStringContainsString( 'id="storesuite-reviews-app"', $this->render_template( array( 'reviews' => '' ) ) );
+
+		unset( $_GET['view'] );
+	}
+
 	public function test_the_app_config_carries_the_users_review_actions() {
 		$this->create_dashboard_page();
 		update_option( Settings::OPTION_KEY, array( 'per_page' => 15 ) );
@@ -171,6 +222,10 @@ class ModuleTest extends StoreSuiteTestCase {
 				array(
 					'key'   => 'list',
 					'label' => 'All reviews',
+				),
+				array(
+					'key'   => 'ratings',
+					'label' => 'Ratings by product',
 				),
 			),
 			$config['views']
