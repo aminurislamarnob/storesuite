@@ -201,16 +201,6 @@ class StockRepositoryTest extends WP_UnitTestCase {
 		$this->assertSame( 8, (int) $log['items'][0]['qty_after'] );
 	}
 
-	public function test_set_quantity_turns_on_stock_management_when_off() {
-		$product = $this->create_product( 'Not Managed Yet', 0, array( 'managed' => false ) );
-
-		StockRepository::set_quantity( $product->get_id(), 5 );
-
-		$fresh = wc_get_product( $product->get_id() );
-		$this->assertTrue( $fresh->get_manage_stock() );
-		$this->assertSame( 5, $fresh->get_stock_quantity() );
-	}
-
 	public function test_set_quantity_returns_an_error_for_unknown_products() {
 		$result = StockRepository::set_quantity( 999999, 5 );
 

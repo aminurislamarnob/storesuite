@@ -359,6 +359,22 @@ class RestControllerTest extends WP_UnitTestCase {
 		$this->assertSame( 'manual', $log['items'][0]['change_type'] );
 	}
 
+	public function test_set_item_stock_refuses_a_quantity_for_a_product_without_stock_management() {
+		$product = $this->create_unmanaged_product( 'Marked Out', 'outofstock' );
+
+		$response = $this->dispatch( 'POST', '/inventory/' . $product->get_id() . '/stock', array( 'qty' => 9 ) );
+
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'storesuite_stock_not_managed', $response->as_error()->get_error_code() );
+		$this->assertSame( 'Stock is not managed for this product.', $response->as_error()->get_error_message() );
+
+		$fresh = wc_get_product( $product->get_id() );
+		$this->assertFalse( $fresh->get_manage_stock(), 'The inventory screen never switches stock management on.' );
+		$this->assertNull( $fresh->get_stock_quantity() );
+		$this->assertSame( 'outofstock', $fresh->get_stock_status() );
+		$this->assertSame( 0, StockLog::query( array( 'product_id' => $product->get_id() ) )['total'] );
+	}
+
 	public function test_set_item_stock_returns_400_for_unknown_products() {
 		$response = $this->dispatch( 'POST', '/inventory/999999/stock', array( 'qty' => 9 ) );
 
@@ -414,6 +430,56 @@ class RestControllerTest extends WP_UnitTestCase {
 		// Bulk changes are logged with their own change type.
 		$log = StockLog::query( array( 'product_id' => $a->get_id() ) );
 		$this->assertSame( 'bulk', $log['items'][0]['change_type'] );
+	}
+
+	public function test_bulk_update_skips_products_without_stock_management_and_says_so() {
+		$a        = $this->create_product( 'Bulk A', 5 );
+		$b        = $this->create_product( 'Bulk B', 1 );
+		$c        = $this->create_product( 'Bulk C', 0 );
+		$marked   = $this->create_unmanaged_product( 'Marked Out', 'outofstock' );
+		$unlisted = $this->create_unmanaged_product( 'Marked In' );
+
+		$response = $this->dispatch(
+			'POST',
+			'/inventory/bulk',
+			array(
+				'ids' => array( $a->get_id(), $marked->get_id(), $b->get_id(), $unlisted->get_id(), $c->get_id() ),
+				'op'  => 'increase',
+				'qty' => 2,
+			)
+		);
+		$data = $response->get_data();
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( 3, $data['updated'] );
+		$this->assertSame( 2, $data['skipped'] );
+		$this->assertSame( '3 products updated. 2 skipped because their stock is not managed.', $data['message'] );
+
+		$this->assertSame( 7, wc_get_product( $a->get_id() )->get_stock_quantity() );
+		$this->assertSame( 2, wc_get_product( $c->get_id() )->get_stock_quantity() );
+		foreach ( array( $marked, $unlisted ) as $product ) {
+			$fresh = wc_get_product( $product->get_id() );
+			$this->assertFalse( $fresh->get_manage_stock() );
+			$this->assertNull( $fresh->get_stock_quantity() );
+		}
+		$this->assertSame( 'outofstock', wc_get_product( $marked->get_id() )->get_stock_status() );
+	}
+
+	public function test_bulk_update_message_leaves_out_the_skip_note_when_nothing_was_skipped() {
+		$a = $this->create_product( 'Bulk A', 5 );
+
+		$data = $this->dispatch(
+			'POST',
+			'/inventory/bulk',
+			array(
+				'ids' => array( $a->get_id() ),
+				'op'  => 'set',
+				'qty' => 2,
+			)
+		)->get_data();
+
+		$this->assertSame( 0, $data['skipped'] );
+		$this->assertSame( '1 product updated.', $data['message'] );
 	}
 
 	public function test_bulk_update_skips_unknown_ids_and_rejects_an_empty_selection() {

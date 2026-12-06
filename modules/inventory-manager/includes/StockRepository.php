@@ -230,12 +230,15 @@ class StockRepository {
 			return new \WP_Error( 'storesuite_no_product', __( 'Product not found.', 'storesuite' ) );
 		}
 
+		// A quantity is only kept with stock management, which the inventory
+		// screen never switches on by itself.
+		if ( ! self::is_managed( $product ) ) {
+			return new \WP_Error( 'storesuite_stock_not_managed', __( 'Stock is not managed for this product.', 'storesuite' ) );
+		}
+
 		$before = $product->get_stock_quantity();
 		$qty    = wc_stock_amount( $qty );
 
-		if ( ! $product->get_manage_stock() ) {
-			$product->set_manage_stock( true );
-		}
 		$product->set_stock_quantity( $qty );
 
 		// We log this change explicitly below; suppress the generic WC-hook
