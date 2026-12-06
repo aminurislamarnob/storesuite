@@ -448,7 +448,7 @@ class RestControllerTest extends WP_UnitTestCase {
 		$this->assertFalse( get_role( 'storesuite_read_only' )->has_cap( 'storesuite_customers_export' ) );
 
 		$shop_manager = get_role( 'storesuite_shop_manager' );
-		foreach ( array( 'storesuite_orders_refund', 'storesuite_customers_export', 'storesuite_team_delete', 'storesuite_roles_delete', 'storesuite_analytics_view' ) as $cap ) {
+		foreach ( array( 'storesuite_orders_refund', 'storesuite_customers_export', 'storesuite_inventory_export', 'storesuite_team_delete', 'storesuite_roles_delete', 'storesuite_analytics_view' ) as $cap ) {
 			$this->assertTrue( $shop_manager->has_cap( $cap ), $cap );
 		}
 	}
