@@ -1,10 +1,19 @@
 /**
- * Inventory stock list: without Inventory edit the quantities are plain
- * text and there is no row selection or bulk update; rows without stock
- * management have no quantity, and a bulk change says which rows it
- * skipped. Against a mocked REST client.
+ * Inventory stock list: without Inventory edit the quantities, low-stock
+ * amounts and backorders are plain text and there is no row selection or
+ * bulk update; with it, one Save per stock-managed row sends what changed
+ * and the row updates in place. Rows without stock management have no
+ * quantity, and a bulk change says which rows it skipped. Against a mocked
+ * REST client.
  */
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import {
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { BrowserRouter } from 'react-router-dom';
 import { Toaster } from '../../../modules/inventory-manager/src/components/ui/sonner';
 
@@ -25,7 +34,9 @@ const stock = {
 			managed: true,
 			stock_status: 'instock',
 			stock_qty: 14,
+			low_stock_amount: '',
 			low_stock: 2,
+			backorders: 'no',
 			is_low: false,
 			edit_url: 'https://shop.test/dashboard/edit-product/11',
 		},
@@ -43,7 +54,9 @@ const unmanaged = {
 	managed: false,
 	stock_status: 'outofstock',
 	stock_qty: '',
+	low_stock_amount: '',
 	low_stock: '',
+	backorders: 'no',
 	is_low: false,
 	edit_url: 'https://shop.test/dashboard/edit-product/12',
 };
@@ -58,6 +71,7 @@ Element.prototype.releasePointerCapture = jest.fn();
 window.StoreSuiteInventory = { perPage: 20, can: [ 'view' ] };
 const {
 	getStock,
+	setStock,
 	setStockStatus,
 	bulkUpdate,
 } = require( '../../../modules/inventory-manager/src/lib/api' );
@@ -66,6 +80,7 @@ const StockList =
 
 describe( 'Inventory stock list', () => {
 	beforeEach( () => {
+		jest.clearAllMocks();
 		getStock.mockResolvedValue( stock );
 	} );
 
@@ -225,14 +240,22 @@ describe( 'Inventory stock list', () => {
 		expect(
 			within( row ).getByRole( 'combobox', { name: 'Stock status' } )
 		).toHaveTextContent( 'Out of stock' );
-		// SKU, quantity and threshold are all empty.
+		// SKU, quantity, threshold and backorders are all empty.
 		expect(
 			within( row ).getAllByRole( 'cell', { name: '—' } )
-		).toHaveLength( 3 );
+		).toHaveLength( 4 );
 		expect(
 			within( row ).queryByRole( 'spinbutton', {
 				name: 'Stock quantity',
 			} )
+		).not.toBeInTheDocument();
+		expect(
+			within( row ).queryByRole( 'spinbutton', {
+				name: 'Low stock amount',
+			} )
+		).not.toBeInTheDocument();
+		expect(
+			within( row ).queryByRole( 'combobox', { name: 'Backorders' } )
 		).not.toBeInTheDocument();
 		expect(
 			within( row ).queryByRole( 'button', { name: 'Save' } )
@@ -351,6 +374,166 @@ describe( 'Inventory stock list', () => {
 		expect(
 			screen.getByRole( 'combobox', { name: 'Bulk action' } )
 		).toBeInTheDocument();
+	} );
+
+	it( "saves a row's quantity, low-stock amount and backorders with one Save", async () => {
+		const user = userEvent.setup();
+		window.StoreSuiteInventory.can = [ 'view', 'edit' ];
+		setStock.mockResolvedValue( {
+			message: 'Stock updated.',
+			item: {
+				...stock.items[ 0 ],
+				stock_qty: 3,
+				low_stock_amount: 4,
+				low_stock: 4,
+				backorders: 'notify',
+				is_low: true,
+			},
+		} );
+		render( <StockList />, { wrapper: BrowserRouter } );
+
+		const row = ( await screen.findByText( 'Wool Scarf' ) ).closest( 'tr' );
+		await user.clear(
+			within( row ).getByRole( 'spinbutton', { name: 'Stock quantity' } )
+		);
+		await user.type(
+			within( row ).getByRole( 'spinbutton', { name: 'Stock quantity' } ),
+			'3'
+		);
+		await user.type(
+			within( row ).getByRole( 'spinbutton', {
+				name: 'Low stock amount',
+			} ),
+			'4'
+		);
+		await user.click(
+			within( row ).getByRole( 'combobox', { name: 'Backorders' } )
+		);
+		await user.click(
+			screen.getByRole( 'option', { name: 'Allow, but notify customer' } )
+		);
+		await user.click(
+			within( row ).getByRole( 'button', { name: 'Save' } )
+		);
+
+		expect( setStock ).toHaveBeenCalledTimes( 1 );
+		expect( setStock ).toHaveBeenCalledWith( 11, {
+			qty: '3',
+			low_stock_amount: '4',
+			backorders: 'notify',
+		} );
+		const saved = ( await screen.findByText( 'Wool Scarf' ) ).closest(
+			'tr'
+		);
+		expect(
+			await within( saved ).findByRole( 'spinbutton', {
+				name: 'Low stock amount',
+			} )
+		).toHaveValue( 4 );
+		expect(
+			within( saved ).getByRole( 'combobox', { name: 'Backorders' } )
+		).toHaveTextContent( 'Allow, but notify customer' );
+		expect(
+			within( saved ).getByRole( 'button', { name: 'Save' } )
+		).toBeDisabled();
+	} );
+
+	it( 'shows the low-stock amount and backorders as plain text without edit', async () => {
+		window.StoreSuiteInventory.can = [ 'view' ];
+		getStock.mockResolvedValue( {
+			...stock,
+			items: [ { ...stock.items[ 0 ], backorders: 'notify' } ],
+		} );
+		render( <StockList />, { wrapper: BrowserRouter } );
+
+		const row = ( await screen.findByText( 'Wool Scarf' ) ).closest( 'tr' );
+		expect(
+			within( row ).getByRole( 'cell', { name: '2' } )
+		).toBeVisible();
+		expect(
+			within( row ).getByRole( 'cell', {
+				name: 'Allow, but notify customer',
+			} )
+		).toBeVisible();
+		expect(
+			within( row ).queryByRole( 'spinbutton', {
+				name: 'Low stock amount',
+			} )
+		).not.toBeInTheDocument();
+		expect(
+			within( row ).queryByRole( 'combobox', { name: 'Backorders' } )
+		).not.toBeInTheDocument();
+	} );
+
+	it( "clears a row's own low-stock amount and then shows the store-wide number", async () => {
+		const user = userEvent.setup();
+		window.StoreSuiteInventory.can = [ 'view', 'edit' ];
+		getStock.mockResolvedValue( {
+			...stock,
+			items: [
+				{ ...stock.items[ 0 ], low_stock_amount: 8, low_stock: 8 },
+			],
+		} );
+		setStock.mockResolvedValue( {
+			message: 'Stock updated.',
+			item: { ...stock.items[ 0 ], low_stock_amount: '', low_stock: 2 },
+		} );
+		render( <StockList />, { wrapper: BrowserRouter } );
+
+		const amount = await screen.findByRole( 'spinbutton', {
+			name: 'Low stock amount',
+		} );
+		expect( amount ).toHaveValue( 8 );
+		await user.clear( amount );
+		await user.click( screen.getByRole( 'button', { name: 'Save' } ) );
+
+		expect( setStock ).toHaveBeenCalledWith( 11, { low_stock_amount: '' } );
+		await waitFor( () =>
+			expect(
+				screen.getByRole( 'spinbutton', { name: 'Low stock amount' } )
+			).toHaveAttribute( 'placeholder', '2' )
+		);
+		expect(
+			screen.getByRole( 'spinbutton', { name: 'Low stock amount' } )
+		).toHaveValue( null );
+	} );
+
+	it( "sends only what changed and updates the row's status in place", async () => {
+		const user = userEvent.setup();
+		window.StoreSuiteInventory.can = [ 'view', 'edit' ];
+		const soldOut = {
+			...stock.items[ 0 ],
+			stock_qty: 0,
+			stock_status: 'outofstock',
+			is_low: true,
+		};
+		getStock.mockResolvedValue( { ...stock, items: [ soldOut ] } );
+		setStock.mockResolvedValue( {
+			message: 'Stock updated.',
+			item: {
+				...soldOut,
+				backorders: 'yes',
+				stock_status: 'onbackorder',
+			},
+		} );
+		render( <StockList />, { wrapper: BrowserRouter } );
+
+		const row = ( await screen.findByText( 'Wool Scarf' ) ).closest( 'tr' );
+		expect(
+			within( row ).getByRole( 'cell', { name: 'Out of stock' } )
+		).toBeVisible();
+		await user.click(
+			within( row ).getByRole( 'combobox', { name: 'Backorders' } )
+		);
+		await user.click( screen.getByRole( 'option', { name: 'Allow' } ) );
+		await user.click(
+			within( row ).getByRole( 'button', { name: 'Save' } )
+		);
+
+		expect( setStock ).toHaveBeenCalledWith( 11, { backorders: 'yes' } );
+		expect(
+			await within( row ).findByRole( 'cell', { name: 'On backorder' } )
+		).toBeVisible();
 	} );
 
 	it( 'says how many rows a bulk change skipped', async () => {

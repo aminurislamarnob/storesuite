@@ -230,19 +230,22 @@ class StockRepository {
 		$low = $managed ? wc_get_low_stock_amount( $product ) : '';
 
 		return array(
-			'id'           => $product->get_id(),
-			'name'         => $product->get_name(),
-			'sku'          => $product->get_sku(),
-			'type'         => $product->get_type(),
-			'managed'      => $managed,
-			'stock_status' => $product->get_stock_status(),
+			'id'               => $product->get_id(),
+			'name'             => $product->get_name(),
+			'sku'              => $product->get_sku(),
+			'type'             => $product->get_type(),
+			'managed'          => $managed,
+			'stock_status'     => $product->get_stock_status(),
 			// No count is kept without stock management: quantity and
 			// threshold stay empty.
-			'stock_qty'    => null === $qty ? '' : (int) $qty,
-			'low_stock'    => $low,
-			'backorders'   => $product->get_backorders(),
-			'is_low'       => ( null !== $qty && (int) $qty <= $low ),
-			'edit_url'     => storesuite_get_navigation_url( 'edit-product' ) . ( $product->get_parent_id() ? $product->get_parent_id() : $product->get_id() ),
+			'stock_qty'        => null === $qty ? '' : (int) $qty,
+			// The item's own low-stock amount ('' when it has none), which
+			// the row edits; `low_stock` is the amount that applies.
+			'low_stock_amount' => $managed ? $product->get_low_stock_amount() : '',
+			'low_stock'        => $low,
+			'backorders'       => $product->get_backorders(),
+			'is_low'           => ( null !== $qty && (int) $qty <= $low ),
+			'edit_url'         => storesuite_get_navigation_url( 'edit-product' ) . ( $product->get_parent_id() ? $product->get_parent_id() : $product->get_id() ),
 		);
 	}
 
@@ -255,6 +258,44 @@ class StockRepository {
 	 */
 	public static function is_managed( $product ) {
 		return true === $product->get_manage_stock();
+	}
+
+	/**
+	 * Change a stock-managed item's stock fields in a single save. Only a
+	 * quantity change is logged (as a manual edit); the low-stock amount and
+	 * backorder mode do not change what is in stock.
+	 *
+	 * @param int   $id      Product/variation ID.
+	 * @param array $changes Field => value; any of `qty`, `low_stock_amount`
+	 *                       (`''` clears it) and `backorders`.
+	 * @return true|\WP_Error
+	 */
+	public static function update_item( $id, array $changes ) {
+		$product = wc_get_product( $id );
+		if ( ! $product ) {
+			return new \WP_Error( 'storesuite_no_product', __( 'Product not found.', 'storesuite' ) );
+		}
+
+		// Fields only a kept count has; the inventory screen never switches
+		// stock management on to accept them.
+		if ( ! self::is_managed( $product ) ) {
+			return new \WP_Error( 'storesuite_stock_not_managed', __( 'Stock is not managed for this product.', 'storesuite' ) );
+		}
+
+		if ( array_key_exists( 'low_stock_amount', $changes ) ) {
+			$product->set_low_stock_amount( $changes['low_stock_amount'] );
+		}
+		if ( array_key_exists( 'backorders', $changes ) ) {
+			$product->set_backorders( $changes['backorders'] );
+		}
+
+		if ( array_key_exists( 'qty', $changes ) ) {
+			return self::save_quantity( $product, $changes['qty'], 'manual' );
+		}
+
+		$product->save();
+
+		return true;
 	}
 
 	/**
@@ -289,6 +330,19 @@ class StockRepository {
 			return new \WP_Error( 'storesuite_stock_not_managed', __( 'Stock is not managed for this product.', 'storesuite' ) );
 		}
 
+		return self::save_quantity( $product, $qty, $reason );
+	}
+
+	/**
+	 * Save a stock-managed item with a new quantity, along with any other
+	 * change already set on it, and log the movement.
+	 *
+	 * @param \WC_Product $product Product/variation.
+	 * @param int         $qty     New quantity.
+	 * @param string      $reason  Change type for the log.
+	 * @return int New quantity.
+	 */
+	private static function save_quantity( $product, $qty, $reason ) {
 		$before = $product->get_stock_quantity();
 		$qty    = wc_stock_amount( $qty );
 
