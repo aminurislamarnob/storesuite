@@ -5,6 +5,7 @@
  */
 import { useState, useId } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
+import { cancelOnEscape } from '../lib/escape';
 import { Button } from './ui/button';
 import { Textarea } from './ui/textarea';
 
@@ -17,7 +18,8 @@ import { Textarea } from './ui/textarea';
  * @param {string}                            props.busyLabel      The send button's name while sending.
  * @param {string}                            [props.initial]      Text to start from.
  * @param {(text: string) => Promise<Object>} props.onSubmit       Sends the text.
- * @param {() => void}                        [props.onCancel]     Shows a Cancel button that calls it.
+ * @param {() => void}                        [props.onCancel]     Shows a Cancel button that calls it;
+ *                                                                 Escape in the form calls it too.
  * @param {boolean}                           [props.clearOnSave]  Empty the box once sent.
  * @param {boolean}                           [props.focusOnMount] Focus the box on mount.
  */
@@ -68,6 +70,7 @@ export default function ReplyForm( {
 			className="storesuite-review-reply-form ss:flex ss:flex-col ss:gap-2"
 			aria-label={ label }
 			onSubmit={ submit }
+			{ ...( onCancel && cancelOnEscape( saving, onCancel ) ) }
 			noValidate
 		>
 			<label htmlFor={ textId } className="ss:text-sm ss:font-medium">

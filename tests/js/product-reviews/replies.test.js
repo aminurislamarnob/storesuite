@@ -448,4 +448,33 @@ describe( 'Replies in the review panel', () => {
 			within( dialog ).getByText( 'Thank you, Ann!' )
 		).toBeInTheDocument();
 	} );
+
+	it( 'leaves the reply form, not the panel, on Escape', async () => {
+		const user = userEvent.setup();
+		getReview.mockResolvedValue( thread( { replies: [ reply() ] } ) );
+		open();
+		const dialog = await panel();
+
+		await user.click(
+			within( dialog ).getByRole( 'button', {
+				name: 'Edit the reply by Sam Staff',
+			} )
+		);
+		await user.type(
+			within( dialog ).getByRole( 'textbox', { name: 'Edit reply' } ),
+			' Changed.'
+		);
+		await user.keyboard( '{Escape}' );
+
+		expect( dialog ).toBeInTheDocument();
+		expect(
+			within( dialog ).queryByRole( 'textbox', { name: 'Edit reply' } )
+		).not.toBeInTheDocument();
+		expect( updateReply ).not.toHaveBeenCalled();
+		expect(
+			within( dialog ).getByRole( 'button', {
+				name: 'Edit the reply by Sam Staff',
+			} )
+		).toHaveFocus();
+	} );
 } );

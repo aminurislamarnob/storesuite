@@ -298,4 +298,36 @@ describe( 'Editing a review', () => {
 			within( dialog ).getByRole( 'button', { name: 'Edit review' } )
 		).toHaveFocus();
 	} );
+
+	it( 'leaves the form, not the panel, on Escape', async () => {
+		const user = userEvent.setup();
+		open();
+
+		const dialog = await panel();
+		await user.click(
+			within( dialog ).getByRole( 'button', { name: 'Edit review' } )
+		);
+		await user.type(
+			within( dialog ).getByRole( 'textbox', { name: 'Review text' } ),
+			' Edited'
+		);
+		await user.keyboard( '{Escape}' );
+
+		expect(
+			within( dialog ).queryByRole( 'textbox' )
+		).not.toBeInTheDocument();
+		expect( updateReview ).not.toHaveBeenCalled();
+		expect( dialog ).toBeInTheDocument();
+		expect( window.location.search ).toBe( '?review=31' );
+		expect(
+			within( dialog ).getByRole( 'button', { name: 'Edit review' } )
+		).toHaveFocus();
+
+		// Once out of the form, Escape closes the panel as before.
+		await user.keyboard( '{Escape}' );
+		await waitFor( () =>
+			expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument()
+		);
+		expect( window.location.search ).toBe( '' );
+	} );
 } );

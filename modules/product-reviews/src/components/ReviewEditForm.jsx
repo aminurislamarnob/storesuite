@@ -7,6 +7,7 @@ import { useState, useId } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { Star } from 'lucide-react';
 import { updateReview } from '../lib/api';
+import { cancelOnEscape } from '../lib/escape';
 import { cn } from '../lib/utils';
 import { Button } from './ui/button';
 import { Textarea } from './ui/textarea';
@@ -132,6 +133,7 @@ export default function ReviewEditForm( { review, onSaved, onCancel } ) {
 			className="storesuite-review-edit-form ss:mt-5 ss:flex ss:flex-col ss:gap-4"
 			aria-label={ __( 'Edit review', 'storesuite' ) }
 			onSubmit={ submit }
+			{ ...cancelOnEscape( saving, onCancel ) }
 			noValidate
 		>
 			<StarPicker

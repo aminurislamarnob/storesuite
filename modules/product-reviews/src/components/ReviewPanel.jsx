@@ -12,6 +12,7 @@ import Stars from './Stars';
 import { StatusBadge, VerifiedOwner } from './ReviewBadges';
 import ModerationButtons from './ModerationButtons';
 import { canDelete, canModerate } from '../lib/moderation';
+import { keepOpenForFormEscape } from '../lib/escape';
 import ReviewEditForm from './ReviewEditForm';
 import ReplyForm from './ReplyForm';
 import ConfirmDialog from './ConfirmDialog';
@@ -456,6 +457,7 @@ export default function ReviewPanel( {
 			<SheetContent
 				className="storesuite-review-panel"
 				aria-busy={ loading }
+				onEscapeKeyDown={ keepOpenForFormEscape }
 			>
 				<SheetHeader>
 					<SheetTitle>{ panelTitle( review, notFound ) }</SheetTitle>
