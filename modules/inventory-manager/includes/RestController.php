@@ -28,9 +28,11 @@ class RestController extends WP_REST_Controller {
 	 * @var array<string,bool>
 	 */
 	const ITEM_FIELDS = array(
-		'qty'          => true,
+		'qty'              => true,
+		'low_stock_amount' => true,
+		'backorders'       => true,
 		// WooCommerce derives a stock-managed item's status from its quantity.
-		'stock_status' => false,
+		'stock_status'     => false,
 	);
 
 	/**
@@ -88,16 +90,7 @@ class RestController extends WP_REST_Controller {
 					'methods'             => WP_REST_Server::CREATABLE,
 					'callback'            => array( $this, 'set_item_stock' ),
 					'permission_callback' => $edit,
-					'args'                => array(
-						'qty'          => array(
-							'type'              => 'number',
-							'sanitize_callback' => 'wc_stock_amount',
-						),
-						'stock_status' => array(
-							'type' => 'string',
-							'enum' => array( 'instock', 'outofstock', 'onbackorder' ),
-						),
-					),
+					'args'                => $this->item_args(),
 				),
 			)
 		);
@@ -223,6 +216,50 @@ class RestController extends WP_REST_Controller {
 				'type'    => 'string',
 				'enum'    => StockRepository::ORDER,
 				'default' => StockRepository::ORDER[0],
+			),
+		);
+	}
+
+	/**
+	 * Argument schema for the single-item write route, one entry per
+	 * ITEM_FIELDS key. Every field is optional; the ones sent are the changes.
+	 *
+	 * @return array
+	 */
+	private function item_args() {
+		return array(
+			'qty'              => array(
+				'type'              => 'number',
+				'sanitize_callback' => 'wc_stock_amount',
+			),
+			'stock_status'     => array(
+				'type' => 'string',
+				'enum' => array( 'instock', 'outofstock', 'onbackorder' ),
+			),
+			'low_stock_amount' => array(
+				'description'       => __( 'The item\'s own low-stock amount; empty clears it, so the store-wide threshold applies.', 'storesuite' ),
+				'type'              => array( 'integer', 'string', 'null' ),
+				'validate_callback' => static function ( $value, $request, $param ) {
+					unset( $request );
+					$whole = ( is_int( $value ) && $value >= 0 ) || ( is_string( $value ) && ctype_digit( $value ) );
+					if ( null === $value || '' === $value || $whole ) {
+						return true;
+					}
+
+					return new \WP_Error(
+						'rest_invalid_param',
+						/* translators: %s: parameter name */
+						sprintf( __( '%s must be a whole number of 0 or more, or empty.', 'storesuite' ), $param )
+					);
+				},
+				'sanitize_callback' => static function ( $value ) {
+					return ( null === $value || '' === $value ) ? '' : absint( $value );
+				},
+			),
+			'backorders'       => array(
+				'description' => __( 'Whether the item sells without stock: not allowed, allowed with a notice to the customer, or allowed.', 'storesuite' ),
+				'type'        => 'string',
+				'enum'        => array( 'no', 'notify', 'yes' ),
 			),
 		);
 	}
@@ -418,9 +455,10 @@ class RestController extends WP_REST_Controller {
 	}
 
 	/**
-	 * POST — change one item's stock: the quantity of a stock-managed item,
-	 * the stock status of one without stock management. Every field sent is
-	 * checked before anything is written.
+	 * POST — change one item's stock: the quantity, low-stock amount and
+	 * backorder mode of a stock-managed item, the stock status of one
+	 * without stock management. Every field sent is checked before anything
+	 * is written.
 	 *
 	 * @param \WP_REST_Request $request Request.
 	 * @return \WP_REST_Response|\WP_Error
@@ -447,9 +485,10 @@ class RestController extends WP_REST_Controller {
 			return $refused;
 		}
 
-		$result = null;
-		if ( array_key_exists( 'qty', $changes ) ) {
-			$result = StockRepository::set_quantity( $id, wc_stock_amount( $changes['qty'] ), 'manual' );
+		$result  = null;
+		$managed = array_intersect_key( $changes, array_filter( self::ITEM_FIELDS ) );
+		if ( $managed ) {
+			$result = StockRepository::update_item( $id, $managed );
 		}
 		if ( array_key_exists( 'stock_status', $changes ) ) {
 			$result = StockRepository::set_stock_status( $id, (string) $changes['stock_status'] );
