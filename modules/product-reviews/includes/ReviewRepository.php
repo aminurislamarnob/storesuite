@@ -109,14 +109,14 @@ class ReviewRepository {
 
 	/**
 	 * A review as the review panel shows it: the list row's fields, the
-	 * whole text and every reply under it.
+	 * whole text and every reply under it. Write routes answer with it, so
+	 * the panel and the review's list row can both follow a change.
 	 *
 	 * @param WP_Comment $review Review.
 	 * @return array
 	 */
 	public static function format_thread( WP_Comment $review ) {
 		$thread = self::format_row( $review );
-		unset( $thread['excerpt'] );
 
 		$thread['content'] = self::plain_text( $review->comment_content );
 		$thread['replies'] = array_map( array( self::class, 'format_reply' ), self::replies_of( $review ) );

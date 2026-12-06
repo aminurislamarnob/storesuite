@@ -321,6 +321,23 @@ class EditReviewTest extends StoreSuiteTestCase {
 		$this->assertSame( 'Blue Hoodie', $data['product']['name'] );
 	}
 
+	public function test_the_response_carries_the_list_row_fields_so_the_row_can_follow() {
+		$review = $this->add_review( self::factory()->product->create(), 2 );
+
+		$data = $this->edit(
+			$review,
+			array(
+				'content' => 'Short <b>and</b> sweet.',
+				'rating'  => 5,
+			)
+		)->get_data();
+
+		$row = rest_get_server()->dispatch( new WP_REST_Request( 'GET', '/storesuite/v1/reviews' ) )->get_data()['items'][0];
+		$this->assertSame( $review, $row['id'] );
+		$this->assertSame( $row, array_intersect_key( $data, $row ), 'Every list row field, with the same value.' );
+		$this->assertSame( 'Short and sweet.', $data['excerpt'] );
+	}
+
 	public function test_an_edit_keeps_the_review_status() {
 		$product = self::factory()->product->create();
 
