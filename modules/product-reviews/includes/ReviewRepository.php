@@ -54,6 +54,11 @@ class ReviewRepository {
 	const PENDING_COUNT_CACHE_KEY = 'reviews_pending_count';
 
 	/**
+	 * Cache key of how the store is rated.
+	 */
+	const SUMMARY_CACHE_KEY = 'reviews_summary';
+
+	/**
 	 * A page of reviews, newest first.
 	 *
 	 * @param array $args {
@@ -373,30 +378,163 @@ class ReviewRepository {
 
 	/**
 	 * How many reviews wait for approval: pending top-level reviews.
-	 * Replies waiting for approval do not count. Cached.
+	 * Replies waiting for approval do not count. The store's number is
+	 * cached.
 	 *
+	 * @param int $product_id Only this product's reviews; 0 for the store's.
 	 * @return int
 	 */
-	public static function pending_count() {
-		$cached = Cache::get( self::PENDING_COUNT_CACHE_KEY );
+	public static function pending_count( $product_id = 0 ) {
+		$product_id = max( 0, (int) $product_id );
 
-		if ( false !== $cached ) {
-			return (int) $cached;
+		if ( ! $product_id ) {
+			$cached = Cache::get( self::PENDING_COUNT_CACHE_KEY );
+
+			if ( false !== $cached ) {
+				return (int) $cached;
+			}
 		}
 
-		$count = (int) ( new WP_Comment_Query() )->query(
-			array_merge(
-				self::review_query_args(),
-				array(
-					'status' => 'hold',
-					'count'  => true,
-				)
+		$vars = array_merge(
+			self::review_query_args(),
+			array(
+				'status' => 'hold',
+				'count'  => true,
+			)
+		);
+		if ( $product_id ) {
+			$vars['post_id'] = $product_id;
+		}
+
+		$count = (int) ( new WP_Comment_Query() )->query( $vars );
+
+		if ( ! $product_id ) {
+			Cache::set( self::PENDING_COUNT_CACHE_KEY, $count );
+		}
+
+		return $count;
+	}
+
+	/**
+	 * The rating summary of the store or of one product: the approved
+	 * reviews, their average rating and how many give each number of stars,
+	 * 5 down to 1, plus the reviews waiting for approval apart.
+	 *
+	 * @param int $product_id A product, or 0 for the whole store.
+	 * @return array{product:array{id:int,name:string}|null,total:int,average:float,stars:array<int,int>,pending:int}|null
+	 *         Null when the ID is not a product's.
+	 */
+	public static function summary( $product_id = 0 ) {
+		$product_id = max( 0, (int) $product_id );
+		$ratings    = $product_id ? self::product_ratings( $product_id ) : self::store_ratings();
+
+		if ( null === $ratings ) {
+			return null;
+		}
+
+		return $ratings + array( 'pending' => self::pending_count( $product_id ) );
+	}
+
+	/**
+	 * How a product is rated, from the rating data WooCommerce keeps on it
+	 * (`_wc_review_count`, `_wc_average_rating`, `_wc_rating_count`).
+	 *
+	 * @param int $product_id Product ID.
+	 * @return array{product:array{id:int,name:string},total:int,average:float,stars:array<int,int>}|null
+	 *         Null when the ID is not a product's.
+	 */
+	private static function product_ratings( $product_id ) {
+		$product = 'product' === get_post_type( $product_id ) ? wc_get_product( $product_id ) : null;
+
+		if ( ! $product ) {
+			return null;
+		}
+
+		$counts = $product->get_rating_counts();
+		$stars  = array();
+		foreach ( array( 5, 4, 3, 2, 1 ) as $star ) {
+			$stars[ $star ] = (int) ( $counts[ $star ] ?? 0 );
+		}
+
+		return array(
+			'product' => array(
+				'id'   => (int) $product->get_id(),
+				'name' => self::plain_text( $product->get_name() ),
+			),
+			'total'   => (int) $product->get_review_count(),
+			'average' => round( (float) $product->get_average_rating(), 2 ),
+			'stars'   => $stars,
+		);
+	}
+
+	/**
+	 * How the store is rated: the approved reviews, their average rating and
+	 * how many give each number of stars, 5 down to 1. A review without
+	 * stars counts as a review but not in the average or the stars. Cached.
+	 *
+	 * @return array{product:null,total:int,average:float,stars:array<int,int>}
+	 */
+	private static function store_ratings() {
+		$cached = Cache::get( self::SUMMARY_CACHE_KEY );
+
+		if ( is_array( $cached ) ) {
+			return $cached;
+		}
+
+		$approved = array_merge(
+			self::review_query_args(),
+			array(
+				'status' => 'approve',
+				'count'  => true,
 			)
 		);
 
-		Cache::set( self::PENDING_COUNT_CACHE_KEY, $count );
+		$stars = array();
+		foreach ( array( 5, 4, 3, 2, 1 ) as $star ) {
+			$stars[ $star ] = (int) ( new WP_Comment_Query() )->query(
+				array_merge(
+					$approved,
+					array(
+						'meta_query' => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Star rating; comment meta has no other index. The result is cached.
+							array(
+								'key'     => 'rating',
+								'value'   => $star,
+								'compare' => '=',
+								'type'    => 'NUMERIC',
+							),
+						),
+					)
+				)
+			);
+		}
 
-		return $count;
+		$ratings = array(
+			'product' => null,
+			'total'   => (int) ( new WP_Comment_Query() )->query( $approved ),
+			'average' => self::average_of( $stars ),
+			'stars'   => $stars,
+		);
+
+		Cache::set( self::SUMMARY_CACHE_KEY, $ratings );
+
+		return $ratings;
+	}
+
+	/**
+	 * The average of a star distribution, to two decimals as WooCommerce
+	 * stores a product's; 0 without any stars.
+	 *
+	 * @param array<int,int> $stars Stars => number of reviews.
+	 * @return float
+	 */
+	private static function average_of( array $stars ) {
+		$rated = array_sum( $stars );
+		$sum   = 0;
+		foreach ( $stars as $star => $count ) {
+			$sum += $star * $count;
+		}
+
+		return $rated > 0 ? round( $sum / $rated, 2 ) : 0.0;
 	}
 
 	/**
@@ -419,6 +557,26 @@ class ReviewRepository {
 		foreach ( $hooks as $hook ) {
 			add_action( $hook, array( self::class, 'clear_cache' ) );
 		}
+
+		// Stars given, changed or removed, e.g. the store front adds them
+		// after the review is saved.
+		foreach ( array( 'added_comment_meta', 'updated_comment_meta', 'deleted_comment_meta' ) as $hook ) {
+			add_action( $hook, array( self::class, 'clear_cache_on_rating' ), 10, 3 );
+		}
+	}
+
+	/**
+	 * Forget the cached counts when a comment's stars change.
+	 *
+	 * @param int|int[] $meta_id    Meta ID(s).
+	 * @param int       $comment_id Comment ID.
+	 * @param string    $meta_key   Meta key.
+	 * @return void
+	 */
+	public static function clear_cache_on_rating( $meta_id, $comment_id, $meta_key ) {
+		if ( 'rating' === $meta_key ) {
+			self::clear_cache();
+		}
 	}
 
 	/**
@@ -428,6 +586,7 @@ class ReviewRepository {
 	 */
 	public static function clear_cache() {
 		Cache::delete( self::PENDING_COUNT_CACHE_KEY );
+		Cache::delete( self::SUMMARY_CACHE_KEY );
 	}
 
 	/**

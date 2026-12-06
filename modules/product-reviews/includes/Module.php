@@ -155,6 +155,7 @@ class Module extends BaseModule {
 		$routes = array(
 			'GET /' . $base                     => 'reviews.view',
 			'GET /' . $base . '/product-lookup' => 'reviews.view',
+			'GET /' . $base . '/summary'        => 'reviews.view',
 			'GET /' . $review                   => 'reviews.view',
 		);
 

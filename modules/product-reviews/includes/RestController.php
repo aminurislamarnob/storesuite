@@ -75,6 +75,25 @@ class RestController extends WP_REST_Controller {
 
 		register_rest_route(
 			$this->namespace,
+			'/' . $this->rest_base . '/summary',
+			array(
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'get_summary' ),
+					'permission_callback' => $this->allow( 'view' ),
+					'args'                => array(
+						// One product's summary; the store's without it.
+						'product_id' => array(
+							'type'    => 'integer',
+							'minimum' => 1,
+						),
+					),
+				),
+			)
+		);
+
+		register_rest_route(
+			$this->namespace,
 			'/' . $this->rest_base . '/(?P<id>\d+)',
 			array(
 				array(
@@ -201,6 +220,29 @@ class RestController extends WP_REST_Controller {
 				(array) $request->get_param( 'include' )
 			)
 		);
+	}
+
+	/**
+	 * GET the rating summary of the store, or of the product `product_id`
+	 * names: `{ product, total, average, stars, pending }`, where `product`
+	 * is `{ id, name }` or null and `stars` maps 5 down to 1 to the number
+	 * of approved reviews giving that many stars.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|WP_Error
+	 */
+	public function get_summary( $request ) {
+		$summary = ReviewRepository::summary( (int) $request->get_param( 'product_id' ) );
+
+		if ( null === $summary ) {
+			return new WP_Error(
+				'storesuite_review_product_not_found',
+				__( 'This product does not exist.', 'storesuite' ),
+				array( 'status' => 404 )
+			);
+		}
+
+		return rest_ensure_response( $summary );
 	}
 
 	/**
