@@ -10,6 +10,7 @@ namespace PluginizeLab\StoreSuite\Tests\ProductReviews;
 
 use PluginizeLab\StoreSuite\Module\Manager;
 use PluginizeLab\StoreSuite\Modules\ProductReviews\Module;
+use PluginizeLab\StoreSuite\Modules\ProductReviews\ReviewRepository;
 use PluginizeLab\StoreSuite\Modules\ProductReviews\Settings;
 use PluginizeLab\StoreSuite\Permission\Registry;
 use PluginizeLab\StoreSuite\Test\StoreSuiteTestCase;
@@ -189,6 +190,24 @@ class ModuleTest extends StoreSuiteTestCase {
 
 		update_option( 'woocommerce_enable_reviews', 'no' );
 		$this->assertFalse( $this->make_module()->get_app_config()['reviewsEnabled'] );
+	}
+
+	public function test_switching_the_module_back_on_counts_waiting_reviews_afresh() {
+		$product = self::factory()->product->create();
+		$review  = self::factory()->comment->create(
+			array(
+				'comment_post_ID'  => $product->get_id(),
+				'comment_type'     => 'review',
+				'comment_approved' => '0',
+			)
+		);
+		$this->assertSame( 1, ReviewRepository::pending_count() );
+
+		// The review is approved while the module is off, so nothing watches.
+		wp_set_comment_status( $review, 'approve' );
+		$this->make_module()->activate();
+
+		$this->assertSame( 0, ReviewRepository::pending_count() );
 	}
 
 	public function test_uninstall_deletes_the_settings_and_keeps_the_reviews() {

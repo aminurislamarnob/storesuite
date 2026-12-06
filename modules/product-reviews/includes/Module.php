@@ -77,6 +77,8 @@ class Module extends BaseModule {
 		add_filter( 'storesuite_capability_registry', array( $this, 'register_capability' ) );
 		add_filter( 'storesuite_permission_list', array( $this, 'register_permission_list' ) );
 		add_filter( 'storesuite_endpoint_' . self::ENDPOINT . '_title', array( $this, 'endpoint_title' ) );
+
+		ReviewRepository::register_cache_busting();
 	}
 
 	/**
@@ -137,7 +139,8 @@ class Module extends BaseModule {
 			return $entries;
 		}
 
-		$base = 'storesuite/v1/reviews';
+		$base   = 'storesuite/v1/reviews';
+		$review = $base . '/(?P<id>\\d+)';
 
 		$entries[ 'endpoint:' . self::ENDPOINT ] = array(
 			'variants' => array(
@@ -152,6 +155,7 @@ class Module extends BaseModule {
 		$routes = array(
 			'GET /' . $base                     => 'reviews.view',
 			'GET /' . $base . '/product-lookup' => 'reviews.view',
+			'GET /' . $review                   => 'reviews.view',
 		);
 
 		foreach ( $routes as $route => $needs ) {
@@ -200,6 +204,18 @@ class Module extends BaseModule {
 				),
 			),
 		);
+
+		// The badge: reviews waiting for approval, for users who may see them.
+		if ( storesuite_current_user_can( self::AREA ) ) {
+			$pending = ReviewRepository::pending_count();
+
+			$menu['count']       = $pending;
+			$menu['count_label'] = sprintf(
+				/* translators: %s: number of reviews */
+				_n( '%s review waiting for approval', '%s reviews waiting for approval', $pending, 'storesuite' ),
+				number_format_i18n( $pending )
+			);
+		}
 
 		$keys     = array_keys( $menus );
 		$position = array_search( 'coupons', $keys, true );
@@ -386,6 +402,15 @@ class Module extends BaseModule {
 	 */
 	public function update_settings( array $data ) {
 		return Settings::update( $data );
+	}
+
+	/**
+	 * Nothing cleared the cached counts while the module was off.
+	 *
+	 * @return void
+	 */
+	public function activate() {
+		ReviewRepository::clear_cache();
 	}
 
 	/**

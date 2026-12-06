@@ -59,6 +59,17 @@
 		--storesuite-sidebar-current-width: var( --storesuite-sidebar-width-expanded );
 	}
 
+	/* The off-canvas sidebar is always expanded: menu counts sit at the row end */
+	.my-storesuite-container.storesuite-sidebar-collapsed ul.storesuite-dashboard-menu > li > a > .storesuite-menu-count {
+		position: static;
+		min-width: 18px;
+		margin-left: auto;
+		padding: 0 5px;
+		font-size: 11px;
+		line-height: 18px;
+		box-shadow: none;
+	}
+
 	.my-storesuite-container,
 	.my-storesuite-wrapper,
 	.my-storesuite-page-content {

@@ -7,6 +7,7 @@
 
 namespace PluginizeLab\StoreSuite\Modules\ProductReviews;
 
+use PluginizeLab\StoreSuite\Cache;
 use WP_Comment;
 use WP_Comment_Query;
 
@@ -46,6 +47,11 @@ class ReviewRepository {
 		'spam'     => 'spam',
 		'trash'    => 'trash',
 	);
+
+	/**
+	 * Cache key of the number of reviews waiting for approval.
+	 */
+	const PENDING_COUNT_CACHE_KEY = 'reviews_pending_count';
 
 	/**
 	 * A page of reviews, newest first.
@@ -249,6 +255,182 @@ class ReviewRepository {
 	}
 
 	/**
+	 * The review with this ID: a top-level comment of type `review` on a
+	 * product, whatever its status. Any other comment, a reply included, is
+	 * not a review.
+	 *
+	 * @param int $id Comment ID.
+	 * @return WP_Comment|null
+	 */
+	public static function find( $id ) {
+		$comment = $id > 0 ? get_comment( $id ) : null;
+
+		if ( ! $comment instanceof WP_Comment
+			|| 'review' !== $comment->comment_type
+			|| 0 !== (int) $comment->comment_parent
+			|| 'product' !== get_post_type( (int) $comment->comment_post_ID )
+		) {
+			return null;
+		}
+
+		return $comment;
+	}
+
+	/**
+	 * A review as the review panel shows it: the list row's fields, the
+	 * whole text and every reply under it.
+	 *
+	 * @param WP_Comment $review Review.
+	 * @return array
+	 */
+	public static function format_thread( WP_Comment $review ) {
+		$thread = self::format_row( $review );
+		unset( $thread['excerpt'] );
+
+		$thread['content'] = self::plain_text( $review->comment_content );
+		$thread['replies'] = array_map( array( self::class, 'format_reply' ), self::replies_of( $review ) );
+
+		return $thread;
+	}
+
+	/**
+	 * Every reply in a review's thread, replies to replies included, in any
+	 * status, oldest first.
+	 *
+	 * @param WP_Comment $review Review.
+	 * @return WP_Comment[]
+	 */
+	public static function replies_of( WP_Comment $review ) {
+		$replies = array();
+		$parents = array( (int) $review->comment_ID );
+		$seen    = array( (int) $review->comment_ID => true );
+
+		while ( $parents ) {
+			$children = get_comments(
+				array(
+					'post_id'       => (int) $review->comment_post_ID,
+					'post_type'     => 'product',
+					'parent__in'    => $parents,
+					'status'        => 'any',
+					'no_found_rows' => true,
+				)
+			);
+
+			$parents = array();
+			foreach ( $children as $child ) {
+				$id = (int) $child->comment_ID;
+				if ( isset( $seen[ $id ] ) ) {
+					continue;
+				}
+				$seen[ $id ] = true;
+				$parents[]   = $id;
+				$replies[]   = $child;
+			}
+		}
+
+		usort(
+			$replies,
+			static function ( WP_Comment $a, WP_Comment $b ) {
+				return array( $a->comment_date_gmt, (int) $a->comment_ID ) <=> array( $b->comment_date_gmt, (int) $b->comment_ID );
+			}
+		);
+
+		return $replies;
+	}
+
+	/**
+	 * A reply as the review panel shows it.
+	 *
+	 * @param WP_Comment $reply Reply.
+	 * @return array{id:int,parent:int,author:string,content:string,date:string,date_gmt:string,status:string,is_store_reply:bool}
+	 */
+	public static function format_reply( WP_Comment $reply ) {
+		return array(
+			'id'             => (int) $reply->comment_ID,
+			'parent'         => (int) $reply->comment_parent,
+			'author'         => self::plain_text( $reply->comment_author ),
+			'content'        => self::plain_text( $reply->comment_content ),
+			'date'           => self::display_date( $reply ),
+			'date_gmt'       => self::iso_date_gmt( $reply ),
+			'status'         => self::status_of( $reply ),
+			'is_store_reply' => self::is_store_reply( $reply ),
+		);
+	}
+
+	/**
+	 * Whether a reply is a store reply: written by a user with dashboard
+	 * access (store owners and staff). Any other reply, a guest's included,
+	 * is a customer reply.
+	 *
+	 * @param WP_Comment $reply Reply.
+	 * @return bool
+	 */
+	public static function is_store_reply( WP_Comment $reply ) {
+		$user_id = (int) $reply->user_id;
+
+		return $user_id > 0 && user_can( $user_id, storesuite_permission_cap( 'access_dashboard' ) );
+	}
+
+	/**
+	 * How many reviews wait for approval: pending top-level reviews.
+	 * Replies waiting for approval do not count. Cached.
+	 *
+	 * @return int
+	 */
+	public static function pending_count() {
+		$cached = Cache::get( self::PENDING_COUNT_CACHE_KEY );
+
+		if ( false !== $cached ) {
+			return (int) $cached;
+		}
+
+		$count = (int) ( new WP_Comment_Query() )->query(
+			array_merge(
+				self::review_query_args(),
+				array(
+					'status' => 'hold',
+					'count'  => true,
+				)
+			)
+		);
+
+		Cache::set( self::PENDING_COUNT_CACHE_KEY, $count );
+
+		return $count;
+	}
+
+	/**
+	 * Clear the cached counts after any comment change, wherever it is made:
+	 * the dashboard, wp-admin or the store front. Called from Module::boot().
+	 *
+	 * @return void
+	 */
+	public static function register_cache_busting() {
+		$hooks = array(
+			'wp_insert_comment',
+			'edit_comment',
+			// Status changes, including spam, trash, restore and permanent delete.
+			'transition_comment_status',
+			// A product's comments follow it to the trash and back.
+			'trashed_post_comments',
+			'untrashed_post_comments',
+		);
+
+		foreach ( $hooks as $hook ) {
+			add_action( $hook, array( self::class, 'clear_cache' ) );
+		}
+	}
+
+	/**
+	 * Forget the cached counts.
+	 *
+	 * @return void
+	 */
+	public static function clear_cache() {
+		Cache::delete( self::PENDING_COUNT_CACHE_KEY );
+	}
+
+	/**
 	 * A review as a list row.
 	 *
 	 * @param WP_Comment $comment Review.
@@ -264,11 +446,31 @@ class ReviewRepository {
 			'product'  => self::product_of( (int) $comment->comment_post_ID ),
 			'rating'   => $rating >= 1 && $rating <= 5 ? $rating : null,
 			'excerpt'  => self::excerpt( $comment->comment_content ),
-			'date'     => date_i18n( get_option( 'date_format' ), strtotime( $comment->comment_date ) ),
-			'date_gmt' => gmdate( 'c', strtotime( $comment->comment_date_gmt . ' UTC' ) ),
+			'date'     => self::display_date( $comment ),
+			'date_gmt' => self::iso_date_gmt( $comment ),
 			'status'   => self::status_of( $comment ),
 			'verified' => (bool) wc_review_is_from_verified_owner( $id ),
 		);
+	}
+
+	/**
+	 * When a comment was written, in the site's date format.
+	 *
+	 * @param WP_Comment $comment Comment.
+	 * @return string
+	 */
+	private static function display_date( WP_Comment $comment ) {
+		return date_i18n( get_option( 'date_format' ), strtotime( $comment->comment_date ) );
+	}
+
+	/**
+	 * When a comment was written, as an ISO 8601 UTC time.
+	 *
+	 * @param WP_Comment $comment Comment.
+	 * @return string
+	 */
+	private static function iso_date_gmt( WP_Comment $comment ) {
+		return gmdate( 'c', strtotime( $comment->comment_date_gmt . ' UTC' ) );
 	}
 
 	/**

@@ -72,6 +72,25 @@ class RestController extends WP_REST_Controller {
 				),
 			)
 		);
+
+		register_rest_route(
+			$this->namespace,
+			'/' . $this->rest_base . '/(?P<id>\d+)',
+			array(
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'get_item' ),
+					'permission_callback' => $this->allow( 'view' ),
+					'args'                => array(
+						'id' => array(
+							'type'              => 'integer',
+							'minimum'           => 1,
+							'sanitize_callback' => 'absint',
+						),
+					),
+				),
+			)
+		);
 	}
 
 	/**
@@ -182,5 +201,25 @@ class RestController extends WP_REST_Controller {
 				(array) $request->get_param( 'include' )
 			)
 		);
+	}
+
+	/**
+	 * GET one review with its replies.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|WP_Error
+	 */
+	public function get_item( $request ) {
+		$review = ReviewRepository::find( (int) $request->get_param( 'id' ) );
+
+		if ( ! $review ) {
+			return new WP_Error(
+				'storesuite_review_not_found',
+				__( 'This review does not exist, or it is not a product review.', 'storesuite' ),
+				array( 'status' => 404 )
+			);
+		}
+
+		return rest_ensure_response( ReviewRepository::format_thread( $review ) );
 	}
 }

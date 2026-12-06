@@ -39,3 +39,14 @@ export function lookupProducts( params ) {
 		path: addQueryArgs( `${ BASE }/product-lookup`, params ),
 	} );
 }
+
+/**
+ * GET one review with its replies. A missing review rejects with the code
+ * `storesuite_review_not_found`.
+ *
+ * @param {number} id Review ID.
+ * @return {Promise<Object>} The review, with `content` and `replies`.
+ */
+export function getReview( id ) {
+	return apiFetch( { path: `${ BASE }/${ id }` } );
+}
