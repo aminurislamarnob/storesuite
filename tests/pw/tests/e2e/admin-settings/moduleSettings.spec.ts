@@ -66,7 +66,7 @@ async function saveAndCapture( page: Page, action: () => Promise< void > ) {
  * Module settings inside the unified Settings screen: Customer CRM and
  * Inventory Manager sections, Customers per page injected into Pagination,
  * the Modules screen shortcut and live toggling. The provisioner activates
- * both modules.
+ * both modules, plus Employee Manager (the Team section).
  */
 test.describe.serial( 'module settings in the Settings screen', () => {
 	test.afterEach( async ( { page } ) => {
@@ -86,6 +86,7 @@ test.describe.serial( 'module settings in the Settings screen', () => {
 			'Notifications',
 			'Customers',
 			'Inventory',
+			'Team',
 		] );
 
 		await expect( main.getByRole( 'heading', { name: 'Customer Settings' } ) ).toBeVisible();

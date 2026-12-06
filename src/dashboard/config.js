@@ -6,5 +6,7 @@ export const storeSuiteDashboard = {
 	reportsPath:   '',
 	assetsPath:    '',
 	canViewOrders: true,
+	// Area => actions the user holds; null shows everything.
+	permissions:   null,
 	...( typeof storeSuiteDashboardConfig !== 'undefined' ? storeSuiteDashboardConfig : {} ),
 };

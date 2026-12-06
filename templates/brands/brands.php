@@ -48,7 +48,16 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 					<thead>
 						<tr>
 							<th class="check-column">
-								<?php storesuite_get_template_part( 'shared/list-bulk-checkbox', '', array( 'is_all' => true ) ); ?>
+								<?php
+								storesuite_get_template_part(
+									'shared/list-bulk-checkbox',
+									'',
+									array(
+										'is_all'      => true,
+										'object_type' => 'brand',
+									)
+								);
+								?>
 							</th>
 							<th width="60"><?php esc_html_e( 'Image', 'storesuite' ); ?></th>
 							<th><?php esc_html_e( 'Name', 'storesuite' ); ?></th>
@@ -69,6 +78,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 								array(
 									'title' => esc_html__( 'No brand found!', 'storesuite' ),
 									'desc'  => esc_html__( 'There is nothing to display at the moment. Please try adding a brand.', 'storesuite' ),
+									'icon'  => 'brands',
 								)
 							);
 							echo '</td></tr>';

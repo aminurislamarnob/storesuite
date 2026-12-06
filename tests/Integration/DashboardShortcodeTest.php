@@ -94,6 +94,7 @@ class DashboardShortcodeTest extends WP_UnitTestCase {
 		);
 
 		$this->assertStringContainsString( 'Permission denied', $output );
-		$this->assertStringNotContainsString( 'my-storesuite-container', $output );
+		$this->assertStringNotContainsString( 'storesuite-list-table', $output, 'The categories list is not rendered.' );
+		$this->assertStringContainsString( 'id="storesuite-dashboard-sidebar"', $output, 'The refusal keeps the dashboard sidebar.' );
 	}
 }

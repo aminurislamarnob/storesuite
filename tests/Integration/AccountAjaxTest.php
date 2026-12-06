@@ -9,6 +9,7 @@
 
 namespace PluginizeLab\StoreSuite\Tests\Integration;
 
+use PluginizeLab\StoreSuite\Modules\EmployeeManager\Roles;
 use WC_Customer;
 
 /**
@@ -85,6 +86,43 @@ class AccountAjaxTest extends StoreSuiteAjaxTestCase {
 		$response = $this->dispatch( 'storesuite_save_account_details', $payload );
 
 		$this->assertFalse( $response['success'] );
+	}
+
+	public function test_staff_save_their_own_account_details_whatever_their_role() {
+		Roles::install();
+		$roles = array_keys( Roles::predefined() );
+		// A role with no permission at all: dashboard access only.
+		$roles[] = Roles::save_custom_role( 'Nothing Else', array() );
+
+		foreach ( $roles as $index => $role ) {
+			$user_id = self::factory()->user->create( array( 'role' => $role ) );
+			wp_set_current_user( $user_id );
+
+			$response = $this->dispatch(
+				'storesuite_save_account_details',
+				$this->valid_payload( array( 'account_email' => 'staff' . $index . '@example.com' ) )
+			);
+
+			$this->assertTrue( $response['success'], $role . ': ' . wp_json_encode( $response ) );
+			$this->assertSame( 'After', get_user_by( 'id', $user_id )->first_name, $role );
+		}
+
+		wp_roles()->for_site();
+	}
+
+	public function test_users_without_the_dashboard_are_refused() {
+		$customer = self::factory()->user->create(
+			array(
+				'role'       => 'customer',
+				'first_name' => 'Before',
+			)
+		);
+		wp_set_current_user( $customer );
+
+		$response = $this->dispatch( 'storesuite_save_account_details', $this->valid_payload() );
+
+		$this->assertSame( 'storesuite_forbidden', $response['data']['code'] ?? '' );
+		$this->assertSame( 'Before', get_user_by( 'id', $customer )->first_name );
 	}
 
 	public function test_each_required_field_is_enforced() {

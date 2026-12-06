@@ -144,6 +144,20 @@ breadcrumb tests skip unless Rank Math breadcrumbs are enabled, which the
 flag also does (`wp option patch update rank-math-options-general breadcrumbs on`
 on a site provisioned before).
 
+## Optional: PDF invoice specs
+
+`tests/e2e/orders/pdfInvoices.spec.ts` signs in as Read Only staff (Orders
+view only) and opens every document on an order's Documents card, once per
+supported plugin: PDF Invoices & Packing Slips and WebToffee PDF Invoices.
+Each test skips while its plugin is inactive. To run them, provision with:
+
+```bash
+E2E_WITH_PDF_INVOICES=true bash tests/pw/bin/e2e-provision.sh
+```
+
+which installs and activates both plugins from WordPress.org. The nightly CI
+lanes set this flag.
+
 ## Optional: AI Generate specs
 
 The AI Generate tests on the SEO card need a text generator. Provision with

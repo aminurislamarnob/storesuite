@@ -24,29 +24,41 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 			<?php do_action( 'storesuite_dashboard_before_main_content' ); ?>
 			<div class="storesuite-table-header-part">
 				<div class="row align-items-center g-2">
+					<?php
+					/**
+					 * Filter the order list bulk actions.
+					 *
+					 * Keys are the submitted action value (e.g. `mark_processing`),
+					 * values the human label. An order-status module appends its
+					 * own `mark_{slug}` entries here.
+					 *
+					 * @param array $bulk_actions Action value => label.
+					 */
+					$storesuite_order_bulk_actions = apply_filters(
+						'storesuite_order_bulk_actions',
+						array(
+							'mark_processing' => __( 'Change status to processing', 'storesuite' ),
+							'mark_on-hold'    => __( 'Change status to on-hold', 'storesuite' ),
+							'mark_completed'  => __( 'Change status to completed', 'storesuite' ),
+							'mark_cancelled'  => __( 'Change status to cancelled', 'storesuite' ),
+							'trash'           => __( 'Move to Trash', 'storesuite' ),
+						)
+					);
+					// Offer only what the user may do: status changes need edit, the trash needs delete.
+					$storesuite_order_bulk_actions = array_filter(
+						$storesuite_order_bulk_actions,
+						static function ( $storesuite_action_value ) {
+							$storesuite_needs = \PluginizeLab\StoreSuite\Order\OrderController::bulk_action_needs( $storesuite_action_value );
+							return '' === $storesuite_needs || storesuite_current_user_can( 'orders', $storesuite_needs );
+						},
+						ARRAY_FILTER_USE_KEY
+					);
+					// Without a bulk action there is nothing to select rows for.
+					$storesuite_has_bulk_actions = ! empty( $storesuite_order_bulk_actions );
+					?>
+					<?php if ( $storesuite_has_bulk_actions ) : ?>
 					<div class="col-md-auto storesuite-toolbar-bulk">
 						<div class="storesuite-form-group d-flex align-items-center storesuite-bulk-order-actions mb-0">
-							<?php
-							/**
-							 * Filter the order list bulk actions.
-							 *
-							 * Keys are the submitted action value (e.g. `mark_processing`),
-							 * values the human label. An order-status module appends its
-							 * own `mark_{slug}` entries here.
-							 *
-							 * @param array $bulk_actions Action value => label.
-							 */
-							$storesuite_order_bulk_actions = apply_filters(
-								'storesuite_order_bulk_actions',
-								array(
-									'mark_processing' => __( 'Change status to processing', 'storesuite' ),
-									'mark_on-hold'    => __( 'Change status to on-hold', 'storesuite' ),
-									'mark_completed'  => __( 'Change status to completed', 'storesuite' ),
-									'mark_cancelled'  => __( 'Change status to cancelled', 'storesuite' ),
-									'trash'           => __( 'Move to Trash', 'storesuite' ),
-								)
-							);
-							?>
 							<select name="action" id="bulk-action-selector-top" class="storesuite-form-control" form="storesuite-order-bulk-actions" aria-label="<?php esc_attr_e( 'Bulk actions', 'storesuite' ); ?>">
 								<option value="-1"><?php esc_html_e( 'Bulk actions', 'storesuite' ); ?></option>
 								<?php foreach ( $storesuite_order_bulk_actions as $storesuite_action_value => $storesuite_action_label ) : ?>
@@ -56,6 +68,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 							<button type="submit" id="doaction" class="my-storesuite-button" form="storesuite-order-bulk-actions" disabled><?php esc_html_e( 'Apply', 'storesuite' ); ?></button>
 						</div>
 					</div>
+					<?php endif; ?>
 					<div class="col-md storesuite-toolbar-search">
 						<form action="" method="get" role="search" class="storesuite-search-form storesuite-order-search-form">
 							<?php storesuite_get_template_part( 'shared/list-search-input', '', array( 'label' => __( 'Search Order', 'storesuite' ) ) ); ?>
@@ -95,6 +108,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 					</div>
 					<div class="col-md-auto text-md-end storesuite-toolbar-add storesuite-toolbar-actions">
 						<div class="row justify-content-end">
+							<?php if ( storesuite_current_user_can( 'orders', 'create' ) ) : ?>
 							<div class="col-md-auto">
 								<?php
 								storesuite_get_template_part(
@@ -107,6 +121,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 								);
 								?>
 							</div>
+							<?php endif; ?>
 							<div class="col-md-auto">
 								<button type="button" class="my-storesuite-button storesuite-filter-toggle" id="storesuite-order-filter-toggle" aria-label="<?php esc_attr_e( 'Filter', 'storesuite' ); ?>" aria-controls="storesuite-order-filter-offcanvas" aria-expanded="false">
 									<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
@@ -139,14 +154,16 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 						<tr>
 							<th class="check-column">
 								<?php
-								storesuite_get_template_part(
-									'shared/list-bulk-checkbox',
-									'',
-									array(
-										'is_all'   => true,
-										'input_id' => 'cb-select-all-orders',
-									)
-								);
+								if ( $storesuite_has_bulk_actions ) {
+									storesuite_get_template_part(
+										'shared/list-bulk-checkbox',
+										'',
+										array(
+											'is_all'   => true,
+											'input_id' => 'cb-select-all-orders',
+										)
+									);
+								}
 								?>
 							</th>
 							<th><?php echo esc_html__( 'Order', 'storesuite' ); ?></th>
@@ -188,6 +205,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 									array(
 										'title' => esc_html__( 'No order found!', 'storesuite' ),
 										'desc'  => esc_html__( 'There is nothing to display at the moment.', 'storesuite' ),
+										'icon'  => 'orders',
 									)
 								);
 								echo '</td></tr>';
@@ -196,6 +214,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 									?>
 								<tr class="storesuite-list-row">
 									<td class="check-column">
+										<?php if ( $storesuite_has_bulk_actions ) : ?>
 										<label class="my-storesuite-checkbox">
 											<input type="checkbox" name="bulk_order_ids[]" value="<?php echo esc_attr( $order->get_id() ); ?>" class="my-storesuite-checkbox-input">
 											<span class="my-storesuite-checkbox-back"></span>
@@ -205,6 +224,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 												</svg>
 											</span>
 										</label>
+										<?php endif; ?>
 									</td>
 									<td data-title="<?php echo esc_attr__( 'Order', 'storesuite' ); ?>">
 										<?php $orders_obj->get_order_number_column_value( $order ); ?>
@@ -257,9 +277,11 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 											<li>
 												<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'order-details' ) . '%s', $order->get_id() ) ); ?>" class="dropdown-link"><svg width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><use href="#storesuite-icon-view"></use></svg><?php esc_html_e( 'View', 'storesuite' ); ?></a>
 											</li>
+											<?php if ( storesuite_current_user_can( 'orders', 'edit' ) ) : ?>
 											<li>
 												<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-order' ) . '%s', $order->get_id() ) ); ?>" class="dropdown-link"><svg width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false"><use href="#storesuite-icon-edit"></use></svg><?php echo esc_html__( 'Edit', 'storesuite' ); ?></a>
 											</li>
+											<?php endif; ?>
 											<?php
 											/**
 											 * Fires inside an order row's action dropdown.

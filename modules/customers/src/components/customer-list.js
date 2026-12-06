@@ -4,10 +4,12 @@ import { Notice } from '@wordpress/components';
 import { downloadCustomers, fetchCustomers, fetchTags } from '../api';
 import { formatDate, formatMoney } from '../util/format';
 import { profileUrl } from '../util/navigation';
+import { userCan } from '../util/permissions';
 import config from '../config';
 import CustomerForm from './customer-form';
 import Pagination from './pagination';
 import TableSkeletonRows from './table-skeleton-rows';
+import EmptyState from './empty-state';
 
 const perPage = Number( config.settings.per_page ) || 25;
 const headings = [
@@ -40,6 +42,7 @@ export default function CustomerList( {
 	const { search, type, tag, page } = query;
 	const hasFilters = search.trim() || type || tag;
 	const showResult = ! loading && ! listError;
+	const empty = showResult && ! result.items.length;
 	const searchRef = useRef( null );
 	const returnLink = useRef( null );
 	const restoreFocus = useRef( Boolean( returnCustomerId ) );
@@ -219,7 +222,7 @@ export default function CustomerList( {
 					</div>
 				</div>
 				<div className="storesuite-crm-actions">
-					{ config.canExport && (
+					{ userCan( 'export' ) && (
 						<button
 							type="button"
 							className="my-storesuite-button my-storesuite-button-light"
@@ -231,20 +234,22 @@ export default function CustomerList( {
 								: __( 'Export CSV', 'storesuite' ) }
 						</button>
 					) }
-					<button
-						type="button"
-						className="my-storesuite-button"
-						onClick={ () => setAdding( true ) }
-					>
-						<svg
-							viewBox="0 0 24 24"
-							aria-hidden="true"
-							focusable="false"
+					{ userCan( 'create' ) && (
+						<button
+							type="button"
+							className="my-storesuite-button"
+							onClick={ () => setAdding( true ) }
 						>
-							<path d="M11 1h2v10h10v2H13v10h-2V13H1v-2h10z" />
-						</svg>
-						{ __( 'Add customer', 'storesuite' ) }
-					</button>
+							<svg
+								viewBox="0 0 24 24"
+								aria-hidden="true"
+								focusable="false"
+							>
+								<path d="M11 1h2v10h10v2H13v10h-2V13H1v-2h10z" />
+							</svg>
+							{ __( 'Add customer', 'storesuite' ) }
+						</button>
+					) }
 				</div>
 			</div>
 			<span className="screen-reader-text" role="status">
@@ -287,106 +292,121 @@ export default function CustomerList( {
 				aria-label={ __( 'Customer directory', 'storesuite' ) }
 				role="region"
 			>
-				<table
-					className="my-storesuite-tbl storesuite-list-table"
-					role="table"
-				>
-					<thead>
-						<tr>
-							{ headings.map( ( label ) => (
-								<th key={ label } scope="col">
-									{ label }
-								</th>
-							) ) }
-						</tr>
-					</thead>
-					<tbody>
-						{ loading && (
-							<TableSkeletonRows
-								headings={ headings }
-								count={ Math.min( perPage, 4 ) }
-								rowClass="storesuite-crm-directory-placeholder"
-							/>
-						) }
-						{ showResult &&
-							result.items.map( ( item ) => (
-								<tr
-									key={ item.id }
-									className="storesuite-list-row"
-								>
-									<td data-title={ headings[ 0 ] }>
-										<a
-											ref={
-												item.id === returnCustomerId
-													? returnLink
-													: undefined
-											}
-											href={ profileUrl( item.id ) }
-											onClick={ ( event ) => {
-												if (
-													! event.metaKey &&
-													! event.ctrlKey &&
-													! event.shiftKey &&
-													! event.altKey
-												) {
-													event.preventDefault();
-													onOpenProfile( item.id );
-												}
-											} }
-										>
-											{ item.name || item.email }
-										</a>
-									</td>
-									<td data-title={ headings[ 1 ] }>
-										{ item.email }
-									</td>
-									<td data-title={ headings[ 2 ] }>
-										<span
-											className={
-												item.type === 'guest'
-													? 'storesuite-badge'
-													: 'storesuite-badge storesuite-badge-info'
-											}
-										>
-											{ item.type === 'guest'
-												? __( 'Guest', 'storesuite' )
-												: __(
-														'Registered',
-														'storesuite'
-												  ) }
-										</span>
-									</td>
-									<td data-title={ headings[ 3 ] }>
-										{ item.orders_count }
-									</td>
-									<td data-title={ headings[ 4 ] }>
-										{ formatMoney( item.total_spend ) }
-									</td>
-									<td data-title={ headings[ 5 ] }>
-										{ formatMoney( item.avg_order_value ) }
-									</td>
-									<td data-title={ headings[ 6 ] }>
-										{ formatDate( item.date_last_active ) }
-									</td>
-								</tr>
-							) ) }
-						{ showResult && ! result.items.length && (
+				{ empty ? (
+					<EmptyState
+						title={
+							hasFilters
+								? __( 'No matching customers.', 'storesuite' )
+								: __( 'No customers yet.', 'storesuite' )
+						}
+						description={
+							hasFilters
+								? __(
+										'Try a different search or change the filters.',
+										'storesuite'
+								  )
+								: __(
+										'Customers who place an order or create an account appear here.',
+										'storesuite'
+								  )
+						}
+					/>
+				) : (
+					<table
+						className="my-storesuite-tbl storesuite-list-table"
+						role="table"
+					>
+						<thead>
 							<tr>
-								<td colSpan={ headings.length }>
-									{ hasFilters
-										? __(
-												'No matching customers.',
-												'storesuite'
-										  )
-										: __(
-												'No customers yet.',
-												'storesuite'
-										  ) }
-								</td>
+								{ headings.map( ( label ) => (
+									<th key={ label } scope="col">
+										{ label }
+									</th>
+								) ) }
 							</tr>
-						) }
-					</tbody>
-				</table>
+						</thead>
+						<tbody>
+							{ loading && (
+								<TableSkeletonRows
+									headings={ headings }
+									count={ Math.min( perPage, 4 ) }
+									rowClass="storesuite-crm-directory-placeholder"
+								/>
+							) }
+							{ showResult &&
+								result.items.map( ( item ) => (
+									<tr
+										key={ item.id }
+										className="storesuite-list-row"
+									>
+										<td data-title={ headings[ 0 ] }>
+											<a
+												ref={
+													item.id === returnCustomerId
+														? returnLink
+														: undefined
+												}
+												href={ profileUrl( item.id ) }
+												onClick={ ( event ) => {
+													if (
+														! event.metaKey &&
+														! event.ctrlKey &&
+														! event.shiftKey &&
+														! event.altKey
+													) {
+														event.preventDefault();
+														onOpenProfile(
+															item.id
+														);
+													}
+												} }
+											>
+												{ item.name || item.email }
+											</a>
+										</td>
+										<td data-title={ headings[ 1 ] }>
+											{ item.email }
+										</td>
+										<td data-title={ headings[ 2 ] }>
+											<span
+												className={
+													item.type === 'guest'
+														? 'storesuite-badge'
+														: 'storesuite-badge storesuite-badge-info'
+												}
+											>
+												{ item.type === 'guest'
+													? __(
+															'Guest',
+															'storesuite'
+													  )
+													: __(
+															'Registered',
+															'storesuite'
+													  ) }
+											</span>
+										</td>
+										<td data-title={ headings[ 3 ] }>
+											{ item.orders_count }
+										</td>
+										<td data-title={ headings[ 4 ] }>
+											{ formatMoney( item.total_spend ) }
+										</td>
+										<td data-title={ headings[ 5 ] }>
+											{ formatMoney(
+												item.avg_order_value
+											) }
+										</td>
+										<td data-title={ headings[ 6 ] }>
+											{ formatDate(
+												item.date_last_active
+											) }
+										</td>
+									</tr>
+								) ) }
+						</tbody>
+					</table>
+				) }
 			</div>
 			{ ! listError && (
 				<Pagination

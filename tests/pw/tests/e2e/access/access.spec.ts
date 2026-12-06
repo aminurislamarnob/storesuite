@@ -6,10 +6,12 @@ import { dashboardPath } from '../../../utils/testData';
  * Access control: only users who may manage the store reach the dashboard.
  */
 test.describe( 'logged-out visitors', () => {
+	// The provisioner activates Employee Manager, which sends them to its Team
+	// sign-in page instead of My Account.
 	test( 'are redirected away from the dashboard', async ( { page } ) => {
 		await page.goto( `${ dashboardPath }/` );
 
-		await expect( page ).toHaveURL( /my-account/ );
+		await expect( page ).toHaveURL( /team-login/ );
 		await expect( page.locator( '.my-storesuite-sidebar' ) ).toHaveCount( 0 );
 	} );
 

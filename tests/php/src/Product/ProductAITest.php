@@ -434,18 +434,45 @@ class ProductAITest extends StoreSuiteAjaxTestCase {
 	}
 
 	/**
-	 * Only users who can manage WooCommerce may generate.
+	 * Generating product copy needs Products add or edit; anyone else is
+	 * refused before the generator runs.
 	 *
 	 * @return void
 	 */
-	public function test_requires_manage_woocommerce() {
+	public function test_generating_needs_products_add_or_edit() {
 		$this->_setRole( 'customer' );
+		$this->assertSame( 'storesuite_forbidden', $this->generate( 'title', array( 'product_title' => 'Mug' ) )['data']['code'] );
 
-		$response = $this->generate( 'title', array( 'product_title' => 'Mug' ) );
-
-		$this->assertFalse( $response['success'] );
-		$this->assertStringContainsString( 'permission', $response['data']['message'] );
+		$this->sign_in_as_staff( 'products.view' );
+		$this->assertSame( 'storesuite_forbidden', $this->generate( 'title', array( 'product_title' => 'Mug' ) )['data']['code'] );
+		$bundle = $this->do_ajax( 'storesuite_generate_product_bundle', array( 'hint' => 'mug' ), '_storesuite_ai_', 'nonce' );
+		$this->assertSame( 'storesuite_forbidden', $bundle['data']['code'] );
 		$this->assertCount( 0, $this->calls );
+
+		foreach ( array( 'products.create', 'products.edit' ) as $permission ) {
+			$this->sign_in_as_staff( 'products.view', $permission );
+			$response = $this->generate( 'title', array( 'product_title' => 'Mug' ) );
+			$this->assertTrue( $response['success'], $permission . ': ' . wp_json_encode( $response ) );
+		}
+	}
+
+	/**
+	 * The Generate buttons show only to staff who may generate.
+	 *
+	 * @return void
+	 */
+	public function test_field_buttons_need_products_add_or_edit() {
+		$render = static function () {
+			ob_start();
+			( new ProductAI() )->render_field_button( 'title' );
+			return ob_get_clean();
+		};
+
+		$this->sign_in_as_staff( 'products.view' );
+		$this->assertSame( '', trim( $render() ) );
+
+		$this->sign_in_as_staff( 'products.view', 'products.edit' );
+		$this->assertStringContainsString( 'storesuite-ai-generate', $render() );
 	}
 
 	/**

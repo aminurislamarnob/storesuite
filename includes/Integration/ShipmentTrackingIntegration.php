@@ -2,6 +2,8 @@
 
 namespace PluginizeLab\StoreSuite\Integration;
 
+use PluginizeLab\StoreSuite\Order\OrderPermissions;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -60,6 +62,7 @@ class ShipmentTrackingIntegration {
 
 		add_action( 'wp_ajax_' . self::ADD_ACTION, array( $this, 'handle_add_tracking' ) );
 		add_action( 'wp_ajax_' . self::DELETE_ACTION, array( $this, 'handle_delete_tracking' ) );
+		add_filter( 'storesuite_permission_list', array( $this, 'register_permissions' ) );
 
 		add_filter( 'storesuite_order_list_columns', array( $this, 'add_list_column' ) );
 		add_action( 'storesuite_order_list_column_' . self::COLUMN_KEY, array( $this, 'render_list_column' ) );
@@ -106,16 +109,62 @@ class ShipmentTrackingIntegration {
 	}
 
 	/**
-	 * Whether the current user may view and manage tracking.
+	 * Whether the current user holds the capability AST itself gates on, so
+	 * the dashboard matches wp-admin.
 	 *
-	 * Uses the capability AST itself gates on, so the dashboard matches wp-admin.
+	 * @return bool
+	 */
+	protected function has_ast_access(): bool {
+		$capability = defined( 'AST_FREE_PLUGIN_ACCESS' ) ? AST_FREE_PLUGIN_ACCESS : 'manage_woocommerce';
+
+		return current_user_can( $capability );
+	}
+
+	/**
+	 * Whether the current user is a staff account holding an Orders action.
+	 * Staff use tracking through their Orders permissions instead of AST's
+	 * capability.
+	 *
+	 * @param string $action Orders action.
+	 * @return bool
+	 */
+	protected function staff_can( string $action ): bool {
+		return OrderPermissions::is_staff() && storesuite_current_user_can( 'orders', $action );
+	}
+
+	/**
+	 * List the tracking requests: adding and deleting tracking edit the order.
+	 *
+	 * @param array $entries Permission list (see Permission\PermissionList).
+	 * @return array
+	 */
+	public function register_permissions( $entries ) {
+		$entries = (array) $entries;
+
+		$entries[ 'ajax:' . self::ADD_ACTION ]    = array( 'needs' => 'orders.edit' );
+		$entries[ 'ajax:' . self::DELETE_ACTION ] = array( 'needs' => 'orders.edit' );
+
+		return $entries;
+	}
+
+	/**
+	 * Whether the current user may see an order's tracking: AST's access,
+	 * or Orders view.
+	 *
+	 * @return bool
+	 */
+	public function can_view(): bool {
+		return $this->has_ast_access() || $this->staff_can( 'view' );
+	}
+
+	/**
+	 * Whether the current user may add and delete tracking: AST's access,
+	 * or Orders edit.
 	 *
 	 * @return bool
 	 */
 	public function can_manage(): bool {
-		$capability = defined( 'AST_FREE_PLUGIN_ACCESS' ) ? AST_FREE_PLUGIN_ACCESS : 'manage_woocommerce';
-
-		return current_user_can( $capability );
+		return $this->has_ast_access() || $this->staff_can( 'edit' );
 	}
 
 	/**
@@ -289,7 +338,7 @@ class ShipmentTrackingIntegration {
 	 * @return array<string, string>
 	 */
 	public function add_list_column( $columns ) {
-		if ( $this->can_manage() ) {
+		if ( $this->can_view() ) {
 			$columns[ self::COLUMN_KEY ] = __( 'Shipment Tracking', 'storesuite' );
 		}
 
@@ -302,7 +351,7 @@ class ShipmentTrackingIntegration {
 	 * @param WC_Order $order Current order.
 	 */
 	public function render_list_column( $order ) {
-		if ( ! $order instanceof WC_Order || ! $this->can_manage() ) {
+		if ( ! $order instanceof WC_Order || ! $this->can_view() ) {
 			return;
 		}
 		?>
@@ -335,7 +384,7 @@ class ShipmentTrackingIntegration {
 	 * @param WC_Order $order Current order.
 	 */
 	public function render_order_details_card( $order ) {
-		if ( ! $order instanceof WC_Order || ! $this->can_manage() || 'auto-draft' === $order->get_status() ) {
+		if ( ! $order instanceof WC_Order || ! $this->can_view() || 'auto-draft' === $order->get_status() ) {
 			return;
 		}
 
@@ -372,6 +421,7 @@ class ShipmentTrackingIntegration {
 				'order'         => $order,
 				'items_html'    => $this->get_items_html( $order->get_id() ),
 				'status_change' => $status_change,
+				'can_manage'    => $this->can_manage(),
 			)
 		);
 	}
@@ -420,8 +470,9 @@ class ShipmentTrackingIntegration {
 			'orders/tracking/items',
 			'',
 			array(
-				'order_id' => $order_id,
-				'items'    => $this->get_tracking_items( $order_id ),
+				'order_id'   => $order_id,
+				'items'      => $this->get_tracking_items( $order_id ),
+				'can_manage' => $this->can_manage(),
 			)
 		);
 
@@ -449,7 +500,7 @@ class ShipmentTrackingIntegration {
 	}
 
 	/**
-	 * Verify the nonce and capability of a tracking AJAX request, then return its order.
+	 * Check the permission and nonce of a tracking AJAX request, then return its order.
 	 *
 	 * Sends a JSON error and exits when any check fails.
 	 *
@@ -458,12 +509,12 @@ class ShipmentTrackingIntegration {
 	 * @return WC_Order
 	 */
 	protected function get_request_order( string $action ): WC_Order {
-		if ( ! isset( $_POST['security'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['security'] ) ), $action ) ) {
-			wp_send_json_error( array( 'error' => __( 'Nonce verification failed', 'storesuite' ) ) );
+		if ( ! $this->can_manage() ) {
+			storesuite_ajax_forbidden();
 		}
 
-		if ( ! $this->can_manage() ) {
-			wp_send_json_error( array( 'error' => __( 'You do not have permission to perform this action.', 'storesuite' ) ) );
+		if ( ! isset( $_POST['security'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['security'] ) ), $action ) ) {
+			wp_send_json_error( array( 'error' => __( 'Nonce verification failed', 'storesuite' ) ) );
 		}
 
 		$order_id = isset( $_POST['order_id'] ) ? absint( $_POST['order_id'] ) : 0;
@@ -623,7 +674,7 @@ class ShipmentTrackingIntegration {
 	 * Enqueue the frontend script on the order pages that show tracking only.
 	 */
 	public function enqueue_script() {
-		if ( ! storesuite_is_dashboard_page() || ! $this->is_tracking_page() || ! $this->can_manage() ) {
+		if ( ! storesuite_is_dashboard_page() || ! $this->is_tracking_page() || ! $this->can_view() ) {
 			return;
 		}
 

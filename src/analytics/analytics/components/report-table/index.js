@@ -24,6 +24,7 @@ import {
 
 import ReportError from '../report-error';
 import DownloadIcon from './download-icon';
+import { canSearch } from '../../../lib/readable-filters';
 import { getDefaultDateRange } from '../../../utils/date';
 
 const TABLE_FILTER = 'storesuite_analytics_report_table';
@@ -75,6 +76,8 @@ const ReportTable = ( {
 	...tableProps
 } ) => {
 	const { items, query: reportQuery } = tableData;
+	// The search box suggests items; leave it out when the user can't load them.
+	const tableSearch = searchBy && canSearch( searchBy ) ? searchBy : undefined;
 	const initialSelectedRows = query[ compareParam ]
 		? getIdsFromQuery( query[ compareBy ] )
 		: [];
@@ -223,7 +226,7 @@ const ReportTable = ( {
 			/>
 			<TableCard
 				className="woocommerce-report-table"
-				hasSearch={ !! searchBy }
+				hasSearch={ !! tableSearch }
 				actions={ [
 					compareBy && (
 						<CompareButton
@@ -246,7 +249,7 @@ const ReportTable = ( {
 							{ labels.compareButton || __( 'Compare', 'storesuite' ) }
 						</CompareButton>
 					),
-					searchBy && (
+					tableSearch && (
 						<Search
 							allowFreeTextSearch={ true }
 							inlineTags
@@ -267,7 +270,7 @@ const ReportTable = ( {
 							placeholder={ labels.placeholder || __( 'Search by item name', 'storesuite' ) }
 							selected={ searchedLabels }
 							showClearButton={ true }
-							type={ searchBy }
+							type={ tableSearch }
 							disabled={ ! downloadable }
 						/>
 					),

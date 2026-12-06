@@ -75,6 +75,29 @@ trait StoreSuiteFixtures {
 	}
 
 	/**
+	 * Sign in as a staff account: dashboard access plus exactly the given
+	 * permissions, with no WordPress role.
+	 *
+	 * @param string ...$permissions `area.action` permissions, e.g. 'products.edit'.
+	 * @return int User ID.
+	 */
+	protected function sign_in_as_staff( ...$permissions ) {
+		$user_id = static::factory()->user->create( array( 'role' => '' ) );
+		$user    = get_user_by( 'id', $user_id );
+		$user->add_cap( 'storesuite_access_dashboard' );
+		foreach ( $permissions as $permission ) {
+			list( $area, $action ) = explode( '.', $permission );
+			$user->add_cap( storesuite_permission_cap( $area, $action ) );
+		}
+
+		// Reset first so capability checks never reuse a cached user.
+		wp_set_current_user( 0 );
+		wp_set_current_user( $user_id );
+
+		return $user_id;
+	}
+
+	/**
 	 * Write one key into the serialized storesuite_settings option.
 	 *
 	 * Mirrors how the plugin stores settings, so storesuite_get_option_by_key()

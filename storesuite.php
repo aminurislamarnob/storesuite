@@ -67,6 +67,24 @@ function storesuite_init_appsero_tracker() {
 
 	// Active insights.
 	$client->insights()->init();
+
+	// The deactivation survey on the Plugins screen checks its capability
+	// only after its nonce; refuse everyone but administrators first, as
+	// every StoreSuite AJAX action does.
+	add_action(
+		'wp_ajax_storesuite_submit-uninstall-reason',
+		static function () {
+			if ( current_user_can( 'manage_options' ) ) {
+				return;
+			}
+			// The helper loads with the plugin, which needs WooCommerce.
+			if ( function_exists( 'storesuite_ajax_forbidden' ) ) {
+				storesuite_ajax_forbidden();
+			}
+			wp_send_json_error( null, 403 );
+		},
+		0
+	);
 }
 
 storesuite_init_appsero_tracker();

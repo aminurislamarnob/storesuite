@@ -48,6 +48,13 @@ if ( $is_edit ) {
 	}
 }
 
+// The form adds a term with Attributes add and edits one with Attributes edit.
+if ( $is_edit && ! storesuite_current_user_can( 'attributes', 'edit', $term_id ) ) {
+	$is_edit   = false;
+	$edit_term = null;
+}
+$storesuite_show_term_form = $is_edit || storesuite_current_user_can( 'attributes', 'create' );
+
 $storesuite_search_term = isset( $_GET['search_by'] ) ? sanitize_text_field( wp_unslash( $_GET['search_by'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only search; no state change.
 
 $storesuite_current_page   = ( get_query_var( 'paged' ) ) ? absint( get_query_var( 'paged' ) ) : 1;
@@ -86,6 +93,7 @@ $terms = is_wp_error( $terms ) ? array() : $terms;
 			<?php do_action( 'storesuite_dashboard_before_main_content' ); ?>
 
 			<div class="row">
+				<?php if ( $storesuite_show_term_form ) : ?>
 				<div class="col-md-4">
 					<div class="storesuite-card">
 						<div class="storesuite-card-content">
@@ -134,7 +142,8 @@ $terms = is_wp_error( $terms ) ? array() : $terms;
 						</div>
 					</div>
 				</div>
-				<div class="col-md-8">
+				<?php endif; ?>
+				<div class="<?php echo esc_attr( $storesuite_show_term_form ? 'col-md-8' : 'col-md-12' ); ?>">
 					<div class="storesuite-table-header-part">
 						<div class="row align-items-center g-2">
 							<div class="col-md-auto storesuite-toolbar-bulk">
@@ -163,7 +172,16 @@ $terms = is_wp_error( $terms ) ? array() : $terms;
 								<thead>
 									<tr>
 										<th class="check-column">
-											<?php storesuite_get_template_part( 'shared/list-bulk-checkbox', '', array( 'is_all' => true ) ); ?>
+											<?php
+											storesuite_get_template_part(
+												'shared/list-bulk-checkbox',
+												'',
+												array(
+													'is_all'      => true,
+													'object_type' => 'attribute_term',
+												)
+											);
+											?>
 										</th>
 										<th><?php esc_html_e( 'Name', 'storesuite' ); ?></th>
 										<th><?php esc_html_e( 'Slug', 'storesuite' ); ?></th>
@@ -182,6 +200,7 @@ $terms = is_wp_error( $terms ) ? array() : $terms;
 													array(
 														'title' => esc_html__( 'No terms found!', 'storesuite' ),
 														'desc'  => esc_html__( 'There is nothing to display at the moment. Please try adding a term.', 'storesuite' ),
+														'icon'  => 'attribute-terms',
 													)
 												);
 												?>

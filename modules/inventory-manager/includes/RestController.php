@@ -37,7 +37,8 @@ class RestController extends WP_REST_Controller {
 	 * @return void
 	 */
 	public function register_routes() {
-		$permission = array( $this, 'permissions_check' );
+		$view = $this->allow( 'view' );
+		$edit = $this->allow( 'edit' );
 
 		// Paginated stock list for the React screen.
 		register_rest_route(
@@ -47,7 +48,7 @@ class RestController extends WP_REST_Controller {
 				array(
 					'methods'             => WP_REST_Server::READABLE,
 					'callback'            => array( $this, 'get_list' ),
-					'permission_callback' => $permission,
+					'permission_callback' => $view,
 					'args'                => $this->list_args(),
 				),
 			)
@@ -61,7 +62,7 @@ class RestController extends WP_REST_Controller {
 				array(
 					'methods'             => WP_REST_Server::CREATABLE,
 					'callback'            => array( $this, 'set_item_stock' ),
-					'permission_callback' => $permission,
+					'permission_callback' => $edit,
 					'args'                => array(
 						'qty' => array(
 							'required'          => true,
@@ -81,7 +82,7 @@ class RestController extends WP_REST_Controller {
 				array(
 					'methods'             => WP_REST_Server::CREATABLE,
 					'callback'            => array( $this, 'bulk_update' ),
-					'permission_callback' => $permission,
+					'permission_callback' => $edit,
 					'args'                => array(
 						'ids' => array(
 							'required' => true,
@@ -111,7 +112,7 @@ class RestController extends WP_REST_Controller {
 				array(
 					'methods'             => WP_REST_Server::READABLE,
 					'callback'            => array( $this, 'get_log' ),
-					'permission_callback' => $permission,
+					'permission_callback' => $view,
 					'args'                => array(
 						'product'  => array(
 							'type'              => 'integer',
@@ -141,7 +142,7 @@ class RestController extends WP_REST_Controller {
 				array(
 					'methods'             => WP_REST_Server::READABLE,
 					'callback'            => array( $this, 'get_low_stock' ),
-					'permission_callback' => $permission,
+					'permission_callback' => $view,
 				),
 			)
 		);
@@ -198,11 +199,16 @@ class RestController extends WP_REST_Controller {
 	}
 
 	/**
-	 * @return bool
+	 * A permission callback requiring one Inventory action: view to read the
+	 * stock list, log and low-stock view, edit to change stock.
+	 *
+	 * @param string $action Action key.
+	 * @return callable
 	 */
-	public function permissions_check( $request ) {
-		unset( $request );
-		return storesuite_current_user_can( 'manage_inventory' );
+	private function allow( $action ) {
+		return static function () use ( $action ) {
+			return storesuite_current_user_can( Module::AREA, $action );
+		};
 	}
 
 	/**

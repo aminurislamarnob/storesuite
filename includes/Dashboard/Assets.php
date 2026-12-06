@@ -79,6 +79,8 @@ class Assets {
 					'analyticsUrl'  => $analytics_url,
 					'reportsPath'   => wp_parse_url( $analytics_url, PHP_URL_PATH ),
 					'canViewOrders' => current_user_can( 'read_private_shop_orders' ),
+					// Area => actions the user holds; the quick actions offer only these.
+					'permissions'   => (object) \PluginizeLab\StoreSuite\Permission\Registry::current_user_permissions(),
 				]
 			),
 			'before'

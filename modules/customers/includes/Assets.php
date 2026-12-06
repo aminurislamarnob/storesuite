@@ -7,6 +7,8 @@
 
 namespace PluginizeLab\StoreSuite\Modules\Customers;
 
+use PluginizeLab\StoreSuite\Permission\Registry;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -38,7 +40,7 @@ class Assets {
 			return;
 		}
 
-		if ( ! storesuite_current_user_can( 'manage_customers' ) ) {
+		if ( ! storesuite_current_user_can( Module::AREA ) ) {
 			return;
 		}
 
@@ -66,12 +68,15 @@ class Assets {
 					'wcApiRoot'       => esc_url_raw( rest_url() ),
 					'nonce'           => wp_create_nonce( 'wp_rest' ),
 					'settings'        => Settings::get(),
-					'canExport'       => storesuite_current_user_can( Module::EXPORT ),
+					// The Customers actions the user holds; the app shows only their controls.
+					'can'             => Registry::current_user_actions( Module::AREA ),
 					'currency'        => get_woocommerce_currency(),
 					'currencyDecimals' => wc_get_price_decimals(),
 					'dateFormat'      => get_option( 'date_format' ),
 					'countries'       => WC()->countries->get_countries(),
 					'states'          => WC()->countries->get_states(),
+					// The empty-list illustration, with the Customers icon.
+					'emptyImage'      => storesuite_get_not_found_image( 'customers' ),
 				)
 			),
 			'before'

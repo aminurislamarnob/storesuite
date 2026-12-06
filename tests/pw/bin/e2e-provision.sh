@@ -24,6 +24,7 @@ $WP_CLI plugin activate woocommerce
 $WP_CLI plugin activate storesuite
 $WP_CLI eval 'if ( ! pluginizelab_storesuite()->modules->activate( "inventory-manager" ) ) { WP_CLI::error( "Inventory Manager could not be activated." ); }'
 $WP_CLI eval 'if ( ! pluginizelab_storesuite()->modules->activate( "customers" ) ) { WP_CLI::error( "Customer CRM could not be activated." ); }'
+$WP_CLI eval 'if ( ! pluginizelab_storesuite()->modules->activate( "employee-manager" ) ) { WP_CLI::error( "Employee Manager could not be activated." ); }'
 # Optional: the ACF integration spec skips itself when the plugin is absent.
 $WP_CLI plugin activate advanced-custom-fields || echo "ACF not installed; skipping."
 # Optional: the shipment tracking spec skips itself when the plugin is absent.
@@ -85,6 +86,23 @@ if [ "${E2E_WITH_RANK_MATH:-false}" = "true" ]; then
 	seed_e2e_image
 fi
 
+# Optional: both supported PDF invoice plugins, for the invoice documents spec
+# (it skips each plugin that is not active). PDF Invoices & Packing Slips turns
+# its documents on during its first wp-admin visit, so that step runs here.
+if [ "${E2E_WITH_PDF_INVOICES:-false}" = "true" ]; then
+	$WP_CLI plugin install woocommerce-pdf-invoices-packing-slips --activate \
+		|| echo "PDF Invoices & Packing Slips could not be installed here; its invoice spec will skip."
+	$WP_CLI eval 'if ( class_exists( "\\WPO\\IPS\\Install" ) ) { ( new \WPO\IPS\Install() )->do_install(); }' \
+		|| echo "PDF Invoices & Packing Slips setup did not run; its documents may be off."
+	$WP_CLI plugin install print-invoices-packing-slip-labels-for-woocommerce --activate \
+		|| echo "WebToffee PDF Invoices could not be installed here; its invoice spec will skip."
+	# Keep WebToffee's banners closed: the one it shows after the first print
+	# (set only while its option is missing) and its review request both widen
+	# wp-admin past a phone screen, which the admin Settings specs check.
+	$WP_CLI option update wt_pklist_banner_after_bulk_print_ipc 0
+	$WP_CLI option update wt_pklist_review_request 3
+fi
+
 # Optional: a deterministic AI text generator, so the AI Generate specs run
 # without a real provider (they skip themselves without it). Installed as a
 # must-use plugin next to this site's wp-content.
@@ -100,6 +118,31 @@ $WP_CLI rewrite flush
 
 $WP_CLI user create manager manager@example.com --role=shop_manager --user_pass=password || true
 $WP_CLI user create customer customer@example.com --role=customer --user_pass=password || true
+
+# One employee per ready-made staff role, for the role specs (utils/testData.ts
+# `staff`). Re-runnable: an existing account keeps its record and gets the role
+# and password back.
+$WP_CLI eval '
+$employees = "\\PluginizeLab\\StoreSuite\\Modules\\EmployeeManager\\EmployeeManager";
+$staff     = [
+	"shop-manager"    => "storesuite_shop_manager",
+	"product-editor"  => "storesuite_product_editor",
+	"order-fulfiller" => "storesuite_order_fulfiller",
+	"read-only"       => "storesuite_read_only",
+];
+foreach ( $staff as $name => $role ) {
+	$email = "e2e-{$name}@example.com";
+	$user  = get_user_by( "email", $email );
+	$id    = $user
+		? $employees::update( $user->ID, [ "role" => $role ] )
+		: $employees::create( [ "email" => $email, "first_name" => "E2E", "last_name" => ucwords( str_replace( "-", " ", $name ) ), "role" => $role ] );
+	if ( is_wp_error( $id ) ) {
+		WP_CLI::error( "{$email}: " . $id->get_error_message() );
+	}
+	wp_set_password( "password", $user ? $user->ID : $id );
+}
+echo "Staff seeded.\n";
+'
 
 $WP_CLI option update woocommerce_notify_low_stock_amount 3
 

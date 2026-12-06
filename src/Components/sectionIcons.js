@@ -5,6 +5,7 @@ import {
 	ArchiveBoxIcon,
 	DocumentTextIcon,
 	PuzzlePieceIcon,
+	UserGroupIcon,
 	UsersIcon,
 } from './icons';
 
@@ -17,6 +18,7 @@ import {
 const SECTION_ICONS = {
 	puzzle: PuzzlePieceIcon,
 	users: UsersIcon,
+	team: UserGroupIcon,
 	inventory: ArchiveBoxIcon,
 	archive: ArchiveBoxIcon,
 	document: DocumentTextIcon,

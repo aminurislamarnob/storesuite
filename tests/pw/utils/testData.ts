@@ -17,6 +17,17 @@ export const users = {
 };
 
 /**
+ * One Employee Manager account per ready-made staff role, created by the
+ * provisioning script. They sign in with their email address.
+ */
+export const staff = {
+	shopManager: { role: 'Shop Manager', username: 'e2e-shop-manager@example.com', password: 'password' },
+	productEditor: { role: 'Product Editor', username: 'e2e-product-editor@example.com', password: 'password' },
+	orderFulfiller: { role: 'Order Fulfiller', username: 'e2e-order-fulfiller@example.com', password: 'password' },
+	readOnly: { role: 'Read Only', username: 'e2e-read-only@example.com', password: 'password' },
+};
+
+/**
  * Products seeded by the provisioning script. The store-wide low stock
  * threshold is 3, so "Red Cap" (2) and "Sticker Pack" (1) are low stock.
  */
@@ -29,6 +40,8 @@ export const seed = {
 		stickers: { name: 'Sticker Pack', sku: 'STICK-1', stock: 1 },
 	},
 	coupon: 'welcome10',
+	/** Billing name on the seeded processing order (Bob's is completed, Carol's on hold). */
+	orderCustomer: 'Alice Tester',
 	lowStockThreshold: 3,
 };
 

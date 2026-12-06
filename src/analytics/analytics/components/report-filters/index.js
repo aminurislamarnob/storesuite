@@ -13,6 +13,10 @@ import { CurrencyContext } from '@woocommerce/currency';
 import { LOCALE } from '../../../utils/admin-settings';
 import { getDefaultDateRange } from '../../../utils/date';
 import ImportStatusBar from '../import-status-bar';
+import {
+	readableAdvancedFilters,
+	readableFilters,
+} from '../../../lib/readable-filters';
 
 // CES store key — safely handle if package not available.
 let CES_STORE_KEY = null;
@@ -48,6 +52,8 @@ class ReportFilters extends Component {
 		);
 		const dateQuery = { period, compare, before, after, primaryDate, secondaryDate };
 		const Currency  = this.context;
+		// Leave out the searches whose suggestions the user can't load.
+		const advanced  = readableAdvancedFilters( advancedFilters );
 
 		return (
 			<div className="woocommerce-analytics-report-header">
@@ -56,8 +62,8 @@ class ReportFilters extends Component {
 					siteLocale={ LOCALE.siteLocale }
 					currency={ Currency.getCurrencyConfig() }
 					path={ path }
-					filters={ filters }
-					advancedFilters={ advancedFilters }
+					filters={ readableFilters( filters, advanced ) }
+					advancedFilters={ advanced }
 					showDatePicker={ showDatePicker }
 					onDateSelect={ this.onDateSelect }
 					onFilterSelect={ this.onFilterSelect }

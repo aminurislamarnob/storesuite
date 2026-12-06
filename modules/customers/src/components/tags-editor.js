@@ -5,7 +5,15 @@ import Card from './card';
 import Field from './field';
 import { fetchCustomerTags, setCustomerTags } from '../api';
 
-export default function TagsEditor( { customerId } ) {
+/**
+ * A customer's manual tags. Adding and removing need Customers edit;
+ * without it the tags are read-only.
+ *
+ * @param {Object}  props
+ * @param {number}  props.customerId Customer ID.
+ * @param {boolean} props.canEdit    Whether the user may change the tags.
+ */
+export default function TagsEditor( { customerId, canEdit = false } ) {
 	const [ tags, setTags ] = useState( null );
 	const [ input, setInput ] = useState( '' );
 	const [ saving, setSaving ] = useState( false );
@@ -111,51 +119,63 @@ export default function TagsEditor( { customerId } ) {
 								className="storesuite-badge storesuite-tag-pill"
 							>
 								<span>{ tag.name }</span>
-								<button
-									type="button"
-									disabled={ saving }
-									aria-label={ sprintf(
-										/* translators: %s: tag name. */
-										__( 'Remove %s tag', 'storesuite' ),
-										tag.name
-									) }
-									onClick={ () =>
-										save(
-											tags
-												.filter(
-													( item ) =>
-														item.id !== tag.id
+								{ canEdit && (
+									<button
+										type="button"
+										disabled={ saving }
+										aria-label={ sprintf(
+											/* translators: %s: tag name. */
+											__( 'Remove %s tag', 'storesuite' ),
+											tag.name
+										) }
+										onClick={ () =>
+											save(
+												tags
+													.filter(
+														( item ) =>
+															item.id !== tag.id
+													)
+													.map(
+														( item ) => item.name
+													),
+												__(
+													'Tag removed.',
+													'storesuite'
 												)
-												.map( ( item ) => item.name ),
-											__( 'Tag removed.', 'storesuite' )
-										)
-									}
-								>
-									×
-								</button>
+											)
+										}
+									>
+										×
+									</button>
+								) }
 							</li>
 						) ) }
 					</ul>
-					<form
-						ref={ form }
-						className="storesuite-crm-tag-form"
-						onSubmit={ add }
-					>
-						<Field
-							label={ __( 'New tag', 'storesuite' ) }
-							name="tag"
-							value={ input }
-							onChange={ setInput }
-							maxLength={ 100 }
-						/>
-						<button
-							className="my-storesuite-button"
-							type="submit"
-							disabled={ saving || ! input.trim() }
+					{ ! canEdit && tags.length === 0 && (
+						<p>{ __( 'No tags yet.', 'storesuite' ) }</p>
+					) }
+					{ canEdit && (
+						<form
+							ref={ form }
+							className="storesuite-crm-tag-form"
+							onSubmit={ add }
 						>
-							{ __( 'Add tag', 'storesuite' ) }
-						</button>
-					</form>
+							<Field
+								label={ __( 'New tag', 'storesuite' ) }
+								name="tag"
+								value={ input }
+								onChange={ setInput }
+								maxLength={ 100 }
+							/>
+							<button
+								className="my-storesuite-button"
+								type="submit"
+								disabled={ saving || ! input.trim() }
+							>
+								{ __( 'Add tag', 'storesuite' ) }
+							</button>
+						</form>
+					) }
 				</>
 			) }
 		</Card>
