@@ -229,12 +229,13 @@
 	}
 
 	/* No bulk action for this user: the select cell is empty, so the
-	   card starts at the next cell. */
-	.storesuite-list-table tr.storesuite-list-row td.check-column:not(:has(input)) {
+	   card starts at the next cell. React lists draw the row checkbox as a
+	   button with role="checkbox", so that counts as a checkbox too. */
+	.storesuite-list-table tr.storesuite-list-row td.check-column:not(:has(input, [role="checkbox"])) {
 		display: none;
 	}
 
-	.storesuite-list-table tr.storesuite-list-row td.check-column:not(:has(input)) + td {
+	.storesuite-list-table tr.storesuite-list-row td.check-column:not(:has(input, [role="checkbox"])) + td {
 		border-top: 0 !important;
 	}
 
