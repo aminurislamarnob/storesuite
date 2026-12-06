@@ -182,6 +182,8 @@ export default function ReviewList() {
 	const [ loading, setLoading ] = useState( true );
 	const [ error, setError ] = useState( '' );
 	const [ attempt, setAttempt ] = useState( 0 );
+	// Reviews saved in the panel; the rating summary loads again after each.
+	const [ saves, setSaves ] = useState( 0 );
 	const [ searchText, setSearchText ] = useState( state.search );
 
 	// Change the list state through the address, so back/forward and a
@@ -269,6 +271,7 @@ export default function ReviewList() {
 	// A review saved in the panel: its row takes the saved values of the
 	// fields it shows (write routes answer with every row field).
 	function updateRow( saved ) {
+		setSaves( ( count ) => count + 1 );
 		setData( ( current ) => ( {
 			...current,
 			items: current.items.map( ( item ) =>
@@ -302,7 +305,10 @@ export default function ReviewList() {
 				</Notice>
 			) }
 
-			<RatingSummary productId={ state.product } refresh={ attempt } />
+			<RatingSummary
+				productId={ state.product }
+				refresh={ attempt + saves }
+			/>
 
 			<Tabs
 				value={ state.status }

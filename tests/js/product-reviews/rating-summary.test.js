@@ -11,6 +11,8 @@ jest.mock( '../../../modules/product-reviews/src/lib/api', () => ( {
 	getReviews: jest.fn(),
 	getRatingSummary: jest.fn(),
 	lookupProducts: jest.fn(),
+	getReview: jest.fn(),
+	updateReview: jest.fn(),
 } ) );
 
 const base = '/dashboard/reviews/';
@@ -27,6 +29,8 @@ const {
 	getReviews,
 	getRatingSummary,
 	lookupProducts,
+	getReview,
+	updateReview,
 } = require( '../../../modules/product-reviews/src/lib/api' );
 const ReviewList =
 	require( '../../../modules/product-reviews/src/views/ReviewList' ).default;
@@ -75,7 +79,8 @@ function starRows( region ) {
 
 describe( 'Rating summary', () => {
 	beforeEach( () => {
-		jest.clearAllMocks();
+		jest.resetAllMocks();
+		window.StoreSuiteReviews.can = [ 'view' ];
 		getReviews.mockResolvedValue( page );
 		getRatingSummary.mockResolvedValue( summary() );
 		lookupProducts.mockResolvedValue( [] );
@@ -227,6 +232,59 @@ describe( 'Rating summary', () => {
 			within( region ).getByText( '2 reviews waiting for approval' )
 		).toBeInTheDocument();
 		expect( getRatingSummary ).toHaveBeenCalledTimes( 2 );
+	} );
+
+	it( 'loads again after a review is edited in the panel', async () => {
+		const user = userEvent.setup();
+		window.StoreSuiteReviews.can = [ 'view', 'edit' ];
+		getReview.mockResolvedValue( {
+			...row,
+			content: 'Warm and soft.',
+			replies: [],
+		} );
+		updateReview.mockResolvedValue( {
+			...row,
+			rating: 5,
+			content: 'Warm and soft.',
+			replies: [],
+		} );
+		getRatingSummary.mockResolvedValueOnce( summary() );
+		getRatingSummary.mockResolvedValueOnce(
+			summary( {
+				average: 4.42,
+				stars: { 5: 8, 4: 2, 3: 1, 2: 0, 1: 1 },
+			} )
+		);
+		open( '?review=31' );
+
+		const region = await screen.findByRole( 'region', {
+			name: 'Rating summary',
+			hidden: true,
+		} );
+		await within( region ).findByText( '4.3' );
+
+		const dialog = await screen.findByRole( 'dialog', {
+			name: 'Review by Ann Lee',
+		} );
+		await user.click(
+			await within( dialog ).findByRole( 'button', {
+				name: 'Edit review',
+			} )
+		);
+		await user.click(
+			within(
+				within( dialog ).getByRole( 'group', { name: 'Rating' } )
+			).getByRole( 'radio', { name: '5 stars' } )
+		);
+		await user.click(
+			within( dialog ).getByRole( 'button', { name: 'Save changes' } )
+		);
+
+		expect(
+			await within( region ).findByText( '4.4' )
+		).toBeInTheDocument();
+		expect( getRatingSummary ).toHaveBeenCalledTimes( 2 );
+		expect( getReviews ).toHaveBeenCalledTimes( 1 );
 	} );
 
 	it( 'keeps the list when the summary cannot be loaded, with a way to try again', async () => {
