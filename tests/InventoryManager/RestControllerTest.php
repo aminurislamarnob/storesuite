@@ -285,6 +285,111 @@ class RestControllerTest extends WP_UnitTestCase {
 		$this->assertSame( 4, $row['qty_after'] );
 	}
 
+	public function test_log_rows_name_their_type_in_plain_words() {
+		StockLog::record( 501, 3, 4, 'manual' );
+		StockLog::record( 501, 4, 5, 'bulk' );
+		StockLog::record( 501, null, 6, 'adjustment' );
+		StockLog::record( 501, 6, 5, 'order_reduce', '#1' );
+		StockLog::record( 501, 5, 6, 'order_restore', '#1' );
+		StockLog::record( 501, null, null, 'status' );
+		StockLog::record( 501, 6, 9, 'supplier_sync' );
+
+		$data   = $this->dispatch( 'GET', '/inventory/log', array( 'product' => 501 ) )->get_data();
+		$labels = wp_list_pluck( $data['items'], 'change_type_label', 'change_type' );
+		ksort( $labels );
+
+		$this->assertSame(
+			array(
+				'adjustment'    => 'Changed elsewhere',
+				'bulk'          => 'Bulk update',
+				'manual'        => 'Manual edit',
+				'order_reduce'  => 'Order placed',
+				'order_restore' => 'Order cancelled or refunded',
+				'status'        => 'Status change',
+				'supplier_sync' => 'supplier_sync',
+			),
+			$labels,
+			'Known types are named in plain words; an unknown one is shown as stored.'
+		);
+	}
+
+	public function test_log_filters_by_type_with_totals_and_paging() {
+		StockLog::record( 601, 1, 2, 'manual' );
+		StockLog::record( 601, 2, 3, 'manual' );
+		StockLog::record( 601, 3, 4, 'manual' );
+		StockLog::record( 601, 4, 9, 'bulk' );
+		StockLog::record( 602, 5, 6, 'manual' );
+
+		$first = $this->dispatch(
+			'GET',
+			'/inventory/log',
+			array(
+				'type'     => 'manual',
+				'per_page' => 3,
+			)
+		);
+		$data  = $first->get_data();
+		$this->assertSame( 4, $data['total'] );
+		$this->assertSame( 2, $data['total_pages'] );
+		$this->assertSame( '4', $first->get_headers()['X-WP-Total'] );
+		$this->assertSame( array( 'manual' ), array_unique( wp_list_pluck( $data['items'], 'change_type' ) ) );
+		$this->assertCount( 3, $data['items'] );
+
+		$second = $this->dispatch(
+			'GET',
+			'/inventory/log',
+			array(
+				'type'     => 'manual',
+				'per_page' => 3,
+				'page'     => 2,
+			)
+		)->get_data();
+		$this->assertCount( 1, $second['items'] );
+		$this->assertSame( 'manual', $second['items'][0]['change_type'] );
+
+		$both = $this->dispatch(
+			'GET',
+			'/inventory/log',
+			array(
+				'type'    => 'manual',
+				'product' => 601,
+			)
+		)->get_data();
+		$this->assertSame( 3, $both['total'], 'The type and product filters work together.' );
+
+		$this->assertSame( 1, $this->dispatch( 'GET', '/inventory/log', array( 'type' => 'bulk' ) )->get_data()['total'] );
+		$this->assertSame( 5, $this->dispatch( 'GET', '/inventory/log' )->get_data()['total'], 'No type lists every row.' );
+	}
+
+	public function test_log_names_the_product_it_is_filtered_to() {
+		$product = $this->create_product( 'Wool Scarf', 5 );
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$wpdb->query( 'DELETE FROM ' . Installer::stock_log_table() );
+
+		$data = $this->dispatch( 'GET', '/inventory/log', array( 'product' => $product->get_id() ) )->get_data();
+		$this->assertSame(
+			array(
+				'id'   => $product->get_id(),
+				'name' => 'Wool Scarf',
+			),
+			$data['product'],
+			'The product is named even before it has any movements.'
+		);
+		$this->assertSame( array(), $data['items'] );
+
+		$gone = $this->dispatch( 'GET', '/inventory/log', array( 'product' => 999999 ) )->get_data();
+		$this->assertSame( '#999999', $gone['product']['name'], 'A deleted product is named by its ID, as its rows are.' );
+
+		$this->assertNull( $this->dispatch( 'GET', '/inventory/log' )->get_data()['product'] );
+	}
+
+	public function test_log_refuses_a_type_it_does_not_know() {
+		$response = $this->dispatch( 'GET', '/inventory/log', array( 'type' => 'nonsense' ) );
+
+		$this->assertSame( 400, $response->get_status() );
+	}
+
 	/*
 	|-----------------------------------------------------------------------
 	| GET /inventory/low-stock (cached feed)
