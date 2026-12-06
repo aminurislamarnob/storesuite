@@ -10,6 +10,8 @@ import { BrowserRouter } from 'react-router-dom';
 jest.mock( '../../../modules/product-reviews/src/lib/api', () => ( {
 	getReviews: jest.fn(),
 	lookupProducts: jest.fn(),
+	// The rating summary above the list never loads here.
+	getRatingSummary: jest.fn( () => new Promise( () => {} ) ),
 } ) );
 
 const base = '/dashboard/reviews/';

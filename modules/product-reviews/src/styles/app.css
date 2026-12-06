@@ -80,6 +80,11 @@ table.storesuite-review-list thead th {
 	color: var( --border );
 }
 
+/* The rating summary's bar per star level, in the star color. */
+.ss-ui .storesuite-rating-bar-fill {
+	background-color: rgb( 245 158 11 );
+}
+
 /* A row opens its review in the panel. */
 .ss-ui tr.storesuite-review-row {
 	cursor: pointer;

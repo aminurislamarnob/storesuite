@@ -48,6 +48,7 @@ import TableSkeleton from '../components/TableSkeleton';
 import Stars from '../components/Stars';
 import { StatusBadge, VerifiedOwner } from '../components/ReviewBadges';
 import ReviewPanel from '../components/ReviewPanel';
+import RatingSummary from '../components/RatingSummary';
 
 /**
  * The app config the PHP enqueue provides.
@@ -282,6 +283,8 @@ export default function ReviewList() {
 					) }
 				</Notice>
 			) }
+
+			<RatingSummary productId={ state.product } refresh={ attempt } />
 
 			<Tabs
 				value={ state.status }

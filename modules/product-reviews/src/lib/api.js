@@ -41,6 +41,20 @@ export function lookupProducts( params ) {
 }
 
 /**
+ * GET the rating summary of the store, or of one product:
+ * `{ product, total, average, stars, pending }`. `product` is `{ id, name }`
+ * or null, `total` counts approved reviews and `stars` maps 5 down to 1 to
+ * how many of them give that many stars. A product that does not exist
+ * rejects with the code `storesuite_review_product_not_found`.
+ *
+ * @param {Object} params Query args: `product_id`, or none for the store.
+ * @return {Promise<Object>} The summary.
+ */
+export function getRatingSummary( params ) {
+	return apiFetch( { path: addQueryArgs( `${ BASE }/summary`, params ) } );
+}
+
+/**
  * GET one review with its replies. A missing review rejects with the code
  * `storesuite_review_not_found`.
  *
