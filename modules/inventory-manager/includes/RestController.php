@@ -575,7 +575,7 @@ class RestController extends WP_REST_Controller {
 			}
 
 			// No quantity to change, and stock management stays as it is.
-			if ( ! StockRepository::is_managed( $product ) ) {
+			if ( ! StockRepository::manages_own_stock( $product ) ) {
 				++$skipped;
 				continue;
 			}

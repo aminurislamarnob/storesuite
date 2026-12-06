@@ -233,7 +233,7 @@ class StockRepository {
 			return null;
 		}
 
-		$managed = self::is_managed( $product );
+		$managed = self::manages_own_stock( $product );
 		$qty     = $managed ? $product->get_stock_quantity() : null;
 		// The amount WooCommerce raises its low-stock event at: the item's
 		// own, else WooCommerce's store-wide threshold. Only a kept count has one.
@@ -261,12 +261,13 @@ class StockRepository {
 
 	/**
 	 * Whether the item keeps its own stock count. A variation that follows
-	 * its parent's stock (`'parent'`) does not.
+	 * its parent's stock (`'parent'`) does not; see
+	 * manages_own_or_parent_stock().
 	 *
 	 * @param \WC_Product $product Product or variation.
 	 * @return bool
 	 */
-	public static function is_managed( $product ) {
+	public static function manages_own_stock( $product ) {
 		return true === $product->get_manage_stock();
 	}
 
@@ -321,10 +322,10 @@ class StockRepository {
 	 * @return \WP_Error|null
 	 */
 	public static function refuse_change( $product, $needs_count ) {
-		if ( $needs_count && ! self::is_managed( $product ) ) {
+		if ( $needs_count && ! self::manages_own_stock( $product ) ) {
 			return new \WP_Error( 'storesuite_stock_not_managed', __( 'Stock is not managed for this product.', 'storesuite' ) );
 		}
-		if ( ! $needs_count && self::status_follows_quantity( $product ) ) {
+		if ( ! $needs_count && self::manages_own_or_parent_stock( $product ) ) {
 			return new \WP_Error( 'storesuite_stock_managed', __( 'The stock status of this product follows its stock quantity.', 'storesuite' ) );
 		}
 
@@ -332,14 +333,15 @@ class StockRepository {
 	}
 
 	/**
-	 * Whether WooCommerce derives the item's stock status from a quantity:
-	 * its own, or its parent's for a variation that follows the parent's
-	 * stock. Only an item where it does not can have its status set by hand.
+	 * Whether the item's stock is managed, by itself or, for a variation
+	 * that follows its parent's stock (`'parent'`), by its parent. Either way
+	 * WooCommerce derives its stock status from a quantity; only an item
+	 * where it does not can have its status set by hand.
 	 *
 	 * @param \WC_Product $product Product or variation.
 	 * @return bool
 	 */
-	public static function status_follows_quantity( $product ) {
+	private static function manages_own_or_parent_stock( $product ) {
 		return (bool) $product->get_manage_stock();
 	}
 
