@@ -134,8 +134,8 @@ class StockExportTest extends StoreSuiteTestCase {
 		$this->assertSame(
 			array(
 				array( 'ID', 'Product', 'SKU', 'Type', 'Stock managed', 'Status', 'Stock', 'Low threshold', 'Backorders' ),
-				// No stock management: no quantity and no threshold.
-				array( (string) $card->get_id(), 'Paper Card', '', 'Simple product', 'No', 'Out of stock', '', '', 'Do not allow' ),
+				// No stock management: no quantity, threshold or backorder setting, as on screen.
+				array( (string) $card->get_id(), 'Paper Card', '', 'Simple product', 'No', 'Out of stock', '', '', '' ),
 				// Without its own low-stock amount: WooCommerce's store-wide one.
 				array( (string) $large->get_id(), 'Tee', '', 'Variation', 'Yes', 'In stock', '1', '2', 'Do not allow' ),
 				array( (string) $scarf->get_id(), 'Wool Scarf', 'WS-1', 'Simple product', 'Yes', 'In stock', '14', '3', 'Allow, but notify customer' ),

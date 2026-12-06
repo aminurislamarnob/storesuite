@@ -439,7 +439,8 @@ class RestController extends WP_REST_Controller {
 			StockLog::status_label( $item['stock_status'] ),
 			$item['stock_qty'],
 			$item['low_stock'],
-			$backorders[ $item['backorders'] ] ?? $item['backorders'],
+			// Backorders only apply to a stock-managed item; empty otherwise, as on screen.
+			$item['managed'] ? ( $backorders[ $item['backorders'] ] ?? $item['backorders'] ) : '',
 		);
 	}
 

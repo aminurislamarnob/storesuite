@@ -130,7 +130,7 @@ test( 'a store owner filters, sorts and edits the stock list, follows a history 
 		expect( csv.rows ).toEqual( [
 			[ 'ID', 'Product', 'SKU', 'Type', 'Stock managed', 'Status', 'Stock', 'Low threshold', 'Backorders' ],
 			[ String( ids.candle ), candle.name, candle.sku, 'Simple product', 'Yes', 'Out of stock', '0', String( seed.lowStockThreshold ), 'Do not allow' ],
-			[ String( ids.beanie ), beanie.name, beanie.sku, 'Simple product', 'No', 'Out of stock', '', '', 'Do not allow' ],
+			[ String( ids.beanie ), beanie.name, beanie.sku, 'Simple product', 'No', 'Out of stock', '', '', '' ],
 		] );
 	} finally {
 		await putBackStockCheck( api, ids );
