@@ -1,13 +1,12 @@
 <?php
 /**
- * Inventory Manager — REST controller (low-stock widget feed).
+ * Inventory Manager — REST controller.
  *
  * @package StoreSuite
  */
 
 namespace PluginizeLab\StoreSuite\Modules\InventoryManager;
 
-use PluginizeLab\StoreSuite\Cache;
 use WP_REST_Controller;
 use WP_REST_Server;
 
@@ -16,12 +15,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Exposes the low-stock list at `storesuite/v1/inventory/low-stock` for the
- * dashboard-home widget. Cached briefly and busted on stock changes.
+ * The `storesuite/v1/inventory` routes behind the Inventory screen: the stock
+ * list, single and bulk stock updates, and the movement log.
  */
 class RestController extends WP_REST_Controller {
-
-	const CACHE_KEY = 'inventory_low_stock';
 
 	/**
 	 * Constructor.
@@ -32,7 +29,7 @@ class RestController extends WP_REST_Controller {
 	}
 
 	/**
-	 * Register routes + cache-busting on stock changes. Called on rest_api_init.
+	 * Register routes. Called on rest_api_init.
 	 *
 	 * @return void
 	 */
@@ -133,19 +130,6 @@ class RestController extends WP_REST_Controller {
 				),
 			)
 		);
-
-		// Low-stock feed (kept for the dashboard-home widget / banner).
-		register_rest_route(
-			$this->namespace,
-			'/' . $this->rest_base . '/low-stock',
-			array(
-				array(
-					'methods'             => WP_REST_Server::READABLE,
-					'callback'            => array( $this, 'get_low_stock' ),
-					'permission_callback' => $view,
-				),
-			)
-		);
 	}
 
 	/**
@@ -184,23 +168,8 @@ class RestController extends WP_REST_Controller {
 	}
 
 	/**
-	 * Bust the cache when stock changes. Registered from Module::boot().
-	 *
-	 * @return void
-	 */
-	public static function register_cache_busting() {
-		$bust = function () {
-			if ( class_exists( Cache::class ) ) {
-				Cache::delete( self::CACHE_KEY );
-			}
-		};
-		add_action( 'woocommerce_product_set_stock', $bust );
-		add_action( 'woocommerce_variation_set_stock', $bust );
-	}
-
-	/**
 	 * A permission callback requiring one Inventory action: view to read the
-	 * stock list, log and low-stock view, edit to change stock.
+	 * stock list and log, edit to change stock.
 	 *
 	 * @param string $action Action key.
 	 * @return callable
@@ -401,47 +370,5 @@ class RestController extends WP_REST_Controller {
 		$response->header( 'X-WP-TotalPages', (string) $result['total_pages'] );
 
 		return $response;
-	}
-
-	/**
-	 * GET the low-stock list (cached 5 minutes).
-	 *
-	 * @param \WP_REST_Request $request Request.
-	 * @return \WP_REST_Response
-	 */
-	public function get_low_stock( $request ) {
-		$limit = $request->get_param( 'per_page' ) ? absint( $request->get_param( 'per_page' ) ) : 20;
-
-		if ( class_exists( Cache::class ) ) {
-			$cached = Cache::get( self::CACHE_KEY );
-			if ( is_array( $cached ) ) {
-				return rest_ensure_response( array_slice( $cached, 0, $limit ) );
-			}
-		}
-
-		$result = StockRepository::get_paginated(
-			array(
-				'low_only' => true,
-				'per_page' => 100,
-				'paged'    => 1,
-			)
-		);
-
-		$items = array();
-		foreach ( $result['items'] as $item ) {
-			$items[] = array(
-				'id'        => $item['id'],
-				'name'      => $item['name'],
-				'sku'       => $item['sku'],
-				'stock_qty' => $item['stock_qty'],
-				'low_stock' => $item['low_stock'],
-			);
-		}
-
-		if ( class_exists( Cache::class ) ) {
-			Cache::set( self::CACHE_KEY, $items, 5 * MINUTE_IN_SECONDS );
-		}
-
-		return rest_ensure_response( array_slice( $items, 0, $limit ) );
 	}
 }
