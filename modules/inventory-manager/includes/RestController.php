@@ -206,7 +206,7 @@ class RestController extends WP_REST_Controller {
 			),
 			'stock_status' => array(
 				'type'    => 'string',
-				'enum'    => array( '', 'instock', 'outofstock', 'onbackorder' ),
+				'enum'    => array_merge( array( '' ), array_keys( wc_get_product_stock_status_options() ) ),
 				'default' => '',
 			),
 			'low_only'     => array(
@@ -241,7 +241,7 @@ class RestController extends WP_REST_Controller {
 			),
 			'stock_status'     => array(
 				'type' => 'string',
-				'enum' => array( 'instock', 'outofstock', 'onbackorder' ),
+				'enum' => array_keys( wc_get_product_stock_status_options() ),
 			),
 			'low_stock_amount' => array(
 				'description'       => __( 'The item\'s own low-stock amount; empty clears it, so the store-wide threshold applies.', 'storesuite' ),
@@ -266,7 +266,7 @@ class RestController extends WP_REST_Controller {
 			'backorders'       => array(
 				'description' => __( 'Whether the item sells without stock: not allowed, allowed with a notice to the customer, or allowed.', 'storesuite' ),
 				'type'        => 'string',
-				'enum'        => array( 'no', 'notify', 'yes' ),
+				'enum'        => array_keys( wc_get_product_backorder_options() ),
 			),
 		);
 	}
