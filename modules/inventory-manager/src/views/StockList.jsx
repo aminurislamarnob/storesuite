@@ -1,13 +1,15 @@
 /**
  * Stock list — searchable, filterable table of every published product and
  * variation that carries stock, with inline quantity editing and a bulk
- * update action. Rows without stock management have no quantity.
+ * update action. Rows without stock management have no quantity. The
+ * Product and Stock headings sort the list; the sort lives in the address
+ * with the filters.
  */
 import { useState, useEffect, useRef } from '@wordpress/element';
 import { useNavigate } from 'react-router-dom';
 import { __ } from '@wordpress/i18n';
 import { Notice } from '@wordpress/components';
-import { Search } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react';
 import { getStock, setStock, bulkUpdate } from '../lib/api';
 import { toast } from '../components/ui/sonner';
 import { Button } from '../components/ui/button';
@@ -77,6 +79,10 @@ const HEADINGS = [
 	__( 'Stock', 'storesuite' ),
 	__( 'Low threshold', 'storesuite' ),
 ];
+// The `orderby` of the list route each sortable heading sorts by, by its
+// index in HEADINGS. The first is the default sort.
+const SORTS = { 0: 'name', 3: 'stock' };
+const DEFAULT_SORT = { sort: 'name', dir: 'asc' };
 const SELECT_ALL_LABEL = __( 'Select all stock rows', 'storesuite' );
 // Shown for a value the row does not have.
 const NO_VALUE = '—';
@@ -84,16 +90,24 @@ const NO_VALUE = '—';
 // Read the initial filters from the URL so deep links keep working.
 function initialFilters() {
 	const q = new URLSearchParams( window.location.search );
+	const sort = q.get( 'sort' );
 	return {
 		search: q.get( 'search_by' ) || '',
 		stock_status: q.get( 'stock_status' ) || '',
 		low_only: q.get( 'low_only' ) === '1',
+		// `sort` and `dir`, not `orderby` and `order`, which are WordPress
+		// public query vars.
+		sort: Object.values( SORTS ).includes( sort )
+			? sort
+			: DEFAULT_SORT.sort,
+		dir: q.get( 'dir' ) === 'desc' ? 'desc' : DEFAULT_SORT.dir,
 		// `pg`, not `paged`: WordPress redirects `paged` away on the dashboard.
 		page: Math.max( 1, parseInt( q.get( 'pg' ), 10 ) || 1 ),
 	};
 }
 
 // The address for the current filters, or null when it already shows them.
+// A sort at its default (name, A to Z) is left out.
 function filtersSearch( filters ) {
 	const q = new URLSearchParams( window.location.search );
 	q.set( 'view', 'list' );
@@ -102,9 +116,66 @@ function filtersSearch( filters ) {
 		? q.set( 'stock_status', filters.stock_status )
 		: q.delete( 'stock_status' );
 	filters.low_only ? q.set( 'low_only', '1' ) : q.delete( 'low_only' );
+	// Set after the filters, so a sort always follows them in the address.
+	q.delete( 'sort' );
+	q.delete( 'dir' );
+	if ( filters.sort !== DEFAULT_SORT.sort ) {
+		q.set( 'sort', filters.sort );
+	}
+	if ( filters.dir !== DEFAULT_SORT.dir ) {
+		q.set( 'dir', filters.dir );
+	}
 	filters.page > 1 ? q.set( 'pg', filters.page ) : q.delete( 'pg' );
 	const search = '?' + q.toString();
 	return search === window.location.search ? null : search;
+}
+
+/**
+ * A column heading that sorts the list by its column. The current sort shows
+ * as an arrow and, for screen readers, as the heading's `aria-sort`.
+ *
+ * @param {Object}                 props
+ * @param {string}                 props.label   Heading text.
+ * @param {string}                 props.sort    The column's sort key.
+ * @param {Object}                 props.filters Current filters and sort.
+ * @param {(sort: string) => void} props.onSort  Called with the sort key.
+ * @return {Element} Heading cell.
+ */
+function SortableHead( { label, sort, filters, onSort } ) {
+	const active = filters.sort === sort;
+	const ascending = filters.dir === 'asc';
+	let Icon = ArrowUpDown;
+	let ariaSort;
+	if ( active ) {
+		Icon = ascending ? ArrowUp : ArrowDown;
+		ariaSort = ascending ? 'ascending' : 'descending';
+	}
+
+	return (
+		<TableHead
+			role="columnheader"
+			scope="col"
+			aria-sort={ ariaSort }
+			className="storesuite-stock-sortable"
+		>
+			<button
+				type="button"
+				className="storesuite-stock-sort ss:inline-flex ss:items-center ss:gap-1 ss:p-0"
+				onClick={ () => onSort( sort ) }
+			>
+				{ label }
+				<Icon
+					aria-hidden="true"
+					focusable="false"
+					className={
+						active
+							? 'ss:h-3.5 ss:w-3.5'
+							: 'ss:h-3.5 ss:w-3.5 ss:text-muted-foreground'
+					}
+				/>
+			</button>
+		</TableHead>
+	);
 }
 
 // One editable table row (owns its quantity input state).
@@ -238,6 +309,8 @@ export default function StockList() {
 			search: filters.search,
 			stock_status: filters.stock_status,
 			low_only: filters.low_only,
+			orderby: filters.sort,
+			order: filters.dir,
 			page: filters.page,
 			per_page: PER_PAGE,
 		} )
@@ -277,6 +350,17 @@ export default function StockList() {
 
 	function update( patch ) {
 		setFilters( ( f ) => ( { ...f, ...patch } ) );
+	}
+
+	// A heading sorts A to Z or lowest first; clicking it again reverses
+	// that. A new sort starts again from page 1.
+	function sortBy( sort ) {
+		setFilters( ( f ) => ( {
+			...f,
+			sort,
+			dir: f.sort === sort && f.dir === 'asc' ? 'desc' : 'asc',
+			page: 1,
+		} ) );
 	}
 
 	function toggle( id ) {
@@ -464,9 +548,25 @@ export default function StockList() {
 								</label>
 							</TableHead>
 						) }
-						{ HEADINGS.map( ( heading ) => (
-							<TableHead key={ heading } role="columnheader" scope="col">{ heading }</TableHead>
-						) ) }
+						{ HEADINGS.map( ( heading, index ) =>
+							SORTS[ index ] ? (
+								<SortableHead
+									key={ heading }
+									label={ heading }
+									sort={ SORTS[ index ] }
+									filters={ filters }
+									onSort={ sortBy }
+								/>
+							) : (
+								<TableHead
+									key={ heading }
+									role="columnheader"
+									scope="col"
+								>
+									{ heading }
+								</TableHead>
+							)
+						) }
 					</TableRow>
 				</TableHeader>
 				<TableBody role="rowgroup">

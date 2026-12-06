@@ -106,6 +106,116 @@ describe( 'Inventory stock list', () => {
 		window.history.pushState( {}, '', '/' );
 	} );
 
+	describe( 'sorting', () => {
+		afterEach( () => {
+			window.history.pushState( {}, '', '/' );
+		} );
+
+		it( 'sorts by stock, lowest first, then highest first', async () => {
+			window.history.pushState( {}, '', '/?view=list&low_only=1&pg=2' );
+			getStock.mockResolvedValue( {
+				...stock,
+				total: 45,
+				total_pages: 3,
+			} );
+			render( <StockList />, { wrapper: BrowserRouter } );
+			await screen.findByText( 'Wool Scarf' );
+
+			const stockHeader = screen.getByRole( 'columnheader', {
+				name: 'Stock',
+			} );
+			fireEvent.click(
+				within( stockHeader ).getByRole( 'button', { name: 'Stock' } )
+			);
+			await screen.findByText( 'Wool Scarf' );
+
+			// A new sort starts again from page 1 and keeps the filters.
+			expect( getStock ).toHaveBeenLastCalledWith(
+				expect.objectContaining( {
+					orderby: 'stock',
+					order: 'asc',
+					low_only: true,
+					page: 1,
+				} )
+			);
+			expect( stockHeader ).toHaveAttribute( 'aria-sort', 'ascending' );
+			expect(
+				screen.getByRole( 'columnheader', { name: 'Product' } )
+			).not.toHaveAttribute( 'aria-sort' );
+			expect( window.location.search ).toBe(
+				'?view=list&low_only=1&sort=stock'
+			);
+
+			fireEvent.click(
+				within( stockHeader ).getByRole( 'button', { name: 'Stock' } )
+			);
+			await screen.findByText( 'Wool Scarf' );
+
+			expect( getStock ).toHaveBeenLastCalledWith(
+				expect.objectContaining( { orderby: 'stock', order: 'desc' } )
+			);
+			expect( stockHeader ).toHaveAttribute( 'aria-sort', 'descending' );
+			expect( window.location.search ).toBe(
+				'?view=list&low_only=1&sort=stock&dir=desc'
+			);
+		} );
+
+		it( 'lists by product name A to Z until the heading reverses it', async () => {
+			render( <StockList />, { wrapper: BrowserRouter } );
+			await screen.findByText( 'Wool Scarf' );
+
+			const productHeader = screen.getByRole( 'columnheader', {
+				name: 'Product',
+			} );
+			expect( getStock ).toHaveBeenLastCalledWith(
+				expect.objectContaining( { orderby: 'name', order: 'asc' } )
+			);
+			expect( productHeader ).toHaveAttribute( 'aria-sort', 'ascending' );
+			expect(
+				screen.getByRole( 'columnheader', { name: 'Stock' } )
+			).not.toHaveAttribute( 'aria-sort' );
+
+			fireEvent.click(
+				within( productHeader ).getByRole( 'button', {
+					name: 'Product',
+				} )
+			);
+			await screen.findByText( 'Wool Scarf' );
+
+			expect( getStock ).toHaveBeenLastCalledWith(
+				expect.objectContaining( { orderby: 'name', order: 'desc' } )
+			);
+			expect( productHeader ).toHaveAttribute(
+				'aria-sort',
+				'descending'
+			);
+			expect( window.location.search ).toBe( '?view=list&dir=desc' );
+		} );
+
+		it( 'opens on the sort and filters named in the address', async () => {
+			window.history.pushState(
+				{},
+				'',
+				'/?view=list&search_by=wool&stock_status=instock&low_only=1&sort=stock&dir=desc'
+			);
+			render( <StockList />, { wrapper: BrowserRouter } );
+			await screen.findByText( 'Wool Scarf' );
+
+			expect( getStock ).toHaveBeenLastCalledWith(
+				expect.objectContaining( {
+					search: 'wool',
+					stock_status: 'instock',
+					low_only: true,
+					orderby: 'stock',
+					order: 'desc',
+				} )
+			);
+			expect(
+				screen.getByRole( 'columnheader', { name: 'Stock' } )
+			).toHaveAttribute( 'aria-sort', 'descending' );
+		} );
+	} );
+
 	it( 'shows a dash and no quantity input on a row without stock management', async () => {
 		window.StoreSuiteInventory.can = [ 'view', 'edit' ];
 		getStock.mockResolvedValue( { ...stock, items: [ unmanaged ] } );
