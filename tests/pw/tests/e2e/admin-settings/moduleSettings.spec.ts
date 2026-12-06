@@ -108,7 +108,10 @@ test.describe.serial( 'module settings in the Settings screen', () => {
 			await expect( main.getByRole( 'checkbox', { name: label } ) ).toBeVisible();
 		}
 		await expect( main.getByRole( 'spinbutton', { name: 'Stock log retention (days)' } ) ).toBeVisible();
-		await expect( main.getByRole( 'spinbutton', { name: 'Default low-stock threshold' } ) ).toBeVisible();
+		await expect(
+			main.getByRole( 'spinbutton', { name: 'Default low-stock threshold' } ),
+			'The low-stock threshold is WooCommerce\'s own'
+		).toHaveCount( 0 );
 		await expect( main.getByRole( 'link', { name: 'Configure this email in WooCommerce →' } ) ).toHaveCount( 2 );
 	} );
 
@@ -125,12 +128,12 @@ test.describe.serial( 'module settings in the Settings screen', () => {
 			expect( customersBody.module_values.customers.default_sort ).toBe( 'orders' );
 
 			await page.goto( `${ SETTINGS_PAGE }#/settings/inventory-manager` );
-			const threshold = main.getByRole( 'spinbutton', { name: 'Default low-stock threshold' } );
-			await threshold.fill( '7' );
+			const retention = main.getByRole( 'spinbutton', { name: 'Stock log retention (days)' } );
+			await retention.fill( '45' );
 			await saveAndCapture( page, () => main.getByRole( 'button', { name: 'Save Changes' } ).click() );
 
 			await page.reload();
-			await expect( threshold ).toHaveValue( '7' );
+			await expect( retention ).toHaveValue( '45' );
 
 			await page.goto( `${ SETTINGS_PAGE }#/settings/customers` );
 			await expect( main.getByRole( 'combobox', { name: 'Default sort' } ) ).toHaveValue( 'orders' );
@@ -139,7 +142,7 @@ test.describe.serial( 'module settings in the Settings screen', () => {
 				module_values: {
 					customers: { default_sort: before.customers.default_sort },
 					'inventory-manager': {
-						low_stock_default_threshold: before[ 'inventory-manager' ].low_stock_default_threshold,
+						log_retention_days: before[ 'inventory-manager' ].log_retention_days,
 					},
 				},
 			} );

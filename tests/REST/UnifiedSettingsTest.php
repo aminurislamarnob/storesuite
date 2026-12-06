@@ -673,7 +673,48 @@ class UnifiedSettingsTest extends ModuleRestTestCase {
 		$this->assertSame( 'Inventory', $sections['inventory-manager']['label'] );
 		$this->assertSame( 'inventory', $sections['inventory-manager']['icon'] );
 		$this->assertSame( 'inventory', $this->module_icon( 'inventory-manager' ), 'The Modules card uses the same icon.' );
-		$this->assertCount( 5, $sections['inventory-manager']['fields'] );
+		$this->assertCount( 4, $sections['inventory-manager']['fields'] );
+	}
+
+	public function test_inventory_settings_leave_the_low_stock_threshold_to_woocommerce() {
+		$module = new \PluginizeLab\StoreSuite\Modules\InventoryManager\Module( STORESUITE_DIR . '/modules/inventory-manager/module.php' );
+		add_filter(
+			'storesuite_register_modules',
+			function ( $registered ) use ( $module ) {
+				$registered['inventory-manager'] = $module;
+				return $registered;
+			}
+		);
+		$this->pretend_woocommerce_is_active();
+		$this->install_fixtures( array(), array( 'inventory-manager' ) );
+		// A store that saved the former "Default low-stock threshold".
+		update_option( 'storesuite_inventory_manager_settings', array( 'low_stock_default_threshold' => 7 ) );
+
+		$data     = $this->dispatch( 'GET', '/settings/sections' )->get_data();
+		$sections = $this->sections_by_slug( $data['module_sections'] );
+
+		$this->assertSame(
+			array( 'enable_low_stock_alert_email', 'enable_daily_stock_digest_email', 'enable_stock_log', 'log_retention_days' ),
+			array_column( $sections['inventory-manager']['fields'], 'key' )
+		);
+		$this->assertArrayNotHasKey( 'low_stock_default_threshold', $data['module_values']['inventory-manager'], 'The saved value is ignored.' );
+
+		$saved = $this->dispatch(
+			'POST',
+			'/settings',
+			array(
+				'module_values' => array(
+					'inventory-manager' => array(
+						'log_retention_days'          => 90,
+						'low_stock_default_threshold' => 9,
+					),
+				),
+			)
+		)->get_data();
+
+		$this->assertSame( 90, $saved['module_values']['inventory-manager']['log_retention_days'], 'The other settings still save.' );
+		$this->assertArrayNotHasKey( 'low_stock_default_threshold', $saved['module_values']['inventory-manager'] );
+		$this->assertArrayNotHasKey( 'low_stock_default_threshold', get_option( 'storesuite_inventory_manager_settings' ) );
 	}
 
 	/**
