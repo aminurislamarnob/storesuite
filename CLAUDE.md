@@ -139,7 +139,7 @@ cd tests/pw && npm test          # Playwright e2e + REST API suites (see tests/p
 
    **Nav:** top tabs in `Layout.js` and the Settings sidebar in `SettingsLayout.js` are `NavLink`s with heroicons; module section icons come from `sectionIcons.js` (icon keys such as `users`, `inventory`, `document`; unknown keys get the puzzle icon).
 
-   **Icons:** All heroicons are re-exported from `src/Components/icons.js` (24/outline). Add new icons there before importing elsewhere.
+   **Icons:** the admin settings app uses heroicons (24/outline), all re-exported from `src/Components/icons.js`. Add new icons there before importing elsewhere. Module React apps on the Inventory/shadcn stack (Tailwind `ss:` prefix, shadcn components in the module's `src/components/ui/`; Inventory, Product Reviews) use `lucide-react` instead; see `docs/how-to-add-module.md` §3.6.
 
 2. **Frontend Dashboard (jQuery + vanilla JS):** Located in `assets/frontend/`. Scripts include `script.js` (main), `form-handler.js` (CRUD forms with SweetAlert2), `order.js` (order management with selectWoo), `product.js` (product forms). Templates rendered server-side via PHP. Localized data passed via `wp_localize_script()` under `storeSuiteFormHandler`, `StoreSuite_Order`, `StoreSuite_Product` globals.
 

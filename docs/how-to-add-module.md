@@ -581,10 +581,17 @@ inflate the bundle):
   StoreSuite primitives. Today these are bundled; later they can be flipped
   to externals without touching module source.
 
-**Imports to avoid** (they bloat the bundle):
+**Icons** follow the stack the screen is built on. Neither library is
+externalized: each icon a module uses (~1 KB, tree-shaken) ships in that
+module's bundle, so import only the icons you render.
 
-- `@heroicons/react/24/outline` — fine in small doses (~1 KB per icon,
-  tree-shaken) but each icon ships in every module that uses it.
+- An admin screen in the Settings app (`storesuite_admin_routes`):
+  heroicons (`@heroicons/react/24/outline`), as the admin app, which
+  imports them through `src/Components/icons.js`.
+- A frontend dashboard app on the Inventory/shadcn stack (Tailwind with
+  the `ss:` prefix, shadcn components in the module's
+  `src/components/ui/`; Inventory and Product Reviews): `lucide-react`,
+  which those components already import. Don't mix heroicons into it.
 
 **Several views on one dashboard page.** `react-router-dom` is not
 externalized, so it ships inside each module bundle that imports it. A
