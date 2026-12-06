@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /**
  * Inventory management module: a stock list across products/variations with
- * inline + bulk quantity edits, a low-stock view and dashboard widget, a stock
+ * inline + bulk quantity edits, a low-stock view, a stock
  * movement log, and low-stock email alerts. Registers the `inventory`
  * permission area: view, and edit for stock changes.
  */
@@ -96,7 +96,6 @@ class Module extends BaseModule {
 
 		( new StockLog() )->register();
 		( new Emails\Manager() )->register();
-		RestController::register_cache_busting();
 	}
 
 	/**
@@ -179,7 +178,6 @@ class Module extends BaseModule {
 			'POST /' . $base . '/(?P<id>\\d+)/stock' => 'inventory.edit',
 			'POST /' . $base . '/bulk'              => 'inventory.edit',
 			'GET /' . $base . '/log'                => 'inventory.view',
-			'GET /' . $base . '/low-stock'          => 'inventory.view',
 		);
 
 		foreach ( $routes as $route => $needs ) {
