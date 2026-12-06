@@ -7,6 +7,7 @@
 
 namespace PluginizeLab\StoreSuite\Modules\ProductReviews;
 
+use PluginizeLab\StoreSuite\Cache;
 use WP_Comment;
 use WP_Comment_Query;
 
@@ -24,6 +25,11 @@ class ReviewRepository {
 	 * Characters of review text a list row shows.
 	 */
 	const EXCERPT_LENGTH = 140;
+
+	/**
+	 * Cache key of the number of reviews waiting for approval.
+	 */
+	const PENDING_COUNT_CACHE_KEY = 'reviews_pending_count';
 
 	/**
 	 * A page of reviews, newest first.
@@ -77,6 +83,65 @@ class ReviewRepository {
 			'type'      => 'review',
 			'parent'    => 0,
 		);
+	}
+
+	/**
+	 * How many reviews wait for approval: pending top-level reviews.
+	 * Replies waiting for approval do not count. Cached.
+	 *
+	 * @return int
+	 */
+	public static function pending_count() {
+		$cached = Cache::get( self::PENDING_COUNT_CACHE_KEY );
+
+		if ( false !== $cached ) {
+			return (int) $cached;
+		}
+
+		$count = (int) ( new WP_Comment_Query() )->query(
+			array_merge(
+				self::review_query_args(),
+				array(
+					'status' => 'hold',
+					'count'  => true,
+				)
+			)
+		);
+
+		Cache::set( self::PENDING_COUNT_CACHE_KEY, $count );
+
+		return $count;
+	}
+
+	/**
+	 * Clear the cached counts after any comment change, wherever it is made:
+	 * the dashboard, wp-admin or the store front. Called from Module::boot().
+	 *
+	 * @return void
+	 */
+	public static function register_cache_busting() {
+		$hooks = array(
+			'wp_insert_comment',
+			'edit_comment',
+			// Status changes, including spam, trash, restore and permanent delete.
+			'transition_comment_status',
+			// A product's comments follow it to the trash and back.
+			'trashed_post_comments',
+			'untrashed_post_comments',
+		);
+
+		foreach ( $hooks as $hook ) {
+			add_action( $hook, array( self::class, 'clear_cache' ) );
+		}
+	}
+
+	/**
+	 * Forget the cached counts.
+	 *
+	 * @return void
+	 */
+	public static function clear_cache() {
+		Cache::delete( self::PENDING_COUNT_CACHE_KEY );
 	}
 
 	/**
