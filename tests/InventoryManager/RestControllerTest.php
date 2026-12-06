@@ -1188,6 +1188,37 @@ class RestControllerTest extends WP_UnitTestCase {
 		$this->assertNull( $this->dispatch( 'GET', '/inventory/log' )->get_data()['product'] );
 	}
 
+	public function test_a_product_filter_does_not_name_a_product_the_list_cannot_hold() {
+		$draft = $this->create_product( 'Secret Draft', 5 );
+		$draft->set_status( 'draft' );
+		$draft->save();
+		$private = $this->create_product( 'Secret Private', 5 );
+		$private->set_status( 'private' );
+		$private->save();
+		$trashed = $this->create_product( 'Secret Trashed', 5 );
+		wp_trash_post( $trashed->get_id() );
+		$hidden_parent = new \WC_Product_Variable();
+		$hidden_parent->set_name( 'Secret Parent' );
+		$hidden_parent->set_status( 'draft' );
+		$hidden_parent->save();
+		$variation = new \WC_Product_Variation();
+		$variation->set_parent_id( $hidden_parent->get_id() );
+		$variation->set_manage_stock( true );
+		$variation->set_stock_quantity( 5 );
+		$variation->save();
+
+		foreach ( array( $draft, $private, $trashed, $variation ) as $product ) {
+			$id = $product->get_id();
+			foreach ( array( '/inventory', '/inventory/log' ) as $route ) {
+				$this->assertSame(
+					'#' . $id,
+					$this->dispatch( 'GET', $route, array( 'product' => $id ) )->get_data()['product']['name'],
+					"$route does not name product $id: guessing IDs must not reveal unlisted products."
+				);
+			}
+		}
+	}
+
 	public function test_log_refuses_a_type_it_does_not_know() {
 		$response = $this->dispatch( 'GET', '/inventory/log', array( 'type' => 'nonsense' ) );
 

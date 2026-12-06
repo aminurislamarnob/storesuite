@@ -331,7 +331,7 @@ class RestController extends WP_REST_Controller {
 				// not listed, so the screen can say what it shows.
 				'product'     => $query['product_id'] ? array(
 					'id'   => $query['product_id'],
-					'name' => $this->product_name( $query['product_id'] ),
+					'name' => $this->filter_product_name( $query['product_id'] ),
 				) : null,
 			)
 		);
@@ -667,7 +667,7 @@ class RestController extends WP_REST_Controller {
 				// any movements, so the screen can say whose history it shows.
 				'product'     => $product_id ? array(
 					'id'   => $product_id,
-					'name' => $this->product_name( $product_id ),
+					'name' => $this->filter_product_name( $product_id ),
 				) : null,
 			)
 		);
@@ -678,8 +678,7 @@ class RestController extends WP_REST_Controller {
 	}
 
 	/**
-	 * A product's name for the list and the log; a deleted product is named
-	 * by its ID.
+	 * The name of a log row's product; a deleted product is named by its ID.
 	 *
 	 * @param int $product_id Product or variation ID.
 	 * @return string
@@ -688,5 +687,23 @@ class RestController extends WP_REST_Controller {
 		$product = wc_get_product( $product_id );
 
 		return $product ? $product->get_name() : '#' . $product_id;
+	}
+
+	/**
+	 * The name of the product a list or log filter names, which comes from
+	 * the address and so can be any ID. Only a product the stock list could
+	 * hold is named (published, and for a variation its parent too); any
+	 * other is named by its ID, so guessing IDs reveals no draft, private or
+	 * trashed product.
+	 *
+	 * @param int $product_id Product or variation ID.
+	 * @return string
+	 */
+	private function filter_product_name( $product_id ) {
+		$product = wc_get_product( $product_id );
+		$public  = $product && 'publish' === get_post_status( $product->get_id() )
+			&& ( ! $product->get_parent_id() || 'publish' === get_post_status( $product->get_parent_id() ) );
+
+		return $public ? $product->get_name() : '#' . $product_id;
 	}
 }
