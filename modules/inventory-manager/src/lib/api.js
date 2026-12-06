@@ -29,6 +29,15 @@ export function setStock( id, qty ) {
 	} );
 }
 
+// POST a new stock status for one item without stock management.
+export function setStockStatus( id, stockStatus ) {
+	return apiFetch( {
+		path: `${ BASE }/${ id }/stock`,
+		method: 'POST',
+		data: { stock_status: stockStatus },
+	} );
+}
+
 // POST a bulk change (set / increase / decrease) across selected items.
 export function bulkUpdate( ids, op, qty ) {
 	return apiFetch( {

@@ -11,6 +11,7 @@ import { Toaster } from '../../../modules/inventory-manager/src/components/ui/so
 jest.mock( '../../../modules/inventory-manager/src/lib/api', () => ( {
 	getStock: jest.fn(),
 	setStock: jest.fn(),
+	setStockStatus: jest.fn(),
 	bulkUpdate: jest.fn(),
 	getLog: jest.fn(),
 } ) );
@@ -57,6 +58,7 @@ Element.prototype.releasePointerCapture = jest.fn();
 window.StoreSuiteInventory = { perPage: 20, can: [ 'view' ] };
 const {
 	getStock,
+	setStockStatus,
 	bulkUpdate,
 } = require( '../../../modules/inventory-manager/src/lib/api' );
 const StockList =
@@ -221,8 +223,8 @@ describe( 'Inventory stock list', () => {
 
 		const row = ( await screen.findByText( 'Paper Card' ) ).closest( 'tr' );
 		expect(
-			within( row ).getByRole( 'cell', { name: 'Out of stock' } )
-		).toBeVisible();
+			within( row ).getByRole( 'combobox', { name: 'Stock status' } )
+		).toHaveTextContent( 'Out of stock' );
 		// SKU, quantity and threshold are all empty.
 		expect(
 			within( row ).getAllByRole( 'cell', { name: '—' } )
@@ -247,11 +249,99 @@ describe( 'Inventory stock list', () => {
 		).toHaveAttribute( 'href', expect.stringContaining( 'product_id=12' ) );
 	} );
 
+	it( 'changes the status of a row without stock management in place', async () => {
+		window.StoreSuiteInventory.can = [ 'view', 'edit' ];
+		getStock.mockClear();
+		getStock.mockResolvedValue( { ...stock, items: [ unmanaged ] } );
+		setStockStatus.mockResolvedValue( {
+			message: 'Stock updated.',
+			item: { ...unmanaged, stock_status: 'onbackorder' },
+		} );
+		render(
+			<>
+				<StockList />
+				<Toaster />
+			</>,
+			{ wrapper: BrowserRouter }
+		);
+
+		const row = ( await screen.findByText( 'Paper Card' ) ).closest( 'tr' );
+		fireEvent.keyDown(
+			within( row ).getByRole( 'combobox', { name: 'Stock status' } ),
+			{ key: 'Enter' }
+		);
+		fireEvent.click(
+			await screen.findByRole( 'option', { name: 'On backorder' } )
+		);
+
+		expect( await screen.findByText( 'Stock updated.' ) ).toBeVisible();
+		expect( setStockStatus ).toHaveBeenCalledWith( 12, 'onbackorder' );
+		expect(
+			within( row ).getByRole( 'combobox', { name: 'Stock status' } )
+		).toHaveTextContent( 'On backorder' );
+		// Updated in place: the list is not loaded again.
+		expect( getStock ).toHaveBeenCalledTimes( 1 );
+	} );
+
+	it( 'keeps the old status when the change is refused', async () => {
+		window.StoreSuiteInventory.can = [ 'view', 'edit' ];
+		getStock.mockResolvedValue( { ...stock, items: [ unmanaged ] } );
+		setStockStatus.mockRejectedValue(
+			new Error( 'The stock status of this product follows its stock quantity.' )
+		);
+		render(
+			<>
+				<StockList />
+				<Toaster />
+			</>,
+			{ wrapper: BrowserRouter }
+		);
+
+		const row = ( await screen.findByText( 'Paper Card' ) ).closest( 'tr' );
+		fireEvent.keyDown(
+			within( row ).getByRole( 'combobox', { name: 'Stock status' } ),
+			{ key: 'Enter' }
+		);
+		fireEvent.click(
+			await screen.findByRole( 'option', { name: 'In stock' } )
+		);
+
+		expect(
+			await screen.findByText(
+				'The stock status of this product follows its stock quantity.'
+			)
+		).toBeVisible();
+		expect(
+			within( row ).getByRole( 'combobox', { name: 'Stock status' } )
+		).toHaveTextContent( 'Out of stock' );
+	} );
+
+	it( 'shows the status of a row without stock management as text without edit', async () => {
+		window.StoreSuiteInventory.can = [ 'view' ];
+		getStock.mockResolvedValue( { ...stock, items: [ unmanaged ] } );
+		render( <StockList />, { wrapper: BrowserRouter } );
+
+		const row = ( await screen.findByText( 'Paper Card' ) ).closest( 'tr' );
+		expect(
+			within( row ).getByRole( 'cell', { name: 'Out of stock' } )
+		).toBeVisible();
+		expect(
+			within( row ).queryByRole( 'combobox', { name: 'Stock status' } )
+		).not.toBeInTheDocument();
+	} );
+
 	it( 'offers stock editing and bulk updates with edit', async () => {
 		window.StoreSuiteInventory.can = [ 'view', 'edit' ];
 		render( <StockList />, { wrapper: BrowserRouter } );
 
 		await screen.findByText( 'Wool Scarf' );
+		// WooCommerce derives a stock-managed row's status from its quantity.
+		expect(
+			screen.getByRole( 'cell', { name: 'In stock' } )
+		).toBeVisible();
+		expect(
+			screen.queryByRole( 'combobox', { name: 'Stock status' } )
+		).not.toBeInTheDocument();
 		expect(
 			screen.getByRole( 'spinbutton', { name: 'Stock quantity' } )
 		).toHaveValue( 14 );

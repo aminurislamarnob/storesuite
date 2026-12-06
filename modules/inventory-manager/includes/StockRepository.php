@@ -258,6 +258,18 @@ class StockRepository {
 	}
 
 	/**
+	 * Whether WooCommerce derives the item's stock status from a quantity:
+	 * its own, or its parent's for a variation that follows the parent's
+	 * stock. Only an item where it does not can have its status set by hand.
+	 *
+	 * @param \WC_Product $product Product or variation.
+	 * @return bool
+	 */
+	public static function status_follows_quantity( $product ) {
+		return (bool) $product->get_manage_stock();
+	}
+
+	/**
 	 * Set an item's stock quantity, logging the movement.
 	 *
 	 * @param int    $id     Product/variation ID.
@@ -292,5 +304,37 @@ class StockRepository {
 		StockLog::record( $product->get_id(), $before, $qty, $reason );
 
 		return (int) $qty;
+	}
+
+	/**
+	 * Set the stock status of an item without stock management, logging the
+	 * change. A stock-managed item's status follows its quantity, so it is
+	 * refused.
+	 *
+	 * @param int    $id     Product/variation ID.
+	 * @param string $status instock|outofstock|onbackorder.
+	 * @return string|\WP_Error New status, or error.
+	 */
+	public static function set_stock_status( $id, $status ) {
+		$product = wc_get_product( $id );
+		if ( ! $product ) {
+			return new \WP_Error( 'storesuite_no_product', __( 'Product not found.', 'storesuite' ) );
+		}
+
+		if ( self::status_follows_quantity( $product ) ) {
+			return new \WP_Error( 'storesuite_stock_managed', __( 'The stock status of this product follows its stock quantity.', 'storesuite' ) );
+		}
+
+		$before = $product->get_stock_status();
+		if ( $before === $status ) {
+			return $before;
+		}
+
+		$product->set_stock_status( $status );
+		$product->save();
+
+		StockLog::record_status( $product->get_id(), $before, $product->get_stock_status() );
+
+		return $product->get_stock_status();
 	}
 }
