@@ -125,8 +125,8 @@ class StockRepositoryTest extends WP_UnitTestCase {
 		$this->assertSame( $out->get_id(), $result['items'][0]['id'] );
 	}
 
-	public function test_low_only_uses_per_product_amount_with_default_threshold_fallback() {
-		// The module's default low-stock threshold is 2.
+	public function test_low_only_uses_per_product_amount_with_store_wide_threshold_fallback() {
+		// WooCommerce's store-wide low-stock threshold defaults to 2.
 		$low_by_default  = $this->create_product( 'Low Default', 1 );
 		$this->create_product( 'Healthy', 10 );
 		$low_by_own_rule = $this->create_product( 'Low Custom', 5, array( 'low_stock_amount' => 6 ) );
@@ -184,7 +184,7 @@ class StockRepositoryTest extends WP_UnitTestCase {
 		$this->assertSame( 'Described', $row['name'] );
 		$this->assertSame( 'DESC-1', $row['sku'] );
 		$this->assertSame( 7, $row['stock_qty'] );
-		$this->assertSame( 2, $row['low_stock'], 'No per-product amount set: the module default (2) applies.' );
+		$this->assertSame( 2, $row['low_stock'], 'No per-product amount set: WooCommerce\'s store-wide threshold (2) applies.' );
 		$this->assertFalse( $row['is_low'] );
 
 		$this->assertNull( StockRepository::describe( 999999 ) );

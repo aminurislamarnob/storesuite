@@ -11,6 +11,7 @@ namespace PluginizeLab\StoreSuite\Tests\InventoryManager;
 use PluginizeLab\StoreSuite\Cache;
 use PluginizeLab\StoreSuite\Modules\InventoryManager\Installer;
 use PluginizeLab\StoreSuite\Modules\InventoryManager\RestController;
+use PluginizeLab\StoreSuite\Modules\InventoryManager\Settings;
 use PluginizeLab\StoreSuite\Modules\InventoryManager\StockLog;
 use WC_Product_Simple;
 use WP_REST_Request;
@@ -117,6 +118,29 @@ class RestControllerTest extends WP_UnitTestCase {
 		return $product;
 	}
 
+	/**
+	 * What the stock list says about one product's low state: the Low
+	 * threshold column, the row highlight, the banner total and the
+	 * "Low stock only" result.
+	 *
+	 * @param int $id Product ID.
+	 * @return array{low_stock:mixed,is_low:mixed,banner_total:int,low_only_ids:int[]}
+	 */
+	private function low_stock_view( $id ) {
+		$all = $this->dispatch( 'GET', '/inventory' )->get_data();
+		$row = wp_list_filter( $all['items'], array( 'id' => $id ) );
+		$row = reset( $row );
+
+		$low_only = $this->dispatch( 'GET', '/inventory', array( 'low_only' => true ) )->get_data();
+
+		return array(
+			'low_stock'    => $row['low_stock'],
+			'is_low'       => $row['is_low'],
+			'banner_total' => $all['totals']['low'],
+			'low_only_ids' => wp_list_pluck( $low_only['items'], 'id' ),
+		);
+	}
+
 	/*
 	|-----------------------------------------------------------------------
 	| Permissions
@@ -144,7 +168,7 @@ class RestControllerTest extends WP_UnitTestCase {
 
 	public function test_list_returns_items_low_total_and_pagination_headers() {
 		$this->create_product( 'Healthy', 10 );
-		$this->create_product( 'Nearly Gone', 1 ); // Below the default threshold of 2.
+		$this->create_product( 'Nearly Gone', 1 ); // Below WooCommerce's default store-wide threshold of 2.
 
 		$response = $this->dispatch( 'GET', '/inventory' );
 		$data     = $response->get_data();
@@ -167,6 +191,69 @@ class RestControllerTest extends WP_UnitTestCase {
 
 		$this->assertSame( 1, $data['total'] );
 		$this->assertSame( $low->get_id(), $data['items'][0]['id'] );
+	}
+
+	public function test_a_product_without_its_own_amount_is_low_at_the_woocommerce_store_wide_threshold() {
+		// A value saved for the module's former "Default low-stock threshold" is ignored.
+		update_option( Settings::OPTION_KEY, array( 'low_stock_default_threshold' => 10 ) );
+		$product = $this->create_product( 'Four Left', 4 );
+
+		update_option( 'woocommerce_notify_low_stock_amount', 3 );
+		$this->assertSame(
+			array(
+				'low_stock'    => 3,
+				'is_low'       => false,
+				'banner_total' => 0,
+				'low_only_ids' => array(),
+			),
+			$this->low_stock_view( $product->get_id() ),
+			'Above the store-wide threshold: not low.'
+		);
+
+		update_option( 'woocommerce_notify_low_stock_amount', 5 );
+		$this->assertSame(
+			array(
+				'low_stock'    => 5,
+				'is_low'       => true,
+				'banner_total' => 1,
+				'low_only_ids' => array( $product->get_id() ),
+			),
+			$this->low_stock_view( $product->get_id() ),
+			'Raising the store-wide threshold makes the same product low.'
+		);
+	}
+
+	public function test_a_products_own_low_stock_amount_wins_over_the_store_wide_threshold() {
+		update_option( 'woocommerce_notify_low_stock_amount', 5 );
+
+		$earlier = $this->create_product( 'Warns Earlier', 7 );
+		$earlier->set_low_stock_amount( 8 );
+		$earlier->save();
+
+		$later = $this->create_product( 'Warns Later', 3 );
+		$later->set_low_stock_amount( 1 );
+		$later->save();
+
+		$this->assertSame(
+			array(
+				'low_stock'    => 8,
+				'is_low'       => true,
+				'banner_total' => 1,
+				'low_only_ids' => array( $earlier->get_id() ),
+			),
+			$this->low_stock_view( $earlier->get_id() ),
+			'Its own amount (8) makes 7 in stock low, above the store-wide 5.'
+		);
+		$this->assertSame(
+			array(
+				'low_stock'    => 1,
+				'is_low'       => false,
+				'banner_total' => 1,
+				'low_only_ids' => array( $earlier->get_id() ),
+			),
+			$this->low_stock_view( $later->get_id() ),
+			'Its own amount (1) keeps 3 in stock out of the low list, below the store-wide 5.'
+		);
 	}
 
 	/*
