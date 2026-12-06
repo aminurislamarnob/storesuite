@@ -1,7 +1,8 @@
 /**
  * Stock list — searchable, filterable table of every published product and
- * variation that carries stock, with inline quantity editing and a bulk
- * update action. Rows without stock management have no quantity.
+ * variation that carries stock, with inline editing of a stock-managed row's
+ * quantity, low-stock amount and backorders, and a bulk update action. Rows
+ * without stock management have no quantity.
  */
 import { useState, useEffect, useRef } from '@wordpress/element';
 import { useNavigate } from 'react-router-dom';
@@ -58,14 +59,17 @@ function userCanEdit() {
 	return ( cfg.can || [] ).includes( 'edit' );
 }
 
-// Skeleton widths per column: checkbox, product, sku, status, stock, threshold.
+// Skeleton widths per column: checkbox, product, sku, status, stock,
+// threshold, backorders, save.
 const SKELETON_COLUMNS = [
 	'ss:h-4 ss:w-4',
 	'ss:h-5 ss:w-40',
 	'ss:h-5 ss:w-16',
 	'ss:h-6 ss:w-20',
 	'ss:h-9 ss:w-24',
-	'ss:h-5 ss:w-8',
+	'ss:h-9 ss:w-20',
+	'ss:h-9 ss:w-48',
+	'ss:h-9 ss:w-14',
 ];
 
 const HEADINGS = [
@@ -74,7 +78,10 @@ const HEADINGS = [
 	__( 'Status', 'storesuite' ),
 	__( 'Stock', 'storesuite' ),
 	__( 'Low threshold', 'storesuite' ),
+	__( 'Backorders', 'storesuite' ),
 ];
+// The column holding each row's Save button, for users with Inventory edit.
+const ACTIONS_HEADING = __( 'Actions', 'storesuite' );
 const SELECT_ALL_LABEL = __( 'Select all stock rows', 'storesuite' );
 // Shown for a value the row does not have.
 const NO_VALUE = '—';
@@ -85,6 +92,33 @@ const STATUS = {
 	outofstock: { variant: 'danger', label: __( 'Out of stock', 'storesuite' ) },
 	onbackorder: { variant: 'warning', label: __( 'On backorder', 'storesuite' ) },
 };
+
+// WooCommerce's backorder modes, in the product form's order and wording.
+const BACKORDERS = {
+	no: __( 'Do not allow', 'storesuite' ),
+	notify: __( 'Allow, but notify customer', 'storesuite' ),
+	yes: __( 'Allow', 'storesuite' ),
+};
+
+// A row's saved values, keyed by the item route's fields: what its inputs
+// start from and what a Save compares them with.
+function savedValues( item ) {
+	return {
+		qty: String( item.stock_qty ),
+		low_stock_amount: String( item.low_stock_amount ?? '' ),
+		backorders: item.backorders,
+	};
+}
+
+// The fields whose value differs from the saved item: what a Save sends.
+function pendingChanges( values, item ) {
+	const saved = savedValues( item );
+	return Object.fromEntries(
+		Object.entries( values ).filter(
+			( [ field, value ] ) => value !== saved[ field ]
+		)
+	);
+}
 
 // Read the initial filters from the URL so deep links keep working.
 function initialFilters() {
@@ -112,21 +146,29 @@ function filtersSearch( filters ) {
 	return search === window.location.search ? null : search;
 }
 
-// One editable table row (owns its quantity input state).
+// One editable table row. It owns its inputs' values; one Save sends every
+// field changed since the last save.
 function Row( { item, checked, onToggle, onSaved, canEdit } ) {
-	const [ qty, setQty ] = useState( item.stock_qty );
+	const [ values, setValues ] = useState( () => savedValues( item ) );
 	const [ saving, setSaving ] = useState( false );
 	const status = STATUS[ item.stock_status ] || {
 		variant: 'neutral',
 		label: item.stock_status,
 	};
+	const editable = item.managed && canEdit;
 
-	const isDirty = String( qty ) !== String( item.stock_qty );
+	const changes = pendingChanges( values, item );
+	const isDirty = Object.keys( changes ).length > 0;
+
+	function change( field, value ) {
+		setValues( ( current ) => ( { ...current, [ field ]: value } ) );
+	}
 
 	async function save() {
 		setSaving( true );
 		try {
-			const res = await setStock( item.id, qty );
+			const res = await setStock( item.id, changes );
+			setValues( savedValues( res.item ) );
 			onSaved( res.item );
 			toast.success( res.message );
 		} catch ( e ) {
@@ -165,15 +207,72 @@ function Row( { item, checked, onToggle, onSaved, canEdit } ) {
 			<TableCell role="cell" data-title={ HEADINGS[ 3 ] } className="storesuite-stock-quantity-cell">
 				{ /* No count is kept without stock management. */ }
 				{ ! item.managed && NO_VALUE }
-				{ item.managed && canEdit && (
-					<div className="ss:flex ss:max-w-full ss:items-center ss:gap-2">
-						<Input
-							type="number"
-							aria-label={ __( 'Stock quantity', 'storesuite' ) }
-							value={ qty }
-							onChange={ ( e ) => setQty( e.target.value ) }
-							className="ss:h-9 ss:w-24 ss:min-w-0"
-						/>
+				{ editable && (
+					<Input
+						type="number"
+						aria-label={ __( 'Stock quantity', 'storesuite' ) }
+						value={ values.qty }
+						onChange={ ( e ) => change( 'qty', e.target.value ) }
+						className="ss:h-9 ss:w-24 ss:min-w-0"
+					/>
+				) }
+				{ item.managed && ! canEdit && item.stock_qty }
+			</TableCell>
+			<TableCell role="cell" data-title={ HEADINGS[ 4 ] }>
+				{ ! item.managed && NO_VALUE }
+				{ /* Empty: the threshold that applies without an amount of
+				     its own (WooCommerce's store-wide one) shows instead. */ }
+				{ editable && (
+					<Input
+						type="number"
+						min={ 0 }
+						step={ 1 }
+						aria-label={ __( 'Low stock amount', 'storesuite' ) }
+						value={ values.low_stock_amount }
+						placeholder={
+							item.low_stock_amount === ''
+								? String( item.low_stock )
+								: ''
+						}
+						onChange={ ( e ) =>
+							change( 'low_stock_amount', e.target.value )
+						}
+						className="ss:h-9 ss:w-20 ss:min-w-0"
+					/>
+				) }
+				{ item.managed && ! canEdit && item.low_stock }
+			</TableCell>
+			<TableCell role="cell" data-title={ HEADINGS[ 5 ] }>
+				{ ! item.managed && NO_VALUE }
+				{ editable && (
+					<Select
+						value={ values.backorders }
+						onValueChange={ ( v ) => change( 'backorders', v ) }
+					>
+						<SelectTrigger
+							aria-label={ __( 'Backorders', 'storesuite' ) }
+							className="ss:h-9 ss:w-52"
+						>
+							<SelectValue />
+						</SelectTrigger>
+						<SelectContent>
+							{ Object.entries( BACKORDERS ).map(
+								( [ mode, label ] ) => (
+									<SelectItem key={ mode } value={ mode }>
+										{ label }
+									</SelectItem>
+								)
+							) }
+						</SelectContent>
+					</Select>
+				) }
+				{ item.managed &&
+					! canEdit &&
+					( BACKORDERS[ item.backorders ] || item.backorders ) }
+			</TableCell>
+			{ canEdit && (
+				<TableCell role="cell" data-title={ ACTIONS_HEADING }>
+					{ editable && (
 						<Button
 							size="sm"
 							variant={ isDirty ? 'default' : 'outline' }
@@ -182,13 +281,9 @@ function Row( { item, checked, onToggle, onSaved, canEdit } ) {
 						>
 							{ __( 'Save', 'storesuite' ) }
 						</Button>
-					</div>
-				) }
-				{ item.managed && ! canEdit && item.stock_qty }
-			</TableCell>
-			<TableCell role="cell" data-title={ HEADINGS[ 4 ] }>
-				{ item.managed ? item.low_stock : NO_VALUE }
-			</TableCell>
+					) }
+				</TableCell>
+			) }
 		</TableRow>
 	);
 }
@@ -469,15 +564,31 @@ export default function StockList() {
 						{ HEADINGS.map( ( heading ) => (
 							<TableHead key={ heading } role="columnheader" scope="col">{ heading }</TableHead>
 						) ) }
+						{ canEdit && (
+							<TableHead role="columnheader" scope="col">
+								{ ACTIONS_HEADING }
+							</TableHead>
+						) }
 					</TableRow>
 				</TableHeader>
 				<TableBody role="rowgroup">
 					{ loading && (
-						<TableSkeleton rows={ 8 } columns={ canEdit ? SKELETON_COLUMNS : SKELETON_COLUMNS.slice( 1 ) } />
+						<TableSkeleton
+							rows={ 8 }
+							columns={
+								canEdit
+									? SKELETON_COLUMNS
+									: SKELETON_COLUMNS.slice( 1, -1 )
+							}
+						/>
 					) }
 					{ showResult && ! data.items.length && (
 						<TableRow>
-							<TableCell colSpan={ 6 }>
+							<TableCell
+								colSpan={
+									HEADINGS.length + ( canEdit ? 2 : 0 )
+								}
+							>
 								<EmptyState
 									title={
 										hasFilters

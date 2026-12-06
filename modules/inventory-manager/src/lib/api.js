@@ -20,12 +20,13 @@ export function getStock( params ) {
 	return apiFetch( { path: addQueryArgs( BASE, params ) } );
 }
 
-// POST a new quantity for one item.
-export function setStock( id, qty ) {
+// POST changes to one item: any of `qty`, `low_stock_amount` (empty clears
+// it) and `backorders`. Answers with the fresh item.
+export function setStock( id, changes ) {
 	return apiFetch( {
 		path: `${ BASE }/${ id }/stock`,
 		method: 'POST',
-		data: { qty },
+		data: changes,
 	} );
 }
 
