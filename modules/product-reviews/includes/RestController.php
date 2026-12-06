@@ -91,6 +91,30 @@ class RestController extends WP_REST_Controller {
 				),
 			)
 		);
+
+		register_rest_route(
+			$this->namespace,
+			'/' . $this->rest_base . '/(?P<id>\d+)/status',
+			array(
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'change_status' ),
+					'permission_callback' => $this->allow( 'moderate' ),
+					'args'                => array(
+						'id'     => array(
+							'type'              => 'integer',
+							'minimum'           => 1,
+							'sanitize_callback' => 'absint',
+						),
+						'action' => array(
+							'type'     => 'string',
+							'enum'     => array_keys( ReviewModeration::ACTIONS ),
+							'required' => true,
+						),
+					),
+				),
+			)
+		);
 	}
 
 	/**
@@ -213,13 +237,76 @@ class RestController extends WP_REST_Controller {
 		$review = ReviewRepository::find( (int) $request->get_param( 'id' ) );
 
 		if ( ! $review ) {
-			return new WP_Error(
-				'storesuite_review_not_found',
-				__( 'This review does not exist, or it is not a product review.', 'storesuite' ),
-				array( 'status' => 404 )
-			);
+			return $this->review_not_found();
 		}
 
 		return rest_ensure_response( ReviewRepository::format_thread( $review ) );
+	}
+
+	/**
+	 * POST a status change on one review: `{ id, changed, status, review,
+	 * pending_count }`, where `review` is the review as GET reviews/{id}
+	 * returns it and `pending_count` the number of reviews still waiting for
+	 * approval across the store (the sidebar badge).
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|WP_Error
+	 */
+	public function change_status( $request ) {
+		$comment = $this->find_moderatable( (int) $request->get_param( 'id' ) );
+
+		if ( ! $comment ) {
+			return $this->review_not_found();
+		}
+
+		$result = ReviewModeration::apply( $comment, (string) $request->get_param( 'action' ) );
+
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+
+		return rest_ensure_response(
+			array(
+				'id'            => (int) $comment->comment_ID,
+				'changed'       => $result['changed'],
+				'status'        => $result['status'],
+				'review'        => ReviewRepository::format_thread( $this->review_of( $comment ) ),
+				'pending_count' => ReviewRepository::pending_count(),
+			)
+		);
+	}
+
+	/**
+	 * The comment a status change may apply to: a review.
+	 *
+	 * @param int $id Comment ID.
+	 * @return \WP_Comment|null
+	 */
+	private function find_moderatable( $id ) {
+		return ReviewRepository::find( $id );
+	}
+
+	/**
+	 * The review a moderated comment belongs to, as it is now: the review
+	 * itself.
+	 *
+	 * @param \WP_Comment $comment A comment find_moderatable() returned.
+	 * @return \WP_Comment
+	 */
+	private function review_of( $comment ) {
+		return get_comment( (int) $comment->comment_ID );
+	}
+
+	/**
+	 * The refusal for an ID that names no review.
+	 *
+	 * @return WP_Error
+	 */
+	private function review_not_found() {
+		return new WP_Error(
+			'storesuite_review_not_found',
+			__( 'This review does not exist, or it is not a product review.', 'storesuite' ),
+			array( 'status' => 404 )
+		);
 	}
 }
