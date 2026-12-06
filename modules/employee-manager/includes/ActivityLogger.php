@@ -7,6 +7,8 @@
 
 namespace PluginizeLab\StoreSuite\Modules\EmployeeManager;
 
+use PluginizeLab\StoreSuite\Modules\ProductReviews\ReviewRepository;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -74,6 +76,11 @@ class ActivityLogger {
 		add_action( 'storesuite_review_reply_created', array( $this, 'on_review_reply_created' ), 10, 2 );
 		add_action( 'storesuite_review_reply_updated', array( $this, 'on_review_reply_updated' ), 10, 2 );
 		add_action( 'storesuite_review_reply_deleted', array( $this, 'on_review_reply_deleted' ), 10, 2 );
+		add_action( 'storesuite_review_reply_approved', array( $this, 'on_review_reply_approved' ), 10, 2 );
+		add_action( 'storesuite_review_reply_unapproved', array( $this, 'on_review_reply_unapproved' ), 10, 2 );
+		add_action( 'storesuite_review_reply_spammed', array( $this, 'on_review_reply_spammed' ), 10, 2 );
+		add_action( 'storesuite_review_reply_trashed', array( $this, 'on_review_reply_trashed' ), 10, 2 );
+		add_action( 'storesuite_review_reply_restored', array( $this, 'on_review_reply_restored' ), 10, 2 );
 
 		// Sign-ins (only employees are recorded, inside on_login()).
 		add_action( 'wp_login', array( $this, 'on_login' ), 10, 2 );
@@ -526,6 +533,61 @@ class ActivityLogger {
 	}
 
 	/**
+	 * @param int         $reply_id Customer reply ID.
+	 * @param \WP_Comment $reply    The reply after the change.
+	 * @return void
+	 */
+	public function on_review_reply_approved( $reply_id, $reply ) {
+		if ( $reply instanceof \WP_Comment ) {
+			$this->log_reply( 'approve', $reply );
+		}
+	}
+
+	/**
+	 * @param int         $reply_id Customer reply ID.
+	 * @param \WP_Comment $reply    The reply after the change.
+	 * @return void
+	 */
+	public function on_review_reply_unapproved( $reply_id, $reply ) {
+		if ( $reply instanceof \WP_Comment ) {
+			$this->log_reply( 'unapprove', $reply );
+		}
+	}
+
+	/**
+	 * @param int         $reply_id Customer reply ID.
+	 * @param \WP_Comment $reply    The reply after the change.
+	 * @return void
+	 */
+	public function on_review_reply_spammed( $reply_id, $reply ) {
+		if ( $reply instanceof \WP_Comment ) {
+			$this->log_reply( 'spam', $reply );
+		}
+	}
+
+	/**
+	 * @param int         $reply_id Customer reply ID.
+	 * @param \WP_Comment $reply    The reply after the change.
+	 * @return void
+	 */
+	public function on_review_reply_trashed( $reply_id, $reply ) {
+		if ( $reply instanceof \WP_Comment ) {
+			$this->log_reply( 'trash', $reply );
+		}
+	}
+
+	/**
+	 * @param int         $reply_id Customer reply ID.
+	 * @param \WP_Comment $reply    The reply after the change.
+	 * @return void
+	 */
+	public function on_review_reply_restored( $reply_id, $reply ) {
+		if ( $reply instanceof \WP_Comment ) {
+			$this->log_reply( 'restore', $reply );
+		}
+	}
+
+	/**
 	 * @param string   $user_login Login name.
 	 * @param \WP_User $user       User object.
 	 * @return void
@@ -559,21 +621,15 @@ class ActivityLogger {
 
 	/**
 	 * Record a change made to a product review, naming the reviewer and the
-	 * product. The status actions also carry customer replies a store
-	 * moderated: those are recorded as reply changes.
+	 * product.
 	 *
 	 * @param string      $event   approve, unapprove, spam, trash, restore,
 	 *                             delete or update.
-	 * @param \WP_Comment $comment The review, or a reply in its thread.
+	 * @param \WP_Comment $comment The review.
 	 * @return void
 	 */
 	private function log_review( $event, $comment ) {
 		if ( ! $comment instanceof \WP_Comment ) {
-			return;
-		}
-
-		if ( (int) $comment->comment_parent > 0 ) {
-			$this->log_reply( $event, $comment );
 			return;
 		}
 
@@ -670,26 +726,23 @@ class ActivityLogger {
 	}
 
 	/**
-	 * The review a reply is under: the top of its chain of parents. A parent
-	 * that is gone ends the chain.
+	 * The review a reply is under. The reply actions come from the Product
+	 * Reviews module, whose lookup walks the whole thread; without it, the
+	 * comment the reply answers stands in, then the reply itself.
 	 *
 	 * @param \WP_Comment $reply Reply.
 	 * @return \WP_Comment
 	 */
 	private static function review_of_reply( \WP_Comment $reply ) {
-		$comment = $reply;
-		$seen    = array( (int) $reply->comment_ID => true );
+		$review = class_exists( ReviewRepository::class ) ? ReviewRepository::review_of_reply( $reply ) : null;
 
-		while ( (int) $comment->comment_parent > 0 && ! isset( $seen[ (int) $comment->comment_parent ] ) ) {
-			$parent = get_comment( (int) $comment->comment_parent );
-			if ( ! $parent instanceof \WP_Comment ) {
-				break;
-			}
-			$seen[ (int) $parent->comment_ID ] = true;
-			$comment                           = $parent;
+		if ( $review ) {
+			return $review;
 		}
 
-		return $comment;
+		$parent = get_comment( (int) $reply->comment_parent );
+
+		return $parent instanceof \WP_Comment ? $parent : $reply;
 	}
 
 	/**

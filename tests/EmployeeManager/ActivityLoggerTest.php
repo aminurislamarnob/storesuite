@@ -221,6 +221,42 @@ class ActivityLoggerTest extends StoreSuiteAjaxTestCase {
 		);
 	}
 
+	public function test_a_customer_answer_to_a_store_reply_is_recorded_against_the_review() {
+		$product = self::factory()->product->create( array( 'name' => 'Blue Hoodie' ) )->get_id();
+		$review  = $this->add_review( $product, 'Ann', '1' );
+		$staff   = $this->sign_in_as_staff( 'reviews.view', 'reviews.moderate' );
+		$store   = self::factory()->comment->create(
+			array(
+				'comment_post_ID' => $product,
+				'comment_parent'  => $review,
+				'user_id'         => $staff,
+				'comment_author'  => 'Sam Staff',
+			)
+		);
+		$answer  = self::factory()->comment->create(
+			array(
+				'comment_post_ID'  => $product,
+				'comment_parent'   => $store,
+				'comment_approved' => '0',
+				'comment_author'   => 'Bob',
+			)
+		);
+
+		$this->assertSame( 200, $this->moderate( $answer, 'approve' )->get_status() );
+
+		$this->assertSame(
+			array( array( 'review_reply.approve', $staff, 'approved the reply by Bob to the review by Ann on "Blue Hoodie"' ) ),
+			$this->entries()
+		);
+		$this->assertSame(
+			array(
+				'product_id' => $product,
+				'review_id'  => $review,
+			),
+			json_decode( ActivityLogger::query()['items'][0]['meta'], true )
+		);
+	}
+
 	public function test_a_bulk_status_change_records_one_entry_per_review_changed() {
 		$hoodie = self::factory()->product->create( array( 'name' => 'Blue Hoodie' ) )->get_id();
 		$cap    = self::factory()->product->create( array( 'name' => 'Red Cap' ) )->get_id();

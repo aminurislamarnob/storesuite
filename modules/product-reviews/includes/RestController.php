@@ -745,10 +745,17 @@ class RestController extends WP_REST_Controller {
 			return $this->review_not_found();
 		}
 
-		$result = ReviewModeration::apply( $comment, (string) $request->get_param( 'action' ) );
+		$action = (string) $request->get_param( 'action' );
+		$result = ReviewModeration::apply( $comment, $action );
 
 		if ( is_wp_error( $result ) ) {
 			return $result;
+		}
+
+		$comment = get_comment( (int) $comment->comment_ID );
+
+		if ( $result['changed'] ) {
+			$this->status_changed( $action, $comment );
 		}
 
 		return rest_ensure_response(
@@ -760,6 +767,46 @@ class RestController extends WP_REST_Controller {
 				'pending_count' => ReviewRepository::pending_count(),
 			)
 		);
+	}
+
+	/**
+	 * Fire the lifecycle action of a status change made from the dashboard.
+	 * Changes made anywhere else (wp-admin, the store front) fire none.
+	 *
+	 * @param string      $action  A ReviewModeration::ACTIONS key.
+	 * @param \WP_Comment $comment The review or customer reply after the change.
+	 * @return void
+	 */
+	private function status_changed( $action, $comment ) {
+		$id   = (int) $comment->comment_ID;
+		$done = ReviewModeration::ACTIONS[ $action ];
+
+		if ( (int) $comment->comment_parent > 0 ) {
+			/**
+			 * Fires after a customer reply's status was changed from the
+			 * dashboard: `storesuite_review_reply_approved`,
+			 * `storesuite_review_reply_unapproved`,
+			 * `storesuite_review_reply_spammed`,
+			 * `storesuite_review_reply_trashed` or
+			 * `storesuite_review_reply_restored`.
+			 *
+			 * @param int         $reply_id Reply (comment) ID.
+			 * @param \WP_Comment $reply    The reply after the change.
+			 */
+			do_action( 'storesuite_review_reply_' . $done, $id, $comment );
+			return;
+		}
+
+		/**
+		 * Fires after a review's status was changed from the dashboard:
+		 * `storesuite_review_approved`, `storesuite_review_unapproved`,
+		 * `storesuite_review_spammed`, `storesuite_review_trashed` or
+		 * `storesuite_review_restored`.
+		 *
+		 * @param int         $review_id Review (comment) ID.
+		 * @param \WP_Comment $review    The review after the change.
+		 */
+		do_action( 'storesuite_review_' . $done, $id, $comment );
 	}
 
 	/**
@@ -789,6 +836,10 @@ class RestController extends WP_REST_Controller {
 					'message' => $result->get_error_message(),
 				);
 				continue;
+			}
+
+			if ( $result['changed'] ) {
+				$this->status_changed( $action, get_comment( $id ) );
 			}
 
 			$results[] = array(
@@ -827,15 +878,13 @@ class RestController extends WP_REST_Controller {
 	}
 
 	/**
-	 * The review a moderated comment belongs to, as it is now: the review
-	 * itself, or the review a reply is under.
+	 * The review a moderated comment belongs to: the review itself, or the
+	 * review a reply is under.
 	 *
 	 * @param \WP_Comment $comment A comment find_moderatable() returned.
 	 * @return \WP_Comment
 	 */
 	private function review_of( $comment ) {
-		$comment = get_comment( (int) $comment->comment_ID );
-
 		return (int) $comment->comment_parent > 0 ? ReviewRepository::review_of_reply( $comment ) : $comment;
 	}
 

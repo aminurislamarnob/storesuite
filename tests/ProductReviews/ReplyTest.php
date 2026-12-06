@@ -650,21 +650,38 @@ class ReplyTest extends StoreSuiteTestCase {
 		$this->assertSame( '1', get_comment( $review )->comment_approved, 'The review itself is left alone.' );
 	}
 
-	public function test_moderating_a_customer_reply_fires_the_review_actions_with_the_reply() {
+	public function test_moderating_a_customer_reply_fires_the_reply_actions_with_the_reply() {
 		$reply = $this->add_reply( $this->add_review(), $this->customer_id, array( 'comment_approved' => '0' ) );
 		wp_set_current_user( $this->shop_manager_id );
-		$approved = $this->record( 'storesuite_review_approved' );
-		$spammed  = $this->record( 'storesuite_review_spammed' );
+		$events = array( 'approved', 'unapproved', 'spammed', 'trashed', 'restored' );
+		$fired  = array();
+		$review = array();
+		foreach ( $events as $event ) {
+			$fired[ $event ]  = $this->record( 'storesuite_review_reply_' . $event );
+			$review[ $event ] = $this->record( 'storesuite_review_' . $event );
+		}
 
-		$this->moderate( $reply, 'approve' );
-		$this->moderate( $reply, 'spam' );
+		$steps = array(
+			'approve'   => array( 'approved', '1' ),
+			'unapprove' => array( 'unapproved', '0' ),
+			'spam'      => array( 'spammed', 'spam' ),
+			'restore'   => array( 'restored', '0' ),
+			'trash'     => array( 'trashed', 'trash' ),
+		);
 
-		$this->assertCount( 1, $approved );
-		$this->assertSame( $reply, $approved[0][0] );
-		$this->assertSame( '1', $approved[0][1]->comment_approved );
-		$this->assertCount( 1, $spammed );
-		$this->assertSame( $reply, $spammed[0][0] );
-		$this->assertSame( 'spam', $spammed[0][1]->comment_approved );
+		foreach ( $steps as $action => list( $event, $stored ) ) {
+			$this->moderate( $reply, $action );
+
+			$this->assertCount( 1, $fired[ $event ], $action );
+			list( $id, $comment ) = $fired[ $event ][0];
+			$this->assertSame( $reply, $id, $action );
+			$this->assertInstanceOf( \WP_Comment::class, $comment, $action );
+			$this->assertSame( $stored, $comment->comment_approved, $action . ': the reply as it is after the change.' );
+		}
+
+		foreach ( $review as $event => $calls ) {
+			$this->assertCount( 0, $calls, $event . ': the review actions are for reviews only.' );
+		}
 	}
 
 	public function test_a_store_reply_is_not_moderated() {

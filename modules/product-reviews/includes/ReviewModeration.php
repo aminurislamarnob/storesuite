@@ -19,21 +19,22 @@ if ( ! defined( 'ABSPATH' ) ) {
  * WooCommerce recounts the product's rating data and the built-in emails go
  * out as they do from WordPress admin. The module sends no email itself.
  *
- * Each change fires its lifecycle action, `( int $comment_id, WP_Comment
- * $comment )`, the comment as it is after the change. Changes made anywhere
- * else (wp-admin, the store front) fire none.
+ * It fires no action: the REST controller fires the lifecycle actions, so
+ * only changes made from the dashboard announce themselves.
  */
 class ReviewModeration {
 
 	/**
-	 * Moderation action => the lifecycle action a change fires.
+	 * Moderation action => what a change did, as the lifecycle actions name
+	 * it: `storesuite_review_{done}` on a review,
+	 * `storesuite_review_reply_{done}` on a customer reply.
 	 */
 	const ACTIONS = array(
-		'approve'   => 'storesuite_review_approved',
-		'unapprove' => 'storesuite_review_unapproved',
-		'spam'      => 'storesuite_review_spammed',
-		'trash'     => 'storesuite_review_trashed',
-		'restore'   => 'storesuite_review_restored',
+		'approve'   => 'approved',
+		'unapprove' => 'unapproved',
+		'spam'      => 'spammed',
+		'trash'     => 'trashed',
+		'restore'   => 'restored',
 	);
 
 	/**
@@ -99,22 +100,9 @@ class ReviewModeration {
 			);
 		}
 
-		$changed = get_comment( $id );
-
-		/**
-		 * Fires after a review's status was changed from the dashboard:
-		 * `storesuite_review_approved`, `storesuite_review_unapproved`,
-		 * `storesuite_review_spammed`, `storesuite_review_trashed` or
-		 * `storesuite_review_restored`.
-		 *
-		 * @param int        $comment_id Comment ID.
-		 * @param WP_Comment $comment    The comment after the change.
-		 */
-		do_action( self::ACTIONS[ $action ], $id, $changed );
-
 		return array(
 			'changed' => true,
-			'status'  => ReviewRepository::status_of( $changed ),
+			'status'  => ReviewRepository::status_of( get_comment( $id ) ),
 		);
 	}
 
