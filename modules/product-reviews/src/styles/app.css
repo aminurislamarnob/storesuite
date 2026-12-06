@@ -95,6 +95,14 @@ table.storesuite-review-list thead th {
 	letter-spacing: inherit;
 }
 
+/* On a card (small screens) the dashboard hides a select cell without an
+   input; a row checkbox here is a button, so keep its cell. */
+@media ( max-width: 767px ) {
+	.ss-ui table.storesuite-review-list tr.storesuite-list-row td.check-column:has( [role="checkbox"] ) {
+		display: flex;
+	}
+}
+
 .ss-ui button.storesuite-review-open:focus-visible {
 	outline: 2px solid var( --ring );
 	outline-offset: 2px;

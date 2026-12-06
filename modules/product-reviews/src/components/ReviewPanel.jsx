@@ -10,6 +10,8 @@ import { getReview } from '../lib/api';
 import { cn } from '../lib/utils';
 import Stars from './Stars';
 import { StatusBadge, VerifiedOwner } from './ReviewBadges';
+import ModerationButtons from './ModerationButtons';
+import { canModerate } from '../lib/moderation';
 import { Skeleton } from './ui/skeleton';
 import {
 	Sheet,
@@ -202,11 +204,13 @@ function panelTitle( review, notFound ) {
 /**
  * The review panel.
  *
- * @param {Object}     props          Props.
- * @param {number}     props.reviewId The review to show.
- * @param {() => void} props.onClose  Called when the user closes the panel.
+ * @param {Object}                props           Props.
+ * @param {number}                props.reviewId  The review to show.
+ * @param {() => void}            props.onClose   Called when the user closes the panel.
+ * @param {(res: Object) => void} props.onChanged Called with the status route's
+ *                                                response after a moderation action.
  */
-export default function ReviewPanel( { reviewId, onClose } ) {
+export default function ReviewPanel( { reviewId, onClose, onChanged } ) {
 	const [ review, setReview ] = useState( null );
 	const [ loading, setLoading ] = useState( true );
 	const [ failure, setFailure ] = useState( null );
@@ -228,6 +232,14 @@ export default function ReviewPanel( { reviewId, onClose } ) {
 
 	const notFound = !! failure && isNotFound( failure );
 
+	// The response carries the review as it is now.
+	function moderated( res ) {
+		if ( res?.review ) {
+			setReview( res.review );
+		}
+		onChanged?.( res );
+	}
+
 	return (
 		<Sheet open onOpenChange={ ( open ) => ! open && onClose() }>
 			<SheetContent
@@ -242,6 +254,12 @@ export default function ReviewPanel( { reviewId, onClose } ) {
 							<StatusBadge status={ review.status } />
 							{ review.verified && <VerifiedOwner /> }
 						</div>
+					) }
+					{ review && canModerate() && (
+						<ModerationButtons
+							review={ review }
+							onChanged={ moderated }
+						/>
 					) }
 				</SheetHeader>
 				<SheetBody>

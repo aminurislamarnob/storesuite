@@ -48,6 +48,11 @@ import TableSkeleton from '../components/TableSkeleton';
 import Stars from '../components/Stars';
 import { StatusBadge, VerifiedOwner } from '../components/ReviewBadges';
 import ReviewPanel from '../components/ReviewPanel';
+import ModerationButtons from '../components/ModerationButtons';
+import BulkActions from '../components/BulkActions';
+import { Checkbox } from '../components/ui/checkbox';
+import { canModerate } from '../lib/moderation';
+import { setPendingBadge } from '../lib/menuBadge';
 
 /**
  * The app config the PHP enqueue provides.
@@ -77,6 +82,11 @@ const SKELETON_COLUMNS = [
 	'ss:h-6 ss:w-16',
 ];
 
+// The checkbox and moderation columns, for users who may moderate.
+const ACTIONS_HEADING = __( 'Actions', 'storesuite' );
+const ACTIONS_SKELETON = 'ss:h-8 ss:w-24';
+const CHECK_SKELETON = 'ss:h-4 ss:w-4';
+
 // Clicks on these do their own thing instead of opening the review.
 const CONTROLS = 'a, button, input, select, textarea, label, [role="checkbox"]';
 
@@ -103,7 +113,25 @@ function ratingLabel( stars ) {
 	);
 }
 
-function Row( { review, isOpen, onOpen } ) {
+/**
+ * The name a review goes by in labels.
+ *
+ * @param {Object} review Row.
+ * @return {string} Reviewer name.
+ */
+function reviewer( review ) {
+	return review.author || __( 'Anonymous', 'storesuite' );
+}
+
+function Row( {
+	review,
+	isOpen,
+	onOpen,
+	moderate,
+	onChanged,
+	selected,
+	onSelect,
+} ) {
 	// The row is a mouse shortcut; keyboard users open the review with the
 	// reviewer button, which is in the row's tab order.
 	function openFromRow( event ) {
@@ -125,6 +153,19 @@ function Row( { review, isOpen, onOpen } ) {
 			) }
 			onClick={ openFromRow }
 		>
+			{ moderate && (
+				<TableCell className="check-column ss:w-10">
+					<Checkbox
+						aria-label={ sprintf(
+							/* translators: %s: reviewer name. */
+							__( 'Select the review by %s', 'storesuite' ),
+							reviewer( review )
+						) }
+						checked={ selected }
+						onCheckedChange={ () => onSelect( review.id ) }
+					/>
+				</TableCell>
+			) }
 			<TableCell data-title={ HEADINGS.author }>
 				<button
 					type="button"
@@ -132,7 +173,7 @@ function Row( { review, isOpen, onOpen } ) {
 					aria-haspopup="dialog"
 					onClick={ () => onOpen( review.id ) }
 				>
-					{ review.author || __( 'Anonymous', 'storesuite' ) }
+					{ reviewer( review ) }
 				</button>
 				{ review.verified && <VerifiedOwner className="ss:mt-1" /> }
 			</TableCell>
@@ -163,6 +204,15 @@ function Row( { review, isOpen, onOpen } ) {
 			<TableCell data-title={ HEADINGS.status }>
 				<StatusBadge status={ review.status } />
 			</TableCell>
+			{ moderate && (
+				<TableCell data-title={ ACTIONS_HEADING }>
+					<ModerationButtons
+						review={ review }
+						compact
+						onChanged={ onChanged }
+					/>
+				</TableCell>
+			) }
 		</TableRow>
 	);
 }
@@ -182,6 +232,48 @@ export default function ReviewList() {
 	const [ error, setError ] = useState( '' );
 	const [ attempt, setAttempt ] = useState( 0 );
 	const [ searchText, setSearchText ] = useState( state.search );
+	const moderate = canModerate();
+	// The rows picked for a bulk change, by review ID.
+	const [ selected, setSelected ] = useState( [] );
+	// A reload after an action keeps the rows on screen until it arrives.
+	const quietReload = useRef( false );
+
+	// Load the list and its tab counts again, e.g. after a status change.
+	function reload() {
+		quietReload.current = true;
+		setAttempt( ( count ) => count + 1 );
+	}
+
+	// After a change on one review (a row or the panel): the sidebar badge
+	// takes the new pending count and the list loads again.
+	function changed( res ) {
+		if ( typeof res?.pending_count === 'number' ) {
+			setPendingBadge( res.pending_count );
+		}
+		reload();
+	}
+
+	// After a bulk change: the same, starting from an empty selection.
+	function bulkChanged( res ) {
+		setSelected( [] );
+		changed( res );
+	}
+
+	function toggle( id ) {
+		setSelected( ( ids ) =>
+			ids.includes( id )
+				? ids.filter( ( other ) => other !== id )
+				: [ ...ids, id ]
+		);
+	}
+
+	function toggleAll() {
+		setSelected( ( ids ) =>
+			ids.length === data.items.length
+				? []
+				: data.items.map( ( item ) => item.id )
+		);
+	}
 
 	// Change the list state through the address, so back/forward and a
 	// reload show the same list.
@@ -231,7 +323,10 @@ export default function ReviewList() {
 
 	useEffect( () => {
 		let active = true;
-		setLoading( true );
+		if ( ! quietReload.current ) {
+			setLoading( true );
+		}
+		quietReload.current = false;
 		setError( '' );
 		getReviews( request )
 			.then( ( res ) => {
@@ -245,6 +340,12 @@ export default function ReviewList() {
 					return;
 				}
 				setData( res );
+				// Only rows still on the page stay selected.
+				setSelected( ( ids ) =>
+					ids.filter( ( id ) =>
+						res.items.some( ( item ) => item.id === id )
+					)
+				);
 			} )
 			.catch( ( failure ) => {
 				if ( active ) {
@@ -267,6 +368,20 @@ export default function ReviewList() {
 
 	const showResult = ! loading && ! error;
 	const hasFilters = Object.keys( filters ).length > 0;
+	const headings = Object.values( HEADINGS ).concat(
+		moderate ? [ ACTIONS_HEADING ] : []
+	);
+	const skeletonColumns = moderate
+		? [ CHECK_SKELETON, ...SKELETON_COLUMNS, ACTIONS_SKELETON ]
+		: SKELETON_COLUMNS;
+	const pageSelection = data.items.filter( ( item ) =>
+		selected.includes( item.id )
+	).length;
+	let allSelected = false;
+	if ( pageSelection ) {
+		allSelected =
+			pageSelection === data.items.length ? true : 'indeterminate';
+	}
 
 	return (
 		<div>
@@ -306,6 +421,13 @@ export default function ReviewList() {
 
 				<TabsContent value={ state.status }>
 					<div className="ss:mb-4 ss:flex ss:flex-wrap ss:items-center ss:gap-3">
+						{ moderate && (
+							<BulkActions
+								selected={ selected }
+								items={ data.items }
+								onDone={ bulkChanged }
+							/>
+						) }
 						<form
 							role="search"
 							className="ss:relative ss:w-full ss:sm:max-w-[290px]"
@@ -417,26 +539,45 @@ export default function ReviewList() {
 					>
 						<TableHeader>
 							<TableRow>
-								{ Object.values( HEADINGS ).map(
-									( heading ) => (
-										<TableHead key={ heading } scope="col">
-											{ heading }
-										</TableHead>
-									)
+								{ moderate && (
+									<TableHead
+										scope="col"
+										className="check-column ss:w-10"
+									>
+										<Checkbox
+											aria-label={ __(
+												'Select all reviews on this page',
+												'storesuite'
+											) }
+											checked={
+												showResult && allSelected
+											}
+											disabled={
+												! showResult ||
+												! data.items.length
+											}
+											onCheckedChange={ toggleAll }
+										/>
+									</TableHead>
 								) }
+								{ headings.map( ( heading ) => (
+									<TableHead key={ heading } scope="col">
+										{ heading }
+									</TableHead>
+								) ) }
 							</TableRow>
 						</TableHeader>
 						<TableBody>
 							{ loading && (
 								<TableSkeleton
 									rows={ 8 }
-									columns={ SKELETON_COLUMNS }
+									columns={ skeletonColumns }
 								/>
 							) }
 							{ showResult && ! data.items.length && (
 								<TableRow>
 									<TableCell
-										colSpan={ SKELETON_COLUMNS.length }
+										colSpan={ skeletonColumns.length }
 									>
 										{ hasFilters ? (
 											<EmptyState
@@ -490,6 +631,12 @@ export default function ReviewList() {
 										onOpen={ ( id ) =>
 											change( { review: id } )
 										}
+										moderate={ moderate }
+										onChanged={ changed }
+										selected={ selected.includes(
+											review.id
+										) }
+										onSelect={ toggle }
 									/>
 								) ) }
 						</TableBody>
@@ -511,6 +658,7 @@ export default function ReviewList() {
 				<ReviewPanel
 					reviewId={ state.review }
 					onClose={ () => change( { review: 0 } ) }
+					onChanged={ changed }
 				/>
 			) }
 		</div>

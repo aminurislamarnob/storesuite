@@ -50,3 +50,36 @@ export function lookupProducts( params ) {
 export function getReview( id ) {
 	return apiFetch( { path: `${ BASE }/${ id }` } );
 }
+
+/**
+ * POST a status change on one review: `{ id, changed, status, review,
+ * pending_count }`, `review` being the review as getReview() returns it.
+ *
+ * @param {number} id     Review ID.
+ * @param {string} action approve, unapprove, spam, trash or restore.
+ * @return {Promise<Object>} The result.
+ */
+export function setReviewStatus( id, action ) {
+	return apiFetch( {
+		path: `${ BASE }/${ id }/status`,
+		method: 'POST',
+		data: { action },
+	} );
+}
+
+/**
+ * POST one status change on several reviews: `{ results, pending_count }`,
+ * one result per review: `{ id, success, changed, status }` or `{ id,
+ * success: false, code, message }`.
+ *
+ * @param {number[]} ids    Review IDs.
+ * @param {string}   action approve, unapprove, spam or trash.
+ * @return {Promise<Object>} The results.
+ */
+export function bulkReviewStatus( ids, action ) {
+	return apiFetch( {
+		path: `${ BASE }/bulk`,
+		method: 'POST',
+		data: { action, ids },
+	} );
+}
