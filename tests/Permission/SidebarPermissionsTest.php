@@ -81,10 +81,16 @@ class SidebarPermissionsTest extends WP_UnitTestCase {
 		$titles = $this->titles( $this->sidebar_for( array( 'storesuite_reviews_view' ) ) );
 		$this->assertContains( 'Reviews', $titles );
 		$this->assertContains( 'All reviews', $titles );
+		$this->assertSame(
+			array( 'All reviews', 'Ratings by product' ),
+			array_slice( $titles, array_search( 'All reviews', $titles, true ), 2 ),
+			'Ratings by product follows All reviews.'
+		);
 
 		$titles = $this->titles( $this->sidebar_for( array( 'storesuite_products_view', 'storesuite_reviews_reply' ) ) );
 		$this->assertNotContains( 'Reviews', $titles );
 		$this->assertNotContains( 'All reviews', $titles );
+		$this->assertNotContains( 'Ratings by product', $titles );
 	}
 
 	/**

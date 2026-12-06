@@ -41,6 +41,19 @@ export function lookupProducts( params ) {
 }
 
 /**
+ * GET a page of the products that have reviews:
+ * `{ items: [ { id, name, average_rating, review_count } ], total,
+ * total_pages }`.
+ *
+ * @param {Object} params Query args (page, per_page, orderby
+ *                        `review_count`|`average_rating`, order `asc`|`desc`).
+ * @return {Promise<Object>} The page.
+ */
+export function getProductRatings( params ) {
+	return apiFetch( { path: addQueryArgs( `${ BASE }/products`, params ) } );
+}
+
+/**
  * GET one review with its replies. A missing review rejects with the code
  * `storesuite_review_not_found`.
  *
