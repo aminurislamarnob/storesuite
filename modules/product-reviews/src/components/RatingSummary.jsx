@@ -96,7 +96,14 @@ export default function RatingSummary( { productId, refresh } ) {
 			{ summary && (
 				<div className="ss:grid ss:items-center ss:gap-6 ss:sm:grid-cols-[minmax(160px,auto)_1fr_auto]">
 					<div>
-						<h2 className="ss:mb-2 ss:text-sm ss:font-medium ss:text-muted-foreground">
+						{ /* A <div> with a heading role, not an <h2>: the theme's
+						   unlayered global styles size and colour every <h2>,
+						   and they beat the layered `ss:` utilities. */ }
+						<div
+							role="heading"
+							aria-level={ 2 }
+							className="ss:mb-2 ss:text-sm ss:font-medium ss:text-muted-foreground"
+						>
 							{ summary.product
 								? sprintf(
 										/* translators: %s: product name. */
@@ -104,7 +111,7 @@ export default function RatingSummary( { productId, refresh } ) {
 										summary.product.name
 									)
 								: __( 'Store rating', 'storesuite' ) }
-						</h2>
+						</div>
 						{ rated ? (
 							<>
 								<div className="ss:flex ss:items-baseline ss:gap-1">
@@ -161,7 +168,7 @@ export default function RatingSummary( { productId, refresh } ) {
 									</span>
 									<span
 										aria-hidden="true"
-										className="ss:h-2 ss:overflow-hidden ss:rounded-full ss:bg-muted"
+										className="ss:h-2 ss:overflow-hidden ss:rounded-full ss:bg-border"
 									>
 										<span
 											className="storesuite-rating-bar-fill ss:block ss:h-full ss:rounded-full"
