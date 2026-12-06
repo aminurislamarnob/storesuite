@@ -291,8 +291,9 @@ renders the schema for you:
   after the built-in sections (General, Appearance, Pagination, AI,
   Notifications). `get_settings_section()` sets the sidebar `label`, the
   form `title` and `description`, the `icon` and the `priority` (default 50;
-  lower comes first). Icon keys: `puzzle` (default), `users`, `inventory`,
-  `archive`, `document` (see `src/Components/sectionIcons.js`).
+  lower comes first). Icon keys: `puzzle` (default), `users`, `team`,
+  `inventory`, `archive`, `document`, `reviews` (see
+  `src/Components/sectionIcons.js`).
 - **A field in a built-in section.** Add
   `'section' => 'general' | 'pagination' | 'ai' | 'notifications'` to a
   field and it renders in that section instead, saved with the core values
@@ -584,8 +585,18 @@ inflate the bundle):
 
 - `@heroicons/react/24/outline` — fine in small doses (~1 KB per icon,
   tree-shaken) but each icon ships in every module that uses it.
-- `react-router-dom` — not externalized; use plain `<a href="#/path">` for
-  intra-app navigation in module screens.
+
+**Several views on one dashboard page.** `react-router-dom` is not
+externalized, so it ships inside each module bundle that imports it. A
+frontend dashboard app whose sidebar submenu switches between `?view=`
+addresses of one page uses it with the shared in-place views hook, as
+Inventory (`modules/inventory-manager/src/index.jsx` and `App.jsx`) and Team
+(`modules/employee-manager/src/index.js` and `app.js`) do: wrap the app in
+`<BrowserRouter>` and call `useInPlaceViews()` from
+`@storesuite/components/InPlaceViews`, which follows those links without a
+page load and keeps the sidebar highlight, page title and breadcrumb in
+step. An admin screen registered through `storesuite_admin_routes` already
+runs under the admin app's router; use plain `<a href="#/path">` links there.
 
 ### 3.7 React route registration
 
