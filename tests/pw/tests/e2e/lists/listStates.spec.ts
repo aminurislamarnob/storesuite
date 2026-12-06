@@ -46,7 +46,7 @@ test( 'a stale Inventory page returns to available rows without dropping the sea
 	);
 	const table = page.getByRole( 'table', { name: 'Inventory stock' } );
 	await expect(
-		table.getByRole( 'link', { name: product.name } )
+		table.getByRole( 'link', { name: product.name, exact: true } )
 	).toBeVisible();
 	await expect( page ).toHaveURL(
 		( url ) =>
@@ -191,7 +191,7 @@ test( 'the Inventory Stock list exposes loading and retries the current search a
 		page.getByPlaceholder( 'Search product or SKU' )
 	).toHaveValue( product.sku );
 	await expect(
-		table.getByRole( 'link', { name: product.name } )
+		table.getByRole( 'link', { name: product.name, exact: true } )
 	).toBeVisible();
 	await expect( retry ).toBeHidden();
 } );

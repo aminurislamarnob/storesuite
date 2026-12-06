@@ -632,7 +632,13 @@ export default function StockList() {
 							update( { stock_status: v === 'all' ? '' : v, page: 1 } )
 						}
 					>
-						<SelectTrigger className="ss:w-48">
+						<SelectTrigger
+							aria-label={ __(
+								'Filter by stock status',
+								'storesuite'
+							) }
+							className="ss:w-48"
+						>
 							<SelectValue />
 						</SelectTrigger>
 						<SelectContent>

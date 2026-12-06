@@ -224,6 +224,39 @@ if ( empty( $existing ) ) {
 echo "Seeded.\n";
 '
 
+# The inventory run's products (utils/testData.ts `inventory`): two without
+# stock management marked "Out of stock" by hand, two stock-managed ones at 0
+# and one in stock. Re-runnable: each is put back to this state, so a run that
+# stopped half-way leaves nothing behind.
+$WP_CLI eval '
+$specs = [
+	[ "Stock Check Beanie", "STOCK-BEANIE", null ],
+	[ "Stock Check Candle", "STOCK-CANDLE", 0 ],
+	[ "Stock Check Kettle", "STOCK-KETTLE", null ],
+	[ "Stock Check Lantern", "STOCK-LANTERN", 0 ],
+	[ "Stock Check Mitten", "STOCK-MITTEN", 10 ],
+];
+foreach ( $specs as $s ) {
+	$id = wc_get_product_id_by_sku( $s[1] );
+	$p  = $id ? wc_get_product( $id ) : new WC_Product_Simple();
+	$p->set_name( $s[0] );
+	$p->set_regular_price( "10" );
+	$p->set_sku( $s[1] );
+	$p->set_status( "publish" );
+	$p->set_backorders( "no" );
+	$p->set_low_stock_amount( "" );
+	if ( null === $s[2] ) {
+		$p->set_manage_stock( false );
+		$p->set_stock_status( "outofstock" );
+	} else {
+		$p->set_manage_stock( true );
+		$p->set_stock_quantity( $s[2] );
+	}
+	$p->save();
+}
+echo "Inventory products seeded.\n";
+'
+
 # ACF field group covering every supported type, two conditional rules (equals
 # and pattern) and one unsupported type, plus a media-library image for the
 # image picker. Stored in

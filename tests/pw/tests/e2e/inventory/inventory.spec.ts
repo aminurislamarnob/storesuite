@@ -1,19 +1,177 @@
 import { randomUUID } from 'node:crypto';
+import type { APIRequestContext } from '@playwright/test';
 import { test, expect } from '../../../utils/test';
-import { MANAGER_STATE } from '../../../utils/authStates';
+import { MANAGER_STATE, STAFF_STATES } from '../../../utils/authStates';
 import { adminAuth, apiContext, parseJson } from '../../../utils/apiUtils';
-import { dashboardPath, seed } from '../../../utils/testData';
-
-const inventoryPath = `${ dashboardPath }/inventory/`;
+import { seed } from '../../../utils/testData';
+import { InventoryPage, inventoryPath } from './inventoryPage';
 
 test.use( { storageState: MANAGER_STATE } );
+
+const stockCheck = seed.inventory;
+type StockCheckKey = keyof typeof stockCheck.products;
+
+/**
+ * The IDs of the inventory run's seeded products, looked up by SKU.
+ *
+ * @param api Administrator REST context.
+ */
+async function stockCheckIds( api: APIRequestContext ): Promise< Record< StockCheckKey, number > > {
+	const ids = {} as Record< StockCheckKey, number >;
+	for ( const [ key, product ] of Object.entries( stockCheck.products ) ) {
+		const response = await api.get( `/wp-json/wc/v3/products?sku=${ product.sku }&_fields=id` );
+		expect( response.ok(), await response.text() ).toBeTruthy();
+		const [ found ] = await parseJson< Array< { id: number } > >( response );
+		expect( found, `${ product.name } is seeded by bin/e2e-provision.sh` ).toBeTruthy();
+		ids[ key as StockCheckKey ] = found.id;
+	}
+	return ids;
+}
+
+/**
+ * Put the inventory run's products back to their seeded state.
+ *
+ * @param api Administrator REST context.
+ * @param ids Product IDs by key.
+ */
+async function putBackStockCheck( api: APIRequestContext, ids: Record< StockCheckKey, number > ) {
+	for ( const [ key, product ] of Object.entries( stockCheck.products ) ) {
+		const response = await api.put( `/wp-json/wc/v3/products/${ ids[ key as StockCheckKey ] }`, {
+			data: {
+				backorders: 'no',
+				low_stock_amount: null,
+				...( product.stock === null
+					? { manage_stock: false, stock_status: 'outofstock' }
+					: { manage_stock: true, stock_quantity: product.stock } ),
+			},
+		} );
+		expect( response.ok(), await response.text() ).toBeTruthy();
+	}
+}
+
+test( 'a store owner filters, sorts and edits the stock list, follows a history and exports', async ( { page } ) => {
+	const { beanie, candle, kettle, lantern, mitten } = stockCheck.products;
+	const api = await apiContext( adminAuth() );
+	const ids = await stockCheckIds( api );
+	const inventory = new InventoryPage( page );
+
+	try {
+		// A run that stopped half-way may have left a change behind.
+		await putBackStockCheck( api, ids );
+		await page.setViewportSize( { width: 1440, height: 900 } );
+		await inventory.goto( { search_by: stockCheck.search } );
+		await expect( inventory.productNames() ).toHaveText( [ beanie.name, candle.name, kettle.name, lantern.name, mitten.name ] );
+
+		// 1. "Out of stock" holds the products marked so by hand, which keep no count.
+		await inventory.pick( inventory.statusFilter, 'Out of stock' );
+		await expect( page ).toHaveURL( /[?&]stock_status=outofstock(&|$)/ );
+		await expect( inventory.productNames() ).toHaveText( [ beanie.name, candle.name, kettle.name, lantern.name ] );
+		const beanieRow = inventory.stockRow( beanie.name );
+		await expect( beanieRow.getByRole( 'combobox', { name: 'Stock status' } ) ).toHaveText( 'Out of stock' );
+		// Stock, low threshold and backorders.
+		await expect( beanieRow.getByRole( 'cell', { name: '—', exact: true } ) ).toHaveCount( 3 );
+
+		// 2. Lowest stock first; the rows without a quantity come last.
+		await inventory.sortHeading( 'Stock' ).getByRole( 'button' ).click();
+		await expect( inventory.sortHeading( 'Stock' ) ).toHaveAttribute( 'aria-sort', 'ascending' );
+		await expect( page ).toHaveURL( /[?&]sort=stock(&|$)/ );
+		await expect( inventory.productNames() ).toHaveText( [ candle.name, lantern.name, beanie.name, kettle.name ] );
+
+		// 3. A row without stock management takes its status by hand, in place.
+		const kettleRow = inventory.stockRow( kettle.name );
+		const kettleStatus = kettleRow.getByRole( 'combobox', { name: 'Stock status' } );
+		await inventory.pick( kettleStatus, 'In stock' );
+		await expect( page.getByText( 'Stock updated.', { exact: true } ) ).toBeVisible();
+		await expect( kettleStatus ).toHaveText( 'In stock' );
+		// Stock management stays off.
+		await expect( kettleRow.getByRole( 'spinbutton' ) ).toHaveCount( 0 );
+
+		// 4. A stock-managed row: quantity, low-stock amount and backorders in one Save.
+		const lanternRow = inventory.stockRow( lantern.name );
+		const quantity = lanternRow.getByRole( 'spinbutton', { name: 'Stock quantity' } );
+		const lowStock = lanternRow.getByRole( 'spinbutton', { name: 'Low stock amount' } );
+		const backorders = lanternRow.getByRole( 'combobox', { name: 'Backorders' } );
+		const save = lanternRow.getByRole( 'button', { name: 'Save', exact: true } );
+		await expect( lanternRow.getByText( 'Out of stock', { exact: true } ) ).toBeVisible();
+		await quantity.fill( '5' );
+		await lowStock.fill( '6' );
+		await inventory.pick( backorders, 'Allow, but notify customer' );
+		await save.click();
+		// Updated in place from what was saved: in stock now.
+		await expect( lanternRow.getByText( 'In stock', { exact: true } ) ).toBeVisible();
+		await expect( quantity ).toHaveValue( '5' );
+		await expect( lowStock ).toHaveValue( '6' );
+		await expect( backorders ).toHaveText( 'Allow, but notify customer' );
+		await expect( save ).toBeDisabled();
+
+		// 5. Its history: the change in plain words, before → after.
+		await lanternRow.getByRole( 'link', { name: `View history of ${ lantern.name }` } ).click();
+		await expect( page ).toHaveURL( new RegExp( `[?&]view=log&product_id=${ ids.lantern }(&|$)` ) );
+		await expect( inventory.logProductFilter ).toContainText( lantern.name );
+		await expect( inventory.logRows().first().getByRole( 'cell' ) ).toHaveText( [
+			/\S/,
+			lantern.name,
+			'0 → 5',
+			'Manual edit',
+			/.*/,
+			/\S/,
+		] );
+		// The Kettle's status change is in the log, but not in the Lantern's history.
+		await expect( inventory.log.getByRole( 'cell', { name: kettle.name, exact: true } ) ).toHaveCount( 0 );
+
+		// 6. Back on the list, the search, filter and sort are kept and the
+		// list is read again; the file holds exactly the rows they show.
+		await page.goBack();
+		await expect( inventory.statusFilter ).toHaveText( 'Out of stock' );
+		await expect( inventory.sortHeading( 'Stock' ) ).toHaveAttribute( 'aria-sort', 'ascending' );
+		await expect( inventory.productNames() ).toHaveText( [ candle.name, beanie.name ] );
+		const csv = await inventory.exportCsv();
+		expect( csv.filename ).toBe( 'storesuite-inventory.csv' );
+		expect( csv.rows ).toEqual( [
+			[ 'ID', 'Product', 'SKU', 'Type', 'Stock managed', 'Status', 'Stock', 'Low threshold', 'Backorders' ],
+			[ String( ids.candle ), candle.name, candle.sku, 'Simple product', 'Yes', 'Out of stock', '0', String( seed.lowStockThreshold ), 'Do not allow' ],
+			[ String( ids.beanie ), beanie.name, beanie.sku, 'Simple product', 'No', 'Out of stock', '', '', 'Do not allow' ],
+		] );
+	} finally {
+		await putBackStockCheck( api, ids );
+		await api.dispose();
+	}
+} );
+
+test.describe( 'with Inventory view only', () => {
+	test.use( { storageState: STAFF_STATES.readOnly } );
+
+	test( 'a staff member sees the stock list without edit controls or Export', async ( { page } ) => {
+		const { beanie, mitten } = stockCheck.products;
+		const inventory = new InventoryPage( page );
+		await inventory.goto( { search_by: stockCheck.search } );
+
+		const mittenRow = inventory.stockRow( mitten.name );
+		const beanieRow = inventory.stockRow( beanie.name );
+		await expect( mittenRow.getByRole( 'cell', { name: String( mitten.stock ), exact: true } ) ).toBeVisible();
+		await expect( beanieRow.getByText( 'Out of stock', { exact: true } ) ).toBeVisible();
+
+		// Nothing to change, select or download.
+		await expect( inventory.stockTable.getByRole( 'spinbutton' ) ).toHaveCount( 0 );
+		await expect( inventory.stockTable.getByRole( 'combobox' ) ).toHaveCount( 0 );
+		await expect( inventory.stockTable.getByRole( 'checkbox' ) ).toHaveCount( 0 );
+		await expect( inventory.stockTable.getByRole( 'button', { name: 'Save' } ) ).toHaveCount( 0 );
+		await expect( page.getByRole( 'combobox', { name: 'Bulk action' } ) ).toHaveCount( 0 );
+		await expect( inventory.exportButton ).toHaveCount( 0 );
+
+		// Looking around stays possible.
+		await expect( inventory.statusFilter ).toBeVisible();
+		await expect( inventory.sortHeading( 'Stock' ).getByRole( 'button' ) ).toBeVisible();
+		await expect( beanieRow.getByRole( 'link', { name: `View history of ${ beanie.name }` } ) ).toBeVisible();
+	} );
+} );
 
 for ( const width of [ 320, 390, 834, 1440 ] ) {
 	test( `a stock row's fields and Save fit the row at ${ width }px`, async ( { page } ) => {
 		await page.setViewportSize( { width, height: 900 } );
 		await page.goto( `${ inventoryPath }?search_by=${ seed.products.hoodie.sku }` );
 
-		const product = page.getByRole( 'link', { name: seed.products.hoodie.name } );
+		const product = page.getByRole( 'link', { name: seed.products.hoodie.name, exact: true } );
 		const row = page.getByRole( 'row' ).filter( { has: product } );
 		const quantity = row.getByRole( 'spinbutton', { name: 'Stock quantity' } );
 		const fields = [
