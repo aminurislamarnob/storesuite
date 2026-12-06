@@ -33,10 +33,14 @@ Each top-level menu item in `get_dashboard_menus()`:
     'permission' => 'manage_woocommerce',
     'target'     => '_self',
     'submenu'    => [ /* optional */ ],
+    'count'       => 3,                                   // optional badge; nothing drawn below 1
+    'count_label' => __( '3 reviews waiting for approval', 'storesuite' ), // optional; what screen readers hear
 ]
 ```
 
 The full array is filterable: `apply_filters( 'storesuite_dashboard_menus', $menus )`.
+
+`count` / `count_label` work on submenu items too. The badge is `<span class="storesuite-menu-count">` after the title span (number `aria-hidden`, label in `.screen-reader-text`); in the collapsed sidebar it sits over the icon. Compute a count only for users who may see it, and cache it if it costs a query.
 
 ## Submenu Entry Shape
 
