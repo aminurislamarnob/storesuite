@@ -6,6 +6,7 @@
  */
 import { __, sprintf } from '@wordpress/i18n';
 import { addQueryArgs } from '@wordpress/url';
+import { History } from 'lucide-react';
 
 const cfg = window.StoreSuiteInventory || {};
 
@@ -21,9 +22,10 @@ export default function HistoryLink( { item } ) {
 				__( 'View history of %s', 'storesuite' ),
 				item.name
 			) }
-			className="storesuite-stock-history-link ss:mt-1 ss:block ss:w-fit ss:text-xs ss:text-primary ss:hover:underline"
+			title={ __( 'View history', 'storesuite' ) }
+			className="storesuite-stock-history-link"
 		>
-			{ __( 'View history', 'storesuite' ) }
+			<History size={ 16 } aria-hidden="true" focusable="false" />
 		</a>
 	);
 }

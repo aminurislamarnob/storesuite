@@ -284,13 +284,15 @@ function Row( { item, checked, onToggle, onSaved, canEdit } ) {
 				</TableCell>
 			) }
 			<TableCell role="cell" data-title={ HEADINGS[ 0 ].label }>
-				<a
-					href={ item.edit_url }
-					className="storesuite-stock-product-link"
-				>
-					{ item.name }
-				</a>
-				<HistoryLink item={ item } />
+				<span className="storesuite-stock-product">
+					<a
+						href={ item.edit_url }
+						className="storesuite-stock-product-link"
+					>
+						{ item.name }
+					</a>
+					<HistoryLink item={ item } />
+				</span>
 			</TableCell>
 			<TableCell role="cell" data-title={ HEADINGS[ 1 ].label }>{ item.sku || NO_VALUE }</TableCell>
 			<TableCell role="cell" data-title={ HEADINGS[ 2 ].label }>

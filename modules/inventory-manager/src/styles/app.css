@@ -52,13 +52,35 @@
 	--radius: 6px;
 }
 
+.ss-ui .storesuite-stock-product {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	min-width: 0;
+}
+
 /* Unlayered so WordPress theme link colors cannot override the table text. */
 .ss-ui a.storesuite-stock-product-link {
 	color: var( --foreground );
 }
 
 .ss-ui a.storesuite-stock-history-link {
-	color: var( --primary );
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 28px;
+	height: 28px;
+	border-radius: var(--radius);
+	color: var(--storesuite-text-color);
+}
+
+.ss-ui a.storesuite-stock-history-link:hover {
+	background-color: var(--accent);
+}
+
+.ss-ui a.storesuite-stock-history-link:focus-visible {
+	outline-color: currentColor !important;
 }
 
 table.storesuite-stock-list {
