@@ -67,6 +67,20 @@ describe( 'Inventory stock list', () => {
 		).not.toBeInTheDocument();
 	} );
 
+	// WordPress redirects `?paged=` away on the dashboard, so the page number
+	// lives in `pg` and survives a reload or a shared link (#328).
+	it( 'opens on the page named in the address', async () => {
+		getStock.mockResolvedValue( { ...stock, total: 45, total_pages: 3 } );
+		window.history.pushState( {}, '', '/?view=list&pg=2' );
+		render( <StockList />, { wrapper: BrowserRouter } );
+
+		await screen.findByText( 'Wool Scarf' );
+		expect( getStock ).toHaveBeenLastCalledWith(
+			expect.objectContaining( { page: 2 } )
+		);
+		window.history.pushState( {}, '', '/' );
+	} );
+
 	it( 'offers stock editing and bulk updates with edit', async () => {
 		window.StoreSuiteInventory.can = [ 'view', 'edit' ];
 		render( <StockList />, { wrapper: BrowserRouter } );

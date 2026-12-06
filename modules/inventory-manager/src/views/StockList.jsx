@@ -89,7 +89,8 @@ function initialFilters() {
 		search: q.get( 'search_by' ) || '',
 		stock_status: q.get( 'stock_status' ) || '',
 		low_only: q.get( 'low_only' ) === '1',
-		page: Math.max( 1, parseInt( q.get( 'paged' ), 10 ) || 1 ),
+		// `pg`, not `paged`: WordPress redirects `paged` away on the dashboard.
+		page: Math.max( 1, parseInt( q.get( 'pg' ), 10 ) || 1 ),
 	};
 }
 
@@ -102,7 +103,7 @@ function filtersSearch( filters ) {
 		? q.set( 'stock_status', filters.stock_status )
 		: q.delete( 'stock_status' );
 	filters.low_only ? q.set( 'low_only', '1' ) : q.delete( 'low_only' );
-	filters.page > 1 ? q.set( 'paged', filters.page ) : q.delete( 'paged' );
+	filters.page > 1 ? q.set( 'pg', filters.page ) : q.delete( 'pg' );
 	const search = '?' + q.toString();
 	return search === window.location.search ? null : search;
 }
