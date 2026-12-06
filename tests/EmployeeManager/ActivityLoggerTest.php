@@ -15,7 +15,9 @@ use PluginizeLab\StoreSuite\Modules\EmployeeManager\PermissionsEnforcer;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\RestController;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Roles;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Settings;
+use PluginizeLab\StoreSuite\Modules\ProductReviews\RestController as ReviewsRestController;
 use PluginizeLab\StoreSuite\Test\StoreSuiteAjaxTestCase;
+use WC_Comments;
 use WP_REST_Request;
 
 /**
@@ -46,6 +48,7 @@ class ActivityLoggerTest extends StoreSuiteAjaxTestCase {
 			'rest_api_init',
 			static function () {
 				( new RestController() )->register_routes();
+				( new ReviewsRestController() )->register_routes();
 			}
 		);
 		$module = require STORESUITE_DIR . '/modules/employee-manager/module.php';
@@ -105,6 +108,268 @@ class ActivityLoggerTest extends StoreSuiteAjaxTestCase {
 		}
 
 		return rest_get_server()->dispatch( $request );
+	}
+
+	/**
+	 * A review on a product.
+	 *
+	 * @param int    $product_id Product ID.
+	 * @param string $author     Reviewer name.
+	 * @param string $status     comment_approved: '0', '1', 'spam' or 'trash'.
+	 * @return int Review (comment) ID.
+	 */
+	private function add_review( $product_id, $author, $status = '0' ) {
+		$id = self::factory()->comment->create(
+			array(
+				'comment_post_ID'      => $product_id,
+				'comment_type'         => 'review',
+				'comment_approved'     => $status,
+				'comment_author'       => $author,
+				'comment_author_email' => strtolower( $author ) . '@example.test',
+				'comment_content'      => 'Lovely.',
+			)
+		);
+		update_comment_meta( $id, 'rating', 4 );
+		WC_Comments::clear_transients( $product_id );
+
+		return $id;
+	}
+
+	/**
+	 * Change a review's or a customer reply's status from the dashboard.
+	 *
+	 * @param int    $id     Comment ID.
+	 * @param string $action approve, unapprove, spam, trash or restore.
+	 * @return \WP_REST_Response
+	 */
+	private function moderate( $id, $action ) {
+		return $this->dispatch( 'POST', '/reviews/' . $id . '/status', array( 'action' => $action ) );
+	}
+
+	public function test_review_status_changes_are_recorded_by_whoever_made_them() {
+		$product = self::factory()->product->create( array( 'name' => 'Blue Hoodie' ) )->get_id();
+		$review  = $this->add_review( $product, 'Ann' );
+		$staff   = $this->sign_in_as_staff( 'reviews.view', 'reviews.moderate' );
+
+		foreach ( array( 'approve', 'unapprove', 'spam', 'restore', 'trash', 'restore' ) as $action ) {
+			$this->assertSame( 200, $this->moderate( $review, $action )->get_status(), $action );
+		}
+
+		$this->assertSame(
+			array(
+				array( 'review.approve', $staff, 'approved the review by Ann on "Blue Hoodie"' ),
+				array( 'review.unapprove', $staff, 'unapproved the review by Ann on "Blue Hoodie"' ),
+				array( 'review.spam', $staff, 'marked the review by Ann on "Blue Hoodie" as spam' ),
+				array( 'review.restore', $staff, 'restored the review by Ann on "Blue Hoodie"' ),
+				array( 'review.trash', $staff, 'moved the review by Ann on "Blue Hoodie" to the trash' ),
+				array( 'review.restore', $staff, 'restored the review by Ann on "Blue Hoodie"' ),
+			),
+			$this->entries()
+		);
+
+		$entry = ActivityLogger::query()['items'][0];
+		$this->assertSame( 'review', $entry['object_type'] );
+		$this->assertSame( $review, (int) $entry['object_id'] );
+		$this->assertSame(
+			array(
+				'product_id' => $product,
+				'review_id'  => $review,
+			),
+			json_decode( $entry['meta'], true )
+		);
+	}
+
+	public function test_moderating_a_customer_reply_is_recorded_as_a_reply() {
+		$product = self::factory()->product->create( array( 'name' => 'Blue Hoodie' ) )->get_id();
+		$review  = $this->add_review( $product, 'Ann', '1' );
+		$reply   = self::factory()->comment->create(
+			array(
+				'comment_post_ID'  => $product,
+				'comment_parent'   => $review,
+				'comment_approved' => '0',
+				'comment_author'   => 'Bob',
+				'comment_content'  => 'Same here.',
+			)
+		);
+		$staff   = $this->sign_in_as_staff( 'reviews.view', 'reviews.moderate' );
+
+		foreach ( array( 'approve', 'unapprove', 'spam', 'restore', 'trash', 'restore' ) as $action ) {
+			$this->assertSame( 200, $this->moderate( $reply, $action )->get_status(), $action );
+		}
+
+		$this->assertSame(
+			array(
+				array( 'review_reply.approve', $staff, 'approved the reply by Bob to the review by Ann on "Blue Hoodie"' ),
+				array( 'review_reply.unapprove', $staff, 'unapproved the reply by Bob to the review by Ann on "Blue Hoodie"' ),
+				array( 'review_reply.spam', $staff, 'marked the reply by Bob to the review by Ann on "Blue Hoodie" as spam' ),
+				array( 'review_reply.restore', $staff, 'restored the reply by Bob to the review by Ann on "Blue Hoodie"' ),
+				array( 'review_reply.trash', $staff, 'moved the reply by Bob to the review by Ann on "Blue Hoodie" to the trash' ),
+				array( 'review_reply.restore', $staff, 'restored the reply by Bob to the review by Ann on "Blue Hoodie"' ),
+			),
+			$this->entries()
+		);
+
+		$entry = ActivityLogger::query()['items'][0];
+		$this->assertSame( 'review_reply', $entry['object_type'] );
+		$this->assertSame( $reply, (int) $entry['object_id'] );
+		$this->assertSame(
+			array(
+				'product_id' => $product,
+				'review_id'  => $review,
+			),
+			json_decode( $entry['meta'], true )
+		);
+	}
+
+	public function test_a_bulk_status_change_records_one_entry_per_review_changed() {
+		$hoodie = self::factory()->product->create( array( 'name' => 'Blue Hoodie' ) )->get_id();
+		$cap    = self::factory()->product->create( array( 'name' => 'Red Cap' ) )->get_id();
+		$ann    = $this->add_review( $hoodie, 'Ann' );
+		$cara   = $this->add_review( $cap, 'Cara' );
+		$done   = $this->add_review( $cap, 'Dev', '1' );
+		$staff  = $this->sign_in_as_staff( 'reviews.view', 'reviews.moderate' );
+
+		$response = $this->dispatch(
+			'POST',
+			'/reviews/bulk',
+			array(
+				'action' => 'approve',
+				'ids'    => array( $ann, $cara, $done, 999999 ),
+			)
+		);
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame(
+			array(
+				array( 'review.approve', $staff, 'approved the review by Ann on "Blue Hoodie"' ),
+				array( 'review.approve', $staff, 'approved the review by Cara on "Red Cap"' ),
+			),
+			$this->entries(),
+			'A review already approved, or no review at all, records nothing.'
+		);
+	}
+
+	public function test_review_edits_and_permanent_deletes_are_recorded() {
+		$product = self::factory()->product->create( array( 'name' => 'Blue Hoodie' ) )->get_id();
+		$review  = $this->add_review( $product, 'Ann', 'trash' );
+		$staff   = $this->sign_in_as_staff( 'reviews.view', 'reviews.edit', 'reviews.delete' );
+
+		$edited  = $this->dispatch(
+			'PUT',
+			'/reviews/' . $review,
+			array(
+				'content' => 'Lovely, and warm.',
+				'rating'  => 5,
+			)
+		);
+		$deleted = $this->dispatch( 'DELETE', '/reviews/' . $review );
+
+		$this->assertSame( 200, $edited->get_status(), wp_json_encode( $edited->get_data() ) );
+		$this->assertSame( 200, $deleted->get_status(), wp_json_encode( $deleted->get_data() ) );
+		$this->assertNull( get_comment( $review ) );
+		$this->assertSame(
+			array(
+				array( 'review.update', $staff, 'edited the review by Ann on "Blue Hoodie"' ),
+				array( 'review.delete', $staff, 'deleted the review by Ann on "Blue Hoodie"' ),
+			),
+			$this->entries(),
+			'A deleted review is still named in its entry.'
+		);
+	}
+
+	public function test_store_replies_posted_edited_and_deleted_are_recorded() {
+		$product = self::factory()->product->create( array( 'name' => 'Blue Hoodie' ) )->get_id();
+		$review  = $this->add_review( $product, 'Ann', '1' );
+		$staff   = $this->sign_in_as_staff( 'reviews.view', 'reviews.reply' );
+		wp_update_user(
+			array(
+				'ID'           => $staff,
+				'display_name' => 'Sam Staff',
+			)
+		);
+		wp_set_current_user( 0 );
+		wp_set_current_user( $staff );
+
+		$posted  = $this->dispatch( 'POST', '/reviews/' . $review . '/replies', array( 'content' => 'Thank you, Ann!' ) );
+		$reply   = (int) $posted->get_data()['replies'][0]['id'];
+		$edited  = $this->dispatch( 'PUT', '/reviews/replies/' . $reply, array( 'content' => 'Thank you so much, Ann!' ) );
+		$deleted = $this->dispatch( 'DELETE', '/reviews/replies/' . $reply );
+
+		$this->assertSame( array( 201, 200, 200 ), array( $posted->get_status(), $edited->get_status(), $deleted->get_status() ) );
+		$this->assertSame(
+			array(
+				array( 'review_reply.create', $staff, 'replied to the review by Ann on "Blue Hoodie"' ),
+				array( 'review_reply.update', $staff, 'edited the reply by Sam Staff to the review by Ann on "Blue Hoodie"' ),
+				array( 'review_reply.delete', $staff, 'deleted the reply by Sam Staff to the review by Ann on "Blue Hoodie"' ),
+			),
+			$this->entries()
+		);
+
+		$entry = ActivityLogger::query()['items'][0];
+		$this->assertSame( 'review_reply', $entry['object_type'] );
+		$this->assertSame( $reply, (int) $entry['object_id'] );
+		$this->assertSame(
+			array(
+				'product_id' => $product,
+				'review_id'  => $review,
+			),
+			json_decode( $entry['meta'], true )
+		);
+	}
+
+	public function test_review_changes_outside_the_dashboard_or_with_the_log_off_are_not_recorded() {
+		$product = self::factory()->product->create( array( 'name' => 'Blue Hoodie' ) )->get_id();
+		$review  = $this->add_review( $product, 'Ann' );
+		$other   = $this->add_review( $product, 'Bob' );
+		$this->sign_in_as_staff( 'reviews.view', 'reviews.moderate', 'reviews.edit', 'reviews.reply' );
+
+		// What WordPress admin does: core comment functions, no dashboard route.
+		wp_set_comment_status( $review, 'approve' );
+		wp_update_comment(
+			array(
+				'comment_ID'       => $review,
+				'comment_content'  => 'Edited in wp-admin.',
+				'comment_approved' => 1,
+			)
+		);
+		wp_spam_comment( $other );
+		wp_unspam_comment( $other );
+		wp_trash_comment( $other );
+		wp_delete_comment( $other, true );
+		$this->assertSame( array(), $this->entries(), 'Changes made in WordPress admin are not logged.' );
+
+		Settings::update( array( 'enable_activity_log' => false ) );
+		$this->moderate( $review, 'unapprove' );
+		$this->dispatch( 'PUT', '/reviews/' . $review, array( 'rating' => 2 ) );
+		$this->dispatch( 'POST', '/reviews/' . $review . '/replies', array( 'content' => 'Thanks!' ) );
+		$this->assertSame( 'unapproved', wp_get_comment_status( $review ), 'The change itself went through.' );
+		$this->assertSame( array(), $this->entries(), 'Nothing is recorded while the log is off.' );
+	}
+
+	public function test_review_and_reply_actions_have_readable_labels() {
+		$labels = ActivityLogger::action_labels();
+
+		foreach (
+			array(
+				'review.approve'         => 'Review approved',
+				'review.unapprove'       => 'Review unapproved',
+				'review.spam'            => 'Review marked as spam',
+				'review.trash'           => 'Review moved to trash',
+				'review.restore'         => 'Review restored',
+				'review.delete'          => 'Review deleted',
+				'review.update'          => 'Review edited',
+				'review_reply.create'    => 'Reply posted',
+				'review_reply.update'    => 'Reply edited',
+				'review_reply.delete'    => 'Reply deleted',
+				'review_reply.approve'   => 'Reply approved',
+				'review_reply.unapprove' => 'Reply unapproved',
+				'review_reply.spam'      => 'Reply marked as spam',
+				'review_reply.trash'     => 'Reply moved to trash',
+				'review_reply.restore'   => 'Reply restored',
+			) as $action => $label
+		) {
+			$this->assertSame( $label, $labels[ $action ] ?? null, $action );
+		}
 	}
 
 	public function test_product_deletes_are_recorded_by_whoever_made_them() {
@@ -290,6 +555,33 @@ class ActivityLoggerTest extends StoreSuiteAjaxTestCase {
 		$this->assertSame( 2, $hers['total'] );
 		$this->assertSame( array( $rina, $rina ), array_column( $hers['items'], 'user_id' ) );
 		$this->assertSame( 400, $refuse->get_status() );
+	}
+
+	public function test_the_feed_filters_by_action() {
+		$rina  = $this->sign_in_as_staff( 'team.view' );
+		$tomas = self::factory()->user->create();
+		foreach ( array( 'review.approve', 'login', 'review.approve', 'review_reply.create' ) as $index => $action ) {
+			wp_set_current_user( 0 === $index ? $tomas : $rina );
+			do_action( 'storesuite_log_activity', $action, 'review', 1, $action );
+		}
+		wp_set_current_user( $rina );
+
+		$approvals = $this->dispatch( 'GET', '/employees/activity', array( 'action' => 'review.approve' ) );
+		$hers      = $this->dispatch(
+			'GET',
+			'/employees/activity',
+			array(
+				'action'   => 'review.approve',
+				'employee' => $rina,
+			)
+		)->get_data();
+		$refuse    = $this->dispatch( 'GET', '/employees/activity', array( 'action' => 'something.else' ) );
+
+		$this->assertSame( 200, $approvals->get_status() );
+		$this->assertSame( 2, $approvals->get_data()['total'] );
+		$this->assertSame( array( 'Review approved', 'Review approved' ), array_column( $approvals->get_data()['items'], 'action_label' ) );
+		$this->assertSame( 1, $hers['total'], 'The action and employee filters combine.' );
+		$this->assertSame( 400, $refuse->get_status(), 'Only actions the log names can be asked for.' );
 	}
 
 	public function test_sign_ins_are_recorded_for_employees_while_the_log_is_on() {
