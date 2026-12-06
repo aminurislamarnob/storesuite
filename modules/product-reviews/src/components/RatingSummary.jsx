@@ -7,20 +7,13 @@
 import { useState, useEffect } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { getRatingSummary } from '../lib/api';
+import { starsLabel } from '../lib/labels';
 import Stars from './Stars';
 import { Button } from './ui/button';
 import { Skeleton } from './ui/skeleton';
 
 // Star levels, as the bars list them.
 const LEVELS = [ 5, 4, 3, 2, 1 ];
-
-function levelLabel( stars ) {
-	return sprintf(
-		/* translators: %d: number of stars, 1 to 5. */
-		_n( '%d star', '%d stars', stars, 'storesuite' ),
-		stars
-	);
-}
 
 /**
  * @param {Object} props           Props.
@@ -164,7 +157,7 @@ export default function RatingSummary( { productId, refresh } ) {
 									className="ss:grid ss:grid-cols-[4.5rem_1fr_2.5rem] ss:items-center ss:gap-3 ss:text-sm"
 								>
 									<span className="ss:whitespace-nowrap">
-										{ levelLabel( level ) }
+										{ starsLabel( level ) }
 									</span>
 									<span
 										aria-hidden="true"

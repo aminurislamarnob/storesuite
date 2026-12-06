@@ -11,15 +11,15 @@
 // eslint-disable-next-line import/no-unresolved -- webpack alias to src/Components.
 import useInPlaceViews from '@storesuite/components/InPlaceViews';
 import { Toaster } from './components/ui/sonner';
+import { config } from './lib/config';
 import ReviewList from './views/ReviewList';
 import RatingsByProduct from './views/RatingsByProduct';
-
-const cfg = window.StoreSuiteReviews || {};
 
 // Every view, as Module::view_labels(); the first is the default.
 const views = { list: ReviewList, ratings: RatingsByProduct };
 
 export default function App() {
+	const cfg = config();
 	const { view, allowed, visit } = useInPlaceViews( {
 		endpoint: 'reviews',
 		baseUrl: cfg.baseUrl,

@@ -12,6 +12,7 @@ import { addQueryArgs } from '@wordpress/url';
 import { Notice } from '@wordpress/components';
 import { ArrowDown, ArrowUp, ArrowUpDown } from 'lucide-react';
 import { getProductRatings } from '../lib/api';
+import { config } from '../lib/config';
 import { SORTS, readRatingsState, ratingsSearch } from '../lib/ratingsState';
 import {
 	Table,
@@ -25,15 +26,6 @@ import { EmptyState } from '../components/EmptyState';
 import Pagination from '../components/Pagination';
 import TableSkeleton from '../components/TableSkeleton';
 import Stars from '../components/Stars';
-
-/**
- * The app config the PHP enqueue provides.
- *
- * @return {Object} Config.
- */
-function config() {
-	return window.StoreSuiteReviews || {};
-}
 
 const HEADINGS = {
 	product: __( 'Product', 'storesuite' ),

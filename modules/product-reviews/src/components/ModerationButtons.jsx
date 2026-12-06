@@ -19,12 +19,9 @@ import {
 	Trash2,
 } from 'lucide-react';
 import { deleteReview, setReviewStatus } from '../lib/api';
-import {
-	MODERATION,
-	REPLY_MODERATION,
-	actionsFor,
-	canModerate,
-} from '../lib/moderation';
+import { MODERATION, REPLY_MODERATION, actionsFor } from '../lib/moderation';
+import { userCan } from '../lib/config';
+import { authorName } from '../lib/labels';
 import { cn } from '../lib/utils';
 import ConfirmDialog from './ConfirmDialog';
 import { Button } from './ui/button';
@@ -65,14 +62,17 @@ export default function ModerationButtons( {
 } ) {
 	const [ busy, setBusy ] = useState( '' );
 	const actions = isReply
-		? actionsFor( review.status, canModerate() ? [ 'moderate' ] : [] )
+		? actionsFor(
+				review.status,
+				userCan( 'moderate' ) ? [ 'moderate' ] : []
+			)
 		: actionsFor( review.status );
 
 	if ( ! actions.length ) {
 		return null;
 	}
 
-	const name = review.author || __( 'Anonymous', 'storesuite' );
+	const name = authorName( review );
 	const groupLabel = isReply
 		? sprintf(
 				/* translators: %s: reply author name. */

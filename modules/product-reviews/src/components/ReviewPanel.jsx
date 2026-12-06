@@ -2,7 +2,7 @@
  * ReviewPanel — one review with every reply under it, in a sheet over the
  * reviews list. It loads the review itself (GET reviews/{id}).
  */
-import { useState, useEffect, useRef } from '@wordpress/element';
+import { useState, useEffect } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { Notice } from '@wordpress/components';
 import { Pencil, Store, Trash2, User } from 'lucide-react';
@@ -11,8 +11,11 @@ import { cn } from '../lib/utils';
 import Stars from './Stars';
 import { StatusBadge, VerifiedOwner } from './ReviewBadges';
 import ModerationButtons from './ModerationButtons';
-import { canDelete, canModerate } from '../lib/moderation';
+import { isSpamOrTrash } from '../lib/moderation';
+import { userCan } from '../lib/config';
+import { authorName } from '../lib/labels';
 import { keepOpenForFormEscape } from '../lib/escape';
+import useFocusReturn from '../lib/useFocusReturn';
 import ReviewEditForm from './ReviewEditForm';
 import ReplyForm from './ReplyForm';
 import ConfirmDialog from './ConfirmDialog';
@@ -95,18 +98,10 @@ function ReviewDetails( { review, children } ) {
 function Reply( { reply, onReplied, onModerated } ) {
 	const KindIcon = reply.is_store_reply ? Store : User;
 	const [ editing, setEditing ] = useState( false );
-	const editButton = useRef( null );
-	const wasEditing = useRef( false );
-	const author = reply.author || __( 'Anonymous', 'storesuite' );
-	const storeControls = reply.is_store_reply && userCan( 'reply' );
-
 	// Leaving the form (saved or cancelled) gives focus back to Edit.
-	useEffect( () => {
-		if ( wasEditing.current && ! editing ) {
-			editButton.current?.focus();
-		}
-		wasEditing.current = editing;
-	}, [ editing ] );
+	const editButton = useFocusReturn( editing );
+	const author = authorName( reply );
+	const storeControls = reply.is_store_reply && userCan( 'reply' );
 
 	function save( text ) {
 		return updateReply( reply.id, text ).then( ( next ) => {
@@ -174,7 +169,7 @@ function Reply( { reply, onReplied, onModerated } ) {
 					{ reply.content }
 				</p>
 			) }
-			{ ! reply.is_store_reply && canModerate() && (
+			{ ! reply.is_store_reply && userCan( 'moderate' ) && (
 				<ModerationButtons
 					review={ reply }
 					isReply
@@ -290,7 +285,7 @@ function ReplyList( { replies, onReplied, onModerated } ) {
  *                                                its replies once posted.
  */
 function ReplyBox( { review, onPosted } ) {
-	if ( [ 'spam', 'trash' ].includes( review.status ) ) {
+	if ( isSpamOrTrash( review.status ) ) {
 		return null;
 	}
 
@@ -315,16 +310,6 @@ function ReplyBox( { review, onPosted } ) {
 			) }
 		</div>
 	);
-}
-
-/**
- * Whether the user holds a Reviews action (the app config's `can`).
- *
- * @param {string} action Action key, e.g. `edit`.
- * @return {boolean} True when held.
- */
-function userCan( action ) {
-	return ( window.StoreSuiteReviews?.can || [] ).includes( action );
 }
 
 /**
@@ -368,7 +353,7 @@ function panelTitle( review, notFound ) {
 		return sprintf(
 			/* translators: %s: reviewer name. */
 			__( 'Review by %s', 'storesuite' ),
-			review.author || __( 'Anonymous', 'storesuite' )
+			authorName( review )
 		);
 	}
 
@@ -380,35 +365,29 @@ function panelTitle( review, notFound ) {
 /**
  * The review panel.
  *
- * @param {Object}                   props             Props.
- * @param {number}                   props.reviewId    The review to show.
- * @param {() => void}               props.onClose     Called when the user closes the panel.
- * @param {(review: Object) => void} [props.onChange]  Called with the saved
- *                                                     review after a change made in the panel.
- * @param {(res: Object) => void}    [props.onChanged] Called with the status
- *                                                     route's response after a moderation action.
+ * @param {Object}                   props               Props.
+ * @param {number}                   props.reviewId      The review to show.
+ * @param {() => void}               props.onClose       Called when the user closes the panel.
+ * @param {(review: Object) => void} [props.onSaved]     Called with the review
+ *                                                       after its text or stars were saved.
+ * @param {(res: Object) => void}    [props.onModerated] Called with the route's
+ *                                                       response after a status change or a
+ *                                                       permanent delete (the review's or a
+ *                                                       customer reply's).
  */
 export default function ReviewPanel( {
 	reviewId,
 	onClose,
-	onChange,
-	onChanged,
+	onSaved,
+	onModerated,
 } ) {
 	const [ review, setReview ] = useState( null );
 	const [ loading, setLoading ] = useState( true );
 	const [ failure, setFailure ] = useState( null );
 	const [ attempt, setAttempt ] = useState( 0 );
 	const [ editing, setEditing ] = useState( false );
-	const editButton = useRef( null );
-	const wasEditing = useRef( false );
-
 	// Leaving the form (saved or cancelled) gives focus back to Edit.
-	useEffect( () => {
-		if ( wasEditing.current && ! editing ) {
-			editButton.current?.focus();
-		}
-		wasEditing.current = editing;
-	}, [ editing ] );
+	const editButton = useFocusReturn( editing );
 
 	useEffect( () => {
 		let active = true;
@@ -431,7 +410,7 @@ export default function ReviewPanel( {
 		setReview( next );
 		setEditing( false );
 		toast.success( __( 'Review updated.', 'storesuite' ) );
-		onChange?.( next );
+		onSaved?.( next );
 	}
 
 	// A reply change answers with the review and its replies as they are now.
@@ -446,7 +425,7 @@ export default function ReviewPanel( {
 		if ( res?.review ) {
 			setReview( res.review );
 		}
-		onChanged?.( res );
+		onModerated?.( res );
 		if ( action === 'delete' ) {
 			onClose();
 		}
@@ -468,12 +447,13 @@ export default function ReviewPanel( {
 							{ review.verified && <VerifiedOwner /> }
 						</div>
 					) }
-					{ review && ( canModerate() || canDelete() ) && (
-						<ModerationButtons
-							review={ review }
-							onChanged={ moderated }
-						/>
-					) }
+					{ review &&
+						( userCan( 'moderate' ) || userCan( 'delete' ) ) && (
+							<ModerationButtons
+								review={ review }
+								onChanged={ moderated }
+							/>
+						) }
 				</SheetHeader>
 				<SheetBody>
 					<span className="screen-reader-text" role="status">

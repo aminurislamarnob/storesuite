@@ -4,10 +4,11 @@
  * stored text carries markup keeps it when only its stars change.
  */
 import { useState, useId } from '@wordpress/element';
-import { __, _n, sprintf } from '@wordpress/i18n';
+import { __ } from '@wordpress/i18n';
 import { Star } from 'lucide-react';
 import { updateReview } from '../lib/api';
 import { cancelOnEscape } from '../lib/escape';
+import { starsLabel } from '../lib/labels';
 import { cn } from '../lib/utils';
 import { Button } from './ui/button';
 import { Textarea } from './ui/textarea';
@@ -66,11 +67,7 @@ function StarPicker( { value, onChange, disabled } ) {
 							fill={ star <= shown ? 'currentColor' : 'none' }
 						/>
 						<span className="ss:sr-only">
-							{ sprintf(
-								/* translators: %d: number of stars, 1 to 5. */
-								_n( '%d star', '%d stars', star, 'storesuite' ),
-								star
-							) }
+							{ starsLabel( star ) }
 						</span>
 					</label>
 				) ) }

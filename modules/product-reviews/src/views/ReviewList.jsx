@@ -7,7 +7,7 @@
  */
 import { useState, useEffect, useRef } from '@wordpress/element';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { __, _n, sprintf } from '@wordpress/i18n';
+import { __, sprintf } from '@wordpress/i18n';
 import { Notice } from '@wordpress/components';
 import { Search } from 'lucide-react';
 import { getReviews } from '../lib/api';
@@ -51,18 +51,10 @@ import ReviewPanel from '../components/ReviewPanel';
 import ModerationButtons from '../components/ModerationButtons';
 import BulkActions from '../components/BulkActions';
 import { Checkbox } from '../components/ui/checkbox';
-import { canDelete, canModerate } from '../lib/moderation';
+import { config, userCan } from '../lib/config';
+import { authorName, starsLabel } from '../lib/labels';
 import { setPendingBadge } from '../lib/menuBadge';
 import RatingSummary from '../components/RatingSummary';
-
-/**
- * The app config the PHP enqueue provides.
- *
- * @return {Object} Config.
- */
-function config() {
-	return window.StoreSuiteReviews || {};
-}
 
 const HEADINGS = {
 	author: __( 'Reviewer', 'storesuite' ),
@@ -107,24 +99,6 @@ const SEARCH_DELAY = 400;
 // The star rating filter: any, then 5 down to 1.
 const RATINGS = [ 5, 4, 3, 2, 1 ];
 
-function ratingLabel( stars ) {
-	return sprintf(
-		/* translators: %d: number of stars, 1 to 5. */
-		_n( '%d star', '%d stars', stars, 'storesuite' ),
-		stars
-	);
-}
-
-/**
- * The name a review goes by in labels.
- *
- * @param {Object} review Row.
- * @return {string} Reviewer name.
- */
-function reviewer( review ) {
-	return review.author || __( 'Anonymous', 'storesuite' );
-}
-
 function Row( {
 	review,
 	isOpen,
@@ -162,7 +136,7 @@ function Row( {
 						aria-label={ sprintf(
 							/* translators: %s: reviewer name. */
 							__( 'Select the review by %s', 'storesuite' ),
-							reviewer( review )
+							authorName( review )
 						) }
 						checked={ selected }
 						onCheckedChange={ () => onSelect( review.id ) }
@@ -176,7 +150,7 @@ function Row( {
 					aria-haspopup="dialog"
 					onClick={ () => onOpen( review.id ) }
 				>
-					{ reviewer( review ) }
+					{ authorName( review ) }
 				</button>
 				{ review.verified && <VerifiedOwner className="ss:mt-1" /> }
 			</TableCell>
@@ -237,8 +211,8 @@ export default function ReviewList() {
 	// Reviews saved in the panel; the rating summary loads again after each.
 	const [ saves, setSaves ] = useState( 0 );
 	const [ searchText, setSearchText ] = useState( state.search );
-	const moderate = canModerate();
-	const actions = moderate || canDelete();
+	const moderate = userCan( 'moderate' );
+	const actions = moderate || userCan( 'delete' );
 	// The rows picked for a bulk change, by review ID.
 	const [ selected, setSelected ] = useState( [] );
 	// A reload after an action keeps the rows on screen until it arrives.
@@ -250,9 +224,9 @@ export default function ReviewList() {
 		setAttempt( ( count ) => count + 1 );
 	}
 
-	// After a change on one review (a row or the panel): the sidebar badge
-	// takes the new pending count and the list loads again.
-	function changed( res ) {
+	// After a status change or a permanent delete (a row or the panel): the
+	// sidebar badge takes the new pending count and the list loads again.
+	function moderated( res ) {
 		if ( typeof res?.pending_count === 'number' ) {
 			setPendingBadge( res.pending_count );
 		}
@@ -262,7 +236,7 @@ export default function ReviewList() {
 	// After a bulk change: the same, starting from an empty selection.
 	function bulkChanged( res ) {
 		setSelected( [] );
-		changed( res );
+		moderated( res );
 	}
 
 	function toggle( id ) {
@@ -535,7 +509,7 @@ export default function ReviewList() {
 											key={ stars }
 											value={ String( stars ) }
 										>
-											{ ratingLabel( stars ) }
+											{ starsLabel( stars ) }
 										</SelectItem>
 									) ) }
 								</SelectContent>
@@ -665,7 +639,7 @@ export default function ReviewList() {
 										}
 										moderate={ moderate }
 										actions={ actions }
-										onChanged={ changed }
+										onChanged={ moderated }
 										selected={ selected.includes(
 											review.id
 										) }
@@ -691,8 +665,8 @@ export default function ReviewList() {
 				<ReviewPanel
 					reviewId={ state.review }
 					onClose={ () => change( { review: 0 } ) }
-					onChange={ updateRow }
-					onChanged={ changed }
+					onSaved={ updateRow }
+					onModerated={ moderated }
 				/>
 			) }
 		</div>

@@ -5,8 +5,9 @@
  */
 import apiFetch from '@wordpress/api-fetch';
 import { addQueryArgs } from '@wordpress/url';
+import { config } from './config';
 
-const cfg = window.StoreSuiteReviews || {};
+const cfg = config();
 
 apiFetch.use( apiFetch.createRootURLMiddleware( cfg.root || '/wp-json/' ) );
 if ( cfg.nonce ) {

@@ -4,6 +4,7 @@
  * menu.
  */
 import { __, _n, sprintf } from '@wordpress/i18n';
+import { userActions } from './config';
 
 /**
  * Action key → its button name and the toast after a change on one review.
@@ -54,6 +55,17 @@ export const REPLY_MODERATION = {
 export const BULK_ACTIONS = [ 'approve', 'unapprove', 'spam', 'trash' ];
 
 /**
+ * Whether a status is Spam or Trash: a review there takes no reply, may be
+ * restored and may be deleted for good.
+ *
+ * @param {string} status pending, approved, spam or trash.
+ * @return {boolean} True for spam and trash.
+ */
+export function isSpamOrTrash( status ) {
+	return status === 'spam' || status === 'trash';
+}
+
+/**
  * The actions that fit a review in this status and that the user holds, in
  * order. Status changes need Reviews moderate; "Delete permanently", only on
  * a review in Spam or Trash, needs Reviews delete.
@@ -66,48 +78,25 @@ export const BULK_ACTIONS = [ 'approve', 'unapprove', 'spam', 'trash' ];
 export function actionsFor( status, can = userActions() ) {
 	const moderate = can.includes( 'moderate' );
 
+	if ( isSpamOrTrash( status ) ) {
+		return [
+			...( moderate ? [ 'restore' ] : [] ),
+			...( can.includes( 'delete' ) ? [ 'delete' ] : [] ),
+		];
+	}
+
+	if ( ! moderate ) {
+		return [];
+	}
+
 	switch ( status ) {
 		case 'pending':
-			return moderate ? [ 'approve', 'spam', 'trash' ] : [];
+			return [ 'approve', 'spam', 'trash' ];
 		case 'approved':
-			return moderate ? [ 'unapprove', 'spam', 'trash' ] : [];
-		case 'spam':
-		case 'trash':
-			return [
-				...( moderate ? [ 'restore' ] : [] ),
-				...( can.includes( 'delete' ) ? [ 'delete' ] : [] ),
-			];
+			return [ 'unapprove', 'spam', 'trash' ];
 		default:
 			return [];
 	}
-}
-
-/**
- * The user's Reviews actions (the app config's `can`).
- *
- * @return {string[]} Action keys.
- */
-function userActions() {
-	return window.StoreSuiteReviews?.can || [];
-}
-
-/**
- * Whether the current user may moderate reviews (the app config's `can`).
- *
- * @return {boolean} True with Reviews moderate.
- */
-export function canModerate() {
-	return userActions().includes( 'moderate' );
-}
-
-/**
- * Whether the current user may delete reviews permanently (the app config's
- * `can`).
- *
- * @return {boolean} True with Reviews delete.
- */
-export function canDelete() {
-	return userActions().includes( 'delete' );
 }
 
 /**

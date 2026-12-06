@@ -5,15 +5,16 @@
  * with the Reviews icon, is the markup of
  * templates/not-found-image.php, which the PHP enqueue provides.
  */
-
-const ILLUSTRATION = ( window.StoreSuiteReviews || {} ).emptyImage || '';
+import { config } from '../lib/config';
 
 export function EmptyState( { title, description, children } ) {
 	return (
 		<div className="ss:flex ss:flex-col ss:items-center ss:justify-center ss:py-16 ss:text-center">
 			<div
 				className="ss:mb-[30px]"
-				dangerouslySetInnerHTML={ { __html: ILLUSTRATION } }
+				dangerouslySetInnerHTML={ {
+					__html: config().emptyImage || '',
+				} }
 			/>
 			<div className="ss:mb-[10px] ss:text-[22px] ss:font-medium ss:leading-tight ss:text-foreground">
 				{ title }
