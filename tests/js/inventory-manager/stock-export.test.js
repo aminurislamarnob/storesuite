@@ -103,6 +103,23 @@ describe( 'Inventory stock list export', () => {
 		).toBeInTheDocument();
 	} );
 
+	it( 'downloads only the product the list is filtered to', async () => {
+		window.StoreSuiteInventory.can = [ 'view', 'export' ];
+		window.history.pushState( {}, '', '/?view=list&product_id=11' );
+		downloadStock.mockResolvedValue();
+		renderList();
+		await screen.findByText( 'Wool Scarf' );
+
+		fireEvent.click( screen.getByRole( 'button', { name: 'Export CSV' } ) );
+
+		expect( downloadStock ).toHaveBeenCalledWith(
+			expect.objectContaining( { product: 11 } )
+		);
+		expect(
+			await screen.findByText( 'CSV download started.' )
+		).toBeInTheDocument();
+	} );
+
 	it( 'says so when the download fails', async () => {
 		window.StoreSuiteInventory.can = [ 'view', 'export' ];
 		downloadStock.mockRejectedValue( {

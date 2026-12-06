@@ -197,6 +197,13 @@ class RestController extends WP_REST_Controller {
 				'default'           => '',
 				'sanitize_callback' => 'sanitize_text_field',
 			),
+			// One product or variation, by ID: exactly that item, where a
+			// search matches part of a name.
+			'product'      => array(
+				'type'              => 'integer',
+				'default'           => 0,
+				'sanitize_callback' => 'absint',
+			),
 			'stock_status' => array(
 				'type'    => 'string',
 				'enum'    => array( '', 'instock', 'outofstock', 'onbackorder' ),
@@ -274,6 +281,7 @@ class RestController extends WP_REST_Controller {
 	private function stock_query( $request ) {
 		return array(
 			'search'       => (string) $request->get_param( 'search' ),
+			'product_id'   => absint( $request->get_param( 'product' ) ),
 			'stock_status' => (string) $request->get_param( 'stock_status' ),
 			'low_only'     => (bool) $request->get_param( 'low_only' ),
 			'orderby'      => (string) $request->get_param( 'orderby' ),
@@ -319,6 +327,12 @@ class RestController extends WP_REST_Controller {
 				// Low-stock total for the banner. When already filtering
 				// low-only it's just the current total.
 				'totals'      => array( 'low' => $low_only ? $result['total'] : $this->low_total() ),
+				// The product the list is filtered to, named even when it is
+				// not listed, so the screen can say what it shows.
+				'product'     => $query['product_id'] ? array(
+					'id'   => $query['product_id'],
+					'name' => $this->product_name( $query['product_id'] ),
+				) : null,
 			)
 		);
 		$response->header( 'X-WP-Total', (string) $result['total'] );
@@ -635,7 +649,7 @@ class RestController extends WP_REST_Controller {
 			$items[] = array(
 				'id'                => (int) $row['id'],
 				'product_id'        => (int) $row['product_id'],
-				'product_name'      => $this->log_product_name( (int) $row['product_id'] ),
+				'product_name'      => $this->product_name( (int) $row['product_id'] ),
 				'qty_before'        => null === $row['qty_before'] ? null : (int) $row['qty_before'],
 				'qty_after'         => null === $row['qty_after'] ? null : (int) $row['qty_after'],
 				// A status change has no quantities: the statuses it moved between.
@@ -658,7 +672,7 @@ class RestController extends WP_REST_Controller {
 				// any movements, so the screen can say whose history it shows.
 				'product'     => $product_id ? array(
 					'id'   => $product_id,
-					'name' => $this->log_product_name( $product_id ),
+					'name' => $this->product_name( $product_id ),
 				) : null,
 			)
 		);
@@ -669,12 +683,13 @@ class RestController extends WP_REST_Controller {
 	}
 
 	/**
-	 * A product's name for the log; a deleted product is named by its ID.
+	 * A product's name for the list and the log; a deleted product is named
+	 * by its ID.
 	 *
 	 * @param int $product_id Product or variation ID.
 	 * @return string
 	 */
-	private function log_product_name( $product_id ) {
+	private function product_name( $product_id ) {
 		$product = wc_get_product( $product_id );
 
 		return $product ? $product->get_name() : '#' . $product_id;

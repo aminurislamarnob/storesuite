@@ -323,20 +323,16 @@ class NotificationManager {
 	/**
 	 * Where a stock notice leads.
 	 *
-	 * With the Inventory Manager module on: its stock list, searched to the
-	 * product by its own SKU, else its name (the list's `search_by` address
-	 * argument). Otherwise the product's edit page in the dashboard (a
-	 * variation's parent product).
+	 * With the Inventory Manager module on: its stock list showing that
+	 * product alone (the list's `product_id` address argument). Otherwise the
+	 * product's edit page in the dashboard (a variation's parent product).
 	 *
 	 * @param \WC_Product $product Product or variation.
 	 * @return string
 	 */
 	protected function get_stock_notice_url( $product ) {
 		if ( array_key_exists( 'inventory-manager', pluginizelab_storesuite()->modules->get_runnable() ) ) {
-			$sku    = $product->get_sku( 'edit' );
-			$search = '' !== $sku ? $sku : $product->get_name();
-
-			return add_query_arg( 'search_by', rawurlencode( $search ), storesuite_get_navigation_url( 'inventory' ) );
+			return add_query_arg( 'product_id', $product->get_id(), storesuite_get_navigation_url( 'inventory' ) );
 		}
 
 		$edit_id = $product->get_parent_id() ? $product->get_parent_id() : $product->get_id();

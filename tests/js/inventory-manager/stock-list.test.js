@@ -231,6 +231,41 @@ describe( 'Inventory stock list', () => {
 		} );
 	} );
 
+	it( 'opens on the one product named in the address until its filter is cleared', async () => {
+		window.history.pushState( {}, '', '/?view=list&product_id=11' );
+		getStock.mockResolvedValue( {
+			...stock,
+			product: { id: 11, name: 'Wool Scarf' },
+		} );
+		render( <StockList />, { wrapper: BrowserRouter } );
+
+		const chip = await screen.findByRole( 'group', {
+			name: 'Product filter',
+		} );
+		expect( chip ).toHaveTextContent( /^Product:\s*Wool Scarf$/ );
+		expect( getStock ).toHaveBeenLastCalledWith(
+			expect.objectContaining( { product: 11 } )
+		);
+
+		getStock.mockResolvedValue( stock );
+		fireEvent.click(
+			within( chip ).getByRole( 'button', {
+				name: 'Clear product filter',
+			} )
+		);
+
+		await waitFor( () =>
+			expect(
+				screen.queryByRole( 'group', { name: 'Product filter' } )
+			).not.toBeInTheDocument()
+		);
+		expect( getStock ).toHaveBeenLastCalledWith(
+			expect.not.objectContaining( { product: 11 } )
+		);
+		expect( window.location.search ).toBe( '?view=list' );
+		window.history.pushState( {}, '', '/' );
+	} );
+
 	it( 'filters by the stock status picked in its labelled filter', async () => {
 		window.history.pushState( {}, '', '/?view=list&pg=2' );
 		getStock.mockResolvedValue( { ...stock, total: 45, total_pages: 3 } );

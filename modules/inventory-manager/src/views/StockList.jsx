@@ -52,6 +52,7 @@ import {
 import Pagination from '../components/Pagination';
 import TableSkeleton from '../components/TableSkeleton';
 import HistoryLink from '../components/HistoryLink';
+import ProductFilter from '../components/ProductFilter';
 import StockStatusSelect from '../components/StockStatusSelect';
 import { statusBadge } from '../lib/stockStatus';
 
@@ -142,6 +143,9 @@ function initialFilters() {
 	const sort = q.get( 'sort' );
 	return {
 		search: q.get( 'search_by' ) || '',
+		// One product or variation by ID, as the log's filter and the bell's
+		// stock notices name it.
+		product: Math.max( 0, parseInt( q.get( 'product_id' ), 10 ) || 0 ),
 		stock_status: q.get( 'stock_status' ) || '',
 		low_only: q.get( 'low_only' ) === '1',
 		// `sort` and `dir`, not `orderby` and `order`, which are WordPress
@@ -161,6 +165,11 @@ function filtersSearch( filters ) {
 	const q = new URLSearchParams( window.location.search );
 	q.set( 'view', 'list' );
 	filters.search ? q.set( 'search_by', filters.search ) : q.delete( 'search_by' );
+	if ( filters.product ) {
+		q.set( 'product_id', filters.product );
+	} else {
+		q.delete( 'product_id' );
+	}
 	filters.stock_status
 		? q.set( 'stock_status', filters.stock_status )
 		: q.delete( 'stock_status' );
@@ -177,6 +186,19 @@ function filtersSearch( filters ) {
 	filters.page > 1 ? q.set( 'pg', filters.page ) : q.delete( 'pg' );
 	const search = '?' + q.toString();
 	return search === window.location.search ? null : search;
+}
+
+// The list route's search, filters and sort for the current filters, which
+// the list and its CSV export share.
+function stockQuery( filters ) {
+	return {
+		search: filters.search,
+		...( filters.product ? { product: filters.product } : {} ),
+		stock_status: filters.stock_status,
+		low_only: filters.low_only,
+		orderby: filters.sort,
+		order: filters.dir,
+	};
 }
 
 /**
@@ -424,11 +446,7 @@ export default function StockList() {
 		setLoading( true );
 		setError( '' );
 		getStock( {
-			search: filters.search,
-			stock_status: filters.stock_status,
-			low_only: filters.low_only,
-			orderby: filters.sort,
-			order: filters.dir,
+			...stockQuery( filters ),
 			page: filters.page,
 			per_page: PER_PAGE,
 		} )
@@ -449,6 +467,7 @@ export default function StockList() {
 					total: res.total,
 					total_pages: res.total_pages,
 					low: res.totals.low,
+					product: res.product,
 				} );
 				setSelected( [] );
 			} )
@@ -511,13 +530,7 @@ export default function StockList() {
 		setExporting( true );
 		setExportStarted( false );
 		try {
-			await downloadStock( {
-				search: filters.search,
-				stock_status: filters.stock_status,
-				low_only: filters.low_only,
-				orderby: filters.sort,
-				order: filters.dir,
-			} );
+			await downloadStock( stockQuery( filters ) );
 			setExportStarted( true );
 		} catch ( e ) {
 			toast.error(
@@ -553,7 +566,16 @@ export default function StockList() {
 		Number.isSafeInteger( quantity ) &&
 		quantity >= minQuantity;
 	const hasFilters =
-		filters.search.trim() || filters.stock_status || filters.low_only;
+		filters.search.trim() ||
+		filters.product ||
+		filters.stock_status ||
+		filters.low_only;
+	// The name of the product the list is filtered to, once the list has
+	// answered for it.
+	const productName =
+		filters.product && data.product?.id === filters.product
+			? data.product.name
+			: '';
 	const allChecked =
 		data.items.length > 0 && selected.length === data.items.length;
 
@@ -625,6 +647,13 @@ export default function StockList() {
 						className="ss:pl-9"
 					/>
 				</div>
+
+				{ productName && (
+					<ProductFilter
+						name={ productName }
+						onClear={ () => update( { product: 0, page: 1 } ) }
+					/>
+				) }
 
 				{ /* Filters (pushed right) */ }
 				<div className="ss:ml-auto ss:flex ss:flex-wrap ss:items-center ss:gap-3">

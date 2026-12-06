@@ -35,6 +35,7 @@ class StockRepository {
 	 *
 	 * @param array $args {
 	 *     @type string $search       Title/SKU search.
+	 *     @type int    $product_id   Only this product or variation.
 	 *     @type string $stock_status Filter by stock status.
 	 *     @type bool   $low_only     Only items at/below their threshold.
 	 *     @type string $orderby      `name` (default) or `stock`; see order_by_clause().
@@ -51,7 +52,8 @@ class StockRepository {
 		$paged     = isset( $args['paged'] ) ? max( 1, (int) $args['paged'] ) : 1;
 		$offset    = ( $paged - 1 ) * $per_page;
 		$search    = isset( $args['search'] ) ? trim( (string) $args['search'] ) : '';
-		$status    = isset( $args['stock_status'] ) ? sanitize_text_field( $args['stock_status'] ) : '';
+		$item_id   = isset( $args['product_id'] ) ? absint( $args['product_id'] ) : 0;
+		$status   = isset( $args['stock_status'] ) ? sanitize_text_field( $args['stock_status'] ) : '';
 		$low_only  = ! empty( $args['low_only'] );
 		$order_by  = self::order_by_clause(
 			isset( $args['orderby'] ) ? (string) $args['orderby'] : '',
@@ -87,6 +89,11 @@ class StockRepository {
 			$where[]  = '( p.post_title LIKE %s OR msku.meta_value LIKE %s )';
 			$params[] = $like;
 			$params[] = $like;
+		}
+
+		if ( $item_id ) {
+			$where[]  = 'p.ID = %d';
+			$params[] = $item_id;
 		}
 
 		if ( '' !== $status ) {

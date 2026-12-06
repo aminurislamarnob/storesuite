@@ -569,6 +569,37 @@ class RestControllerTest extends WP_UnitTestCase {
 		);
 	}
 
+	public function test_the_list_filters_to_exactly_one_product_and_names_it() {
+		$mug  = $this->create_product( 'Mug', 5 );
+		$blue = $this->create_product( 'Blue Mug', 5 );
+
+		$this->assertSame( array( $mug->get_id(), $blue->get_id() ), $this->listed_ids( array( 'search' => 'Mug' ) ), 'A search matches part of a name.' );
+
+		$data = $this->dispatch( 'GET', '/inventory', array( 'product' => $mug->get_id() ) )->get_data();
+		$this->assertSame( array( $mug->get_id() ), wp_list_pluck( $data['items'], 'id' ) );
+		$this->assertSame( 1, $data['total'] );
+		$this->assertSame(
+			array(
+				'id'   => $mug->get_id(),
+				'name' => 'Mug',
+			),
+			$data['product'],
+			'The list names the product it is filtered to.'
+		);
+
+		$this->assertSame(
+			array(),
+			$this->listed_ids(
+				array(
+					'product'      => $mug->get_id(),
+					'stock_status' => 'outofstock',
+				)
+			),
+			'The product filter works together with the others.'
+		);
+		$this->assertNull( $this->dispatch( 'GET', '/inventory' )->get_data()['product'] );
+	}
+
 	public function test_the_list_refuses_a_sort_it_does_not_know() {
 		$this->assertSame( 400, $this->dispatch( 'GET', '/inventory', array( 'orderby' => 'price' ) )->get_status() );
 		$this->assertSame( 400, $this->dispatch( 'GET', '/inventory', array( 'order' => 'sideways' ) )->get_status() );

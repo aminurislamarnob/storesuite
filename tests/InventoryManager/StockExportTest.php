@@ -239,6 +239,13 @@ class StockExportTest extends StoreSuiteTestCase {
 		);
 	}
 
+	public function test_the_file_follows_the_product_filter() {
+		$mug = $this->create_product( 'Mug', 5 );
+		$this->create_product( 'Blue Mug', 5 );
+
+		$this->assertSame( array( 'Mug' ), $this->exported_names( array( 'product' => (string) $mug->get_id() ) ) );
+	}
+
 	public function test_the_file_refuses_a_sort_the_list_does_not_know() {
 		$this->assertSame( 400, $this->export( array( 'orderby' => 'price' ) )['status'] );
 	}

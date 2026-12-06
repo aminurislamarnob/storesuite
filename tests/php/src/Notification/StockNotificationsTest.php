@@ -292,21 +292,22 @@ class StockNotificationsTest extends StoreSuiteTestCase {
 		$this->assertSame( 'http://example.org/storesuite-dashboard/edit-product/' . $product->get_id(), $notices[0]['url'] );
 	}
 
-	public function test_with_the_inventory_module_on_the_notice_opens_the_stock_list_searched_to_the_product() {
+	public function test_with_the_inventory_module_on_the_notice_opens_the_stock_list_filtered_to_the_product() {
 		$this->activate_inventory_module();
-		$with_sku    = $this->stocked_product( 5, array( 'sku' => 'MUG-BLUE' ) );
-		$without_sku = $this->stocked_product( 5, array( 'name' => 'Red Mug' ) );
+		$mug      = $this->stocked_product( 5, array( 'name' => 'Mug' ) );
+		$blue_mug = $this->stocked_product( 5 );
 
-		$this->sell( $with_sku, 5 );
-		$this->sell( $without_sku, 5 );
+		$this->sell( $mug, 5 );
+		$this->sell( $blue_mug, 5 );
 
 		$urls = array_column( $this->stock_notices(), 'url' );
 		$this->assertSame(
 			array(
-				'http://example.org/storesuite-dashboard/inventory/?search_by=Red%20Mug',
-				'http://example.org/storesuite-dashboard/inventory/?search_by=MUG-BLUE',
+				'http://example.org/storesuite-dashboard/inventory/?product_id=' . $blue_mug->get_id(),
+				'http://example.org/storesuite-dashboard/inventory/?product_id=' . $mug->get_id(),
 			),
-			$urls
+			$urls,
+			'The list shows that product alone, not every product whose name contains its own.'
 		);
 	}
 
