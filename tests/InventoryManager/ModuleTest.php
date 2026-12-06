@@ -58,7 +58,7 @@ class ModuleTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'inventory', 'view' ), $map['inventory'] );
 
 		$areas = $module->register_capability( array() );
-		$this->assertSame( array( 'view', 'edit' ), $areas['inventory']['actions'] );
+		$this->assertSame( array( 'view', 'edit', 'export' ), $areas['inventory']['actions'], 'Export is granted on its own, apart from view and edit.' );
 	}
 
 	public function test_menu_entry_contains_both_views_gated_on_the_inventory_capability() {
