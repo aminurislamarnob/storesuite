@@ -2,15 +2,18 @@
  * ReviewPanel — one review with every reply under it, in a sheet over the
  * reviews list. It loads the review itself (GET reviews/{id}).
  */
-import { useState, useEffect } from '@wordpress/element';
+import { useState, useEffect, useRef } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { Notice } from '@wordpress/components';
-import { Store, User } from 'lucide-react';
+import { Pencil, Store, User } from 'lucide-react';
 import { getReview } from '../lib/api';
 import { cn } from '../lib/utils';
 import Stars from './Stars';
 import { StatusBadge, VerifiedOwner } from './ReviewBadges';
+import ReviewEditForm from './ReviewEditForm';
+import { Button } from './ui/button';
 import { Skeleton } from './ui/skeleton';
+import { toast } from './ui/sonner';
 import {
 	Sheet,
 	SheetContent,
@@ -39,12 +42,14 @@ function ProductName( { product } ) {
 }
 
 /**
- * The review itself: product, date and the whole text.
+ * The review itself: product, date and the whole text, or what replaces the
+ * text (the edit form) when given.
  *
- * @param {Object} props        Props.
- * @param {Object} props.review The review, as GET reviews/{id} returns it.
+ * @param {Object}  props          Props.
+ * @param {Object}  props.review   The review, as GET reviews/{id} returns it.
+ * @param {Element} props.children Shown in place of the text.
  */
-function ReviewDetails( { review } ) {
+function ReviewDetails( { review, children } ) {
 	return (
 		<>
 			<dl className="storesuite-review-facts ss:grid ss:grid-cols-[auto_1fr] ss:gap-x-4 ss:gap-y-2 ss:text-sm">
@@ -61,9 +66,11 @@ function ReviewDetails( { review } ) {
 					<time dateTime={ review.date_gmt }>{ review.date }</time>
 				</dd>
 			</dl>
-			<p className="storesuite-review-content ss:mt-5 ss:whitespace-pre-line ss:break-words">
-				{ review.content }
-			</p>
+			{ children || (
+				<p className="storesuite-review-content ss:mt-5 ss:whitespace-pre-line ss:break-words">
+					{ review.content }
+				</p>
+			) }
 		</>
 	);
 }
@@ -150,6 +157,16 @@ function ReplyList( { replies } ) {
 }
 
 /**
+ * Whether the user holds a Reviews action (the app config's `can`).
+ *
+ * @param {string} action Action key, e.g. `edit`.
+ * @return {boolean} True when held.
+ */
+function userCan( action ) {
+	return ( window.StoreSuiteReviews?.can || [] ).includes( action );
+}
+
+/**
  * Placeholder lines while the review loads.
  */
 function PanelSkeleton() {
@@ -202,20 +219,34 @@ function panelTitle( review, notFound ) {
 /**
  * The review panel.
  *
- * @param {Object}     props          Props.
- * @param {number}     props.reviewId The review to show.
- * @param {() => void} props.onClose  Called when the user closes the panel.
+ * @param {Object}                   props            Props.
+ * @param {number}                   props.reviewId   The review to show.
+ * @param {() => void}               props.onClose    Called when the user closes the panel.
+ * @param {(review: Object) => void} [props.onChange] Called with the saved
+ *                                                    review after a change made in the panel.
  */
-export default function ReviewPanel( { reviewId, onClose } ) {
+export default function ReviewPanel( { reviewId, onClose, onChange } ) {
 	const [ review, setReview ] = useState( null );
 	const [ loading, setLoading ] = useState( true );
 	const [ failure, setFailure ] = useState( null );
 	const [ attempt, setAttempt ] = useState( 0 );
+	const [ editing, setEditing ] = useState( false );
+	const editButton = useRef( null );
+	const wasEditing = useRef( false );
+
+	// Leaving the form (saved or cancelled) gives focus back to Edit.
+	useEffect( () => {
+		if ( wasEditing.current && ! editing ) {
+			editButton.current?.focus();
+		}
+		wasEditing.current = editing;
+	}, [ editing ] );
 
 	useEffect( () => {
 		let active = true;
 		setReview( null );
 		setFailure( null );
+		setEditing( false );
 		setLoading( true );
 		getReview( reviewId )
 			.then( ( res ) => active && setReview( res ) )
@@ -227,6 +258,13 @@ export default function ReviewPanel( { reviewId, onClose } ) {
 	}, [ reviewId, attempt ] );
 
 	const notFound = !! failure && isNotFound( failure );
+
+	function saved( next ) {
+		setReview( next );
+		setEditing( false );
+		toast.success( __( 'Review updated.', 'storesuite' ) );
+		onChange?.( next );
+	}
 
 	return (
 		<Sheet open onOpenChange={ ( open ) => ! open && onClose() }>
@@ -279,7 +317,32 @@ export default function ReviewPanel( { reviewId, onClose } ) {
 					) }
 					{ review && (
 						<>
-							<ReviewDetails review={ review } />
+							<ReviewDetails review={ review }>
+								{ editing && (
+									<ReviewEditForm
+										review={ review }
+										onSaved={ saved }
+										onCancel={ () => setEditing( false ) }
+									/>
+								) }
+							</ReviewDetails>
+							{ ! editing && userCan( 'edit' ) && (
+								<div className="storesuite-review-actions ss:mt-4 ss:flex ss:flex-wrap ss:gap-2">
+									<Button
+										ref={ editButton }
+										type="button"
+										variant="outline"
+										size="sm"
+										onClick={ () => setEditing( true ) }
+									>
+										<Pencil
+											aria-hidden="true"
+											focusable="false"
+										/>
+										{ __( 'Edit review', 'storesuite' ) }
+									</Button>
+								</div>
+							) }
 							<ReplyList replies={ review.replies } />
 						</>
 					) }

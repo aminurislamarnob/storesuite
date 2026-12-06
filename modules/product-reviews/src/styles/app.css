@@ -125,6 +125,31 @@ table.storesuite-review-list thead th {
 	margin: 0;
 }
 
+/* The review edit form. */
+.ss-ui .storesuite-review-edit-form textarea {
+	font: inherit;
+	line-height: 1.5;
+	resize: vertical;
+}
+
+.ss-ui .storesuite-review-edit-form textarea[aria-invalid="true"] {
+	border-color: var( --destructive );
+}
+
+.ss-ui .storesuite-review-edit-error {
+	color: var( --destructive );
+}
+
+.ss-ui .storesuite-review-star-picker label:has( input:focus-visible ) {
+	outline: 2px solid var( --ring );
+	outline-offset: 1px;
+	border-radius: 4px;
+}
+
+.ss-ui .storesuite-review-star-picker input:disabled + svg {
+	opacity: 0.55;
+}
+
 .ss-ui .storesuite-reviews-scroll-hint {
 	margin-block-end: 8px;
 	color: var(--storesuite-text-color);

@@ -77,6 +77,7 @@ class Module extends BaseModule {
 		add_filter( 'storesuite_capability_registry', array( $this, 'register_capability' ) );
 		add_filter( 'storesuite_permission_list', array( $this, 'register_permission_list' ) );
 		add_filter( 'storesuite_endpoint_' . self::ENDPOINT . '_title', array( $this, 'endpoint_title' ) );
+		add_filter( 'storesuite_notification', array( $this, 'link_review_notification' ), 10, 2 );
 
 		ReviewRepository::register_cache_busting();
 	}
@@ -157,6 +158,7 @@ class Module extends BaseModule {
 			'GET /' . $base . '/product-lookup' => 'reviews.view',
 			'GET /' . $base . '/summary'        => 'reviews.view',
 			'GET /' . $review                   => 'reviews.view',
+			'POST,PUT,PATCH /' . $review        => 'reviews.edit',
 		);
 
 		foreach ( $routes as $route => $needs ) {
@@ -259,6 +261,33 @@ class Module extends BaseModule {
 		$labels = self::view_labels();
 
 		return $labels[ $view ] ?? $labels['list'];
+	}
+
+	/**
+	 * Point a "New review" notification at the reviews page with that review
+	 * open in the panel, for users who hold Reviews view. Anyone else, and a
+	 * comment the panel cannot open (deleted, or not a review), keeps the
+	 * notification as built: the public comment link, or no link with the
+	 * "no longer exists" message.
+	 *
+	 * @param array  $notification Built notification.
+	 * @param object $row          Stored notification row.
+	 * @return array
+	 */
+	public function link_review_notification( $notification, $row ) {
+		if ( ! is_array( $notification ) || ! is_object( $row ) || 'product_review' !== ( $row->type ?? '' )
+			|| ! storesuite_current_user_can( self::AREA ) ) {
+			return $notification;
+		}
+
+		$review = ReviewRepository::find( (int) $row->object_id );
+		$page   = storesuite_get_navigation_url( self::ENDPOINT );
+
+		if ( $review && $page ) {
+			$notification['url'] = add_query_arg( 'review', (int) $review->comment_ID, $page );
+		}
+
+		return $notification;
 	}
 
 	/**
