@@ -57,6 +57,10 @@
 	color: var( --foreground );
 }
 
+.ss-ui a.storesuite-stock-history-link {
+	color: var( --primary );
+}
+
 table.storesuite-stock-list {
 	font-size: inherit;
 	line-height: inherit;

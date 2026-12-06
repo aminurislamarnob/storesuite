@@ -290,12 +290,42 @@ class StockLog {
 	}
 
 	/**
-	 * Query the log with optional product filter.
+	 * The movement types and their names, in the order the log's type filter
+	 * lists them.
+	 *
+	 * @return array<string,string> Type slug => translated label.
+	 */
+	public static function type_labels() {
+		return array(
+			'manual'        => __( 'Manual edit', 'storesuite' ),
+			'bulk'          => __( 'Bulk update', 'storesuite' ),
+			'adjustment'    => __( 'Changed elsewhere', 'storesuite' ),
+			'order_reduce'  => __( 'Order placed', 'storesuite' ),
+			'order_restore' => __( 'Order cancelled or refunded', 'storesuite' ),
+			'status'        => __( 'Status change', 'storesuite' ),
+		);
+	}
+
+	/**
+	 * The name of a movement type; a type without one is returned as stored.
+	 *
+	 * @param string $type Type slug.
+	 * @return string
+	 */
+	public static function type_label( $type ) {
+		$labels = self::type_labels();
+
+		return $labels[ $type ] ?? (string) $type;
+	}
+
+	/**
+	 * Query the log with optional product and type filters.
 	 *
 	 * @param array $args {
-	 *     @type int $product_id Filter by product.
-	 *     @type int $paged      Page (1-based).
-	 *     @type int $per_page   Rows per page.
+	 *     @type int    $product_id Filter by product.
+	 *     @type string $type       Filter by movement type slug.
+	 *     @type int    $paged      Page (1-based).
+	 *     @type int    $per_page   Rows per page.
 	 * }
 	 * @return array{items:array,total:int,total_pages:int}
 	 */
@@ -313,6 +343,10 @@ class StockLog {
 		if ( ! empty( $args['product_id'] ) ) {
 			$where[]  = 'product_id = %d';
 			$params[] = (int) $args['product_id'];
+		}
+		if ( isset( $args['type'] ) && '' !== (string) $args['type'] ) {
+			$where[]  = 'change_type = %s';
+			$params[] = (string) $args['type'];
 		}
 		$where_sql = implode( ' AND ', $where );
 

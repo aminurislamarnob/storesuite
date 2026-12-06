@@ -1,10 +1,12 @@
 /**
  * Inventory stock list: without Inventory edit the quantities are plain
- * text and there is no row selection or bulk update, against a mocked REST
- * client.
+ * text and there is no row selection or bulk update; rows without stock
+ * management have no quantity, and a bulk change says which rows it
+ * skipped. Against a mocked REST client.
  */
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { BrowserRouter } from 'react-router-dom';
+import { Toaster } from '../../../modules/inventory-manager/src/components/ui/sonner';
 
 jest.mock( '../../../modules/inventory-manager/src/lib/api', () => ( {
 	getStock: jest.fn(),
@@ -19,6 +21,7 @@ const stock = {
 			id: 11,
 			name: 'Wool Scarf',
 			sku: 'WS-1',
+			managed: true,
 			stock_status: 'instock',
 			stock_qty: 14,
 			low_stock: 2,
@@ -31,10 +34,30 @@ const stock = {
 	totals: { low: 0 },
 };
 
+// A product marked out of stock by hand, without stock management.
+const unmanaged = {
+	id: 12,
+	name: 'Paper Card',
+	sku: '',
+	managed: false,
+	stock_status: 'outofstock',
+	stock_qty: '',
+	low_stock: '',
+	is_low: false,
+	edit_url: 'https://shop.test/dashboard/edit-product/12',
+};
+
+// jsdom has none of the element methods the bulk action select calls when it
+// opens.
+Element.prototype.scrollIntoView = jest.fn();
+Element.prototype.hasPointerCapture = jest.fn( () => false );
+Element.prototype.releasePointerCapture = jest.fn();
+
 // The list reads the actions from its config on each render.
 window.StoreSuiteInventory = { perPage: 20, can: [ 'view' ] };
 const {
 	getStock,
+	bulkUpdate,
 } = require( '../../../modules/inventory-manager/src/lib/api' );
 const StockList =
 	require( '../../../modules/inventory-manager/src/views/StockList' ).default;
@@ -81,6 +104,39 @@ describe( 'Inventory stock list', () => {
 		window.history.pushState( {}, '', '/' );
 	} );
 
+	it( 'shows a dash and no quantity input on a row without stock management', async () => {
+		window.StoreSuiteInventory.can = [ 'view', 'edit' ];
+		getStock.mockResolvedValue( { ...stock, items: [ unmanaged ] } );
+		render( <StockList />, { wrapper: BrowserRouter } );
+
+		const row = ( await screen.findByText( 'Paper Card' ) ).closest( 'tr' );
+		expect(
+			within( row ).getByRole( 'cell', { name: 'Out of stock' } )
+		).toBeVisible();
+		// SKU, quantity and threshold are all empty.
+		expect(
+			within( row ).getAllByRole( 'cell', { name: '—' } )
+		).toHaveLength( 3 );
+		expect(
+			within( row ).queryByRole( 'spinbutton', {
+				name: 'Stock quantity',
+			} )
+		).not.toBeInTheDocument();
+		expect(
+			within( row ).queryByRole( 'button', { name: 'Save' } )
+		).not.toBeInTheDocument();
+		// It can still be picked for a bulk change, which skips it.
+		expect(
+			within( row ).getByRole( 'checkbox', { name: 'Select stock row' } )
+		).toBeInTheDocument();
+		// Its movement history is still one click away (#305).
+		expect(
+			within( row ).getByRole( 'link', {
+				name: 'View history of Paper Card',
+			} )
+		).toHaveAttribute( 'href', expect.stringContaining( 'product_id=12' ) );
+	} );
+
 	it( 'offers stock editing and bulk updates with edit', async () => {
 		window.StoreSuiteInventory.can = [ 'view', 'edit' ];
 		render( <StockList />, { wrapper: BrowserRouter } );
@@ -95,5 +151,57 @@ describe( 'Inventory stock list', () => {
 		expect(
 			screen.getByRole( 'combobox', { name: 'Bulk action' } )
 		).toBeInTheDocument();
+	} );
+
+	it( 'says how many rows a bulk change skipped', async () => {
+		window.StoreSuiteInventory.can = [ 'view', 'edit' ];
+		getStock.mockResolvedValue( {
+			...stock,
+			items: [ stock.items[ 0 ], unmanaged ],
+			total: 2,
+		} );
+		bulkUpdate.mockResolvedValue( {
+			message:
+				'1 product updated. 1 skipped because its stock is not managed.',
+			updated: 1,
+			skipped: 1,
+		} );
+		render(
+			<>
+				<StockList />
+				<Toaster />
+			</>,
+			{ wrapper: BrowserRouter }
+		);
+
+		await screen.findByText( 'Paper Card' );
+		fireEvent.click(
+			screen.getByRole( 'checkbox', { name: 'Select all stock rows' } )
+		);
+		fireEvent.keyDown(
+			screen.getByRole( 'combobox', { name: 'Bulk action' } ),
+			{ key: 'Enter' }
+		);
+		fireEvent.click(
+			await screen.findByRole( 'option', { name: 'Increase by' } )
+		);
+		fireEvent.change(
+			screen.getByRole( 'spinbutton', { name: 'Bulk quantity' } ),
+			{ target: { value: '2' } }
+		);
+		fireEvent.click( screen.getByRole( 'button', { name: 'Apply' } ) );
+		fireEvent.click(
+			within( await screen.findByRole( 'alertdialog' ) ).getByRole(
+				'button',
+				{ name: 'Apply' }
+			)
+		);
+
+		expect(
+			await screen.findByText(
+				'1 product updated. 1 skipped because its stock is not managed.'
+			)
+		).toBeVisible();
+		expect( bulkUpdate ).toHaveBeenCalledWith( [ 11, 12 ], 'increase', 2 );
 	} );
 } );

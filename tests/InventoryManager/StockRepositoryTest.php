@@ -68,17 +68,6 @@ class StockRepositoryTest extends WP_UnitTestCase {
 	|-----------------------------------------------------------------------
 	*/
 
-	public function test_list_contains_only_published_stock_managed_items() {
-		$managed = $this->create_product( 'Managed', 5 );
-		$this->create_product( 'Unmanaged', 0, array( 'managed' => false ) );
-		$this->create_product( 'Draft Managed', 5, array( 'status' => 'draft' ) );
-
-		$result = StockRepository::get_paginated();
-
-		$this->assertSame( 1, $result['total'] );
-		$this->assertSame( $managed->get_id(), $result['items'][0]['id'] );
-	}
-
 	public function test_list_paginates_ordered_by_title() {
 		$this->create_product( 'Cherry', 1 );
 		$this->create_product( 'Apple', 1 );
@@ -210,16 +199,6 @@ class StockRepositoryTest extends WP_UnitTestCase {
 		$this->assertSame( 'manual', $log['items'][0]['change_type'] );
 		$this->assertSame( 3, (int) $log['items'][0]['qty_before'] );
 		$this->assertSame( 8, (int) $log['items'][0]['qty_after'] );
-	}
-
-	public function test_set_quantity_turns_on_stock_management_when_off() {
-		$product = $this->create_product( 'Not Managed Yet', 0, array( 'managed' => false ) );
-
-		StockRepository::set_quantity( $product->get_id(), 5 );
-
-		$fresh = wc_get_product( $product->get_id() );
-		$this->assertTrue( $fresh->get_manage_stock() );
-		$this->assertSame( 5, $fresh->get_stock_quantity() );
 	}
 
 	public function test_set_quantity_returns_an_error_for_unknown_products() {

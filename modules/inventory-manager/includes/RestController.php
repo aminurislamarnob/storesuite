@@ -116,6 +116,11 @@ class RestController extends WP_REST_Controller {
 							'default'           => 0,
 							'sanitize_callback' => 'absint',
 						),
+						'type'     => array(
+							'type'    => 'string',
+							'enum'    => array_merge( array( '' ), array_keys( StockLog::type_labels() ) ),
+							'default' => '',
+						),
 						'page'     => array(
 							'type'              => 'integer',
 							'default'           => 1,
@@ -274,9 +279,16 @@ class RestController extends WP_REST_Controller {
 		}
 
 		$updated = 0;
+		$skipped = 0;
 		foreach ( $ids as $id ) {
 			$product = wc_get_product( $id );
 			if ( ! $product ) {
+				continue;
+			}
+
+			// No quantity to change, and stock management stays as it is.
+			if ( ! StockRepository::is_managed( $product ) ) {
+				++$skipped;
 				continue;
 			}
 
@@ -299,11 +311,21 @@ class RestController extends WP_REST_Controller {
 			}
 		}
 
+		/* translators: %d: number of products updated */
+		$message = sprintf( _n( '%d product updated.', '%d products updated.', $updated, 'storesuite' ), $updated );
+		if ( $skipped ) {
+			$message .= ' ' . sprintf(
+				/* translators: %d: number of selected products whose stock is not managed */
+				_n( '%d skipped because its stock is not managed.', '%d skipped because their stock is not managed.', $skipped, 'storesuite' ),
+				$skipped
+			);
+		}
+
 		return rest_ensure_response(
 			array(
-				/* translators: %d: number of products updated */
-				'message' => sprintf( _n( '%d product updated.', '%d products updated.', $updated, 'storesuite' ), $updated ),
+				'message' => $message,
 				'updated' => $updated,
+				'skipped' => $skipped,
 			)
 		);
 	}
@@ -315,9 +337,11 @@ class RestController extends WP_REST_Controller {
 	 * @return \WP_REST_Response
 	 */
 	public function get_log( $request ) {
-		$result = StockLog::query(
+		$product_id = absint( $request->get_param( 'product' ) );
+		$result     = StockLog::query(
 			array(
-				'product_id' => absint( $request->get_param( 'product' ) ),
+				'product_id' => $product_id,
+				'type'       => (string) $request->get_param( 'type' ),
 				'paged'      => max( 1, (int) $request->get_param( 'page' ) ),
 				'per_page'   => max( 1, (int) $request->get_param( 'per_page' ) ),
 			)
@@ -326,19 +350,19 @@ class RestController extends WP_REST_Controller {
 		$date_format = get_option( 'date_format' ) . ' ' . get_option( 'time_format' );
 		$items       = array();
 		foreach ( $result['items'] as $row ) {
-			$product = wc_get_product( (int) $row['product_id'] );
-			$user    = get_userdata( (int) $row['user_id'] );
+			$user = get_userdata( (int) $row['user_id'] );
 
 			$items[] = array(
-				'id'           => (int) $row['id'],
-				'product_id'   => (int) $row['product_id'],
-				'product_name' => $product ? $product->get_name() : '#' . (int) $row['product_id'],
-				'qty_before'   => null === $row['qty_before'] ? null : (int) $row['qty_before'],
-				'qty_after'    => null === $row['qty_after'] ? null : (int) $row['qty_after'],
-				'change_type'  => $row['change_type'],
-				'reference'    => $row['reference'],
-				'user_name'    => $user ? $user->display_name : __( 'System', 'storesuite' ),
-				'created_at'   => date_i18n( $date_format, strtotime( $row['created_at'] ) ),
+				'id'                => (int) $row['id'],
+				'product_id'        => (int) $row['product_id'],
+				'product_name'      => $this->log_product_name( (int) $row['product_id'] ),
+				'qty_before'        => null === $row['qty_before'] ? null : (int) $row['qty_before'],
+				'qty_after'         => null === $row['qty_after'] ? null : (int) $row['qty_after'],
+				'change_type'       => $row['change_type'],
+				'change_type_label' => StockLog::type_label( $row['change_type'] ),
+				'reference'         => $row['reference'],
+				'user_name'         => $user ? $user->display_name : __( 'System', 'storesuite' ),
+				'created_at'        => date_i18n( $date_format, strtotime( $row['created_at'] ) ),
 			);
 		}
 
@@ -347,11 +371,29 @@ class RestController extends WP_REST_Controller {
 				'items'       => $items,
 				'total'       => $result['total'],
 				'total_pages' => $result['total_pages'],
+				// The product the log is filtered to, named even before it has
+				// any movements, so the screen can say whose history it shows.
+				'product'     => $product_id ? array(
+					'id'   => $product_id,
+					'name' => $this->log_product_name( $product_id ),
+				) : null,
 			)
 		);
 		$response->header( 'X-WP-Total', (string) $result['total'] );
 		$response->header( 'X-WP-TotalPages', (string) $result['total_pages'] );
 
 		return $response;
+	}
+
+	/**
+	 * A product's name for the log; a deleted product is named by its ID.
+	 *
+	 * @param int $product_id Product or variation ID.
+	 * @return string
+	 */
+	private function log_product_name( $product_id ) {
+		$product = wc_get_product( $product_id );
+
+		return $product ? $product->get_name() : '#' . $product_id;
 	}
 }

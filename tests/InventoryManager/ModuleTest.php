@@ -142,6 +142,42 @@ class ModuleTest extends WP_UnitTestCase {
 		);
 	}
 
+	public function test_the_app_config_names_every_log_type_for_the_type_filter() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'shop_manager' ) ) );
+
+		$config = $this->make_module()->get_app_config();
+
+		$this->assertSame(
+			array(
+				array(
+					'key'   => 'manual',
+					'label' => 'Manual edit',
+				),
+				array(
+					'key'   => 'bulk',
+					'label' => 'Bulk update',
+				),
+				array(
+					'key'   => 'adjustment',
+					'label' => 'Changed elsewhere',
+				),
+				array(
+					'key'   => 'order_reduce',
+					'label' => 'Order placed',
+				),
+				array(
+					'key'   => 'order_restore',
+					'label' => 'Order cancelled or refunded',
+				),
+				array(
+					'key'   => 'status',
+					'label' => 'Status change',
+				),
+			),
+			$config['logTypes']
+		);
+	}
+
 	/**
 	 * Render load_template() output for the current user.
 	 *
