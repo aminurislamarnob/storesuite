@@ -112,6 +112,21 @@ export function setReviewStatus( id, action ) {
 }
 
 /**
+ * DELETE a review in Spam or Trash for good, with its replies:
+ * `{ id, deleted, pending_count }`. A review in any other status rejects
+ * with the code `storesuite_review_not_deletable`.
+ *
+ * @param {number} id Review ID.
+ * @return {Promise<Object>} The result.
+ */
+export function deleteReview( id ) {
+	return apiFetch( {
+		path: `${ BASE }/${ id }`,
+		method: 'DELETE',
+	} );
+}
+
+/**
  * POST one status change on several reviews: `{ results, pending_count }`,
  * one result per review: `{ id, success, changed, status }` or `{ id,
  * success: false, code, message }`.
