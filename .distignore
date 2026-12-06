@@ -53,3 +53,5 @@ CLAUDE.md
 AGENTS.md
 .nvmrc
 /.claude
+/.agents
+phpcs.xml
