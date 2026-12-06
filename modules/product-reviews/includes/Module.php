@@ -154,8 +154,9 @@ class Module extends BaseModule {
 		);
 
 		$routes = array(
-			'GET /' . $base   => 'reviews.view',
-			'GET /' . $review => 'reviews.view',
+			'GET /' . $base                     => 'reviews.view',
+			'GET /' . $base . '/product-lookup' => 'reviews.view',
+			'GET /' . $review                   => 'reviews.view',
 		);
 
 		foreach ( $routes as $route => $needs ) {

@@ -47,6 +47,32 @@ class RestController extends WP_REST_Controller {
 			)
 		);
 
+		// The product filter's own lookup: a user may hold Reviews view
+		// without Products view.
+		register_rest_route(
+			$this->namespace,
+			'/' . $this->rest_base . '/product-lookup',
+			array(
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'lookup_products' ),
+					'permission_callback' => $this->allow( 'view' ),
+					'args'                => array(
+						'search'  => array(
+							'type'              => 'string',
+							'default'           => '',
+							'sanitize_callback' => 'sanitize_text_field',
+						),
+						'include' => array(
+							'type'    => 'array',
+							'items'   => array( 'type' => 'integer' ),
+							'default' => array(),
+						),
+					),
+				),
+			)
+		);
+
 		register_rest_route(
 			$this->namespace,
 			'/' . $this->rest_base . '/(?P<id>\d+)',
@@ -110,6 +136,28 @@ class RestController extends WP_REST_Controller {
 				'maximum'           => 100,
 				'sanitize_callback' => 'absint',
 			),
+			// A status tab; `all` is pending plus approved.
+			'status'   => array(
+				'type'    => 'string',
+				'enum'    => array_keys( ReviewRepository::STATUSES ),
+				'default' => 'all',
+			),
+			// Star rating, 1 to 5.
+			'rating'   => array(
+				'type'    => 'integer',
+				'minimum' => 1,
+				'maximum' => 5,
+			),
+			// Reviewed product ID.
+			'product_id' => array(
+				'type'    => 'integer',
+				'minimum' => 1,
+			),
+			// Text to find in the review, the reviewer name or email.
+			'search'     => array(
+				'type'              => 'string',
+				'sanitize_callback' => 'sanitize_text_field',
+			),
 		);
 	}
 
@@ -126,6 +174,10 @@ class RestController extends WP_REST_Controller {
 			array(
 				'page'     => (int) $request->get_param( 'page' ),
 				'per_page' => $per_page > 0 ? $per_page : Settings::per_page(),
+				'status'   => (string) $request->get_param( 'status' ),
+				'rating'     => (int) $request->get_param( 'rating' ),
+				'product_id' => (int) $request->get_param( 'product_id' ),
+				'search'     => (string) $request->get_param( 'search' ),
 			)
 		);
 
@@ -134,6 +186,21 @@ class RestController extends WP_REST_Controller {
 		$response->header( 'X-WP-TotalPages', (string) $result['total_pages'] );
 
 		return $response;
+	}
+
+	/**
+	 * GET products for the product filter: `[ { id, name } ]`.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response
+	 */
+	public function lookup_products( $request ) {
+		return rest_ensure_response(
+			ReviewRepository::lookup_products(
+				(string) $request->get_param( 'search' ),
+				(array) $request->get_param( 'include' )
+			)
+		);
 	}
 
 	/**

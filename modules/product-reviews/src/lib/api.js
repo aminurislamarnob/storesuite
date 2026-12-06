@@ -16,13 +16,28 @@ if ( cfg.nonce ) {
 const BASE = '/storesuite/v1/reviews';
 
 /**
- * GET a page of reviews: `{ items, total, total_pages }`.
+ * GET a page of reviews: `{ items, total, total_pages, counts }`, where
+ * `counts` holds the number of reviews in each status tab under the other
+ * filters.
  *
- * @param {Object} params Query args (page, per_page).
+ * @param {Object} params Query args (page, per_page, status, rating,
+ *                        product_id, search).
  * @return {Promise<Object>} The page.
  */
 export function getReviews( params ) {
 	return apiFetch( { path: addQueryArgs( BASE, params ) } );
+}
+
+/**
+ * GET products for the product filter: `[ { id, name } ]`.
+ *
+ * @param {Object} params Query args: `search` (name), or `include` (IDs).
+ * @return {Promise<Array>} The products.
+ */
+export function lookupProducts( params ) {
+	return apiFetch( {
+		path: addQueryArgs( `${ BASE }/product-lookup`, params ),
+	} );
 }
 
 /**
