@@ -6,13 +6,14 @@ import { useState, useEffect, useRef } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { Notice } from '@wordpress/components';
 import { Pencil, Store, User } from 'lucide-react';
-import { getReview } from '../lib/api';
+import { getReview, createReply, updateReply } from '../lib/api';
 import { cn } from '../lib/utils';
 import Stars from './Stars';
 import { StatusBadge, VerifiedOwner } from './ReviewBadges';
 import ModerationButtons from './ModerationButtons';
 import { canModerate } from '../lib/moderation';
 import ReviewEditForm from './ReviewEditForm';
+import ReplyForm from './ReplyForm';
 import { Button } from './ui/button';
 import { Skeleton } from './ui/skeleton';
 import { toast } from './ui/sonner';
@@ -79,13 +80,36 @@ function ReviewDetails( { review, children } ) {
 
 /**
  * One reply: who wrote it, whether that is the store or a customer, when,
- * its status and its text.
+ * its status and its text. Users who hold Reply edit a store reply in
+ * place.
  *
- * @param {Object} props       Props.
- * @param {Object} props.reply A reply, as GET reviews/{id} returns it.
+ * @param {Object}                                    props           Props.
+ * @param {Object}                                    props.reply     A reply, as GET reviews/{id} returns it.
+ * @param {(next: Object, message: string) => void} props.onReplied Called with the review
+ *                                                                    and its replies after a reply change.
  */
-function Reply( { reply } ) {
+function Reply( { reply, onReplied } ) {
 	const KindIcon = reply.is_store_reply ? Store : User;
+	const [ editing, setEditing ] = useState( false );
+	const editButton = useRef( null );
+	const wasEditing = useRef( false );
+	const author = reply.author || __( 'Anonymous', 'storesuite' );
+	const storeControls = reply.is_store_reply && userCan( 'reply' );
+
+	// Leaving the form (saved or cancelled) gives focus back to Edit.
+	useEffect( () => {
+		if ( wasEditing.current && ! editing ) {
+			editButton.current?.focus();
+		}
+		wasEditing.current = editing;
+	}, [ editing ] );
+
+	function save( text ) {
+		return updateReply( reply.id, text ).then( ( next ) => {
+			setEditing( false );
+			onReplied( next, __( 'Reply updated.', 'storesuite' ) );
+		} );
+	}
 
 	return (
 		<li
@@ -96,7 +120,7 @@ function Reply( { reply } ) {
 		>
 			<div className="ss:flex ss:flex-wrap ss:items-center ss:gap-x-2 ss:gap-y-1 ss:text-sm">
 				<span className="ss:font-medium ss:text-foreground">
-					{ reply.author || __( 'Anonymous', 'storesuite' ) }
+					{ author }
 				</span>
 				<span className="storesuite-review-reply-kind ss:inline-flex ss:items-center ss:gap-1 ss:text-xs ss:text-muted-foreground">
 					<KindIcon
@@ -116,9 +140,42 @@ function Reply( { reply } ) {
 					{ reply.date }
 				</time>
 			</div>
-			<p className="ss:mt-2 ss:whitespace-pre-line ss:break-words ss:text-sm">
-				{ reply.content }
-			</p>
+			{ editing ? (
+				<div className="ss:mt-3">
+					<ReplyForm
+						label={ __( 'Edit reply', 'storesuite' ) }
+						submitLabel={ __( 'Save reply', 'storesuite' ) }
+						busyLabel={ __( 'Saving…', 'storesuite' ) }
+						initial={ reply.content }
+						autoFocus
+						onSubmit={ save }
+						onCancel={ () => setEditing( false ) }
+					/>
+				</div>
+			) : (
+				<p className="ss:mt-2 ss:whitespace-pre-line ss:break-words ss:text-sm">
+					{ reply.content }
+				</p>
+			) }
+			{ ! editing && storeControls && (
+				<div className="storesuite-review-reply-actions ss:mt-3 ss:flex ss:flex-wrap ss:gap-2">
+					<Button
+						ref={ editButton }
+						type="button"
+						variant="outline"
+						size="sm"
+						aria-label={ sprintf(
+							/* translators: %s: reply author name. */
+							__( 'Edit the reply by %s', 'storesuite' ),
+							author
+						) }
+						onClick={ () => setEditing( true ) }
+					>
+						<Pencil aria-hidden="true" focusable="false" />
+						{ __( 'Edit', 'storesuite' ) }
+					</Button>
+				</div>
+			) }
 		</li>
 	);
 }
@@ -126,10 +183,12 @@ function Reply( { reply } ) {
 /**
  * Every reply under the review, oldest first.
  *
- * @param {Object}   props         Props.
- * @param {Object[]} props.replies Replies.
+ * @param {Object}                                    props           Props.
+ * @param {Object[]}                                  props.replies   Replies.
+ * @param {(next: Object, message: string) => void} props.onReplied Called with the review
+ *                                                                    and its replies after a reply change.
  */
-function ReplyList( { replies } ) {
+function ReplyList( { replies, onReplied } ) {
 	return (
 		<section className="storesuite-review-replies ss:mt-6 ss:border-t ss:border-border ss:pt-5">
 			<div className="ss:mb-3 ss:font-semibold ss:text-foreground">
@@ -146,7 +205,11 @@ function ReplyList( { replies } ) {
 					aria-label={ __( 'Replies', 'storesuite' ) }
 				>
 					{ replies.map( ( reply ) => (
-						<Reply key={ reply.id } reply={ reply } />
+						<Reply
+							key={ reply.id }
+							reply={ reply }
+							onReplied={ onReplied }
+						/>
 					) ) }
 				</ol>
 			) : (
@@ -155,6 +218,43 @@ function ReplyList( { replies } ) {
 				</p>
 			) }
 		</section>
+	);
+}
+
+/**
+ * The reply box under the review, for users who hold Reply. A review in
+ * Spam or Trash takes no reply.
+ *
+ * @param {Object}                 props          Props.
+ * @param {Object}                 props.review   The review.
+ * @param {(next: Object) => void} props.onPosted Called with the review and
+ *                                                its replies once posted.
+ */
+function ReplyBox( { review, onPosted } ) {
+	if ( [ 'spam', 'trash' ].includes( review.status ) ) {
+		return null;
+	}
+
+	return (
+		<div className="storesuite-review-reply-box ss:mt-5">
+			<ReplyForm
+				label={ __( 'Your reply', 'storesuite' ) }
+				submitLabel={ __( 'Post reply', 'storesuite' ) }
+				busyLabel={ __( 'Posting…', 'storesuite' ) }
+				clearOnSave
+				onSubmit={ ( text ) =>
+					createReply( review.id, text ).then( onPosted )
+				}
+			/>
+			{ review.status === 'pending' && (
+				<p className="ss:mt-2 ss:text-xs ss:text-muted-foreground">
+					{ __(
+						'This review is waiting for approval. Replies show on the product page once it is approved.',
+						'storesuite'
+					) }
+				</p>
+			) }
+		</div>
 	);
 }
 
@@ -275,6 +375,12 @@ export default function ReviewPanel( {
 		onChange?.( next );
 	}
 
+	// A reply change answers with the review and its replies as they are now.
+	function replied( next, message ) {
+		setReview( next );
+		toast.success( message );
+	}
+
 	// The response carries the review as it is now.
 	function moderated( res ) {
 		if ( res?.review ) {
@@ -366,7 +472,21 @@ export default function ReviewPanel( {
 									</Button>
 								</div>
 							) }
-							<ReplyList replies={ review.replies } />
+							<ReplyList
+								replies={ review.replies }
+								onReplied={ replied }
+							/>
+							{ userCan( 'reply' ) && (
+								<ReplyBox
+									review={ review }
+									onPosted={ ( next ) =>
+										replied(
+											next,
+											__( 'Reply posted.', 'storesuite' )
+										)
+									}
+								/>
+							) }
 						</>
 					) }
 				</SheetBody>

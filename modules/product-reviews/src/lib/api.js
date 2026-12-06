@@ -112,6 +112,53 @@ export function setReviewStatus( id, action ) {
 }
 
 /**
+ * POST a store reply to a review, written by the signed-in user. Resolves
+ * with the review and its replies as getReview() returns it; empty text
+ * rejects with the code `storesuite_review_reply_invalid`.
+ *
+ * @param {number} reviewId Review ID.
+ * @param {string} content  Reply text.
+ * @return {Promise<Object>} The review.
+ */
+export function createReply( reviewId, content ) {
+	return apiFetch( {
+		path: `${ BASE }/${ reviewId }/replies`,
+		method: 'POST',
+		data: { content },
+	} );
+}
+
+/**
+ * PUT a store reply's new text. Resolves with the review the reply is
+ * under, as getReview() returns it.
+ *
+ * @param {number} id      Reply ID.
+ * @param {string} content New text.
+ * @return {Promise<Object>} The review.
+ */
+export function updateReply( id, content ) {
+	return apiFetch( {
+		path: `${ BASE }/replies/${ id }`,
+		method: 'PUT',
+		data: { content },
+	} );
+}
+
+/**
+ * DELETE a store reply permanently. Resolves with the review the reply was
+ * under, as getReview() returns it.
+ *
+ * @param {number} id Reply ID.
+ * @return {Promise<Object>} The review.
+ */
+export function deleteReply( id ) {
+	return apiFetch( {
+		path: `${ BASE }/replies/${ id }`,
+		method: 'DELETE',
+	} );
+}
+
+/**
  * POST one status change on several reviews: `{ results, pending_count }`,
  * one result per review: `{ id, success, changed, status }` or `{ id,
  * success: false, code, message }`.
