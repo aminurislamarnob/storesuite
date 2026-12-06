@@ -43,6 +43,7 @@ import {
 } from '../components/ui/alert-dialog';
 import Pagination from '../components/Pagination';
 import TableSkeleton from '../components/TableSkeleton';
+import HistoryLink from '../components/HistoryLink';
 
 const cfg = window.StoreSuiteInventory || {};
 const PER_PAGE = cfg.perPage || 20;
@@ -155,6 +156,7 @@ function Row( { item, checked, onToggle, onSaved, canEdit } ) {
 				>
 					{ item.name }
 				</a>
+				<HistoryLink item={ item } />
 			</TableCell>
 			<TableCell role="cell" data-title={ HEADINGS[ 1 ] }>{ item.sku || NO_VALUE }</TableCell>
 			<TableCell role="cell" data-title={ HEADINGS[ 2 ] }>

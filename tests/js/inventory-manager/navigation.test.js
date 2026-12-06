@@ -149,6 +149,36 @@ describe( 'Inventory navigation', () => {
 		);
 	} );
 
+	it( "opens a row's history in place, filtered to that product", async () => {
+		getLog.mockResolvedValue( {
+			items: [],
+			total: 0,
+			total_pages: 0,
+			product: { id: 11, name: 'Wool Scarf' },
+		} );
+		window.history.replaceState( null, '', base );
+		renderApp();
+		await screen.findByText( 'Wool Scarf' );
+
+		expect(
+			leftToBrowser(
+				screen.getByRole( 'link', {
+					name: 'View history of Wool Scarf',
+				} )
+			)
+		).toBe( false );
+
+		const filter = await screen.findByRole( 'group', {
+			name: 'Product filter',
+		} );
+		expect( within( filter ).getByText( 'Wool Scarf' ) ).toBeVisible();
+		expect( getLog ).toHaveBeenLastCalledWith(
+			expect.objectContaining( { product: 11 } )
+		);
+		expect( window.location.search ).toBe( '?view=log&product_id=11' );
+		expect( title() ).toHaveTextContent( 'Movement log' );
+	} );
+
 	it( 'starts the stock list afresh from its sidebar link', async () => {
 		window.history.replaceState( null, '', `${ base }?search_by=WS-1` );
 		renderApp();

@@ -366,6 +366,15 @@ class Module extends BaseModule {
 			);
 		}
 
+		// The movement log's type filter, named as the log rows are.
+		$log_types = array();
+		foreach ( StockLog::type_labels() as $key => $label ) {
+			$log_types[] = array(
+				'key'   => $key,
+				'label' => $label,
+			);
+		}
+
 		return array(
 			'root'       => esc_url_raw( rest_url() ),
 			'nonce'      => wp_create_nonce( 'wp_rest' ),
@@ -373,6 +382,7 @@ class Module extends BaseModule {
 			'views'      => $views,
 			'perPage'    => (int) apply_filters( 'storesuite_inventory_per_page', 20 ),
 			'logPerPage' => (int) apply_filters( 'storesuite_stock_log_per_page', 30 ),
+			'logTypes'   => $log_types,
 			// The Inventory actions the user holds; without edit the list is read-only.
 			'can'        => Registry::current_user_actions( self::AREA ),
 			// The empty-list illustration, with the Inventory icon.
