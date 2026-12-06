@@ -106,7 +106,7 @@ class Settings {
 			$stored = array();
 		}
 		// Only keys the schema still has: a stored value of a removed setting
-		// (such as the former default low-stock threshold) is dropped.
+		// (such as the former default low-stock threshold) is ignored.
 		$defaults = self::get_defaults();
 		$values   = array_merge( $defaults, array_intersect_key( $stored, $defaults ) );
 
@@ -133,7 +133,10 @@ class Settings {
 	 */
 	public static function update( array $data ) {
 		$schema = self::get_schema();
-		$clean  = self::get();
+		// Stored values the schema no longer lists stay stored: get() ignores
+		// them, and a save changes only what the schema names.
+		$stored = get_option( self::OPTION_KEY, array() );
+		$clean  = array_merge( is_array( $stored ) ? $stored : array(), self::get() );
 
 		$email_toggles = self::email_toggle_fields();
 

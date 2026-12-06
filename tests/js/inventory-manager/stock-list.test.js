@@ -231,6 +231,41 @@ describe( 'Inventory stock list', () => {
 		} );
 	} );
 
+	it( 'opens on the one product named in the address until its filter is cleared', async () => {
+		window.history.pushState( {}, '', '/?view=list&product_id=11' );
+		getStock.mockResolvedValue( {
+			...stock,
+			product: { id: 11, name: 'Wool Scarf' },
+		} );
+		render( <StockList />, { wrapper: BrowserRouter } );
+
+		const chip = await screen.findByRole( 'group', {
+			name: 'Product filter',
+		} );
+		expect( chip ).toHaveTextContent( /^Product:\s*Wool Scarf$/ );
+		expect( getStock ).toHaveBeenLastCalledWith(
+			expect.objectContaining( { product: 11 } )
+		);
+
+		getStock.mockResolvedValue( stock );
+		fireEvent.click(
+			within( chip ).getByRole( 'button', {
+				name: 'Clear product filter',
+			} )
+		);
+
+		await waitFor( () =>
+			expect(
+				screen.queryByRole( 'group', { name: 'Product filter' } )
+			).not.toBeInTheDocument()
+		);
+		expect( getStock ).toHaveBeenLastCalledWith(
+			expect.not.objectContaining( { product: 11 } )
+		);
+		expect( window.location.search ).toBe( '?view=list' );
+		window.history.pushState( {}, '', '/' );
+	} );
+
 	it( 'filters by the stock status picked in its labelled filter', async () => {
 		window.history.pushState( {}, '', '/?view=list&pg=2' );
 		getStock.mockResolvedValue( { ...stock, total: 45, total_pages: 3 } );
@@ -561,6 +596,35 @@ describe( 'Inventory stock list', () => {
 		expect(
 			await within( row ).findByRole( 'cell', { name: 'On backorder' } )
 		).toBeVisible();
+	} );
+
+	it( 'updates the low-stock banner after a row save without reloading the list', async () => {
+		const user = userEvent.setup();
+		window.StoreSuiteInventory.can = [ 'view', 'edit' ];
+		getStock.mockResolvedValue( { ...stock, totals: { low: 1 } } );
+		setStock.mockResolvedValue( {
+			message: 'Stock updated.',
+			item: { ...stock.items[ 0 ], stock_qty: 1, is_low: true },
+			totals: { low: 2 },
+		} );
+		render( <StockList />, { wrapper: BrowserRouter } );
+
+		const banner = (
+			await screen.findByText( /at or below their low-stock threshold/ )
+		).parentElement;
+		expect( banner ).toHaveTextContent( /^1product\(s\)/ );
+
+		const quantity = screen.getByRole( 'spinbutton', {
+			name: 'Stock quantity',
+		} );
+		await user.clear( quantity );
+		await user.type( quantity, '1' );
+		await user.click( screen.getByRole( 'button', { name: 'Save' } ) );
+
+		await waitFor( () =>
+			expect( banner ).toHaveTextContent( /^2product\(s\)/ )
+		);
+		expect( getStock ).toHaveBeenCalledTimes( 1 );
 	} );
 
 	it( 'says how many rows a bulk change skipped', async () => {

@@ -714,7 +714,11 @@ class UnifiedSettingsTest extends ModuleRestTestCase {
 
 		$this->assertSame( 90, $saved['module_values']['inventory-manager']['log_retention_days'], 'The other settings still save.' );
 		$this->assertArrayNotHasKey( 'low_stock_default_threshold', $saved['module_values']['inventory-manager'] );
-		$this->assertArrayNotHasKey( 'low_stock_default_threshold', get_option( 'storesuite_inventory_manager_settings' ) );
+		$this->assertSame(
+			7,
+			get_option( 'storesuite_inventory_manager_settings' )['low_stock_default_threshold'],
+			'A posted value is not saved, and the stored one is left as it was.'
+		);
 	}
 
 	/**

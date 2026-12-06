@@ -120,6 +120,13 @@ class StockLog {
 			return 0;
 		}
 
+		// A quantity row shows before → after. Without a quantity after the
+		// change (no stock management), or with the one it had before, there
+		// is no change to show. A `status` row has no quantities by design.
+		if ( 'status' !== $type && ( null === $after || ( null !== $before && (int) $before === (int) $after ) ) ) {
+			return 0;
+		}
+
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$inserted = $wpdb->insert(
@@ -409,9 +416,11 @@ class StockLog {
 			$wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE {$where_sql}", $params )
 		);
 
+		// Newest first; rows written in the same second (a bulk update) by ID,
+		// so a page never repeats or skips a row of the one before.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT * FROM %i WHERE {$where_sql} ORDER BY created_at DESC LIMIT %d OFFSET %d",
+				"SELECT * FROM %i WHERE {$where_sql} ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d",
 				array_merge( $params, array( $per_page, $offset ) )
 			),
 			ARRAY_A

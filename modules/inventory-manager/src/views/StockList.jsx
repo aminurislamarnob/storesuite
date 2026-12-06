@@ -52,30 +52,22 @@ import {
 import Pagination from '../components/Pagination';
 import TableSkeleton from '../components/TableSkeleton';
 import HistoryLink from '../components/HistoryLink';
+import ProductFilter from '../components/ProductFilter';
 import StockStatusSelect from '../components/StockStatusSelect';
 import { statusBadge } from '../lib/stockStatus';
 
 const cfg = window.StoreSuiteInventory || {};
 const PER_PAGE = cfg.perPage || 20;
 /**
- * Whether the user may edit stock. Stock editing and bulk updates need
- * Inventory edit; without it the list is read-only. The REST API checks
- * again.
+ * Whether the user holds an Inventory action: `edit` to change stock (row
+ * editing and bulk updates; without it the list is read-only), `export` to
+ * download the list as CSV. The REST API checks again.
  *
- * @return {boolean} Whether the user holds Inventory edit.
+ * @param {string} action Inventory action.
+ * @return {boolean} Whether the user holds it.
  */
-function userCanEdit() {
-	return ( cfg.can || [] ).includes( 'edit' );
-}
-
-/**
- * Whether the user may download the list as CSV (Inventory export). The
- * REST API checks again.
- *
- * @return {boolean} Whether the user holds Inventory export.
- */
-function userCanExport() {
-	return ( cfg.can || [] ).includes( 'export' );
+function userCan( action ) {
+	return ( cfg.can || [] ).includes( action );
 }
 
 // Skeleton widths per column: checkbox, product, sku, status, stock,
@@ -91,19 +83,22 @@ const SKELETON_COLUMNS = [
 	'ss:h-9 ss:w-14',
 ];
 
+// The column headings, each sortable one with the `orderby` of the list
+// route it sorts by.
 const HEADINGS = [
-	__( 'Product', 'storesuite' ),
-	__( 'SKU', 'storesuite' ),
-	__( 'Status', 'storesuite' ),
-	__( 'Stock', 'storesuite' ),
-	__( 'Low threshold', 'storesuite' ),
-	__( 'Backorders', 'storesuite' ),
+	{ label: __( 'Product', 'storesuite' ), sort: 'name' },
+	{ label: __( 'SKU', 'storesuite' ) },
+	{ label: __( 'Status', 'storesuite' ) },
+	{ label: __( 'Stock', 'storesuite' ), sort: 'stock' },
+	{ label: __( 'Low threshold', 'storesuite' ) },
+	{ label: __( 'Backorders', 'storesuite' ) },
 ];
 // The column holding each row's Save button, for users with Inventory edit.
 const ACTIONS_HEADING = __( 'Actions', 'storesuite' );
-// The `orderby` of the list route each sortable heading sorts by, by its
-// index in HEADINGS. The first is the default sort.
-const SORTS = { 0: 'name', 3: 'stock' };
+// Every sort the address may name.
+const SORTS = HEADINGS.filter( ( heading ) => heading.sort ).map(
+	( heading ) => heading.sort
+);
 const DEFAULT_SORT = { sort: 'name', dir: 'asc' };
 const SELECT_ALL_LABEL = __( 'Select all stock rows', 'storesuite' );
 // Shown for a value the row does not have.
@@ -142,13 +137,14 @@ function initialFilters() {
 	const sort = q.get( 'sort' );
 	return {
 		search: q.get( 'search_by' ) || '',
+		// One product or variation by ID, as the log's filter and the bell's
+		// stock notices name it.
+		product: Math.max( 0, parseInt( q.get( 'product_id' ), 10 ) || 0 ),
 		stock_status: q.get( 'stock_status' ) || '',
 		low_only: q.get( 'low_only' ) === '1',
 		// `sort` and `dir`, not `orderby` and `order`, which are WordPress
 		// public query vars.
-		sort: Object.values( SORTS ).includes( sort )
-			? sort
-			: DEFAULT_SORT.sort,
+		sort: SORTS.includes( sort ) ? sort : DEFAULT_SORT.sort,
 		dir: q.get( 'dir' ) === 'desc' ? 'desc' : DEFAULT_SORT.dir,
 		// `pg`, not `paged`: WordPress redirects `paged` away on the dashboard.
 		page: Math.max( 1, parseInt( q.get( 'pg' ), 10 ) || 1 ),
@@ -161,6 +157,11 @@ function filtersSearch( filters ) {
 	const q = new URLSearchParams( window.location.search );
 	q.set( 'view', 'list' );
 	filters.search ? q.set( 'search_by', filters.search ) : q.delete( 'search_by' );
+	if ( filters.product ) {
+		q.set( 'product_id', filters.product );
+	} else {
+		q.delete( 'product_id' );
+	}
 	filters.stock_status
 		? q.set( 'stock_status', filters.stock_status )
 		: q.delete( 'stock_status' );
@@ -177,6 +178,19 @@ function filtersSearch( filters ) {
 	filters.page > 1 ? q.set( 'pg', filters.page ) : q.delete( 'pg' );
 	const search = '?' + q.toString();
 	return search === window.location.search ? null : search;
+}
+
+// The list route's search, filters and sort for the current filters, which
+// the list and its CSV export share.
+function stockQuery( filters ) {
+	return {
+		search: filters.search,
+		...( filters.product ? { product: filters.product } : {} ),
+		stock_status: filters.stock_status,
+		low_only: filters.low_only,
+		orderby: filters.sort,
+		order: filters.dir,
+	};
 }
 
 /**
@@ -247,7 +261,7 @@ function Row( { item, checked, onToggle, onSaved, canEdit } ) {
 		try {
 			const res = await setStock( item.id, changes );
 			setValues( savedValues( res.item ) );
-			onSaved( res.item );
+			onSaved( res.item, res.totals );
 			toast.success( res.message );
 		} catch ( e ) {
 			toast.error( e.message || __( 'Something went wrong', 'storesuite' ) );
@@ -269,7 +283,7 @@ function Row( { item, checked, onToggle, onSaved, canEdit } ) {
 					/>
 				</TableCell>
 			) }
-			<TableCell role="cell" data-title={ HEADINGS[ 0 ] }>
+			<TableCell role="cell" data-title={ HEADINGS[ 0 ].label }>
 				<a
 					href={ item.edit_url }
 					className="storesuite-stock-product-link"
@@ -278,8 +292,8 @@ function Row( { item, checked, onToggle, onSaved, canEdit } ) {
 				</a>
 				<HistoryLink item={ item } />
 			</TableCell>
-			<TableCell role="cell" data-title={ HEADINGS[ 1 ] }>{ item.sku || NO_VALUE }</TableCell>
-			<TableCell role="cell" data-title={ HEADINGS[ 2 ] }>
+			<TableCell role="cell" data-title={ HEADINGS[ 1 ].label }>{ item.sku || NO_VALUE }</TableCell>
+			<TableCell role="cell" data-title={ HEADINGS[ 2 ].label }>
 				{ /* WooCommerce derives a stock-managed row's status from its
 				     quantity; only a row without stock management sets it. */ }
 				{ ! item.managed && canEdit ? (
@@ -288,7 +302,7 @@ function Row( { item, checked, onToggle, onSaved, canEdit } ) {
 					<Badge variant={ status.variant }>{ status.label }</Badge>
 				) }
 			</TableCell>
-			<TableCell role="cell" data-title={ HEADINGS[ 3 ] } className="storesuite-stock-quantity-cell">
+			<TableCell role="cell" data-title={ HEADINGS[ 3 ].label } className="storesuite-stock-quantity-cell">
 				{ /* No count is kept without stock management. */ }
 				{ ! item.managed && NO_VALUE }
 				{ editable && (
@@ -302,7 +316,7 @@ function Row( { item, checked, onToggle, onSaved, canEdit } ) {
 				) }
 				{ item.managed && ! canEdit && item.stock_qty }
 			</TableCell>
-			<TableCell role="cell" data-title={ HEADINGS[ 4 ] }>
+			<TableCell role="cell" data-title={ HEADINGS[ 4 ].label }>
 				{ ! item.managed && NO_VALUE }
 				{ /* Empty: the threshold that applies without an amount of
 				     its own (WooCommerce's store-wide one) shows instead. */ }
@@ -330,7 +344,7 @@ function Row( { item, checked, onToggle, onSaved, canEdit } ) {
 			     not fit on one line. */ }
 			<TableCell
 				role="cell"
-				data-title={ HEADINGS[ 5 ] }
+				data-title={ HEADINGS[ 5 ].label }
 				className="ss:flex-wrap"
 			>
 				{ ! item.managed && NO_VALUE }
@@ -379,7 +393,7 @@ function Row( { item, checked, onToggle, onSaved, canEdit } ) {
 }
 
 export default function StockList() {
-	const canEdit = userCanEdit();
+	const canEdit = userCan( 'edit' );
 	const [ filters, setFilters ] = useState( initialFilters );
 	const [ searchInput, setSearchInput ] = useState( filters.search );
 	const [ data, setData ] = useState( { items: [], total: 0, total_pages: 0, low: 0 } );
@@ -424,11 +438,7 @@ export default function StockList() {
 		setLoading( true );
 		setError( '' );
 		getStock( {
-			search: filters.search,
-			stock_status: filters.stock_status,
-			low_only: filters.low_only,
-			orderby: filters.sort,
-			order: filters.dir,
+			...stockQuery( filters ),
 			page: filters.page,
 			per_page: PER_PAGE,
 		} )
@@ -449,6 +459,7 @@ export default function StockList() {
 					total: res.total,
 					total_pages: res.total_pages,
 					low: res.totals.low,
+					product: res.product,
 				} );
 				setSelected( [] );
 			} )
@@ -492,11 +503,13 @@ export default function StockList() {
 		setSelected( ( s ) => ( s.length === ids.length ? [] : ids ) );
 	}
 
-	// Patch a single row in place after an inline save.
-	function patchRow( item ) {
+	// Patch a single row in place after an inline save, and the low-stock
+	// banner from the save's totals; the rows are not reloaded or re-sorted.
+	function patchRow( item, totals ) {
 		setData( ( d ) => ( {
 			...d,
 			items: d.items.map( ( i ) => ( i.id === item.id ? item : i ) ),
+			low: totals ? totals.low : d.low,
 		} ) );
 	}
 
@@ -509,13 +522,7 @@ export default function StockList() {
 		setExporting( true );
 		setExportStarted( false );
 		try {
-			await downloadStock( {
-				search: filters.search,
-				stock_status: filters.stock_status,
-				low_only: filters.low_only,
-				orderby: filters.sort,
-				order: filters.dir,
-			} );
+			await downloadStock( stockQuery( filters ) );
 			setExportStarted( true );
 		} catch ( e ) {
 			toast.error(
@@ -551,7 +558,16 @@ export default function StockList() {
 		Number.isSafeInteger( quantity ) &&
 		quantity >= minQuantity;
 	const hasFilters =
-		filters.search.trim() || filters.stock_status || filters.low_only;
+		filters.search.trim() ||
+		filters.product ||
+		filters.stock_status ||
+		filters.low_only;
+	// The name of the product the list is filtered to, once the list has
+	// answered for it.
+	const productName =
+		filters.product && data.product?.id === filters.product
+			? data.product.name
+			: '';
 	const allChecked =
 		data.items.length > 0 && selected.length === data.items.length;
 
@@ -624,6 +640,13 @@ export default function StockList() {
 					/>
 				</div>
 
+				{ productName && (
+					<ProductFilter
+						name={ productName }
+						onClear={ () => update( { product: 0, page: 1 } ) }
+					/>
+				) }
+
 				{ /* Filters (pushed right) */ }
 				<div className="ss:ml-auto ss:flex ss:flex-wrap ss:items-center ss:gap-3">
 					<Select
@@ -656,7 +679,7 @@ export default function StockList() {
 						{ __( 'Low stock only', 'storesuite' ) }
 					</label>
 					{ /* Needs Inventory export. */ }
-					{ userCanExport() && (
+					{ userCan( 'export' ) && (
 						<Button
 							variant="outline"
 							aria-disabled={ exporting }
@@ -713,22 +736,22 @@ export default function StockList() {
 								</label>
 							</TableHead>
 						) }
-						{ HEADINGS.map( ( heading, index ) =>
-							SORTS[ index ] ? (
+						{ HEADINGS.map( ( heading ) =>
+							heading.sort ? (
 								<SortableHead
-									key={ heading }
-									label={ heading }
-									sort={ SORTS[ index ] }
+									key={ heading.label }
+									label={ heading.label }
+									sort={ heading.sort }
 									filters={ filters }
 									onSort={ sortBy }
 								/>
 							) : (
 								<TableHead
-									key={ heading }
+									key={ heading.label }
 									role="columnheader"
 									scope="col"
 								>
-									{ heading }
+									{ heading.label }
 								</TableHead>
 							)
 						) }

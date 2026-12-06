@@ -7,11 +7,9 @@
 import { useState, useEffect } from '@wordpress/element';
 import { useNavigate } from 'react-router-dom';
 import { __ } from '@wordpress/i18n';
-import { X } from 'lucide-react';
 import { getLog } from '../lib/api';
 import { toast } from '../components/ui/sonner';
 import { Badge } from '../components/ui/badge';
-import { Button } from '../components/ui/button';
 import {
 	Select,
 	SelectTrigger,
@@ -29,6 +27,7 @@ import {
 } from '../components/ui/table';
 import Pagination from '../components/Pagination';
 import TableSkeleton from '../components/TableSkeleton';
+import ProductFilter from '../components/ProductFilter';
 
 const cfg = window.StoreSuiteInventory || {};
 const PER_PAGE = cfg.logPerPage || 30;
@@ -170,30 +169,10 @@ export default function StockLog() {
 				</Select>
 
 				{ productName && (
-					<div
-						role="group"
-						aria-label={ __( 'Product filter', 'storesuite' ) }
-						className="ss:inline-flex ss:items-center ss:gap-1 ss:rounded-md ss:border ss:border-input ss:bg-muted ss:py-1 ss:pl-3 ss:pr-1 ss:text-sm"
-					>
-						<span className="ss:text-muted-foreground">
-							{ __( 'Product:', 'storesuite' ) }
-						</span>
-						<span className="ss:font-medium ss:text-foreground">
-							{ productName }
-						</span>
-						<Button
-							variant="ghost"
-							size="icon"
-							className="ss:h-7 ss:w-7"
-							aria-label={ __(
-								'Clear product filter',
-								'storesuite'
-							) }
-							onClick={ () => update( { product: 0 } ) }
-						>
-							<X aria-hidden="true" />
-						</Button>
-					</div>
+					<ProductFilter
+						name={ productName }
+						onClear={ () => update( { product: 0 } ) }
+					/>
 				) }
 			</div>
 
@@ -237,7 +216,7 @@ export default function StockLog() {
 								</TableCell>
 								<TableCell>{ change( row ) }</TableCell>
 								<TableCell>
-									<Badge className="ss:normal-case">
+									<Badge>
 										{ row.change_type_label }
 									</Badge>
 								</TableCell>

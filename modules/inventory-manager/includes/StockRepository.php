@@ -35,6 +35,7 @@ class StockRepository {
 	 *
 	 * @param array $args {
 	 *     @type string $search       Title/SKU search.
+	 *     @type int    $product_id   Only this product or variation.
 	 *     @type string $stock_status Filter by stock status.
 	 *     @type bool   $low_only     Only items at/below their threshold.
 	 *     @type string $orderby      `name` (default) or `stock`; see order_by_clause().
@@ -51,14 +52,16 @@ class StockRepository {
 		$paged     = isset( $args['paged'] ) ? max( 1, (int) $args['paged'] ) : 1;
 		$offset    = ( $paged - 1 ) * $per_page;
 		$search    = isset( $args['search'] ) ? trim( (string) $args['search'] ) : '';
-		$status    = isset( $args['stock_status'] ) ? sanitize_text_field( $args['stock_status'] ) : '';
+		$item_id   = isset( $args['product_id'] ) ? absint( $args['product_id'] ) : 0;
+		$status   = isset( $args['stock_status'] ) ? sanitize_text_field( $args['stock_status'] ) : '';
 		$low_only  = ! empty( $args['low_only'] );
 		$order_by  = self::order_by_clause(
 			isset( $args['orderby'] ) ? (string) $args['orderby'] : '',
 			isset( $args['order'] ) ? (string) $args['order'] : ''
 		);
 		// WooCommerce's store-wide low-stock amount, the fallback
-		// wc_get_low_stock_amount() uses for an item without its own.
+		// wc_get_low_stock_amount() uses for an item (and a variation's
+		// parent) without its own.
 		$threshold = (int) get_option( 'woocommerce_notify_low_stock_amount', 2 );
 
 		$posts    = $wpdb->posts;
@@ -73,6 +76,7 @@ class StockRepository {
 		$joins[] = "LEFT JOIN {$meta} pmms ON pmms.post_id = pp.ID AND pmms.meta_key = '_manage_stock'";
 		$joins[] = "LEFT JOIN {$meta} ms ON ms.post_id = p.ID AND ms.meta_key = '_stock'";
 		$joins[] = "LEFT JOIN {$meta} mls ON mls.post_id = p.ID AND mls.meta_key = '_low_stock_amount'";
+		$joins[] = "LEFT JOIN {$meta} pmls ON pmls.post_id = pp.ID AND pmls.meta_key = '_low_stock_amount'";
 		$joins[] = "LEFT JOIN {$meta} mss ON mss.post_id = p.ID AND mss.meta_key = '_stock_status'";
 		$joins[] = "LEFT JOIN {$meta} msku ON msku.post_id = p.ID AND msku.meta_key = '_sku'";
 
@@ -87,14 +91,20 @@ class StockRepository {
 			$params[] = $like;
 		}
 
+		if ( $item_id ) {
+			$where[]  = 'p.ID = %d';
+			$params[] = $item_id;
+		}
+
 		if ( '' !== $status ) {
 			$where[]  = 'mss.meta_value = %s';
 			$params[] = $status;
 		}
 
 		if ( $low_only ) {
-			// Only a kept count can be low.
-			$where[]  = 'mms.meta_value = %s AND CAST(ms.meta_value AS SIGNED) <= COALESCE(NULLIF(mls.meta_value, ""), %d)';
+			// Only a kept count can be low, at the amount wc_get_low_stock_amount()
+			// gives: the item's own, a variation's parent's, else store-wide.
+			$where[]  = 'mms.meta_value = %s AND CAST(ms.meta_value AS SIGNED) <= COALESCE(NULLIF(mls.meta_value, ""), NULLIF(pmls.meta_value, ""), %d)';
 			$params[] = 'yes';
 			$params[] = $threshold;
 		}
@@ -223,7 +233,7 @@ class StockRepository {
 			return null;
 		}
 
-		$managed = self::is_managed( $product );
+		$managed = self::manages_own_stock( $product );
 		$qty     = $managed ? $product->get_stock_quantity() : null;
 		// The amount WooCommerce raises its low-stock event at: the item's
 		// own, else WooCommerce's store-wide threshold. Only a kept count has one.
@@ -251,12 +261,13 @@ class StockRepository {
 
 	/**
 	 * Whether the item keeps its own stock count. A variation that follows
-	 * its parent's stock (`'parent'`) does not.
+	 * its parent's stock (`'parent'`) does not; see
+	 * manages_own_or_parent_stock().
 	 *
 	 * @param \WC_Product $product Product or variation.
 	 * @return bool
 	 */
-	public static function is_managed( $product ) {
+	public static function manages_own_stock( $product ) {
 		return true === $product->get_manage_stock();
 	}
 
@@ -276,10 +287,10 @@ class StockRepository {
 			return new \WP_Error( 'storesuite_no_product', __( 'Product not found.', 'storesuite' ) );
 		}
 
-		// Fields only a kept count has; the inventory screen never switches
-		// stock management on to accept them.
-		if ( ! self::is_managed( $product ) ) {
-			return new \WP_Error( 'storesuite_stock_not_managed', __( 'Stock is not managed for this product.', 'storesuite' ) );
+		// Fields only a kept count has.
+		$refused = self::refuse_change( $product, true );
+		if ( $refused ) {
+			return $refused;
 		}
 
 		if ( array_key_exists( 'low_stock_amount', $changes ) ) {
@@ -299,14 +310,38 @@ class StockRepository {
 	}
 
 	/**
-	 * Whether WooCommerce derives the item's stock status from a quantity:
-	 * its own, or its parent's for a variation that follows the parent's
-	 * stock. Only an item where it does not can have its status set by hand.
+	 * Why a change does not apply to an item, or null when it does: a change
+	 * to its count (quantity, low-stock amount, backorders) when it keeps no
+	 * count of its own, or a stock status set by hand when its status follows
+	 * a quantity. The inventory screen never switches stock management on or
+	 * off to make a change fit.
+	 *
+	 * @param \WC_Product $product     Product or variation.
+	 * @param bool        $needs_count True for a change to the item's count,
+	 *                                 false for a change to its stock status.
+	 * @return \WP_Error|null
+	 */
+	public static function refuse_change( $product, $needs_count ) {
+		if ( $needs_count && ! self::manages_own_stock( $product ) ) {
+			return new \WP_Error( 'storesuite_stock_not_managed', __( 'Stock is not managed for this product.', 'storesuite' ) );
+		}
+		if ( ! $needs_count && self::manages_own_or_parent_stock( $product ) ) {
+			return new \WP_Error( 'storesuite_stock_managed', __( 'The stock status of this product follows its stock quantity.', 'storesuite' ) );
+		}
+
+		return null;
+	}
+
+	/**
+	 * Whether the item's stock is managed, by itself or, for a variation
+	 * that follows its parent's stock (`'parent'`), by its parent. Either way
+	 * WooCommerce derives its stock status from a quantity; only an item
+	 * where it does not can have its status set by hand.
 	 *
 	 * @param \WC_Product $product Product or variation.
 	 * @return bool
 	 */
-	public static function status_follows_quantity( $product ) {
+	private static function manages_own_or_parent_stock( $product ) {
 		return (bool) $product->get_manage_stock();
 	}
 
@@ -324,10 +359,10 @@ class StockRepository {
 			return new \WP_Error( 'storesuite_no_product', __( 'Product not found.', 'storesuite' ) );
 		}
 
-		// A quantity is only kept with stock management, which the inventory
-		// screen never switches on by itself.
-		if ( ! self::is_managed( $product ) ) {
-			return new \WP_Error( 'storesuite_stock_not_managed', __( 'Stock is not managed for this product.', 'storesuite' ) );
+		// A quantity is only kept with stock management.
+		$refused = self::refuse_change( $product, true );
+		if ( $refused ) {
+			return $refused;
 		}
 
 		return self::save_quantity( $product, $qty, $reason );
@@ -375,8 +410,9 @@ class StockRepository {
 			return new \WP_Error( 'storesuite_no_product', __( 'Product not found.', 'storesuite' ) );
 		}
 
-		if ( self::status_follows_quantity( $product ) ) {
-			return new \WP_Error( 'storesuite_stock_managed', __( 'The stock status of this product follows its stock quantity.', 'storesuite' ) );
+		$refused = self::refuse_change( $product, false );
+		if ( $refused ) {
+			return $refused;
 		}
 
 		$before = $product->get_stock_status();

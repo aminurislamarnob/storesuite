@@ -214,6 +214,38 @@ class StockExportTest extends StoreSuiteTestCase {
 		);
 	}
 
+	public function test_the_low_only_file_holds_a_variation_low_at_its_parents_amount() {
+		update_option( 'woocommerce_notify_low_stock_amount', 2 );
+
+		$tee = new \WC_Product_Variable();
+		$tee->set_name( 'Tee' );
+		$tee->set_manage_stock( true );
+		$tee->set_stock_quantity( 50 );
+		$tee->set_low_stock_amount( 10 );
+		$tee->save();
+		$large = new \WC_Product_Variation();
+		$large->set_parent_id( $tee->get_id() );
+		$large->set_regular_price( '5' );
+		$large->set_manage_stock( true );
+		$large->set_stock_quantity( 5 );
+		$large->save();
+
+		$rows = array_slice( $this->rows( $this->export( array( 'low_only' => '1' ) )['body'] ), 1 );
+
+		$this->assertSame(
+			array( array( (string) $large->get_id(), 'Tee', '', 'Variation', 'Yes', 'In stock', '5', '10', 'Do not allow' ) ),
+			$rows,
+			'5 in stock is low at the parent\'s amount of 10, which the variation follows without its own.'
+		);
+	}
+
+	public function test_the_file_follows_the_product_filter() {
+		$mug = $this->create_product( 'Mug', 5 );
+		$this->create_product( 'Blue Mug', 5 );
+
+		$this->assertSame( array( 'Mug' ), $this->exported_names( array( 'product' => (string) $mug->get_id() ) ) );
+	}
+
 	public function test_the_file_refuses_a_sort_the_list_does_not_know() {
 		$this->assertSame( 400, $this->export( array( 'orderby' => 'price' ) )['status'] );
 	}

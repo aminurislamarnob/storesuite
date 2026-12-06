@@ -119,6 +119,30 @@ class InstallerSettingsTest extends WP_UnitTestCase {
 		$this->assertArrayNotHasKey( 'made_up_key', $stored );
 	}
 
+	public function test_a_save_keeps_stored_values_the_schema_no_longer_lists_but_never_reads_them() {
+		update_option(
+			Settings::OPTION_KEY,
+			array(
+				'log_retention_days'          => 90,
+				// The former "Default low-stock threshold".
+				'low_stock_default_threshold' => 10,
+				'kept_by_another_version'     => 'yes',
+			)
+		);
+
+		$saved = Settings::update( array( 'log_retention_days' => 30 ) );
+
+		$this->assertSame( 30, $saved['log_retention_days'] );
+		$this->assertArrayNotHasKey( 'low_stock_default_threshold', $saved );
+		$this->assertArrayNotHasKey( 'low_stock_default_threshold', Settings::get() );
+		$this->assertNull( Settings::value( 'low_stock_default_threshold' ) );
+
+		$stored = get_option( Settings::OPTION_KEY );
+		$this->assertSame( 30, $stored['log_retention_days'] );
+		$this->assertSame( 10, $stored['low_stock_default_threshold'] );
+		$this->assertSame( 'yes', $stored['kept_by_another_version'] );
+	}
+
 	public function test_email_toggles_write_through_to_the_woocommerce_email_options() {
 		// Pre-existing email settings (recipient etc.) must survive the toggle.
 		update_option( EmailManager::ALERT_SETTINGS_OPTION, array( 'recipient' => 'shop@example.com' ) );

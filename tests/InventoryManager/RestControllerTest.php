@@ -423,6 +423,26 @@ class RestControllerTest extends WP_UnitTestCase {
 		);
 	}
 
+	public function test_a_variation_without_its_own_amount_is_low_at_its_parents_amount() {
+		update_option( 'woocommerce_notify_low_stock_amount', 2 );
+
+		$parent = $this->create_variable_product( 'Shared Stock', 50 );
+		$parent->set_low_stock_amount( 10 );
+		$parent->save();
+		$variation = $this->create_variation( $parent, 5 );
+
+		$this->assertSame(
+			array(
+				'low_stock'    => 10,
+				'is_low'       => true,
+				'banner_total' => 1,
+				'low_only_ids' => array( $variation->get_id() ),
+			),
+			$this->low_stock_view( $variation->get_id() ),
+			'As in WooCommerce: the variation\'s own amount, else its parent\'s (10), else the store-wide 2.'
+		);
+	}
+
 	/*
 	|-----------------------------------------------------------------------
 	| GET /inventory — sorting
@@ -549,6 +569,37 @@ class RestControllerTest extends WP_UnitTestCase {
 		);
 	}
 
+	public function test_the_list_filters_to_exactly_one_product_and_names_it() {
+		$mug  = $this->create_product( 'Mug', 5 );
+		$blue = $this->create_product( 'Blue Mug', 5 );
+
+		$this->assertSame( array( $mug->get_id(), $blue->get_id() ), $this->listed_ids( array( 'search' => 'Mug' ) ), 'A search matches part of a name.' );
+
+		$data = $this->dispatch( 'GET', '/inventory', array( 'product' => $mug->get_id() ) )->get_data();
+		$this->assertSame( array( $mug->get_id() ), wp_list_pluck( $data['items'], 'id' ) );
+		$this->assertSame( 1, $data['total'] );
+		$this->assertSame(
+			array(
+				'id'   => $mug->get_id(),
+				'name' => 'Mug',
+			),
+			$data['product'],
+			'The list names the product it is filtered to.'
+		);
+
+		$this->assertSame(
+			array(),
+			$this->listed_ids(
+				array(
+					'product'      => $mug->get_id(),
+					'stock_status' => 'outofstock',
+				)
+			),
+			'The product filter works together with the others.'
+		);
+		$this->assertNull( $this->dispatch( 'GET', '/inventory' )->get_data()['product'] );
+	}
+
 	public function test_the_list_refuses_a_sort_it_does_not_know() {
 		$this->assertSame( 400, $this->dispatch( 'GET', '/inventory', array( 'orderby' => 'price' ) )->get_status() );
 		$this->assertSame( 400, $this->dispatch( 'GET', '/inventory', array( 'order' => 'sideways' ) )->get_status() );
@@ -572,6 +623,21 @@ class RestControllerTest extends WP_UnitTestCase {
 
 		$log = StockLog::query( array( 'product_id' => $product->get_id() ) );
 		$this->assertSame( 'manual', $log['items'][0]['change_type'] );
+	}
+
+	public function test_a_row_save_answers_with_the_low_stock_total_for_the_banner() {
+		update_option( 'woocommerce_notify_low_stock_amount', 2 );
+		$this->create_product( 'Already Low', 1 );
+		$product = $this->create_product( 'Adjustable', 10 );
+		$route   = '/inventory/' . $product->get_id() . '/stock';
+
+		$this->assertSame( array( 'low' => 2 ), $this->dispatch( 'POST', $route, array( 'qty' => 2 ) )->get_data()['totals'] );
+		$this->assertSame( array( 'low' => 1 ), $this->dispatch( 'POST', $route, array( 'low_stock_amount' => 1 ) )->get_data()['totals'] );
+		$this->assertSame(
+			array( 'low' => 1 ),
+			$this->dispatch( 'GET', '/inventory', array( 'search' => 'Adjustable' ) )->get_data()['totals'],
+			'The same total the list gives, whatever the list is filtered to.'
+		);
 	}
 
 	public function test_set_item_stock_refuses_a_quantity_for_a_product_without_stock_management() {
@@ -1071,6 +1137,32 @@ class RestControllerTest extends WP_UnitTestCase {
 
 		$this->assertSame( 1, $this->dispatch( 'GET', '/inventory/log', array( 'type' => 'bulk' ) )->get_data()['total'] );
 		$this->assertSame( 5, $this->dispatch( 'GET', '/inventory/log' )->get_data()['total'], 'No type lists every row.' );
+	}
+
+	public function test_log_pages_rows_written_in_the_same_second_newest_first_without_repeats() {
+		// A bulk update writes its rows within one second.
+		$ids = array();
+		for ( $i = 1; $i <= 10; $i++ ) {
+			$ids[] = StockLog::record( 700 + $i, 0, $i, 'bulk' );
+		}
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$wpdb->query( 'UPDATE ' . Installer::stock_log_table() . " SET created_at = '2026-01-05 09:30:00'" );
+
+		$paged = array();
+		for ( $page = 1; $page <= 4; $page++ ) {
+			$data  = $this->dispatch(
+				'GET',
+				'/inventory/log',
+				array(
+					'per_page' => 3,
+					'page'     => $page,
+				)
+			)->get_data();
+			$paged = array_merge( $paged, wp_list_pluck( $data['items'], 'id' ) );
+		}
+
+		$this->assertSame( array_reverse( $ids ), $paged, 'Every row once, the last written first.' );
 	}
 
 	public function test_log_names_the_product_it_is_filtered_to() {

@@ -21,7 +21,7 @@ export function getStock( params ) {
 }
 
 // POST changes to one item: any of `qty`, `low_stock_amount` (empty clears
-// it) and `backorders`. Answers with the fresh item.
+// it) and `backorders`. Answers with the fresh item and the low-stock total.
 export function setStock( id, changes ) {
 	return apiFetch( {
 		path: `${ BASE }/${ id }/stock`,
