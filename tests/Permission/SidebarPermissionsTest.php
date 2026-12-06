@@ -73,6 +73,20 @@ class SidebarPermissionsTest extends WP_UnitTestCase {
 		);
 	}
 
+	public function test_reviews_show_only_with_reviews_view_while_the_module_runs() {
+		$this->assertNotContains( 'Reviews', $this->titles( $this->sidebar_for( array( 'storesuite_reviews_view' ) ) ), 'No Reviews item while the module is off.' );
+
+		( require STORESUITE_DIR . '/modules/product-reviews/module.php' )->boot();
+
+		$titles = $this->titles( $this->sidebar_for( array( 'storesuite_reviews_view' ) ) );
+		$this->assertContains( 'Reviews', $titles );
+		$this->assertContains( 'All reviews', $titles );
+
+		$titles = $this->titles( $this->sidebar_for( array( 'storesuite_products_view', 'storesuite_reviews_reply' ) ) );
+		$this->assertNotContains( 'Reviews', $titles );
+		$this->assertNotContains( 'All reviews', $titles );
+	}
+
 	public function test_store_owners_see_every_area() {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'shop_manager' ) ) );
 

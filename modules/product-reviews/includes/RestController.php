@@ -1,0 +1,119 @@
+<?php
+/**
+ * Product Reviews — REST controller.
+ *
+ * @package StoreSuite
+ */
+
+namespace PluginizeLab\StoreSuite\Modules\ProductReviews;
+
+use WP_Error;
+use WP_REST_Controller;
+use WP_REST_Server;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * The reviews routes under `storesuite/v1/reviews`.
+ */
+class RestController extends WP_REST_Controller {
+
+	/**
+	 * Constructor.
+	 */
+	public function __construct() {
+		$this->namespace = 'storesuite/v1';
+		$this->rest_base = 'reviews';
+	}
+
+	/**
+	 * Register the routes. Called on rest_api_init.
+	 *
+	 * @return void
+	 */
+	public function register_routes() {
+		register_rest_route(
+			$this->namespace,
+			'/' . $this->rest_base,
+			array(
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'get_items' ),
+					'permission_callback' => $this->allow( 'view' ),
+					'args'                => $this->list_args(),
+				),
+			)
+		);
+	}
+
+	/**
+	 * A permission callback requiring one Reviews action. A refusal carries
+	 * the `storesuite_forbidden` code, as the dashboard's AJAX refusals do.
+	 * It never reads the request: WordPress may run it before validating
+	 * the params.
+	 *
+	 * @param string $action Action key.
+	 * @return callable
+	 */
+	private function allow( $action ) {
+		return static function () use ( $action ) {
+			if ( storesuite_current_user_can( Module::AREA, $action ) ) {
+				return true;
+			}
+
+			return new WP_Error(
+				'storesuite_forbidden',
+				__( 'Permission denied', 'storesuite' ),
+				array( 'status' => rest_authorization_required_code() )
+			);
+		};
+	}
+
+	/**
+	 * Argument schema for the list route.
+	 *
+	 * @return array
+	 */
+	private function list_args() {
+		return array(
+			'page'     => array(
+				'type'              => 'integer',
+				'default'           => 1,
+				'minimum'           => 1,
+				'sanitize_callback' => 'absint',
+			),
+			// Defaults to the "Reviews per page" setting.
+			'per_page' => array(
+				'type'              => 'integer',
+				'minimum'           => 1,
+				'maximum'           => 100,
+				'sanitize_callback' => 'absint',
+			),
+		);
+	}
+
+	/**
+	 * GET a page of reviews.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response
+	 */
+	public function get_items( $request ) {
+		$per_page = (int) $request->get_param( 'per_page' );
+
+		$result = ReviewRepository::query(
+			array(
+				'page'     => (int) $request->get_param( 'page' ),
+				'per_page' => $per_page > 0 ? $per_page : Settings::per_page(),
+			)
+		);
+
+		$response = rest_ensure_response( $result );
+		$response->header( 'X-WP-Total', (string) $result['total'] );
+		$response->header( 'X-WP-TotalPages', (string) $result['total_pages'] );
+
+		return $response;
+	}
+}

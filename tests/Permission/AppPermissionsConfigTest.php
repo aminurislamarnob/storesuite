@@ -1,7 +1,7 @@
 <?php
 /**
- * The Customers and Inventory apps receive the user's actions, so they show
- * only the controls the user can use.
+ * The Customers, Inventory and Product Reviews apps receive the user's
+ * actions, so they show only the controls the user can use.
  *
  * @package StoreSuite
  */
@@ -12,26 +12,21 @@ use PluginizeLab\StoreSuite\Modules\Customers\Assets as CustomersAssets;
 use PluginizeLab\StoreSuite\Modules\Customers\Installer as CustomersInstaller;
 use PluginizeLab\StoreSuite\Modules\InventoryManager\Installer as InventoryInstaller;
 use PluginizeLab\StoreSuite\Modules\InventoryManager\Module as InventoryModule;
+use PluginizeLab\StoreSuite\Modules\ProductReviews\Module as ReviewsModule;
 use PluginizeLab\StoreSuite\Test\StoreSuiteTestCase;
 
 /**
- * Boots both modules and enqueues each app on its own endpoint.
+ * Boots the modules and enqueues each app on its own endpoint.
  */
 class AppPermissionsConfigTest extends StoreSuiteTestCase {
 
 	/**
-	 * The stand-in build file this class wrote, if the real build was missing.
+	 * The stand-in build files this class wrote, if the real builds were
+	 * missing: asset file => whether this class also created its directory.
 	 *
-	 * @var string
+	 * @var array<string,bool>
 	 */
-	private static $stub_asset_file = '';
-
-	/**
-	 * Whether this class also created the build directory.
-	 *
-	 * @var bool
-	 */
-	private static $made_build_dir = false;
+	private static $stub_asset_files = array();
 
 	/**
 	 * Create the module tables outside any test transaction.
@@ -40,38 +35,31 @@ class AppPermissionsConfigTest extends StoreSuiteTestCase {
 		CustomersInstaller::install();
 		InventoryInstaller::install();
 
-		// The Inventory app loads only when its build exists, and a checkout
-		// that never ran `npm run build` (CI) has none.
-		$asset_file = self::inventory_build_dir() . '/script.asset.php';
-		if ( ! file_exists( $asset_file ) ) {
-			self::$made_build_dir = ! is_dir( dirname( $asset_file ) );
-			wp_mkdir_p( dirname( $asset_file ) );
-			// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
-			file_put_contents( $asset_file, "<?php return array( 'dependencies' => array(), 'version' => 'test' );\n" );
-			self::$stub_asset_file = $asset_file;
+		// A module app loads only when its build exists, and a checkout that
+		// never ran `npm run build` (CI) has none.
+		foreach ( array( 'inventory-manager', 'product-reviews' ) as $slug ) {
+			$asset_file = STORESUITE_DIR . '/modules/' . $slug . '/assets/build/script.asset.php';
+			if ( ! file_exists( $asset_file ) ) {
+				$made_dir = ! is_dir( dirname( $asset_file ) );
+				wp_mkdir_p( dirname( $asset_file ) );
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+				file_put_contents( $asset_file, "<?php return array( 'dependencies' => array(), 'version' => 'test' );\n" );
+				self::$stub_asset_files[ $asset_file ] = $made_dir;
+			}
 		}
 	}
 
 	/**
-	 * Remove the stand-in build.
+	 * Remove the stand-in builds.
 	 */
 	public static function wpTearDownAfterClass() {
-		if ( self::$stub_asset_file ) {
-			unlink( self::$stub_asset_file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
-			if ( self::$made_build_dir ) {
-				rmdir( dirname( self::$stub_asset_file ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
+		foreach ( self::$stub_asset_files as $asset_file => $made_dir ) {
+			unlink( $asset_file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
+			if ( $made_dir ) {
+				rmdir( dirname( $asset_file ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
 			}
-			self::$stub_asset_file = '';
 		}
-	}
-
-	/**
-	 * Where the Inventory app's build lives.
-	 *
-	 * @return string
-	 */
-	private static function inventory_build_dir() {
-		return STORESUITE_DIR . '/modules/inventory-manager/assets/build';
+		self::$stub_asset_files = array();
 	}
 
 	/**
@@ -81,7 +69,7 @@ class AppPermissionsConfigTest extends StoreSuiteTestCase {
 		parent::set_up();
 
 		$GLOBALS['wp_rest_server'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
-		foreach ( array( 'customers', 'inventory-manager' ) as $slug ) {
+		foreach ( array( 'customers', 'inventory-manager', 'product-reviews' ) as $slug ) {
 			( require STORESUITE_DIR . '/modules/' . $slug . '/module.php' )->boot();
 		}
 		// The modules add their endpoints to the dashboard query vars.
@@ -147,6 +135,20 @@ class AppPermissionsConfigTest extends StoreSuiteTestCase {
 		$this->visit( 'inventory' );
 		$module->enqueue_assets();
 		$this->assertSame( array( 'view', 'edit' ), $this->config_of( 'storesuite-inventory-manager', 'window.StoreSuiteInventory' )['can'] );
+	}
+
+	public function test_the_reviews_app_loads_only_with_view_and_gets_the_users_actions() {
+		$module = new ReviewsModule( STORESUITE_DIR . '/modules/product-reviews/module.php' );
+
+		$this->sign_in_as_staff( 'products.view', 'reviews.reply' );
+		$this->visit( 'reviews' );
+		$module->enqueue_assets();
+		$this->assertNull( $this->config_of( 'storesuite-product-reviews', 'window.StoreSuiteReviews' ), 'Not loaded without Reviews view.' );
+
+		$this->sign_in_as_staff( 'reviews.view', 'reviews.moderate', 'reviews.delete' );
+		$this->visit( 'reviews' );
+		$module->enqueue_assets();
+		$this->assertSame( array( 'view', 'moderate', 'delete' ), $this->config_of( 'storesuite-product-reviews', 'window.StoreSuiteReviews' )['can'] );
 	}
 
 	public function test_the_customers_app_gets_the_users_actions() {

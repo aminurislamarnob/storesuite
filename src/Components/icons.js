@@ -15,6 +15,7 @@ export {
 	ExclamationCircleIcon,
 	PuzzlePieceIcon,
 	Squares2X2Icon,
+	StarIcon,
 	UserGroupIcon,
 	UsersIcon,
 } from '@heroicons/react/24/outline';

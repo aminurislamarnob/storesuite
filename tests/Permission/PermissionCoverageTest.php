@@ -29,15 +29,16 @@ use WP_REST_Response;
  * request or form post is not refused (it then fails its nonce, which the
  * test never sends).
  *
- * The Customers, Inventory and Employee Manager modules are booted for each
- * test, so their areas, pages, routes and list entries are live.
+ * The Customers, Inventory, Employee Manager and Product Reviews modules are
+ * booted for each test, so their areas, pages, routes and list entries are
+ * live.
  */
 class PermissionCoverageTest extends StoreSuiteAjaxTestCase {
 
 	/**
 	 * Modules whose requests are on the list.
 	 */
-	const MODULES = array( 'customers', 'inventory-manager', 'employee-manager' );
+	const MODULES = array( 'customers', 'inventory-manager', 'employee-manager', 'product-reviews' );
 
 	/**
 	 * What a REST handler returns once the test stops it after the check.
@@ -698,7 +699,9 @@ class PermissionCoverageTest extends StoreSuiteAjaxTestCase {
 			return true;
 		}
 
-		$this->assertSame( 'rest_forbidden', $response->as_error()->get_error_code(), $method . ' ' . $route . ' failed for another reason than its permission check.' );
+		// A permission callback returning false gives `rest_forbidden`; one
+		// returning its own refusal gives `storesuite_forbidden`.
+		$this->assertContains( $response->as_error()->get_error_code(), array( 'rest_forbidden', 'storesuite_forbidden' ), $method . ' ' . $route . ' failed for another reason than its permission check.' );
 
 		return false;
 	}
