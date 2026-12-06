@@ -99,6 +99,8 @@ Set how many items appear on each list before it breaks into pages. There's a se
 
 Each defaults to **10**. Turn it up if your team prefers scrolling over clicking through pages, or down to keep lists light and fast on slower connections.
 
+Optional modules add their own control here while they're switched on. With [Product Reviews](../reviews/reviews.md) active, for example, you'll also see **Reviews Per Page** (default **20**).
+
 ---
 
 ## AI — assisted content generation
