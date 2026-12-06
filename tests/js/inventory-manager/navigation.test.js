@@ -34,6 +34,7 @@ const stock = {
 			id: 11,
 			name: 'Wool Scarf',
 			sku: 'WS-1',
+			managed: true,
 			stock_status: 'instock',
 			stock_qty: 14,
 			low_stock: 2,

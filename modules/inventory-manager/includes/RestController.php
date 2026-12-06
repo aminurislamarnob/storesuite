@@ -274,9 +274,16 @@ class RestController extends WP_REST_Controller {
 		}
 
 		$updated = 0;
+		$skipped = 0;
 		foreach ( $ids as $id ) {
 			$product = wc_get_product( $id );
 			if ( ! $product ) {
+				continue;
+			}
+
+			// No quantity to change, and stock management stays as it is.
+			if ( ! StockRepository::is_managed( $product ) ) {
+				++$skipped;
 				continue;
 			}
 
@@ -299,11 +306,21 @@ class RestController extends WP_REST_Controller {
 			}
 		}
 
+		/* translators: %d: number of products updated */
+		$message = sprintf( _n( '%d product updated.', '%d products updated.', $updated, 'storesuite' ), $updated );
+		if ( $skipped ) {
+			$message .= ' ' . sprintf(
+				/* translators: %d: number of selected products whose stock is not managed */
+				_n( '%d skipped because its stock is not managed.', '%d skipped because their stock is not managed.', $skipped, 'storesuite' ),
+				$skipped
+			);
+		}
+
 		return rest_ensure_response(
 			array(
-				/* translators: %d: number of products updated */
-				'message' => sprintf( _n( '%d product updated.', '%d products updated.', $updated, 'storesuite' ), $updated ),
+				'message' => $message,
 				'updated' => $updated,
+				'skipped' => $skipped,
 			)
 		);
 	}

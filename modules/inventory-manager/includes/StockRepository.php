@@ -12,14 +12,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * Reads and writes product stock across simple products and variations. The
- * list query targets stock-managed items (`_manage_stock = yes`), which is where
- * an inventory manager actually works.
+ * Reads and writes product stock across products and variations. The list
+ * holds every published item that carries stock or a stock status, whether or
+ * not stock management is on (see listed_items_clause()); only stock-managed
+ * items have a quantity, and the module never switches stock management on.
  */
 class StockRepository {
 
 	/**
-	 * Paginated list of stock-managed products/variations.
+	 * Paginated list of published products/variations that carry stock.
 	 *
 	 * @param array $args {
 	 *     @type string $search       Title/SKU search.
@@ -50,11 +51,17 @@ class StockRepository {
 		$where    = array( 'p.post_type IN (%s, %s)', 'p.post_status = %s' );
 		$params   = array( 'product', 'product_variation', 'publish' );
 
-		$joins[] = "INNER JOIN {$meta} mms ON mms.post_id = p.ID AND mms.meta_key = '_manage_stock' AND mms.meta_value = 'yes'";
+		$joins[] = "LEFT JOIN {$meta} mms ON mms.post_id = p.ID AND mms.meta_key = '_manage_stock'";
+		$joins[] = "LEFT JOIN {$posts} pp ON pp.ID = p.post_parent AND p.post_type = 'product_variation'";
+		$joins[] = "LEFT JOIN {$meta} pmms ON pmms.post_id = pp.ID AND pmms.meta_key = '_manage_stock'";
 		$joins[] = "LEFT JOIN {$meta} ms ON ms.post_id = p.ID AND ms.meta_key = '_stock'";
 		$joins[] = "LEFT JOIN {$meta} mls ON mls.post_id = p.ID AND mls.meta_key = '_low_stock_amount'";
 		$joins[] = "LEFT JOIN {$meta} mss ON mss.post_id = p.ID AND mss.meta_key = '_stock_status'";
 		$joins[] = "LEFT JOIN {$meta} msku ON msku.post_id = p.ID AND msku.meta_key = '_sku'";
+
+		$listed   = self::listed_items_clause();
+		$where[]  = $listed['sql'];
+		$params   = array_merge( $params, $listed['params'] );
 
 		if ( '' !== $search ) {
 			$like     = '%' . $wpdb->esc_like( $search ) . '%';
@@ -69,7 +76,9 @@ class StockRepository {
 		}
 
 		if ( $low_only ) {
-			$where[]  = 'CAST(ms.meta_value AS SIGNED) <= COALESCE(NULLIF(mls.meta_value, ""), %d)';
+			// Only a kept count can be low.
+			$where[]  = 'mms.meta_value = %s AND CAST(ms.meta_value AS SIGNED) <= COALESCE(NULLIF(mls.meta_value, ""), %d)';
+			$params[] = 'yes';
 			$params[] = $threshold;
 		}
 
@@ -108,6 +117,57 @@ class StockRepository {
 	}
 
 	/**
+	 * Which products and variations carry stock of their own, as a WHERE
+	 * fragment over `p` (the item), `mms` (its `_manage_stock`), `pp` (a
+	 * variation's parent) and `pmms` (the parent's `_manage_stock`):
+	 *
+	 * - a product of any type but grouped and external, which hold no stock;
+	 *   a variable product only when it keeps stock for all its variations;
+	 * - a variation of a published product, unless it follows the stock its
+	 *   parent keeps (no stock management of its own under a parent with it).
+	 *
+	 * @return array{sql:string,params:array}
+	 */
+	private static function listed_items_clause() {
+		global $wpdb;
+
+		$relationships = $wpdb->term_relationships;
+		$no_stock      = array( self::type_term_id( 'grouped' ), self::type_term_id( 'external' ) );
+
+		return array(
+			'sql'    => "( ( p.post_type = %s
+					AND NOT EXISTS ( SELECT 1 FROM {$relationships} tr WHERE tr.object_id = p.ID AND tr.term_taxonomy_id IN ( %d, %d ) )
+					AND ( mms.meta_value = %s OR NOT EXISTS ( SELECT 1 FROM {$relationships} tr WHERE tr.object_id = p.ID AND tr.term_taxonomy_id = %d ) ) )
+				OR ( p.post_type = %s AND pp.post_status = %s
+					AND ( mms.meta_value = %s OR COALESCE( pmms.meta_value, %s ) <> %s ) ) )",
+			'params' => array(
+				'product',
+				$no_stock[0],
+				$no_stock[1],
+				'yes',
+				self::type_term_id( 'variable' ),
+				'product_variation',
+				'publish',
+				'yes',
+				'no',
+				'yes',
+			),
+		);
+	}
+
+	/**
+	 * The term-taxonomy ID of a product type, or 0 when it does not exist.
+	 *
+	 * @param string $type Product type slug.
+	 * @return int
+	 */
+	private static function type_term_id( $type ) {
+		$term = get_term_by( 'slug', $type, 'product_type' );
+
+		return $term ? (int) $term->term_taxonomy_id : 0;
+	}
+
+	/**
 	 * Describe a product/variation for the list, using the WC product object.
 	 *
 	 * @param int $id Product or variation ID.
@@ -119,24 +179,38 @@ class StockRepository {
 			return null;
 		}
 
+		$managed = self::is_managed( $product );
+		$qty     = $managed ? $product->get_stock_quantity() : null;
 		// The amount WooCommerce raises its low-stock event at: the item's
-		// own, else WooCommerce's store-wide threshold.
-		$low = wc_get_low_stock_amount( $product );
-
-		$qty = $product->get_stock_quantity();
+		// own, else WooCommerce's store-wide threshold. Only a kept count has one.
+		$low = $managed ? wc_get_low_stock_amount( $product ) : '';
 
 		return array(
 			'id'           => $product->get_id(),
 			'name'         => $product->get_name(),
 			'sku'          => $product->get_sku(),
 			'type'         => $product->get_type(),
+			'managed'      => $managed,
 			'stock_status' => $product->get_stock_status(),
+			// No count is kept without stock management: quantity and
+			// threshold stay empty.
 			'stock_qty'    => null === $qty ? '' : (int) $qty,
-			'low_stock'    => (int) $low,
+			'low_stock'    => $low,
 			'backorders'   => $product->get_backorders(),
-			'is_low'       => ( null !== $qty && (int) $qty <= (int) $low ),
+			'is_low'       => ( null !== $qty && (int) $qty <= $low ),
 			'edit_url'     => storesuite_get_navigation_url( 'edit-product' ) . ( $product->get_parent_id() ? $product->get_parent_id() : $product->get_id() ),
 		);
+	}
+
+	/**
+	 * Whether the item keeps its own stock count. A variation that follows
+	 * its parent's stock (`'parent'`) does not.
+	 *
+	 * @param \WC_Product $product Product or variation.
+	 * @return bool
+	 */
+	public static function is_managed( $product ) {
+		return true === $product->get_manage_stock();
 	}
 
 	/**
@@ -153,12 +227,15 @@ class StockRepository {
 			return new \WP_Error( 'storesuite_no_product', __( 'Product not found.', 'storesuite' ) );
 		}
 
+		// A quantity is only kept with stock management, which the inventory
+		// screen never switches on by itself.
+		if ( ! self::is_managed( $product ) ) {
+			return new \WP_Error( 'storesuite_stock_not_managed', __( 'Stock is not managed for this product.', 'storesuite' ) );
+		}
+
 		$before = $product->get_stock_quantity();
 		$qty    = wc_stock_amount( $qty );
 
-		if ( ! $product->get_manage_stock() ) {
-			$product->set_manage_stock( true );
-		}
 		$product->set_stock_quantity( $qty );
 
 		// We log this change explicitly below; suppress the generic WC-hook

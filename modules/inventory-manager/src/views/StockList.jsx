@@ -1,6 +1,7 @@
 /**
- * Stock list — searchable, filterable table of managed-stock products with
- * inline quantity editing and a bulk update action.
+ * Stock list — searchable, filterable table of every published product and
+ * variation that carries stock, with inline quantity editing and a bulk
+ * update action. Rows without stock management have no quantity.
  */
 import { useState, useEffect, useRef } from '@wordpress/element';
 import { useNavigate } from 'react-router-dom';
@@ -74,6 +75,8 @@ const HEADINGS = [
 	__( 'Low threshold', 'storesuite' ),
 ];
 const SELECT_ALL_LABEL = __( 'Select all stock rows', 'storesuite' );
+// Shown for a value the row does not have.
+const NO_VALUE = '—';
 
 // Map a WC stock status to a badge variant + label.
 const STATUS = {
@@ -153,12 +156,14 @@ function Row( { item, checked, onToggle, onSaved, canEdit } ) {
 					{ item.name }
 				</a>
 			</TableCell>
-			<TableCell role="cell" data-title={ HEADINGS[ 1 ] }>{ item.sku || '—' }</TableCell>
+			<TableCell role="cell" data-title={ HEADINGS[ 1 ] }>{ item.sku || NO_VALUE }</TableCell>
 			<TableCell role="cell" data-title={ HEADINGS[ 2 ] }>
 				<Badge variant={ status.variant }>{ status.label }</Badge>
 			</TableCell>
 			<TableCell role="cell" data-title={ HEADINGS[ 3 ] } className="storesuite-stock-quantity-cell">
-				{ canEdit ? (
+				{ /* No count is kept without stock management. */ }
+				{ ! item.managed && NO_VALUE }
+				{ item.managed && canEdit && (
 					<div className="ss:flex ss:max-w-full ss:items-center ss:gap-2">
 						<Input
 							type="number"
@@ -176,11 +181,12 @@ function Row( { item, checked, onToggle, onSaved, canEdit } ) {
 							{ __( 'Save', 'storesuite' ) }
 						</Button>
 					</div>
-				) : (
-					item.stock_qty
 				) }
+				{ item.managed && ! canEdit && item.stock_qty }
 			</TableCell>
-			<TableCell role="cell" data-title={ HEADINGS[ 4 ] }>{ item.low_stock }</TableCell>
+			<TableCell role="cell" data-title={ HEADINGS[ 4 ] }>
+				{ item.managed ? item.low_stock : NO_VALUE }
+			</TableCell>
 		</TableRow>
 	);
 }
@@ -473,13 +479,13 @@ export default function StockList() {
 								<EmptyState
 									title={
 										hasFilters
-											? __( 'No matching stock-managed products.', 'storesuite' )
-											: __( 'No stock-managed products yet.', 'storesuite' )
+											? __( 'No matching products.', 'storesuite' )
+											: __( 'No products yet.', 'storesuite' )
 									}
 									description={
 										hasFilters
 											? __( 'Try a different search or change the filters.', 'storesuite' )
-											: __( 'Enable stock management on a product to see it here.', 'storesuite' )
+											: __( 'Published products appear here with their stock.', 'storesuite' )
 									}
 								/>
 							</TableCell>
