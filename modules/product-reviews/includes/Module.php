@@ -434,16 +434,6 @@ class Module extends BaseModule {
 	/**
 	 * {@inheritDoc}
 	 */
-	public function get_settings_section() {
-		return array(
-			'label' => __( 'Reviews', 'storesuite' ),
-			'title' => __( 'Reviews Settings', 'storesuite' ),
-		);
-	}
-
-	/**
-	 * {@inheritDoc}
-	 */
 	public function get_settings() {
 		return Settings::get();
 	}
