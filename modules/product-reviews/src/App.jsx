@@ -1,6 +1,7 @@
 /**
  * Reviews app root — renders the view the `?view=` query arg names. The
- * dashboard sidebar lists the views (Reviews ▸ All reviews); following those
+ * dashboard sidebar lists the views (Reviews ▸ All reviews, Ratings by
+ * product); following those
  * links switches the view in place through React Router instead of loading
  * the page.
  *
@@ -11,11 +12,12 @@
 import useInPlaceViews from '@storesuite/components/InPlaceViews';
 import { Toaster } from './components/ui/sonner';
 import ReviewList from './views/ReviewList';
+import RatingsByProduct from './views/RatingsByProduct';
 
 const cfg = window.StoreSuiteReviews || {};
 
 // Every view, as Module::view_labels(); the first is the default.
-const views = { list: ReviewList };
+const views = { list: ReviewList, ratings: RatingsByProduct };
 
 export default function App() {
 	const { view, allowed, visit } = useInPlaceViews( {

@@ -150,6 +150,11 @@ class Module extends BaseModule {
 					'request' => array(),
 					'needs'   => 'reviews.view',
 				),
+				array(
+					'label'   => 'ratings by product',
+					'request' => array( 'view' => 'ratings' ),
+					'needs'   => 'reviews.view',
+				),
 			),
 		);
 
@@ -157,6 +162,7 @@ class Module extends BaseModule {
 			'GET /' . $base                     => 'reviews.view',
 			'GET /' . $base . '/product-lookup' => 'reviews.view',
 			'GET /' . $base . '/summary'        => 'reviews.view',
+			'GET /' . $base . '/products'       => 'reviews.view',
 			'GET /' . $review                   => 'reviews.view',
 			'POST,PUT,PATCH /' . $review        => 'reviews.edit',
 		);
@@ -205,6 +211,13 @@ class Module extends BaseModule {
 					'view'       => 'list',
 					'default'    => true,
 				),
+				'ratings-by-product' => array(
+					'title'      => $labels['ratings'],
+					'url'        => add_query_arg( 'view', 'ratings', $list_url ),
+					'permission' => $permission,
+					'endpoint'   => self::ENDPOINT,
+					'view'       => 'ratings',
+				),
 			),
 		);
 
@@ -244,7 +257,8 @@ class Module extends BaseModule {
 	 */
 	public static function view_labels() {
 		return array(
-			'list' => __( 'All reviews', 'storesuite' ),
+			'list'    => __( 'All reviews', 'storesuite' ),
+			'ratings' => __( 'Ratings by product', 'storesuite' ),
 		);
 	}
 

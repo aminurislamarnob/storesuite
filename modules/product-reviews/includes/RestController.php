@@ -73,6 +73,21 @@ class RestController extends WP_REST_Controller {
 			)
 		);
 
+		// Ratings by product: the rating data WooCommerce stores on each
+		// product that has a review.
+		register_rest_route(
+			$this->namespace,
+			'/' . $this->rest_base . '/products',
+			array(
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'get_product_ratings' ),
+					'permission_callback' => $this->allow( 'view' ),
+					'args'                => $this->product_ratings_args(),
+				),
+			)
+		);
+
 		register_rest_route(
 			$this->namespace,
 			'/' . $this->rest_base . '/summary',
@@ -187,6 +202,40 @@ class RestController extends WP_REST_Controller {
 	}
 
 	/**
+	 * Argument schema for the ratings by product route.
+	 *
+	 * @return array
+	 */
+	private function product_ratings_args() {
+		return array(
+			'page'     => array(
+				'type'              => 'integer',
+				'default'           => 1,
+				'minimum'           => 1,
+				'sanitize_callback' => 'absint',
+			),
+			// Defaults to the "Reviews per page" setting.
+			'per_page' => array(
+				'type'              => 'integer',
+				'minimum'           => 1,
+				'maximum'           => 100,
+				'sanitize_callback' => 'absint',
+			),
+			// Most reviews first by default.
+			'orderby'  => array(
+				'type'    => 'string',
+				'enum'    => array_keys( ProductRatings::ORDERBY ),
+				'default' => 'review_count',
+			),
+			'order'    => array(
+				'type'    => 'string',
+				'enum'    => array( 'asc', 'desc' ),
+				'default' => 'desc',
+			),
+		);
+	}
+
+	/**
 	 * Argument schema for the edit route. The text and the rating are
 	 * checked by the handler (ReviewEditor::validate()), which says what is
 	 * wrong in words a store owner reads; a null `sanitize_callback` keeps
@@ -214,6 +263,32 @@ class RestController extends WP_REST_Controller {
 				'sanitize_callback' => null,
 			),
 		);
+	}
+
+	/**
+	 * GET a page of products that have reviews, with their average rating
+	 * and review count.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response
+	 */
+	public function get_product_ratings( $request ) {
+		$per_page = (int) $request->get_param( 'per_page' );
+
+		$result = ProductRatings::query(
+			array(
+				'page'     => (int) $request->get_param( 'page' ),
+				'per_page' => $per_page > 0 ? $per_page : Settings::per_page(),
+				'orderby'  => (string) $request->get_param( 'orderby' ),
+				'order'    => (string) $request->get_param( 'order' ),
+			)
+		);
+
+		$response = rest_ensure_response( $result );
+		$response->header( 'X-WP-Total', (string) $result['total'] );
+		$response->header( 'X-WP-TotalPages', (string) $result['total_pages'] );
+
+		return $response;
 	}
 
 	/**
