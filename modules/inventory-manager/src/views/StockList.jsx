@@ -59,24 +59,15 @@ import { statusBadge } from '../lib/stockStatus';
 const cfg = window.StoreSuiteInventory || {};
 const PER_PAGE = cfg.perPage || 20;
 /**
- * Whether the user may edit stock. Stock editing and bulk updates need
- * Inventory edit; without it the list is read-only. The REST API checks
- * again.
+ * Whether the user holds an Inventory action: `edit` to change stock (row
+ * editing and bulk updates; without it the list is read-only), `export` to
+ * download the list as CSV. The REST API checks again.
  *
- * @return {boolean} Whether the user holds Inventory edit.
+ * @param {string} action Inventory action.
+ * @return {boolean} Whether the user holds it.
  */
-function userCanEdit() {
-	return ( cfg.can || [] ).includes( 'edit' );
-}
-
-/**
- * Whether the user may download the list as CSV (Inventory export). The
- * REST API checks again.
- *
- * @return {boolean} Whether the user holds Inventory export.
- */
-function userCanExport() {
-	return ( cfg.can || [] ).includes( 'export' );
+function userCan( action ) {
+	return ( cfg.can || [] ).includes( action );
 }
 
 // Skeleton widths per column: checkbox, product, sku, status, stock,
@@ -401,7 +392,7 @@ function Row( { item, checked, onToggle, onSaved, canEdit } ) {
 }
 
 export default function StockList() {
-	const canEdit = userCanEdit();
+	const canEdit = userCan( 'edit' );
 	const [ filters, setFilters ] = useState( initialFilters );
 	const [ searchInput, setSearchInput ] = useState( filters.search );
 	const [ data, setData ] = useState( { items: [], total: 0, total_pages: 0, low: 0 } );
@@ -687,7 +678,7 @@ export default function StockList() {
 						{ __( 'Low stock only', 'storesuite' ) }
 					</label>
 					{ /* Needs Inventory export. */ }
-					{ userCanExport() && (
+					{ userCan( 'export' ) && (
 						<Button
 							variant="outline"
 							aria-disabled={ exporting }
