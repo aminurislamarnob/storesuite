@@ -1,13 +1,14 @@
 /**
  * EmptyState — centered illustration + heading + subtext, matching the
  * dashboard's shared "not found" empty state (templates/not-found.php).
- * The illustration, with the Reviews icon, is the markup of
+ * An optional action (children) goes below the text. The illustration,
+ * with the Reviews icon, is the markup of
  * templates/not-found-image.php, which the PHP enqueue provides.
  */
 
 const ILLUSTRATION = ( window.StoreSuiteReviews || {} ).emptyImage || '';
 
-export function EmptyState( { title, description } ) {
+export function EmptyState( { title, description, children } ) {
 	return (
 		<div className="ss:flex ss:flex-col ss:items-center ss:justify-center ss:py-16 ss:text-center">
 			<div
@@ -22,6 +23,7 @@ export function EmptyState( { title, description } ) {
 					{ description }
 				</div>
 			) }
+			{ children && <div className="ss:mt-5">{ children }</div> }
 		</div>
 	);
 }
