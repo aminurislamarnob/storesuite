@@ -58,7 +58,8 @@ class StockRepository {
 			isset( $args['order'] ) ? (string) $args['order'] : ''
 		);
 		// WooCommerce's store-wide low-stock amount, the fallback
-		// wc_get_low_stock_amount() uses for an item without its own.
+		// wc_get_low_stock_amount() uses for an item (and a variation's
+		// parent) without its own.
 		$threshold = (int) get_option( 'woocommerce_notify_low_stock_amount', 2 );
 
 		$posts    = $wpdb->posts;
@@ -73,6 +74,7 @@ class StockRepository {
 		$joins[] = "LEFT JOIN {$meta} pmms ON pmms.post_id = pp.ID AND pmms.meta_key = '_manage_stock'";
 		$joins[] = "LEFT JOIN {$meta} ms ON ms.post_id = p.ID AND ms.meta_key = '_stock'";
 		$joins[] = "LEFT JOIN {$meta} mls ON mls.post_id = p.ID AND mls.meta_key = '_low_stock_amount'";
+		$joins[] = "LEFT JOIN {$meta} pmls ON pmls.post_id = pp.ID AND pmls.meta_key = '_low_stock_amount'";
 		$joins[] = "LEFT JOIN {$meta} mss ON mss.post_id = p.ID AND mss.meta_key = '_stock_status'";
 		$joins[] = "LEFT JOIN {$meta} msku ON msku.post_id = p.ID AND msku.meta_key = '_sku'";
 
@@ -93,8 +95,9 @@ class StockRepository {
 		}
 
 		if ( $low_only ) {
-			// Only a kept count can be low.
-			$where[]  = 'mms.meta_value = %s AND CAST(ms.meta_value AS SIGNED) <= COALESCE(NULLIF(mls.meta_value, ""), %d)';
+			// Only a kept count can be low, at the amount wc_get_low_stock_amount()
+			// gives: the item's own, a variation's parent's, else store-wide.
+			$where[]  = 'mms.meta_value = %s AND CAST(ms.meta_value AS SIGNED) <= COALESCE(NULLIF(mls.meta_value, ""), NULLIF(pmls.meta_value, ""), %d)';
 			$params[] = 'yes';
 			$params[] = $threshold;
 		}

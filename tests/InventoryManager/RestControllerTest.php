@@ -423,6 +423,26 @@ class RestControllerTest extends WP_UnitTestCase {
 		);
 	}
 
+	public function test_a_variation_without_its_own_amount_is_low_at_its_parents_amount() {
+		update_option( 'woocommerce_notify_low_stock_amount', 2 );
+
+		$parent = $this->create_variable_product( 'Shared Stock', 50 );
+		$parent->set_low_stock_amount( 10 );
+		$parent->save();
+		$variation = $this->create_variation( $parent, 5 );
+
+		$this->assertSame(
+			array(
+				'low_stock'    => 10,
+				'is_low'       => true,
+				'banner_total' => 1,
+				'low_only_ids' => array( $variation->get_id() ),
+			),
+			$this->low_stock_view( $variation->get_id() ),
+			'As in WooCommerce: the variation\'s own amount, else its parent\'s (10), else the store-wide 2.'
+		);
+	}
+
 	/*
 	|-----------------------------------------------------------------------
 	| GET /inventory — sorting
