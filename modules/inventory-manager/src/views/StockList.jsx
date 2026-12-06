@@ -9,8 +9,14 @@ import { useState, useEffect, useRef } from '@wordpress/element';
 import { useNavigate } from 'react-router-dom';
 import { __ } from '@wordpress/i18n';
 import { Notice } from '@wordpress/components';
-import { ArrowDown, ArrowUp, ArrowUpDown, Search } from 'lucide-react';
-import { getStock, setStock, bulkUpdate } from '../lib/api';
+import {
+	ArrowDown,
+	ArrowUp,
+	ArrowUpDown,
+	Download,
+	Search,
+} from 'lucide-react';
+import { getStock, setStock, bulkUpdate, downloadStock } from '../lib/api';
 import { toast } from '../components/ui/sonner';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -60,6 +66,16 @@ const PER_PAGE = cfg.perPage || 20;
  */
 function userCanEdit() {
 	return ( cfg.can || [] ).includes( 'edit' );
+}
+
+/**
+ * Whether the user may download the list as CSV (Inventory export). The
+ * REST API checks again.
+ *
+ * @return {boolean} Whether the user holds Inventory export.
+ */
+function userCanExport() {
+	return ( cfg.can || [] ).includes( 'export' );
 }
 
 // Skeleton widths per column: checkbox, product, sku, status, stock,
@@ -373,6 +389,8 @@ export default function StockList() {
 	const [ bulkOp, setBulkOp ] = useState( 'none' );
 	const [ bulkQty, setBulkQty ] = useState( '' );
 	const [ confirmOpen, setConfirmOpen ] = useState( false );
+	const [ exporting, setExporting ] = useState( false );
+	const [ exportStarted, setExportStarted ] = useState( false );
 
 	// Debounce the search box into the applied filters. Skip the very first
 	// run: on mount the search box already matches the applied filter, so
@@ -480,6 +498,32 @@ export default function StockList() {
 			...d,
 			items: d.items.map( ( i ) => ( i.id === item.id ? item : i ) ),
 		} ) );
+	}
+
+	// Download every item the list's search, filters and sort name, from all
+	// pages, so no page is sent.
+	async function exportCsv() {
+		if ( exporting ) {
+			return;
+		}
+		setExporting( true );
+		setExportStarted( false );
+		try {
+			await downloadStock( {
+				search: filters.search,
+				stock_status: filters.stock_status,
+				low_only: filters.low_only,
+				orderby: filters.sort,
+				order: filters.dir,
+			} );
+			setExportStarted( true );
+		} catch ( e ) {
+			toast.error(
+				e.message ||
+					__( 'The stock CSV could not be downloaded.', 'storesuite' )
+			);
+		}
+		setExporting( false );
 	}
 
 	async function applyBulk() {
@@ -605,11 +649,26 @@ export default function StockList() {
 						/>
 						{ __( 'Low stock only', 'storesuite' ) }
 					</label>
+					{ /* Needs Inventory export. */ }
+					{ userCanExport() && (
+						<Button
+							variant="outline"
+							aria-disabled={ exporting }
+							onClick={ exportCsv }
+						>
+							<Download aria-hidden="true" focusable="false" />
+							{ exporting
+								? __( 'Exporting…', 'storesuite' )
+								: __( 'Export CSV', 'storesuite' ) }
+						</Button>
+					) }
 				</div>
 			</div>
 
 			<span className="screen-reader-text" role="status">
 				{ loading && __( 'Loading stock…', 'storesuite' ) }
+				{ exporting && __( 'Preparing CSV download…', 'storesuite' ) }
+				{ exportStarted && __( 'CSV download started.', 'storesuite' ) }
 			</span>
 			{ error && (
 				<Notice

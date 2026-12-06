@@ -1,5 +1,5 @@
 /**
- * REST helpers — thin wrappers around @wordpress/api-fetch for the four
+ * REST helpers — thin wrappers around @wordpress/api-fetch for the
  * inventory endpoints. Root URL + nonce come from the localized config the
  * PHP enqueue provides on `window.StoreSuiteInventory`.
  */
@@ -51,4 +51,25 @@ export function bulkUpdate( ids, op, qty ) {
 // GET the movement log.
 export function getLog( params ) {
 	return apiFetch( { path: addQueryArgs( `${ BASE }/log`, params ) } );
+}
+
+/**
+ * Download the stock list as CSV through the authorized REST route, as the
+ * Customer CRM export does: every item the search, filters and sort name.
+ *
+ * @param {Object} params Search, filters and sort (`orderby`, `order`).
+ */
+export async function downloadStock( params ) {
+	const response = await apiFetch( {
+		path: addQueryArgs( `${ BASE }/export`, params ),
+		parse: false,
+	} );
+	const url = URL.createObjectURL( await response.blob() );
+	const link = document.createElement( 'a' );
+	link.href = url;
+	link.download = 'storesuite-inventory.csv';
+	document.body.appendChild( link );
+	link.click();
+	link.remove();
+	setTimeout( () => URL.revokeObjectURL( url ), 1000 );
 }
