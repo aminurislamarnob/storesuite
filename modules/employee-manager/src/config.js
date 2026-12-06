@@ -7,6 +7,8 @@ const config =
 	typeof storeSuiteTeamConfig === 'undefined'
 		? {
 				view: 'employees',
+				baseUrl: '',
+				views: [],
 				perPage: 20,
 				logPerPage: 30,
 				areas: [],
@@ -15,7 +17,7 @@ const config =
 				activityLogEnabled: true,
 				activityUrl: '',
 				teamMembers: [],
-				emptyImage: '',
+				emptyImages: {},
 		  }
 		: storeSuiteTeamConfig;
 

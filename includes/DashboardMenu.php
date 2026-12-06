@@ -107,16 +107,20 @@ class DashboardMenu {
 							$sub_active = ( $current_view === $submenu['view'] )
 								|| ( '' === $current_view && ! empty( $submenu['default'] ) );
 						}
-						$report_attr = '';
+						// The data attributes let an app that switches these
+						// views in place (e.g. Team) move the highlight itself.
+						$data_attrs = isset( $submenu['view'] )
+							? ' data-endpoint="' . esc_attr( $submenu['endpoint'] ) . '" data-view="' . esc_attr( $submenu['view'] ) . '"'
+							: '';
 					} else {
 						$sub_active = $is_active && ( $current_report === $subkey );
 						// Report-based submenus (analytics) are SPA-navigated; the
 						// data-report attribute lets the JS sidebar sync re-target
 						// the active item without relying on hrefs.
-						$report_attr = ' data-report="' . esc_attr( $subkey ) . '"';
+						$data_attrs = ' data-report="' . esc_attr( $subkey ) . '"';
 					}
 					echo '<li>';
-					echo '<a href="' . esc_url( $submenu['url'] ) . '" class="' . ( $sub_active ? 'active' : '' ) . '"' . $report_attr . '>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
+					echo '<a href="' . esc_url( $submenu['url'] ) . '" class="' . ( $sub_active ? 'active' : '' ) . '"' . $data_attrs . '>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 					echo '<span>' . esc_html( $submenu['title'] ) . '</span>';
 					echo '</a>';
 					echo '</li>';

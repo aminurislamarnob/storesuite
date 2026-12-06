@@ -130,6 +130,8 @@ class Module extends BaseModule {
 	 *
 	 * The app shows the view named by the `view` query arg (employees list,
 	 * roles editor or activity log), each listed under Team in the sidebar.
+	 * This request's view decides the permission check; the app then
+	 * switches between the views the user may open without a page load.
 	 *
 	 * @param array $query_vars Current WP query vars.
 	 * @return void
@@ -169,7 +171,7 @@ class Module extends BaseModule {
 	 *
 	 * @return array<string,string> View key => label.
 	 */
-	private static function view_labels() {
+	public static function view_labels() {
 		return array(
 			'employees' => __( 'Employees', 'storesuite' ),
 			'roles'     => __( 'Roles', 'storesuite' ),

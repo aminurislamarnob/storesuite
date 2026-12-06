@@ -2,9 +2,18 @@
  * Employee Manager Team app: the employees list, the roles editor and the
  * activity log, against a mocked REST client.
  */
-import { render, screen, waitFor, within } from '@testing-library/react';
+import {
+	act,
+	fireEvent,
+	render,
+	screen,
+	waitFor,
+	within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { BrowserRouter } from 'react-router-dom';
 import * as api from '../../../modules/employee-manager/src/api';
+import App from '../../../modules/employee-manager/src/app';
 import config from '../../../modules/employee-manager/src/config';
 import ActivityLog from '../../../modules/employee-manager/src/components/activity-log';
 import EmployeeList from '../../../modules/employee-manager/src/components/employee-list';
@@ -16,6 +25,12 @@ jest.mock( '../../../modules/employee-manager/src/config', () => {
 		__esModule: true,
 		default: {
 			view: 'employees',
+			baseUrl: 'http://localhost/dashboard/employees/',
+			views: [
+				{ key: 'employees', label: 'Employees' },
+				{ key: 'roles', label: 'Roles' },
+				{ key: 'activity', label: 'Activity log' },
+			],
 			perPage: 20,
 			logPerPage: 30,
 			areas: [
@@ -42,10 +57,7 @@ jest.mock( '../../../modules/employee-manager/src/config', () => {
 			can: { team: crud, roles: crud },
 			activityLogEnabled: true,
 			activityUrl: 'https://shop.test/dashboard/employees/?view=activity',
-			teamMembers: [
-				{ id: 7, name: 'Rina Islam' },
-				{ id: 9, name: 'Tomas Packer' },
-			],
+			teamMembers: [],
 		},
 	};
 } );
@@ -146,10 +158,17 @@ const me = employee( {
 
 const everything = [ 'view', 'create', 'edit', 'delete' ];
 
+const allViews = config.views;
+
 beforeEach( () => {
 	jest.clearAllMocks();
 	config.activityLogEnabled = true;
 	config.can = { team: everything, roles: everything };
+	config.views = allViews;
+	config.teamMembers = [
+		{ id: 7, name: 'Rina Islam' },
+		{ id: 9, name: 'Tomas Packer' },
+	];
 	api.fetchRoles.mockResolvedValue( roles );
 	api.fetchEmployees.mockResolvedValue( { items: [ rina, me ], total: 2 } );
 } );
@@ -712,7 +731,7 @@ describe( 'ActivityLog', () => {
 			],
 			total: 1,
 		} );
-		render( <ActivityLog /> );
+		render( <ActivityLog />, { wrapper: BrowserRouter } );
 
 		// The employee filter lists the name too.
 		const row = (
@@ -736,7 +755,7 @@ describe( 'ActivityLog', () => {
 			'/dashboard/employees/?view=activity'
 		);
 		api.fetchActivity.mockResolvedValue( { items: [], total: 0 } );
-		render( <ActivityLog /> );
+		render( <ActivityLog />, { wrapper: BrowserRouter } );
 
 		const filter = screen.getByRole( 'combobox', {
 			name: 'Filter by employee',
@@ -777,7 +796,7 @@ describe( 'ActivityLog', () => {
 			'/dashboard/employees/?view=activity&employee=7'
 		);
 		api.fetchActivity.mockResolvedValue( { items: [], total: 0 } );
-		render( <ActivityLog /> );
+		render( <ActivityLog />, { wrapper: BrowserRouter } );
 
 		expect(
 			screen.getByRole( 'combobox', { name: 'Filter by employee' } )
@@ -795,7 +814,7 @@ describe( 'ActivityLog', () => {
 	it( 'says when the log is empty or turned off', async () => {
 		config.activityLogEnabled = false;
 		api.fetchActivity.mockResolvedValue( { items: [], total: 0 } );
-		render( <ActivityLog /> );
+		render( <ActivityLog />, { wrapper: BrowserRouter } );
 
 		expect(
 			await screen.findByText( 'No activity yet' )
@@ -803,5 +822,292 @@ describe( 'ActivityLog', () => {
 		expect(
 			await findNotice( /The activity log is turned off/ )
 		).toBeInTheDocument();
+	} );
+} );
+
+describe( 'Team navigation', () => {
+	const base = '/dashboard/employees/';
+	let shell;
+
+	// The server-rendered dashboard around the app: the sidebar with the
+	// Team items (open on a phone), the page title and the breadcrumb.
+	beforeEach( () => {
+		shell = document.createElement( 'div' );
+		shell.className =
+			'my-storesuite-container storesuite-sidebar-mobile-open';
+		shell.innerHTML = `
+			<button class="storesuite-sidebar-trigger" aria-expanded="true">Menu</button>
+			<nav aria-label="Sidebar">
+				<ul class="storesuite-dashboard-menu">
+					<li><a href="/dashboard/products/">Products</a></li>
+					<li class="has-submenu is-open">
+						<a href="${ base }" class="active">Team</a>
+						<ul class="submenu">
+							<li><a href="${ base }" class="active" data-endpoint="employees" data-view="employees"><span>Employees</span></a></li>
+							<li><a href="${ base }?view=roles" class="" data-endpoint="employees" data-view="roles"><span>Roles</span></a></li>
+							<li><a href="${ base }?view=activity" class="" data-endpoint="employees" data-view="activity"><span>Activity log</span></a></li>
+						</ul>
+					</li>
+				</ul>
+			</nav>
+			<h3 class="storesuite-page-main-title">Employees</h3>
+			<nav aria-label="Breadcrumb" class="storesuite-dashboard-braedcrumb">
+				<ul>
+					<li><a href="/dashboard/">Dashboard</a></li>
+					<li><a href="${ base }">Team</a></li>
+					<li><span>Employees</span></li>
+				</ul>
+			</nav>`;
+		document.body.appendChild( shell );
+
+		window.scrollTo = jest.fn();
+		window.history.replaceState( null, '', base );
+		config.activityUrl = `http://localhost${ base }?view=activity`;
+		api.fetchActivity.mockResolvedValue( { items: [], total: 0 } );
+	} );
+
+	afterEach( () => {
+		shell.remove();
+		config.activityUrl =
+			'https://shop.test/dashboard/employees/?view=activity';
+		window.history.replaceState( null, '', '/' );
+	} );
+
+	const renderApp = () =>
+		render(
+			<BrowserRouter>
+				<App />
+			</BrowserRouter>
+		);
+
+	const sidebar = () => screen.getByRole( 'navigation', { name: 'Sidebar' } );
+	const sidebarLink = ( name ) =>
+		within( sidebar() ).getByRole( 'link', { name } );
+	const title = () => document.querySelector( '.storesuite-page-main-title' );
+	const crumb = () =>
+		document.querySelector(
+			'.storesuite-dashboard-braedcrumb li:last-child > span'
+		);
+	const highlighted = () =>
+		[ ...sidebar().querySelectorAll( '.submenu a.active' ) ].map(
+			( link ) => link.textContent
+		);
+
+	/**
+	 * Click a link and tell whether the browser would follow it: false
+	 * when the app took it in place. The browser's own navigation is
+	 * stopped either way (jsdom does not load pages).
+	 *
+	 * @param {Element} link Link.
+	 * @param {Object}  init Event properties, such as modifier keys.
+	 * @return {boolean} Whether the click was left to the browser.
+	 */
+	const leftToBrowser = ( link, init = {} ) => {
+		let prevented = false;
+		const watch = ( event ) => {
+			prevented = event.defaultPrevented;
+			event.preventDefault();
+		};
+		window.addEventListener( 'click', watch );
+		act( () => {
+			fireEvent.click( link, init );
+		} );
+		window.removeEventListener( 'click', watch );
+		return ! prevented;
+	};
+
+	it( 'switches views from the sidebar without loading the page', async () => {
+		renderApp();
+		await rowFor( 'Rina Islam' );
+
+		expect( leftToBrowser( sidebarLink( 'Roles' ) ) ).toBe( false );
+
+		expect( await screen.findByText( 'Packers' ) ).toBeInTheDocument();
+		expect( screen.queryByText( 'Rina Islam' ) ).not.toBeInTheDocument();
+		expect( window.location.pathname ).toBe( base );
+		expect( window.location.search ).toBe( '?view=roles' );
+		expect( title() ).toHaveTextContent( 'Roles' );
+		expect( crumb() ).toHaveTextContent( 'Roles' );
+		expect( highlighted() ).toEqual( [ 'Roles' ] );
+
+		// The phone's off-canvas sidebar closes, and the new view is
+		// announced from the top of the page.
+		expect( shell ).not.toHaveClass( 'storesuite-sidebar-mobile-open' );
+		expect(
+			screen.getByRole( 'button', { name: 'Menu' } )
+		).toHaveAttribute( 'aria-expanded', 'false' );
+		expect( window.scrollTo ).toHaveBeenCalledWith( 0, 0 );
+		expect( title() ).toHaveFocus();
+	} );
+
+	it( 'goes back to the previous view with the browser', async () => {
+		renderApp();
+		await rowFor( 'Rina Islam' );
+		leftToBrowser( sidebarLink( 'Activity log' ) );
+		expect(
+			await screen.findByText( 'No activity yet' )
+		).toBeInTheDocument();
+
+		act( () => window.history.back() );
+
+		// The filter lists the name too; the list has it in a cell.
+		expect(
+			await screen.findByRole( 'cell', { name: 'Rina Islam' } )
+		).toBeInTheDocument();
+		expect( window.location.search ).toBe( '' );
+		expect( title() ).toHaveTextContent( 'Employees' );
+		expect( highlighted() ).toEqual( [ 'Employees' ] );
+	} );
+
+	it( 'opens an employee’s activity in place, and the whole log from the sidebar', async () => {
+		const user = userEvent.setup();
+		renderApp();
+
+		const row = await rowFor( 'Rina Islam' );
+		await user.click(
+			within( row ).getByRole( 'button', {
+				name: 'Actions for Rina Islam',
+			} )
+		);
+		expect(
+			leftToBrowser(
+				within( row ).getByRole( 'link', { name: 'View activity' } )
+			)
+		).toBe( false );
+
+		const filter = await screen.findByRole( 'combobox', {
+			name: 'Filter by employee',
+		} );
+		expect( filter ).toHaveValue( '7' );
+		expect( window.location.search ).toBe( '?view=activity&employee=7' );
+		expect( title() ).toHaveTextContent( 'Activity log' );
+		await waitFor( () =>
+			expect( api.fetchActivity ).toHaveBeenLastCalledWith( {
+				page: 1,
+				employee: 7,
+				per_page: 30,
+			} )
+		);
+
+		leftToBrowser( sidebarLink( 'Activity log' ) );
+
+		expect( window.location.search ).toBe( '?view=activity' );
+		expect( filter ).toHaveValue( '0' );
+		await waitFor( () =>
+			expect( api.fetchActivity ).toHaveBeenLastCalledWith( {
+				page: 1,
+				per_page: 30,
+			} )
+		);
+	} );
+
+	it( 'reloads the open view when its link is followed again', async () => {
+		renderApp();
+		await rowFor( 'Rina Islam' );
+		const entries = window.history.length;
+
+		expect( leftToBrowser( sidebarLink( 'Employees' ) ) ).toBe( false );
+
+		await waitFor( () =>
+			expect( api.fetchEmployees ).toHaveBeenCalledTimes( 2 )
+		);
+		expect( window.history.length ).toBe( entries );
+		expect( title() ).toHaveFocus();
+	} );
+
+	it( 'leaves other clicks to the browser', async () => {
+		config.views = allViews.filter( ( view ) => view.key !== 'roles' );
+		renderApp();
+		await rowFor( 'Rina Islam' );
+
+		// A view you may not open gets the server's permission check.
+		expect( leftToBrowser( sidebarLink( 'Roles' ) ) ).toBe( true );
+		// Another dashboard page.
+		expect( leftToBrowser( sidebarLink( 'Products' ) ) ).toBe( true );
+		// A new tab or window.
+		expect(
+			leftToBrowser( sidebarLink( 'Activity log' ), { ctrlKey: true } )
+		).toBe( true );
+		expect(
+			leftToBrowser( sidebarLink( 'Activity log' ), { metaKey: true } )
+		).toBe( true );
+		// The expanded sidebar's Team item opens its submenu (global.js).
+		expect( leftToBrowser( sidebarLink( 'Team' ) ) ).toBe( true );
+
+		expect( window.location.search ).toBe( '' );
+		expect( title() ).toHaveTextContent( 'Employees' );
+	} );
+
+	it( 'follows the Team item and the breadcrumb in place', async () => {
+		window.history.replaceState( null, '', `${ base }?view=roles` );
+		shell.classList.add( 'storesuite-sidebar-collapsed' );
+		renderApp();
+		await screen.findByText( 'Packers' );
+
+		// The collapsed sidebar's Team item is a plain link.
+		expect( leftToBrowser( sidebarLink( 'Team' ) ) ).toBe( false );
+		expect( await rowFor( 'Rina Islam' ) ).toBeInTheDocument();
+		expect( window.location.search ).toBe( '' );
+
+		leftToBrowser( sidebarLink( 'Roles' ) );
+		await screen.findByText( 'Packers' );
+		expect(
+			leftToBrowser(
+				within(
+					screen.getByRole( 'navigation', { name: 'Breadcrumb' } )
+				).getByRole( 'link', { name: 'Team' } )
+			)
+		).toBe( false );
+		expect( await rowFor( 'Rina Islam' ) ).toBeInTheDocument();
+	} );
+
+	it( 'lists an employee added in place in the activity log filter', async () => {
+		const user = userEvent.setup();
+		api.createEmployee.mockResolvedValue(
+			employee( {
+				id: 11,
+				name: 'Nia Rahman',
+				email: 'nia@example.test',
+			} )
+		);
+		renderApp();
+		await rowFor( 'Rina Islam' );
+
+		await user.click(
+			screen.getByRole( 'button', { name: 'Add employee' } )
+		);
+		const dialog = screen.getByRole( 'dialog', { name: 'Add employee' } );
+		await user.type(
+			within( dialog ).getByLabelText( 'First name' ),
+			'Nia'
+		);
+		await user.type(
+			within( dialog ).getByLabelText( /Email/ ),
+			'nia@example.test'
+		);
+		await user.selectOptions(
+			within( dialog ).getByLabelText( /Role/ ),
+			'Packers'
+		);
+		await user.click(
+			within( dialog ).getByRole( 'button', { name: 'Add employee' } )
+		);
+		await findNotice( /Employee added/ );
+
+		leftToBrowser( sidebarLink( 'Activity log' ) );
+
+		const filter = await screen.findByRole( 'combobox', {
+			name: 'Filter by employee',
+		} );
+		expect(
+			within( filter )
+				.getAllByRole( 'option' )
+				.map( ( option ) => option.textContent )
+		).toEqual( [
+			'All employees',
+			'Nia Rahman',
+			'Rina Islam',
+			'Tomas Packer',
+		] );
 	} );
 } );

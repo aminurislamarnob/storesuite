@@ -12,6 +12,7 @@ import {
 import config from '../config';
 import usePagedList from '../hooks/use-paged-list';
 import { userCan } from '../permissions';
+import { rememberTeamMember } from '../team-members';
 import ConfirmDialog from './confirm-dialog';
 import EmployeeForm from './employee-form';
 import EmptyState from './empty-state';
@@ -263,6 +264,7 @@ export default function EmployeeList() {
 			>
 				{ empty ? (
 					<EmptyState
+						image="employees"
 						title={
 							searching
 								? __( 'No employees found', 'storesuite' )
@@ -410,6 +412,7 @@ export default function EmployeeList() {
 					onCancel={ () => setForm( null ) }
 					onSave={ ( saved, created ) => {
 						setForm( null );
+						rememberTeamMember( saved );
 						setNotice( {
 							status: 'success',
 							message: created

@@ -148,15 +148,31 @@ class Assets {
 		// A user can put into a role only what they hold themselves.
 		$grantable = Registry::current_user_permissions();
 
-		$view = Module::get_current_view();
+		$base_url = storesuite_get_navigation_url( Module::ENDPOINT );
+
+		// The views the app may switch to in place, in menu order; any
+		// other view is left to a page load and its permission check.
+		$views = array();
+		foreach ( Module::view_labels() as $key => $label ) {
+			if ( Module::can_open_view( $key ) ) {
+				$views[] = array(
+					'key'   => $key,
+					'label' => $label,
+				);
+			}
+		}
 
 		return array(
 			'apiRoot'            => esc_url_raw( rest_url() ),
 			'nonce'              => wp_create_nonce( 'wp_rest' ),
-			'view'               => $view,
+			'view'               => Module::get_current_view(),
+			'baseUrl'            => esc_url_raw( $base_url ),
+			'views'              => $views,
 			// The activity log, which `employee=<user ID>` filters.
-			'activityUrl'        => esc_url_raw( add_query_arg( 'view', 'activity', storesuite_get_navigation_url( Module::ENDPOINT ) ) ),
-			'teamMembers'        => 'activity' === $view ? self::team_members() : array(),
+			'activityUrl'        => esc_url_raw( add_query_arg( 'view', 'activity', $base_url ) ),
+			// Sent whenever the user may open the activity log, which the
+			// app can switch to from any view.
+			'teamMembers'        => Module::can_open_view( 'activity' ) ? self::team_members() : array(),
 			'perPage'            => self::page_size( 'storesuite_employees_per_page', 20 ),
 			'logPerPage'         => self::page_size( 'storesuite_activity_log_per_page', 30 ),
 			'areas'              => $areas,
@@ -167,8 +183,11 @@ class Assets {
 				'roles' => $grantable['roles'] ?? array(),
 			),
 			'activityLogEnabled' => (bool) Settings::value( 'enable_activity_log' ),
-			// The empty-list illustration of this screen's list.
-			'emptyImage'         => storesuite_get_not_found_image( 'activity' === $view ? 'activity' : 'employees' ),
+			// The empty-list illustration of each list, by its icon.
+			'emptyImages'        => array(
+				'employees' => storesuite_get_not_found_image( 'employees' ),
+				'activity'  => storesuite_get_not_found_image( 'activity' ),
+			),
 		);
 	}
 

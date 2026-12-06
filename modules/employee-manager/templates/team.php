@@ -4,8 +4,9 @@
  *
  * Rendered by Module::load_template() on the `/employees/` endpoint. The
  * employees list, roles editor and activity log are one React app (see
- * modules/employee-manager/src/), which shows the view named by `?view=`;
- * this template only provides the dashboard shell and a mount node.
+ * modules/employee-manager/src/), which shows the view named by `?view=`
+ * and switches between views with React Router, without a page load; this
+ * template only provides the dashboard shell and a mount node.
  *
  * @package StoreSuite
  */

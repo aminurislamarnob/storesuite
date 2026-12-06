@@ -195,6 +195,43 @@ class RoutingMenuTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'Orders', $html );
 	}
 
+	public function test_view_submenus_name_their_endpoint_and_view() {
+		add_filter(
+			'storesuite_dashboard_menus',
+			static function ( $menus ) {
+				$menus['custom'] = array(
+					'title'      => 'Custom',
+					'icon'       => '',
+					'url'        => 'https://example.test/custom/',
+					'permission' => 'manage_woocommerce',
+					'submenu'    => array(
+						'custom-list' => array(
+							'title'      => 'List',
+							'url'        => 'https://example.test/custom/',
+							'permission' => 'manage_woocommerce',
+							'endpoint'   => 'custom',
+							'view'       => 'list',
+							'default'    => true,
+						),
+						'custom-page' => array(
+							'title'      => 'Page',
+							'url'        => 'https://example.test/custom-page/',
+							'permission' => 'manage_woocommerce',
+							'endpoint'   => 'custom-page',
+						),
+					),
+				);
+				return $menus;
+			}
+		);
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'shop_manager' ) ) );
+
+		$html = $this->render_menu();
+
+		$this->assertStringContainsString( '<a href="https://example.test/custom/" class="" data-endpoint="custom" data-view="list">', $html, 'An app switching the views in place finds the item by its view.' );
+		$this->assertStringContainsString( '<a href="https://example.test/custom-page/" class="">', $html, 'A submenu without views has no view attributes.' );
+	}
+
 	public function test_wp_dashboard_item_is_hidden_from_non_admins_when_admin_access_is_prevented() {
 		update_option( 'storesuite_settings', array( 'storesuite_prevent_admin_access' => 'yes' ) );
 

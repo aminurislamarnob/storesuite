@@ -1,10 +1,11 @@
 import { useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { Notice } from '@wordpress/components';
-import { addQueryArgs, getQueryArg, removeQueryArgs } from '@wordpress/url';
+import { useSearchParams } from 'react-router-dom';
 import { fetchActivity } from '../api';
 import config from '../config';
 import usePagedList from '../hooks/use-paged-list';
+import { getTeamMembers } from '../team-members';
 import EmptyState from './empty-state';
 import Pagination from './pagination';
 import TableSkeletonRows from './table-skeleton-rows';
@@ -17,22 +18,19 @@ const headings = [
 ];
 
 /**
- * The employee the address filters the log by, or 0 for everyone.
- *
- * @return {number} User ID.
- */
-const employeeInAddress = () =>
-	parseInt( getQueryArg( window.location.href, 'employee' ), 10 ) || 0;
-
-/**
  * What the team did, newest first, for everyone or one employee. The
  * employee is kept in the address (`employee=<user ID>`), so a filtered log
  * can be bookmarked; each employee row's "View activity" opens it.
  */
 export default function ActivityLog() {
-	const [ page, setPage ] = useState( 1 );
-	const [ employee, setEmployee ] = useState( employeeInAddress );
-	const members = config.teamMembers || [];
+	const [ searchParams, setSearchParams ] = useSearchParams();
+	const employee = parseInt( searchParams.get( 'employee' ), 10 ) || 0;
+	// A page belongs to the filter it was chosen under; another filter,
+	// picked here or reached through a link, starts on page 1.
+	const [ paging, setPaging ] = useState( { employee, page: 1 } );
+	const page = paging.employee === employee ? paging.page : 1;
+	const setPage = ( value ) => setPaging( { employee, page: value } );
+	const members = getTeamMembers();
 	const list = usePagedList( {
 		load: fetchActivity,
 		query: employee ? { page, employee } : { page },
@@ -45,14 +43,17 @@ export default function ActivityLog() {
 
 	function filterBy( value ) {
 		const id = parseInt( value, 10 ) || 0;
-		setEmployee( id );
-		setPage( 1 );
-		window.history.replaceState(
-			window.history.state,
-			'',
-			id
-				? addQueryArgs( window.location.href, { employee: id } )
-				: removeQueryArgs( window.location.href, 'employee' )
+		setSearchParams(
+			( current ) => {
+				const next = new URLSearchParams( current );
+				if ( id ) {
+					next.set( 'employee', id );
+				} else {
+					next.delete( 'employee' );
+				}
+				return next;
+			},
+			{ replace: true }
 		);
 	}
 
@@ -103,6 +104,7 @@ export default function ActivityLog() {
 			>
 				{ empty ? (
 					<EmptyState
+						image="activity"
 						title={
 							employee
 								? __(

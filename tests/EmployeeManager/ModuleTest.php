@@ -275,7 +275,66 @@ class ModuleTest extends WP_UnitTestCase {
 		$this->assertSame( array_column( $config['areas'], 'actions', 'key' ), (array) $config['grantable'], 'A store manager can grant everything.' );
 		$this->assertTrue( $config['activityLogEnabled'] );
 		$this->assertSame( wp_create_nonce( 'wp_rest' ), $config['nonce'] );
-		$this->assertSame( array(), $config['teamMembers'], 'Only the activity log lists the team.' );
+		$this->assertSame( storesuite_get_navigation_url( 'employees' ), $config['baseUrl'] );
+		$this->assertSame(
+			array( 'employees', 'activity' ),
+			array_keys( $config['emptyImages'] ),
+			'The app can switch to either list, so it gets both illustrations.'
+		);
+	}
+
+	public function test_the_app_config_lists_the_views_the_user_may_switch_to() {
+		Roles::install();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'shop_manager' ) ) );
+		$rina = EmployeeManager::create(
+			array(
+				'email'      => 'rina@example.test',
+				'first_name' => 'Rina',
+				'role'       => 'storesuite_read_only',
+			)
+		);
+		$_GET['view'] = 'roles';
+
+		$config = ( new Assets( '/path', 'https://example.test/module' ) )->get_config();
+
+		$this->assertSame(
+			array(
+				array(
+					'key'   => 'employees',
+					'label' => 'Employees',
+				),
+				array(
+					'key'   => 'roles',
+					'label' => 'Roles',
+				),
+				array(
+					'key'   => 'activity',
+					'label' => 'Activity log',
+				),
+			),
+			$config['views']
+		);
+		$this->assertSame(
+			array(
+				array(
+					'id'   => $rina,
+					'name' => 'Rina',
+				),
+			),
+			$config['teamMembers'],
+			'The activity log can be opened from the roles view, so the team comes along.'
+		);
+
+		// Roles view alone opens the roles view, and names no one.
+		$user = self::factory()->user->create();
+		get_user_by( 'id', $user )->add_cap( 'storesuite_access_dashboard' );
+		get_user_by( 'id', $user )->add_cap( 'storesuite_roles_view' );
+		wp_set_current_user( $user );
+
+		$config = ( new Assets( '/path', 'https://example.test/module' ) )->get_config();
+
+		$this->assertSame( array( 'roles' ), array_column( $config['views'], 'key' ) );
+		$this->assertSame( array(), $config['teamMembers'] );
 	}
 
 	public function test_the_activity_log_lists_the_team_and_a_former_member_the_address_asks_for() {

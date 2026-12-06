@@ -399,3 +399,9 @@ html.storesuite-team-modal-open {
 		gap: 0;
 	}
 }
+
+// After switching views in place the app moves focus to the page title so
+// screen readers announce it; the title is not a control, so no ring.
+.storesuite-page-main-title[tabindex="-1"]:focus {
+	outline: none;
+}
