@@ -232,6 +232,103 @@ class RoutingMenuTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '<a href="https://example.test/custom-page/" class="">', $html, 'A submenu without views has no view attributes.' );
 	}
 
+	public function test_a_menu_item_count_shows_as_a_badge_with_its_label() {
+		add_filter(
+			'storesuite_dashboard_menus',
+			static function ( $menus ) {
+				$menus['custom'] = array(
+					'title'       => 'Custom',
+					'icon'        => '',
+					'url'         => 'https://example.test/custom/',
+					'permission'  => 'manage_woocommerce',
+					'count'       => 3,
+					'count_label' => '3 things waiting',
+				);
+				return $menus;
+			}
+		);
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'shop_manager' ) ) );
+
+		$this->assertStringContainsString(
+			'<span>Custom</span> <span class="storesuite-menu-count"><span aria-hidden="true">3</span><span class="screen-reader-text">3 things waiting</span></span></a>',
+			$this->render_menu(),
+			'Screen readers hear the label; the number is for sighted users.'
+		);
+	}
+
+	/**
+	 * Add a custom top-level item with the given extra keys.
+	 *
+	 * @param array $extra Keys merged into the item.
+	 * @return void
+	 */
+	private function add_custom_item( array $extra ) {
+		add_filter(
+			'storesuite_dashboard_menus',
+			static function ( $menus ) use ( $extra ) {
+				$menus['custom'] = array_merge(
+					array(
+						'title'      => 'Custom',
+						'icon'       => '',
+						'url'        => 'https://example.test/custom/',
+						'permission' => 'manage_woocommerce',
+					),
+					$extra
+				);
+				return $menus;
+			}
+		);
+	}
+
+	public function test_items_without_a_count_or_with_zero_keep_their_markup() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'shop_manager' ) ) );
+
+		$this->assertStringNotContainsString( 'storesuite-menu-count', $this->render_menu(), 'No core item carries a count.' );
+
+		foreach ( array( array(), array( 'count' => 0 ), array( 'count' => '0' ), array( 'count' => -2 ) ) as $extra ) {
+			$this->add_custom_item( $extra );
+			$this->assertStringContainsString(
+				'<a href="https://example.test/custom/" class="" target="_self" data-storesuite-tooltip="Custom"><span>Custom</span></a>',
+				$this->render_menu(),
+				'No badge for ' . wp_json_encode( $extra ) . '.'
+			);
+			remove_all_filters( 'storesuite_dashboard_menus' );
+		}
+	}
+
+	public function test_a_count_without_a_label_is_read_out_as_the_number() {
+		$this->add_custom_item( array( 'count' => 1234 ) );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'shop_manager' ) ) );
+
+		$this->assertStringContainsString(
+			'<span class="storesuite-menu-count"><span aria-hidden="true">1,234</span><span class="screen-reader-text">1,234</span></span>',
+			$this->render_menu()
+		);
+	}
+
+	public function test_a_submenu_item_count_shows_as_a_badge() {
+		$this->add_custom_item(
+			array(
+				'submenu' => array(
+					'custom-list' => array(
+						'title'       => 'List',
+						'url'         => 'https://example.test/custom/',
+						'permission'  => 'manage_woocommerce',
+						'endpoint'    => 'custom',
+						'count'       => 7,
+						'count_label' => '7 things waiting',
+					),
+				),
+			)
+		);
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'shop_manager' ) ) );
+
+		$this->assertStringContainsString(
+			'<span>List</span> <span class="storesuite-menu-count"><span aria-hidden="true">7</span><span class="screen-reader-text">7 things waiting</span></span></a>',
+			$this->render_menu()
+		);
+	}
+
 	public function test_wp_dashboard_item_is_hidden_from_non_admins_when_admin_access_is_prevented() {
 		update_option( 'storesuite_settings', array( 'storesuite_prevent_admin_access' => 'yes' ) );
 

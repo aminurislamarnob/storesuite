@@ -88,6 +88,7 @@ class DashboardMenu {
 			echo '<a href="' . esc_url( $menu['url'] ) . '" class="' . ( $is_active ? 'active' : '' ) . '" target="' . esc_attr( $menu_target ) . '" data-storesuite-tooltip="' . esc_attr( $menu['title'] ) . '">';
 			echo wp_kses( $menu['icon'], $this->allowed_icon_tags() );
 			echo '<span>' . esc_html( $menu['title'] ) . '</span>';
+			$this->render_count( $menu );
 			if ( $has_submenu ) {
 				echo wp_kses( $chevron, $this->allowed_icon_tags() );
 			}
@@ -122,6 +123,7 @@ class DashboardMenu {
 					echo '<li>';
 					echo '<a href="' . esc_url( $submenu['url'] ) . '" class="' . ( $sub_active ? 'active' : '' ) . '"' . $data_attrs . '>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 					echo '<span>' . esc_html( $submenu['title'] ) . '</span>';
+					$this->render_count( $submenu );
 					echo '</a>';
 					echo '</li>';
 				}
@@ -196,6 +198,34 @@ class DashboardMenu {
 			echo '</a>';
 			echo '</div>';
 		}
+	}
+
+	/**
+	 * Print a menu item's count as a badge.
+	 *
+	 * An item may carry `count` (int) and `count_label` (string): the number
+	 * is drawn as a badge, and screen readers hear the label instead, for
+	 * example "3 reviews waiting for approval" (without a label they hear the
+	 * number). Nothing is printed for an item without a count or with a count
+	 * below 1.
+	 *
+	 * @param array $item Menu or submenu item.
+	 * @return void
+	 */
+	private function render_count( array $item ) {
+		$count = isset( $item['count'] ) ? (int) $item['count'] : 0;
+
+		if ( $count < 1 ) {
+			return;
+		}
+
+		$number = number_format_i18n( $count );
+
+		printf(
+			' <span class="storesuite-menu-count"><span aria-hidden="true">%1$s</span><span class="screen-reader-text">%2$s</span></span>',
+			esc_html( $number ),
+			esc_html( ! empty( $item['count_label'] ) ? $item['count_label'] : $number )
+		);
 	}
 
 	/**
