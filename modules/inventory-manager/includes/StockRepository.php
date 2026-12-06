@@ -286,10 +286,10 @@ class StockRepository {
 			return new \WP_Error( 'storesuite_no_product', __( 'Product not found.', 'storesuite' ) );
 		}
 
-		// Fields only a kept count has; the inventory screen never switches
-		// stock management on to accept them.
-		if ( ! self::is_managed( $product ) ) {
-			return new \WP_Error( 'storesuite_stock_not_managed', __( 'Stock is not managed for this product.', 'storesuite' ) );
+		// Fields only a kept count has.
+		$refused = self::refuse_change( $product, true );
+		if ( $refused ) {
+			return $refused;
 		}
 
 		if ( array_key_exists( 'low_stock_amount', $changes ) ) {
@@ -306,6 +306,29 @@ class StockRepository {
 		$product->save();
 
 		return true;
+	}
+
+	/**
+	 * Why a change does not apply to an item, or null when it does: a change
+	 * to its count (quantity, low-stock amount, backorders) when it keeps no
+	 * count of its own, or a stock status set by hand when its status follows
+	 * a quantity. The inventory screen never switches stock management on or
+	 * off to make a change fit.
+	 *
+	 * @param \WC_Product $product     Product or variation.
+	 * @param bool        $needs_count True for a change to the item's count,
+	 *                                 false for a change to its stock status.
+	 * @return \WP_Error|null
+	 */
+	public static function refuse_change( $product, $needs_count ) {
+		if ( $needs_count && ! self::is_managed( $product ) ) {
+			return new \WP_Error( 'storesuite_stock_not_managed', __( 'Stock is not managed for this product.', 'storesuite' ) );
+		}
+		if ( ! $needs_count && self::status_follows_quantity( $product ) ) {
+			return new \WP_Error( 'storesuite_stock_managed', __( 'The stock status of this product follows its stock quantity.', 'storesuite' ) );
+		}
+
+		return null;
 	}
 
 	/**
@@ -334,10 +357,10 @@ class StockRepository {
 			return new \WP_Error( 'storesuite_no_product', __( 'Product not found.', 'storesuite' ) );
 		}
 
-		// A quantity is only kept with stock management, which the inventory
-		// screen never switches on by itself.
-		if ( ! self::is_managed( $product ) ) {
-			return new \WP_Error( 'storesuite_stock_not_managed', __( 'Stock is not managed for this product.', 'storesuite' ) );
+		// A quantity is only kept with stock management.
+		$refused = self::refuse_change( $product, true );
+		if ( $refused ) {
+			return $refused;
 		}
 
 		return self::save_quantity( $product, $qty, $reason );
@@ -385,8 +408,9 @@ class StockRepository {
 			return new \WP_Error( 'storesuite_no_product', __( 'Product not found.', 'storesuite' ) );
 		}
 
-		if ( self::status_follows_quantity( $product ) ) {
-			return new \WP_Error( 'storesuite_stock_managed', __( 'The stock status of this product follows its stock quantity.', 'storesuite' ) );
+		$refused = self::refuse_change( $product, false );
+		if ( $refused ) {
+			return $refused;
 		}
 
 		$before = $product->get_stock_status();

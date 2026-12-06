@@ -527,10 +527,8 @@ class RestController extends WP_REST_Controller {
 	}
 
 	/**
-	 * The 400 for a change that does not apply to the item: a field that
-	 * needs stock management on an item without its own count, or one that
-	 * needs it off on an item whose status follows a quantity (its own, or
-	 * its parent's).
+	 * The 400 for the first field sent that does not apply to the item (see
+	 * StockRepository::refuse_change()), checked before anything is written.
 	 *
 	 * @param \WC_Product $product Product or variation.
 	 * @param array       $changes Field => value, for the fields sent.
@@ -538,13 +536,10 @@ class RestController extends WP_REST_Controller {
 	 */
 	private function refuse_item_changes( $product, array $changes ) {
 		foreach ( array_keys( $changes ) as $field ) {
-			$needs_management = self::ITEM_FIELDS[ $field ];
-
-			if ( $needs_management && ! StockRepository::is_managed( $product ) ) {
-				return new \WP_Error( 'storesuite_stock_not_managed', __( 'Stock is not managed for this product.', 'storesuite' ), array( 'status' => 400 ) );
-			}
-			if ( ! $needs_management && StockRepository::status_follows_quantity( $product ) ) {
-				return new \WP_Error( 'storesuite_stock_managed', __( 'The stock status of this product follows its stock quantity.', 'storesuite' ), array( 'status' => 400 ) );
+			$refused = StockRepository::refuse_change( $product, self::ITEM_FIELDS[ $field ] );
+			if ( $refused ) {
+				$refused->add_data( array( 'status' => 400 ) );
+				return $refused;
 			}
 		}
 
