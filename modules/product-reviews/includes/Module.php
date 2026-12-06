@@ -155,6 +155,7 @@ class Module extends BaseModule {
 		$routes = array(
 			'GET /' . $base   => 'reviews.view',
 			'GET /' . $review => 'reviews.view',
+			'POST,PUT,PATCH /' . $review => 'reviews.edit',
 		);
 
 		foreach ( $routes as $route => $needs ) {
