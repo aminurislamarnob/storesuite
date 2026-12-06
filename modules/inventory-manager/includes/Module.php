@@ -93,9 +93,36 @@ class Module extends BaseModule {
 		add_filter( 'storesuite_capability_registry', array( $this, 'register_capability' ) );
 		add_filter( 'storesuite_permission_list', array( $this, 'register_permission_list' ) );
 		add_filter( 'storesuite_endpoint_inventory_title', array( $this, 'endpoint_title' ) );
+		add_filter( 'storesuite_notification', array( $this, 'link_stock_notification' ), 10, 2 );
 
 		( new StockLog() )->register();
 		( new Emails\Manager() )->register();
+	}
+
+	/**
+	 * Point a bell stock notice at the stock list showing that product alone
+	 * (its `product_id` address argument), for users who can view Inventory.
+	 * Core links it to the product's edit page; a notice for a product that
+	 * no longer exists has no link and keeps none.
+	 *
+	 * @param array  $notification Notification as core built it.
+	 * @param object $row          Stored notification row.
+	 * @return array
+	 */
+	public function link_stock_notification( $notification, $row ) {
+		if ( ! is_array( $notification ) || ! is_object( $row )
+			|| ! in_array( $row->type ?? '', array( 'low_stock', 'out_of_stock' ), true )
+			|| '' === ( $notification['url'] ?? '' )
+			|| ! storesuite_current_user_can( self::AREA ) ) {
+			return $notification;
+		}
+
+		$page = storesuite_get_navigation_url( self::ENDPOINT );
+		if ( $page ) {
+			$notification['url'] = add_query_arg( 'product_id', (int) $row->object_id, $page );
+		}
+
+		return $notification;
 	}
 
 	/**

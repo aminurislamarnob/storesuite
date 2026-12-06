@@ -21,13 +21,6 @@ class StockNotificationsTest extends StoreSuiteTestCase {
 	const POLL_ROUTE = '/storesuite/v1/notifications/poll';
 
 	/**
-	 * Module registry to restore after a test that switched a module on.
-	 *
-	 * @var array|null
-	 */
-	private $saved_module_registry = null;
-
-	/**
 	 * Store-wide WooCommerce thresholds and a dashboard page; read the bell as
 	 * the store owner.
 	 *
@@ -45,44 +38,6 @@ class StockNotificationsTest extends StoreSuiteTestCase {
 		wp_set_current_user( $this->admin_id );
 	}
 
-	/**
-	 * Put back the module registry a test replaced.
-	 *
-	 * @return void
-	 */
-	public function tear_down() {
-		if ( null !== $this->saved_module_registry ) {
-			$this->swap_module_registry( $this->saved_module_registry['discovered'], $this->saved_module_registry['modules'] );
-			$this->saved_module_registry = null;
-		}
-
-		parent::tear_down();
-	}
-
-	/**
-	 * Replace the module manager's memoized registry.
-	 *
-	 * @param bool  $discovered Whether discovery has run.
-	 * @param array $modules    Registered modules, keyed by slug.
-	 * @return array The registry it replaced: `discovered` and `modules`.
-	 */
-	private function swap_module_registry( $discovered, array $modules ) {
-		$manager    = pluginizelab_storesuite()->modules;
-		$reflection = new \ReflectionClass( $manager );
-		$previous   = array();
-
-		foreach ( array(
-			'discovered' => $discovered,
-			'modules'    => $modules,
-		) as $property => $value ) {
-			$prop = $reflection->getProperty( $property );
-			$prop->setAccessible( true );
-			$previous[ $property ] = $prop->getValue( $manager );
-			$prop->setValue( $manager, $value );
-		}
-
-		return $previous;
-	}
 
 	/**
 	 * A published, stock-managed simple product.
@@ -382,36 +337,13 @@ class StockNotificationsTest extends StoreSuiteTestCase {
 	}
 
 	/**
-	 * Switch the Inventory Manager module on. The suite loads WooCommerce
-	 * directly, so it is listed as an active plugin to meet the module's
-	 * requirement. The module manager memoizes discovery (and includes each
-	 * bundled module only once), and earlier tests may have left it holding
-	 * fixture modules, so it discovers again with the module registered;
-	 * tear_down() puts the previous registry back.
+	 * Boot the Inventory Manager module, as the module manager does for an
+	 * active module on `storesuite_loaded`. The hooks it adds are removed
+	 * after the test with the rest of the test's hooks.
 	 *
 	 * @return void
 	 */
 	private function activate_inventory_module() {
-		$this->saved_module_registry = $this->swap_module_registry( false, array() );
-
-		$module = new \PluginizeLab\StoreSuite\Modules\InventoryManager\Module( STORESUITE_DIR . '/modules/inventory-manager/module.php' );
-		add_filter(
-			'storesuite_register_modules',
-			function ( $registered ) use ( $module ) {
-				$registered['inventory-manager'] = $module;
-				return $registered;
-			}
-		);
-
-		add_filter(
-			'option_active_plugins',
-			function ( $plugins ) {
-				$plugins   = is_array( $plugins ) ? $plugins : array();
-				$plugins[] = 'woocommerce/woocommerce.php';
-				return array_unique( $plugins );
-			}
-		);
-
-		update_option( 'storesuite_active_modules', array( 'inventory-manager' ) );
+		( new \PluginizeLab\StoreSuite\Modules\InventoryManager\Module( STORESUITE_DIR . '/modules/inventory-manager/module.php' ) )->boot();
 	}
 }

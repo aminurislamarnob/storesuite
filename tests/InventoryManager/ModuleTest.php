@@ -209,6 +209,35 @@ class ModuleTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'Permission denied', $html );
 	}
 
+	public function test_the_bell_link_is_changed_only_for_stock_notices_users_can_open_in_inventory() {
+		$module = $this->make_module();
+		$row    = static function ( $type ) {
+			return (object) array(
+				'type'      => $type,
+				'object_id' => 5,
+			);
+		};
+		$notice = array(
+			'type' => 'low_stock',
+			'url'  => 'http://example.org/edit-product/5',
+		);
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'customer' ) ) );
+		$this->assertSame( $notice, $module->link_stock_notification( $notice, $row( 'low_stock' ) ), 'Without Inventory view the notice keeps its link.' );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'shop_manager' ) ) );
+		$review = array(
+			'type' => 'product_review',
+			'url'  => 'http://example.org/review',
+		);
+		$this->assertSame( $review, $module->link_stock_notification( $review, $row( 'product_review' ) ), 'Other notices are left alone.' );
+		$gone = array(
+			'type' => 'out_of_stock',
+			'url'  => '',
+		);
+		$this->assertSame( $gone, $module->link_stock_notification( $gone, $row( 'out_of_stock' ) ), 'A notice for a deleted product stays without a link.' );
+	}
+
 	public function test_activate_stamps_the_schema_version() {
 		delete_option( Installer::SCHEMA_VERSION_OPTION );
 

@@ -321,20 +321,14 @@ class NotificationManager {
 	}
 
 	/**
-	 * Where a stock notice leads.
-	 *
-	 * With the Inventory Manager module on: its stock list showing that
-	 * product alone (the list's `product_id` address argument). Otherwise the
-	 * product's edit page in the dashboard (a variation's parent product).
+	 * Where a stock notice leads: the product's edit page in the dashboard (a
+	 * variation's parent product). The Inventory Manager module points it at
+	 * its stock list through the `storesuite_notification` filter.
 	 *
 	 * @param \WC_Product $product Product or variation.
 	 * @return string
 	 */
 	protected function get_stock_notice_url( $product ) {
-		if ( array_key_exists( 'inventory-manager', pluginizelab_storesuite()->modules->get_runnable() ) ) {
-			return add_query_arg( 'product_id', $product->get_id(), storesuite_get_navigation_url( 'inventory' ) );
-		}
-
 		$edit_id = $product->get_parent_id() ? $product->get_parent_id() : $product->get_id();
 
 		return storesuite_get_navigation_url( 'edit-product' ) . $edit_id;
@@ -445,7 +439,8 @@ class NotificationManager {
 		 *
 		 * @param array  $notification {
 		 *     @type int    $id       Notification ID.
-		 *     @type string $type     Event type: new_order, new_customer or product_review.
+		 *     @type string $type     Event type: new_order, new_customer, product_review,
+		 *                            low_stock or out_of_stock.
 		 *     @type string $title    Title.
 		 *     @type string $message  Message.
 		 *     @type string $url      Link; empty when the object no longer exists.
