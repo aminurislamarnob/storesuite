@@ -318,7 +318,8 @@ function storesuite_is_ai_field_enabled( $field ) {
  * defaults to enabled until a merchant explicitly turns it off. Checked at
  * insert time, so disabled events are never recorded.
  *
- * @param string $type Event type: new_order, new_customer, or product_review.
+ * @param string $type Event type: new_order, new_customer, product_review,
+ *                     low_stock or out_of_stock (one setting covers both).
  * @return bool
  */
 function storesuite_is_notification_enabled( $type ) {
@@ -326,6 +327,8 @@ function storesuite_is_notification_enabled( $type ) {
 		'new_order'      => 'storesuite_notification_new_order',
 		'new_customer'   => 'storesuite_notification_new_customer',
 		'product_review' => 'storesuite_notification_product_review',
+		'low_stock'      => 'storesuite_notification_stock',
+		'out_of_stock'   => 'storesuite_notification_stock',
 	);
 
 	if ( ! isset( $option_map[ $type ] ) ) {
