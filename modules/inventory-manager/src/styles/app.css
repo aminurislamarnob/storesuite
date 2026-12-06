@@ -57,6 +57,10 @@
 	color: var( --foreground );
 }
 
+.ss-ui a.storesuite-stock-history-link {
+	color: var( --primary );
+}
+
 table.storesuite-stock-list {
 	font-size: inherit;
 	line-height: inherit;
@@ -70,6 +74,19 @@ table.storesuite-stock-list thead th {
 
 .storesuite-stock-select-all-label {
 	display: none;
+}
+
+/* Sortable headings keep the heading type. */
+.ss-ui button.storesuite-stock-sort {
+	line-height: inherit;
+	letter-spacing: inherit;
+	text-transform: inherit;
+}
+
+.ss-ui button.storesuite-stock-sort:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+	border-radius: 2px;
 }
 
 .ss-ui .storesuite-inventory-scroll-hint {

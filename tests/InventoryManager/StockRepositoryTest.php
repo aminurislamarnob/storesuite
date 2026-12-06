@@ -68,17 +68,6 @@ class StockRepositoryTest extends WP_UnitTestCase {
 	|-----------------------------------------------------------------------
 	*/
 
-	public function test_list_contains_only_published_stock_managed_items() {
-		$managed = $this->create_product( 'Managed', 5 );
-		$this->create_product( 'Unmanaged', 0, array( 'managed' => false ) );
-		$this->create_product( 'Draft Managed', 5, array( 'status' => 'draft' ) );
-
-		$result = StockRepository::get_paginated();
-
-		$this->assertSame( 1, $result['total'] );
-		$this->assertSame( $managed->get_id(), $result['items'][0]['id'] );
-	}
-
 	public function test_list_paginates_ordered_by_title() {
 		$this->create_product( 'Cherry', 1 );
 		$this->create_product( 'Apple', 1 );
@@ -125,8 +114,8 @@ class StockRepositoryTest extends WP_UnitTestCase {
 		$this->assertSame( $out->get_id(), $result['items'][0]['id'] );
 	}
 
-	public function test_low_only_uses_per_product_amount_with_default_threshold_fallback() {
-		// The module's default low-stock threshold is 2.
+	public function test_low_only_uses_per_product_amount_with_store_wide_threshold_fallback() {
+		// WooCommerce's store-wide low-stock threshold defaults to 2.
 		$low_by_default  = $this->create_product( 'Low Default', 1 );
 		$this->create_product( 'Healthy', 10 );
 		$low_by_own_rule = $this->create_product( 'Low Custom', 5, array( 'low_stock_amount' => 6 ) );
@@ -184,7 +173,7 @@ class StockRepositoryTest extends WP_UnitTestCase {
 		$this->assertSame( 'Described', $row['name'] );
 		$this->assertSame( 'DESC-1', $row['sku'] );
 		$this->assertSame( 7, $row['stock_qty'] );
-		$this->assertSame( 2, $row['low_stock'], 'No per-product amount set: the module default (2) applies.' );
+		$this->assertSame( 2, $row['low_stock'], 'No per-product amount set: WooCommerce\'s store-wide threshold (2) applies.' );
 		$this->assertFalse( $row['is_low'] );
 
 		$this->assertNull( StockRepository::describe( 999999 ) );
@@ -210,16 +199,6 @@ class StockRepositoryTest extends WP_UnitTestCase {
 		$this->assertSame( 'manual', $log['items'][0]['change_type'] );
 		$this->assertSame( 3, (int) $log['items'][0]['qty_before'] );
 		$this->assertSame( 8, (int) $log['items'][0]['qty_after'] );
-	}
-
-	public function test_set_quantity_turns_on_stock_management_when_off() {
-		$product = $this->create_product( 'Not Managed Yet', 0, array( 'managed' => false ) );
-
-		StockRepository::set_quantity( $product->get_id(), 5 );
-
-		$fresh = wc_get_product( $product->get_id() );
-		$this->assertTrue( $fresh->get_manage_stock() );
-		$this->assertSame( 5, $fresh->get_stock_quantity() );
 	}
 
 	public function test_set_quantity_returns_an_error_for_unknown_products() {

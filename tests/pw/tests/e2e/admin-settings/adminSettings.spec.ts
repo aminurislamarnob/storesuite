@@ -153,7 +153,7 @@ test.describe( 'admin settings app', () => {
 				} else if ( 'customers' === slug ) {
 					await expectReachable( main.getByRole( 'combobox', { name: 'Default sort' } ) );
 				} else if ( 'inventory-manager' === slug ) {
-					await expectReachable( main.getByRole( 'spinbutton', { name: 'Default low-stock threshold' } ) );
+					await expectReachable( main.getByRole( 'spinbutton', { name: 'Stock log retention (days)' } ) );
 				}
 
 				await expectNoSideScroll( page );

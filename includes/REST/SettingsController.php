@@ -211,6 +211,7 @@ class SettingsController extends WP_REST_Controller {
 			'storesuite_notification_new_order',
 			'storesuite_notification_new_customer',
 			'storesuite_notification_product_review',
+			'storesuite_notification_stock',
 		);
 		foreach ( $notification_keys as $key ) {
 			if ( $request->has_param( $key ) ) {
@@ -598,6 +599,12 @@ class SettingsController extends WP_REST_Controller {
 					),
 					'storesuite_notification_product_review' => array(
 						'description' => __( 'Record a dashboard notification when a product review is submitted.', 'storesuite' ),
+						'type'        => 'string',
+						'enum'        => array( 'yes', 'no' ),
+						'context'     => array( 'view', 'edit' ),
+					),
+					'storesuite_notification_stock'       => array(
+						'description' => __( 'Record a dashboard notification when a stock-managed product runs low on stock or out of stock.', 'storesuite' ),
 						'type'        => 'string',
 						'enum'        => array( 'yes', 'no' ),
 						'context'     => array( 'view', 'edit' ),

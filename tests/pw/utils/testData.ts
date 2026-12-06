@@ -43,6 +43,23 @@ export const seed = {
 	/** Billing name on the seeded processing order (Bob's is completed, Carol's on hold). */
 	orderCustomer: 'Alice Tester',
 	lowStockThreshold: 3,
+	/**
+	 * The inventory run's products, all matching `search`. `stock: null`
+	 * means no stock management, marked "Out of stock" by hand; the others
+	 * are stock-managed, out of stock at 0. None has a low-stock amount of
+	 * its own and all refuse backorders. The provisioning script and the run
+	 * both put them back to this state.
+	 */
+	inventory: {
+		search: 'Stock Check',
+		products: {
+			beanie: { name: 'Stock Check Beanie', sku: 'STOCK-BEANIE', stock: null },
+			candle: { name: 'Stock Check Candle', sku: 'STOCK-CANDLE', stock: 0 },
+			kettle: { name: 'Stock Check Kettle', sku: 'STOCK-KETTLE', stock: null },
+			lantern: { name: 'Stock Check Lantern', sku: 'STOCK-LANTERN', stock: 0 },
+			mitten: { name: 'Stock Check Mitten', sku: 'STOCK-MITTEN', stock: 10 },
+		},
+	},
 };
 
 export const dashboardPath = '/storesuite-dashboard';

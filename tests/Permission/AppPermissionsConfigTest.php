@@ -147,6 +147,11 @@ class AppPermissionsConfigTest extends StoreSuiteTestCase {
 		$this->visit( 'inventory' );
 		$module->enqueue_assets();
 		$this->assertSame( array( 'view', 'edit' ), $this->config_of( 'storesuite-inventory-manager', 'window.StoreSuiteInventory' )['can'] );
+
+		$this->sign_in_as_staff( 'inventory.view', 'inventory.export' );
+		$this->visit( 'inventory' );
+		$module->enqueue_assets();
+		$this->assertSame( array( 'view', 'export' ), $this->config_of( 'storesuite-inventory-manager', 'window.StoreSuiteInventory' )['can'], 'The Export button follows Inventory export.' );
 	}
 
 	public function test_the_customers_app_gets_the_users_actions() {

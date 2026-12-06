@@ -34,6 +34,7 @@ const stock = {
 			id: 11,
 			name: 'Wool Scarf',
 			sku: 'WS-1',
+			managed: true,
 			stock_status: 'instock',
 			stock_qty: 14,
 			low_stock: 2,
@@ -146,6 +147,36 @@ describe( 'Inventory navigation', () => {
 		expect( getStock ).toHaveBeenLastCalledWith(
 			expect.objectContaining( { search: 'WS-1' } )
 		);
+	} );
+
+	it( "opens a row's history in place, filtered to that product", async () => {
+		getLog.mockResolvedValue( {
+			items: [],
+			total: 0,
+			total_pages: 0,
+			product: { id: 11, name: 'Wool Scarf' },
+		} );
+		window.history.replaceState( null, '', base );
+		renderApp();
+		await screen.findByText( 'Wool Scarf' );
+
+		expect(
+			leftToBrowser(
+				screen.getByRole( 'link', {
+					name: 'View history of Wool Scarf',
+				} )
+			)
+		).toBe( false );
+
+		const filter = await screen.findByRole( 'group', {
+			name: 'Product filter',
+		} );
+		expect( within( filter ).getByText( 'Wool Scarf' ) ).toBeVisible();
+		expect( getLog ).toHaveBeenLastCalledWith(
+			expect.objectContaining( { product: 11 } )
+		);
+		expect( window.location.search ).toBe( '?view=log&product_id=11' );
+		expect( title() ).toHaveTextContent( 'Movement log' );
 	} );
 
 	it( 'starts the stock list afresh from its sidebar link', async () => {

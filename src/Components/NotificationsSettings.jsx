@@ -42,6 +42,15 @@ const NOTIFICATION_EVENTS = [
 			'storesuite'
 		),
 	},
+	{
+		key: 'stock',
+		apiKey: 'storesuite_notification_stock',
+		label: __( 'Low stock and out of stock', 'storesuite' ),
+		help: __(
+			'Notify shop managers when a stock-managed product runs low on stock or out of stock.',
+			'storesuite'
+		),
+	},
 ];
 
 // An event is on unless it was explicitly saved as "no".

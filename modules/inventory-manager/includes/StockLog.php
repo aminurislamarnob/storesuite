@@ -21,6 +21,11 @@ class StockLog {
 	const CRON_HOOK = 'storesuite_inventory_manager_purge_log';
 
 	/**
+	 * Separates the old and new status in a `status` row's note.
+	 */
+	const STATUS_SEPARATOR = ' -> ';
+
+	/**
 	 * Guards against double-logging when our own setter also triggers the WC
 	 * stock hook.
 	 *
@@ -39,12 +44,22 @@ class StockLog {
 	private static $hook_rows = array();
 
 	/**
+	 * Stored quantities read when WooCommerce announces a stock change, keyed
+	 * by product ID, so the capture after the change can log before → after.
+	 *
+	 * @var array<int,int|null>
+	 */
+	private static $before = array();
+
+	/**
 	 * Register capture hooks + purge cron. Called from Module::boot().
 	 *
 	 * @return void
 	 */
 	public function register() {
 		if ( (bool) Settings::value( 'enable_stock_log' ) ) {
+			add_action( 'woocommerce_product_before_set_stock', array( $this, 'on_before_stock_set' ), 10, 1 );
+			add_action( 'woocommerce_variation_before_set_stock', array( $this, 'on_before_stock_set' ), 10, 1 );
 			add_action( 'woocommerce_product_set_stock', array( $this, 'on_stock_set' ), 10, 1 );
 			add_action( 'woocommerce_variation_set_stock', array( $this, 'on_stock_set' ), 10, 1 );
 			add_action( 'woocommerce_reduce_order_item_stock', array( $this, 'on_order_item_reduce' ), 10, 3 );
@@ -105,6 +120,13 @@ class StockLog {
 			return 0;
 		}
 
+		// A quantity row shows before → after. Without a quantity after the
+		// change (no stock management), or with the one it had before, there
+		// is no change to show. A `status` row has no quantities by design.
+		if ( 'status' !== $type && ( null === $after || ( null !== $before && (int) $before === (int) $after ) ) ) {
+			return 0;
+		}
+
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$inserted = $wpdb->insert(
@@ -123,6 +145,53 @@ class StockLog {
 		);
 
 		return $inserted ? (int) $wpdb->insert_id : 0;
+	}
+
+	/**
+	 * Log a stock-status change made on the inventory screen: a `status` row
+	 * without quantities, the old and new status in its note.
+	 *
+	 * @param int    $product_id Product/variation ID.
+	 * @param string $before     Status before.
+	 * @param string $after      Status after.
+	 * @return int Inserted row ID, or 0 when logging is disabled/failed.
+	 */
+	public static function record_status( $product_id, $before, $after ) {
+		return self::record( $product_id, null, null, 'status', '', $before . self::STATUS_SEPARATOR . $after );
+	}
+
+	/**
+	 * The old and new status a `status` row records, or null for any other row.
+	 *
+	 * @param array $row Log row as stored.
+	 * @return array{before:string,after:string}|null
+	 */
+	public static function status_change( array $row ) {
+		if ( 'status' !== $row['change_type'] || empty( $row['note'] ) ) {
+			return null;
+		}
+		$statuses = explode( self::STATUS_SEPARATOR, (string) $row['note'], 2 );
+		if ( 2 !== count( $statuses ) ) {
+			return null;
+		}
+
+		return array(
+			'before' => $statuses[0],
+			'after'  => $statuses[1],
+		);
+	}
+
+	/**
+	 * The name of a stock status, as WooCommerce shows it; a status without
+	 * one is returned as stored.
+	 *
+	 * @param string $status Stock status slug.
+	 * @return string
+	 */
+	public static function status_label( $status ) {
+		$labels = wc_get_product_stock_status_options();
+
+		return $labels[ $status ] ?? (string) $status;
 	}
 
 	/**
@@ -149,6 +218,24 @@ class StockLog {
 	}
 
 	/**
+	 * Remember the stored quantity just before WooCommerce changes it. Both of
+	 * WooCommerce's write paths (the product save and wc_update_product_stock())
+	 * fire this before touching the database, so the stored value is still the
+	 * old one; the product object may already hold the new quantity.
+	 *
+	 * @param \WC_Product $product Product whose stock is about to change.
+	 * @return void
+	 */
+	public function on_before_stock_set( $product ) {
+		if ( ! $product instanceof \WC_Product || ! $product->get_id() ) {
+			return;
+		}
+		$stored = get_post_meta( $product->get_id(), '_stock', true );
+
+		self::$before[ $product->get_id() ] = is_numeric( $stored ) ? (int) wc_stock_amount( $stored ) : null;
+	}
+
+	/**
 	 * Capture a generic stock set from WooCommerce.
 	 *
 	 * @param \WC_Product $product Product whose stock changed.
@@ -158,15 +245,17 @@ class StockLog {
 		if ( ! $product instanceof \WC_Product ) {
 			return;
 		}
-		$id = $product->get_id();
+		$id     = $product->get_id();
+		$before = isset( self::$before[ $id ] ) ? self::$before[ $id ] : null;
+		unset( self::$before[ $id ] );
+
 		if ( ! empty( self::$suppress[ $id ] ) ) {
 			unset( self::$suppress[ $id ] );
 			return;
 		}
-		// We don't know the previous value here; record the resulting quantity.
 		// Remember the row so an order-item hook firing later in this request
 		// can re-attribute it instead of adding a duplicate.
-		$row_id = self::record( $id, null, $product->get_stock_quantity(), 'adjustment' );
+		$row_id = self::record( $id, $before, $product->get_stock_quantity(), 'adjustment' );
 		if ( $row_id ) {
 			self::$hook_rows[ $id ] = $row_id;
 		}
@@ -188,8 +277,10 @@ class StockLog {
 		if ( ! $order instanceof \WC_Order || empty( $change['product'] ) || ! $change['product'] instanceof \WC_Product ) {
 			return;
 		}
+		// A variation sold from its parent's shared stock changes the parent,
+		// which is where WC fired the set-stock hook and where the row belongs.
 		$this->attribute_to_order(
-			$change['product']->get_id(),
+			$change['product']->get_stock_managed_by_id(),
 			isset( $change['from'] ) ? (int) $change['from'] : null,
 			isset( $change['to'] ) ? (int) $change['to'] : null,
 			'order_reduce',
@@ -214,7 +305,7 @@ class StockLog {
 		if ( ! $product ) {
 			return;
 		}
-		$this->attribute_to_order( $product->get_id(), (int) $old_stock, (int) $new_stock, 'order_restore', '#' . $order->get_order_number() );
+		$this->attribute_to_order( $product->get_stock_managed_by_id(), (int) $old_stock, (int) $new_stock, 'order_restore', '#' . $order->get_order_number() );
 	}
 
 	/**
@@ -258,12 +349,42 @@ class StockLog {
 	}
 
 	/**
-	 * Query the log with optional product filter.
+	 * The movement types and their names, in the order the log's type filter
+	 * lists them.
+	 *
+	 * @return array<string,string> Type slug => translated label.
+	 */
+	public static function type_labels() {
+		return array(
+			'manual'        => __( 'Manual edit', 'storesuite' ),
+			'bulk'          => __( 'Bulk update', 'storesuite' ),
+			'adjustment'    => __( 'Changed elsewhere', 'storesuite' ),
+			'order_reduce'  => __( 'Order placed', 'storesuite' ),
+			'order_restore' => __( 'Order cancelled or refunded', 'storesuite' ),
+			'status'        => __( 'Status change', 'storesuite' ),
+		);
+	}
+
+	/**
+	 * The name of a movement type; a type without one is returned as stored.
+	 *
+	 * @param string $type Type slug.
+	 * @return string
+	 */
+	public static function type_label( $type ) {
+		$labels = self::type_labels();
+
+		return $labels[ $type ] ?? (string) $type;
+	}
+
+	/**
+	 * Query the log with optional product and type filters.
 	 *
 	 * @param array $args {
-	 *     @type int $product_id Filter by product.
-	 *     @type int $paged      Page (1-based).
-	 *     @type int $per_page   Rows per page.
+	 *     @type int    $product_id Filter by product.
+	 *     @type string $type       Filter by movement type slug.
+	 *     @type int    $paged      Page (1-based).
+	 *     @type int    $per_page   Rows per page.
 	 * }
 	 * @return array{items:array,total:int,total_pages:int}
 	 */
@@ -282,6 +403,10 @@ class StockLog {
 			$where[]  = 'product_id = %d';
 			$params[] = (int) $args['product_id'];
 		}
+		if ( isset( $args['type'] ) && '' !== (string) $args['type'] ) {
+			$where[]  = 'change_type = %s';
+			$params[] = (string) $args['type'];
+		}
 		$where_sql = implode( ' AND ', $where );
 
 		// $where_sql is built only from the fixed fragments above; its placeholders
@@ -291,9 +416,11 @@ class StockLog {
 			$wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE {$where_sql}", $params )
 		);
 
+		// Newest first; rows written in the same second (a bulk update) by ID,
+		// so a page never repeats or skips a row of the one before.
 		$rows = $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT * FROM %i WHERE {$where_sql} ORDER BY created_at DESC LIMIT %d OFFSET %d",
+				"SELECT * FROM %i WHERE {$where_sql} ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d",
 				array_merge( $params, array( $per_page, $offset ) )
 			),
 			ARRAY_A

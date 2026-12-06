@@ -1,13 +1,22 @@
 /**
- * Stock list — searchable, filterable table of managed-stock products with
- * inline quantity editing and a bulk update action.
+ * Stock list — searchable, filterable table of every published product and
+ * variation that carries stock, with inline editing of a stock-managed row's
+ * quantity, low-stock amount and backorders, and a bulk update action. Rows
+ * without stock management have no quantity. The Product and Stock headings
+ * sort the list; the sort lives in the address with the filters.
  */
 import { useState, useEffect, useRef } from '@wordpress/element';
 import { useNavigate } from 'react-router-dom';
 import { __ } from '@wordpress/i18n';
 import { Notice } from '@wordpress/components';
-import { Search } from 'lucide-react';
-import { getStock, setStock, bulkUpdate } from '../lib/api';
+import {
+	ArrowDown,
+	ArrowUp,
+	ArrowUpDown,
+	Download,
+	Search,
+} from 'lucide-react';
+import { getStock, setStock, bulkUpdate, downloadStock } from '../lib/api';
 import { toast } from '../components/ui/sonner';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
@@ -42,88 +51,217 @@ import {
 } from '../components/ui/alert-dialog';
 import Pagination from '../components/Pagination';
 import TableSkeleton from '../components/TableSkeleton';
+import HistoryLink from '../components/HistoryLink';
+import ProductFilter from '../components/ProductFilter';
+import StockStatusSelect from '../components/StockStatusSelect';
+import { statusBadge } from '../lib/stockStatus';
 
 const cfg = window.StoreSuiteInventory || {};
 const PER_PAGE = cfg.perPage || 20;
 /**
- * Whether the user may edit stock. Stock editing and bulk updates need
- * Inventory edit; without it the list is read-only. The REST API checks
- * again.
+ * Whether the user holds an Inventory action: `edit` to change stock (row
+ * editing and bulk updates; without it the list is read-only), `export` to
+ * download the list as CSV. The REST API checks again.
  *
- * @return {boolean} Whether the user holds Inventory edit.
+ * @param {string} action Inventory action.
+ * @return {boolean} Whether the user holds it.
  */
-function userCanEdit() {
-	return ( cfg.can || [] ).includes( 'edit' );
+function userCan( action ) {
+	return ( cfg.can || [] ).includes( action );
 }
 
-// Skeleton widths per column: checkbox, product, sku, status, stock, threshold.
+// Skeleton widths per column: checkbox, product, sku, status, stock,
+// threshold, backorders, save.
 const SKELETON_COLUMNS = [
 	'ss:h-4 ss:w-4',
 	'ss:h-5 ss:w-40',
 	'ss:h-5 ss:w-16',
 	'ss:h-6 ss:w-20',
 	'ss:h-9 ss:w-24',
-	'ss:h-5 ss:w-8',
+	'ss:h-9 ss:w-20',
+	'ss:h-9 ss:w-60',
+	'ss:h-9 ss:w-14',
 ];
 
+// The column headings, each sortable one with the `orderby` of the list
+// route it sorts by.
 const HEADINGS = [
-	__( 'Product', 'storesuite' ),
-	__( 'SKU', 'storesuite' ),
-	__( 'Status', 'storesuite' ),
-	__( 'Stock', 'storesuite' ),
-	__( 'Low threshold', 'storesuite' ),
+	{ label: __( 'Product', 'storesuite' ), sort: 'name' },
+	{ label: __( 'SKU', 'storesuite' ) },
+	{ label: __( 'Status', 'storesuite' ) },
+	{ label: __( 'Stock', 'storesuite' ), sort: 'stock' },
+	{ label: __( 'Low threshold', 'storesuite' ) },
+	{ label: __( 'Backorders', 'storesuite' ) },
 ];
+// The column holding each row's Save button, for users with Inventory edit.
+const ACTIONS_HEADING = __( 'Actions', 'storesuite' );
+// Every sort the address may name.
+const SORTS = HEADINGS.filter( ( heading ) => heading.sort ).map(
+	( heading ) => heading.sort
+);
+const DEFAULT_SORT = { sort: 'name', dir: 'asc' };
 const SELECT_ALL_LABEL = __( 'Select all stock rows', 'storesuite' );
+// Shown for a value the row does not have.
+const NO_VALUE = '—';
 
-// Map a WC stock status to a badge variant + label.
-const STATUS = {
-	instock: { variant: 'success', label: __( 'In stock', 'storesuite' ) },
-	outofstock: { variant: 'danger', label: __( 'Out of stock', 'storesuite' ) },
-	onbackorder: { variant: 'warning', label: __( 'On backorder', 'storesuite' ) },
+// WooCommerce's backorder modes, in the product form's order and wording.
+const BACKORDERS = {
+	no: __( 'Do not allow', 'storesuite' ),
+	notify: __( 'Allow, but notify customer', 'storesuite' ),
+	yes: __( 'Allow', 'storesuite' ),
 };
+
+// A row's saved values, keyed by the item route's fields: what its inputs
+// start from and what a Save compares them with.
+function savedValues( item ) {
+	return {
+		qty: String( item.stock_qty ),
+		low_stock_amount: String( item.low_stock_amount ?? '' ),
+		backorders: item.backorders,
+	};
+}
+
+// The fields whose value differs from the saved item: what a Save sends.
+function pendingChanges( values, item ) {
+	const saved = savedValues( item );
+	return Object.fromEntries(
+		Object.entries( values ).filter(
+			( [ field, value ] ) => value !== saved[ field ]
+		)
+	);
+}
 
 // Read the initial filters from the URL so deep links keep working.
 function initialFilters() {
 	const q = new URLSearchParams( window.location.search );
+	const sort = q.get( 'sort' );
 	return {
 		search: q.get( 'search_by' ) || '',
+		// One product or variation by ID, as the log's filter and the bell's
+		// stock notices name it.
+		product: Math.max( 0, parseInt( q.get( 'product_id' ), 10 ) || 0 ),
 		stock_status: q.get( 'stock_status' ) || '',
 		low_only: q.get( 'low_only' ) === '1',
+		// `sort` and `dir`, not `orderby` and `order`, which are WordPress
+		// public query vars.
+		sort: SORTS.includes( sort ) ? sort : DEFAULT_SORT.sort,
+		dir: q.get( 'dir' ) === 'desc' ? 'desc' : DEFAULT_SORT.dir,
 		// `pg`, not `paged`: WordPress redirects `paged` away on the dashboard.
 		page: Math.max( 1, parseInt( q.get( 'pg' ), 10 ) || 1 ),
 	};
 }
 
 // The address for the current filters, or null when it already shows them.
+// A sort at its default (name, A to Z) is left out.
 function filtersSearch( filters ) {
 	const q = new URLSearchParams( window.location.search );
 	q.set( 'view', 'list' );
 	filters.search ? q.set( 'search_by', filters.search ) : q.delete( 'search_by' );
+	if ( filters.product ) {
+		q.set( 'product_id', filters.product );
+	} else {
+		q.delete( 'product_id' );
+	}
 	filters.stock_status
 		? q.set( 'stock_status', filters.stock_status )
 		: q.delete( 'stock_status' );
 	filters.low_only ? q.set( 'low_only', '1' ) : q.delete( 'low_only' );
+	// Set after the filters, so a sort always follows them in the address.
+	q.delete( 'sort' );
+	q.delete( 'dir' );
+	if ( filters.sort !== DEFAULT_SORT.sort ) {
+		q.set( 'sort', filters.sort );
+	}
+	if ( filters.dir !== DEFAULT_SORT.dir ) {
+		q.set( 'dir', filters.dir );
+	}
 	filters.page > 1 ? q.set( 'pg', filters.page ) : q.delete( 'pg' );
 	const search = '?' + q.toString();
 	return search === window.location.search ? null : search;
 }
 
-// One editable table row (owns its quantity input state).
-function Row( { item, checked, onToggle, onSaved, canEdit } ) {
-	const [ qty, setQty ] = useState( item.stock_qty );
-	const [ saving, setSaving ] = useState( false );
-	const status = STATUS[ item.stock_status ] || {
-		variant: 'neutral',
-		label: item.stock_status,
+// The list route's search, filters and sort for the current filters, which
+// the list and its CSV export share.
+function stockQuery( filters ) {
+	return {
+		search: filters.search,
+		...( filters.product ? { product: filters.product } : {} ),
+		stock_status: filters.stock_status,
+		low_only: filters.low_only,
+		orderby: filters.sort,
+		order: filters.dir,
 	};
+}
 
-	const isDirty = String( qty ) !== String( item.stock_qty );
+/**
+ * A column heading that sorts the list by its column. The current sort shows
+ * as an arrow and, for screen readers, as the heading's `aria-sort`.
+ *
+ * @param {Object}                 props
+ * @param {string}                 props.label   Heading text.
+ * @param {string}                 props.sort    The column's sort key.
+ * @param {Object}                 props.filters Current filters and sort.
+ * @param {(sort: string) => void} props.onSort  Called with the sort key.
+ * @return {Element} Heading cell.
+ */
+function SortableHead( { label, sort, filters, onSort } ) {
+	const active = filters.sort === sort;
+	const ascending = filters.dir === 'asc';
+	let Icon = ArrowUpDown;
+	let ariaSort;
+	if ( active ) {
+		Icon = ascending ? ArrowUp : ArrowDown;
+		ariaSort = ascending ? 'ascending' : 'descending';
+	}
+
+	return (
+		<TableHead
+			role="columnheader"
+			scope="col"
+			aria-sort={ ariaSort }
+			className="storesuite-stock-sortable"
+		>
+			<button
+				type="button"
+				className="storesuite-stock-sort ss:inline-flex ss:items-center ss:gap-1 ss:p-0"
+				onClick={ () => onSort( sort ) }
+			>
+				{ label }
+				<Icon
+					aria-hidden="true"
+					focusable="false"
+					className={
+						active
+							? 'ss:h-3.5 ss:w-3.5'
+							: 'ss:h-3.5 ss:w-3.5 ss:text-muted-foreground'
+					}
+				/>
+			</button>
+		</TableHead>
+	);
+}
+
+// One editable table row. It owns its inputs' values; one Save sends every
+// field changed since the last save.
+function Row( { item, checked, onToggle, onSaved, canEdit } ) {
+	const [ values, setValues ] = useState( () => savedValues( item ) );
+	const [ saving, setSaving ] = useState( false );
+	const status = statusBadge( item.stock_status );
+	const editable = item.managed && canEdit;
+
+	const changes = pendingChanges( values, item );
+	const isDirty = Object.keys( changes ).length > 0;
+
+	function change( field, value ) {
+		setValues( ( current ) => ( { ...current, [ field ]: value } ) );
+	}
 
 	async function save() {
 		setSaving( true );
 		try {
-			const res = await setStock( item.id, qty );
-			onSaved( res.item );
+			const res = await setStock( item.id, changes );
+			setValues( savedValues( res.item ) );
+			onSaved( res.item, res.totals );
 			toast.success( res.message );
 		} catch ( e ) {
 			toast.error( e.message || __( 'Something went wrong', 'storesuite' ) );
@@ -145,28 +283,100 @@ function Row( { item, checked, onToggle, onSaved, canEdit } ) {
 					/>
 				</TableCell>
 			) }
-			<TableCell role="cell" data-title={ HEADINGS[ 0 ] }>
+			<TableCell role="cell" data-title={ HEADINGS[ 0 ].label }>
 				<a
 					href={ item.edit_url }
 					className="storesuite-stock-product-link"
 				>
 					{ item.name }
 				</a>
+				<HistoryLink item={ item } />
 			</TableCell>
-			<TableCell role="cell" data-title={ HEADINGS[ 1 ] }>{ item.sku || '—' }</TableCell>
-			<TableCell role="cell" data-title={ HEADINGS[ 2 ] }>
-				<Badge variant={ status.variant }>{ status.label }</Badge>
+			<TableCell role="cell" data-title={ HEADINGS[ 1 ].label }>{ item.sku || NO_VALUE }</TableCell>
+			<TableCell role="cell" data-title={ HEADINGS[ 2 ].label }>
+				{ /* WooCommerce derives a stock-managed row's status from its
+				     quantity; only a row without stock management sets it. */ }
+				{ ! item.managed && canEdit ? (
+					<StockStatusSelect item={ item } onSaved={ onSaved } />
+				) : (
+					<Badge variant={ status.variant }>{ status.label }</Badge>
+				) }
 			</TableCell>
-			<TableCell role="cell" data-title={ HEADINGS[ 3 ] } className="storesuite-stock-quantity-cell">
-				{ canEdit ? (
-					<div className="ss:flex ss:max-w-full ss:items-center ss:gap-2">
-						<Input
-							type="number"
-							aria-label={ __( 'Stock quantity', 'storesuite' ) }
-							value={ qty }
-							onChange={ ( e ) => setQty( e.target.value ) }
-							className="ss:h-9 ss:w-24 ss:min-w-0"
-						/>
+			<TableCell role="cell" data-title={ HEADINGS[ 3 ].label } className="storesuite-stock-quantity-cell">
+				{ /* No count is kept without stock management. */ }
+				{ ! item.managed && NO_VALUE }
+				{ editable && (
+					<Input
+						type="number"
+						aria-label={ __( 'Stock quantity', 'storesuite' ) }
+						value={ values.qty }
+						onChange={ ( e ) => change( 'qty', e.target.value ) }
+						className="ss:h-9 ss:w-24 ss:min-w-0"
+					/>
+				) }
+				{ item.managed && ! canEdit && item.stock_qty }
+			</TableCell>
+			<TableCell role="cell" data-title={ HEADINGS[ 4 ].label }>
+				{ ! item.managed && NO_VALUE }
+				{ /* Empty: the threshold that applies without an amount of
+				     its own (WooCommerce's store-wide one) shows instead. */ }
+				{ editable && (
+					<Input
+						type="number"
+						min={ 0 }
+						step={ 1 }
+						aria-label={ __( 'Low stock amount', 'storesuite' ) }
+						value={ values.low_stock_amount }
+						placeholder={
+							item.low_stock_amount === ''
+								? String( item.low_stock )
+								: ''
+						}
+						onChange={ ( e ) =>
+							change( 'low_stock_amount', e.target.value )
+						}
+						className="ss:h-9 ss:w-20 ss:min-w-0"
+					/>
+				) }
+				{ item.managed && ! canEdit && item.low_stock }
+			</TableCell>
+			{ /* On a phone the select moves below its label when both do
+			     not fit on one line. */ }
+			<TableCell
+				role="cell"
+				data-title={ HEADINGS[ 5 ].label }
+				className="ss:flex-wrap"
+			>
+				{ ! item.managed && NO_VALUE }
+				{ editable && (
+					<Select
+						value={ values.backorders }
+						onValueChange={ ( v ) => change( 'backorders', v ) }
+					>
+						<SelectTrigger
+							aria-label={ __( 'Backorders', 'storesuite' ) }
+							className="ss:h-9 ss:w-60 ss:max-w-full"
+						>
+							<SelectValue />
+						</SelectTrigger>
+						<SelectContent>
+							{ Object.entries( BACKORDERS ).map(
+								( [ mode, label ] ) => (
+									<SelectItem key={ mode } value={ mode }>
+										{ label }
+									</SelectItem>
+								)
+							) }
+						</SelectContent>
+					</Select>
+				) }
+				{ item.managed &&
+					! canEdit &&
+					( BACKORDERS[ item.backorders ] || item.backorders ) }
+			</TableCell>
+			{ canEdit && (
+				<TableCell role="cell" data-title={ ACTIONS_HEADING }>
+					{ editable && (
 						<Button
 							size="sm"
 							variant={ isDirty ? 'default' : 'outline' }
@@ -175,18 +385,15 @@ function Row( { item, checked, onToggle, onSaved, canEdit } ) {
 						>
 							{ __( 'Save', 'storesuite' ) }
 						</Button>
-					</div>
-				) : (
-					item.stock_qty
-				) }
-			</TableCell>
-			<TableCell role="cell" data-title={ HEADINGS[ 4 ] }>{ item.low_stock }</TableCell>
+					) }
+				</TableCell>
+			) }
 		</TableRow>
 	);
 }
 
 export default function StockList() {
-	const canEdit = userCanEdit();
+	const canEdit = userCan( 'edit' );
 	const [ filters, setFilters ] = useState( initialFilters );
 	const [ searchInput, setSearchInput ] = useState( filters.search );
 	const [ data, setData ] = useState( { items: [], total: 0, total_pages: 0, low: 0 } );
@@ -196,6 +403,8 @@ export default function StockList() {
 	const [ bulkOp, setBulkOp ] = useState( 'none' );
 	const [ bulkQty, setBulkQty ] = useState( '' );
 	const [ confirmOpen, setConfirmOpen ] = useState( false );
+	const [ exporting, setExporting ] = useState( false );
+	const [ exportStarted, setExportStarted ] = useState( false );
 
 	// Debounce the search box into the applied filters. Skip the very first
 	// run: on mount the search box already matches the applied filter, so
@@ -229,9 +438,7 @@ export default function StockList() {
 		setLoading( true );
 		setError( '' );
 		getStock( {
-			search: filters.search,
-			stock_status: filters.stock_status,
-			low_only: filters.low_only,
+			...stockQuery( filters ),
 			page: filters.page,
 			per_page: PER_PAGE,
 		} )
@@ -252,6 +459,7 @@ export default function StockList() {
 					total: res.total,
 					total_pages: res.total_pages,
 					low: res.totals.low,
+					product: res.product,
 				} );
 				setSelected( [] );
 			} )
@@ -273,6 +481,17 @@ export default function StockList() {
 		setFilters( ( f ) => ( { ...f, ...patch } ) );
 	}
 
+	// A heading sorts A to Z or lowest first; clicking it again reverses
+	// that. A new sort starts again from page 1.
+	function sortBy( sort ) {
+		setFilters( ( f ) => ( {
+			...f,
+			sort,
+			dir: f.sort === sort && f.dir === 'asc' ? 'desc' : 'asc',
+			page: 1,
+		} ) );
+	}
+
 	function toggle( id ) {
 		setSelected( ( s ) =>
 			s.includes( id ) ? s.filter( ( x ) => x !== id ) : [ ...s, id ]
@@ -284,12 +503,34 @@ export default function StockList() {
 		setSelected( ( s ) => ( s.length === ids.length ? [] : ids ) );
 	}
 
-	// Patch a single row in place after an inline save.
-	function patchRow( item ) {
+	// Patch a single row in place after an inline save, and the low-stock
+	// banner from the save's totals; the rows are not reloaded or re-sorted.
+	function patchRow( item, totals ) {
 		setData( ( d ) => ( {
 			...d,
 			items: d.items.map( ( i ) => ( i.id === item.id ? item : i ) ),
+			low: totals ? totals.low : d.low,
 		} ) );
+	}
+
+	// Download every item the list's search, filters and sort name, from all
+	// pages, so no page is sent.
+	async function exportCsv() {
+		if ( exporting ) {
+			return;
+		}
+		setExporting( true );
+		setExportStarted( false );
+		try {
+			await downloadStock( stockQuery( filters ) );
+			setExportStarted( true );
+		} catch ( e ) {
+			toast.error(
+				e.message ||
+					__( 'The stock CSV could not be downloaded.', 'storesuite' )
+			);
+		}
+		setExporting( false );
 	}
 
 	async function applyBulk() {
@@ -317,7 +558,16 @@ export default function StockList() {
 		Number.isSafeInteger( quantity ) &&
 		quantity >= minQuantity;
 	const hasFilters =
-		filters.search.trim() || filters.stock_status || filters.low_only;
+		filters.search.trim() ||
+		filters.product ||
+		filters.stock_status ||
+		filters.low_only;
+	// The name of the product the list is filtered to, once the list has
+	// answered for it.
+	const productName =
+		filters.product && data.product?.id === filters.product
+			? data.product.name
+			: '';
 	const allChecked =
 		data.items.length > 0 && selected.length === data.items.length;
 
@@ -390,6 +640,13 @@ export default function StockList() {
 					/>
 				</div>
 
+				{ productName && (
+					<ProductFilter
+						name={ productName }
+						onClear={ () => update( { product: 0, page: 1 } ) }
+					/>
+				) }
+
 				{ /* Filters (pushed right) */ }
 				<div className="ss:ml-auto ss:flex ss:flex-wrap ss:items-center ss:gap-3">
 					<Select
@@ -398,7 +655,13 @@ export default function StockList() {
 							update( { stock_status: v === 'all' ? '' : v, page: 1 } )
 						}
 					>
-						<SelectTrigger className="ss:w-48">
+						<SelectTrigger
+							aria-label={ __(
+								'Filter by stock status',
+								'storesuite'
+							) }
+							className="ss:w-48"
+						>
 							<SelectValue />
 						</SelectTrigger>
 						<SelectContent>
@@ -415,11 +678,26 @@ export default function StockList() {
 						/>
 						{ __( 'Low stock only', 'storesuite' ) }
 					</label>
+					{ /* Needs Inventory export. */ }
+					{ userCan( 'export' ) && (
+						<Button
+							variant="outline"
+							aria-disabled={ exporting }
+							onClick={ exportCsv }
+						>
+							<Download aria-hidden="true" focusable="false" />
+							{ exporting
+								? __( 'Exporting…', 'storesuite' )
+								: __( 'Export CSV', 'storesuite' ) }
+						</Button>
+					) }
 				</div>
 			</div>
 
 			<span className="screen-reader-text" role="status">
 				{ loading && __( 'Loading stock…', 'storesuite' ) }
+				{ exporting && __( 'Preparing CSV download…', 'storesuite' ) }
+				{ exportStarted && __( 'CSV download started.', 'storesuite' ) }
 			</span>
 			{ error && (
 				<Notice
@@ -458,28 +736,60 @@ export default function StockList() {
 								</label>
 							</TableHead>
 						) }
-						{ HEADINGS.map( ( heading ) => (
-							<TableHead key={ heading } role="columnheader" scope="col">{ heading }</TableHead>
-						) ) }
+						{ HEADINGS.map( ( heading ) =>
+							heading.sort ? (
+								<SortableHead
+									key={ heading.label }
+									label={ heading.label }
+									sort={ heading.sort }
+									filters={ filters }
+									onSort={ sortBy }
+								/>
+							) : (
+								<TableHead
+									key={ heading.label }
+									role="columnheader"
+									scope="col"
+								>
+									{ heading.label }
+								</TableHead>
+							)
+						) }
+						{ canEdit && (
+							<TableHead role="columnheader" scope="col">
+								{ ACTIONS_HEADING }
+							</TableHead>
+						) }
 					</TableRow>
 				</TableHeader>
 				<TableBody role="rowgroup">
 					{ loading && (
-						<TableSkeleton rows={ 8 } columns={ canEdit ? SKELETON_COLUMNS : SKELETON_COLUMNS.slice( 1 ) } />
+						<TableSkeleton
+							rows={ 8 }
+							columns={
+								canEdit
+									? SKELETON_COLUMNS
+									: SKELETON_COLUMNS.slice( 1, -1 )
+							}
+						/>
 					) }
 					{ showResult && ! data.items.length && (
 						<TableRow>
-							<TableCell colSpan={ 6 }>
+							<TableCell
+								colSpan={
+									HEADINGS.length + ( canEdit ? 2 : 0 )
+								}
+							>
 								<EmptyState
 									title={
 										hasFilters
-											? __( 'No matching stock-managed products.', 'storesuite' )
-											: __( 'No stock-managed products yet.', 'storesuite' )
+											? __( 'No matching products.', 'storesuite' )
+											: __( 'No products yet.', 'storesuite' )
 									}
 									description={
 										hasFilters
 											? __( 'Try a different search or change the filters.', 'storesuite' )
-											: __( 'Enable stock management on a product to see it here.', 'storesuite' )
+											: __( 'Published products appear here with their stock.', 'storesuite' )
 									}
 								/>
 							</TableCell>
