@@ -83,19 +83,22 @@ const SKELETON_COLUMNS = [
 	'ss:h-9 ss:w-14',
 ];
 
+// The column headings, each sortable one with the `orderby` of the list
+// route it sorts by.
 const HEADINGS = [
-	__( 'Product', 'storesuite' ),
-	__( 'SKU', 'storesuite' ),
-	__( 'Status', 'storesuite' ),
-	__( 'Stock', 'storesuite' ),
-	__( 'Low threshold', 'storesuite' ),
-	__( 'Backorders', 'storesuite' ),
+	{ label: __( 'Product', 'storesuite' ), sort: 'name' },
+	{ label: __( 'SKU', 'storesuite' ) },
+	{ label: __( 'Status', 'storesuite' ) },
+	{ label: __( 'Stock', 'storesuite' ), sort: 'stock' },
+	{ label: __( 'Low threshold', 'storesuite' ) },
+	{ label: __( 'Backorders', 'storesuite' ) },
 ];
 // The column holding each row's Save button, for users with Inventory edit.
 const ACTIONS_HEADING = __( 'Actions', 'storesuite' );
-// The `orderby` of the list route each sortable heading sorts by, by its
-// index in HEADINGS. The first is the default sort.
-const SORTS = { 0: 'name', 3: 'stock' };
+// Every sort the address may name.
+const SORTS = HEADINGS.filter( ( heading ) => heading.sort ).map(
+	( heading ) => heading.sort
+);
 const DEFAULT_SORT = { sort: 'name', dir: 'asc' };
 const SELECT_ALL_LABEL = __( 'Select all stock rows', 'storesuite' );
 // Shown for a value the row does not have.
@@ -141,9 +144,7 @@ function initialFilters() {
 		low_only: q.get( 'low_only' ) === '1',
 		// `sort` and `dir`, not `orderby` and `order`, which are WordPress
 		// public query vars.
-		sort: Object.values( SORTS ).includes( sort )
-			? sort
-			: DEFAULT_SORT.sort,
+		sort: SORTS.includes( sort ) ? sort : DEFAULT_SORT.sort,
 		dir: q.get( 'dir' ) === 'desc' ? 'desc' : DEFAULT_SORT.dir,
 		// `pg`, not `paged`: WordPress redirects `paged` away on the dashboard.
 		page: Math.max( 1, parseInt( q.get( 'pg' ), 10 ) || 1 ),
@@ -282,7 +283,7 @@ function Row( { item, checked, onToggle, onSaved, canEdit } ) {
 					/>
 				</TableCell>
 			) }
-			<TableCell role="cell" data-title={ HEADINGS[ 0 ] }>
+			<TableCell role="cell" data-title={ HEADINGS[ 0 ].label }>
 				<a
 					href={ item.edit_url }
 					className="storesuite-stock-product-link"
@@ -291,8 +292,8 @@ function Row( { item, checked, onToggle, onSaved, canEdit } ) {
 				</a>
 				<HistoryLink item={ item } />
 			</TableCell>
-			<TableCell role="cell" data-title={ HEADINGS[ 1 ] }>{ item.sku || NO_VALUE }</TableCell>
-			<TableCell role="cell" data-title={ HEADINGS[ 2 ] }>
+			<TableCell role="cell" data-title={ HEADINGS[ 1 ].label }>{ item.sku || NO_VALUE }</TableCell>
+			<TableCell role="cell" data-title={ HEADINGS[ 2 ].label }>
 				{ /* WooCommerce derives a stock-managed row's status from its
 				     quantity; only a row without stock management sets it. */ }
 				{ ! item.managed && canEdit ? (
@@ -301,7 +302,7 @@ function Row( { item, checked, onToggle, onSaved, canEdit } ) {
 					<Badge variant={ status.variant }>{ status.label }</Badge>
 				) }
 			</TableCell>
-			<TableCell role="cell" data-title={ HEADINGS[ 3 ] } className="storesuite-stock-quantity-cell">
+			<TableCell role="cell" data-title={ HEADINGS[ 3 ].label } className="storesuite-stock-quantity-cell">
 				{ /* No count is kept without stock management. */ }
 				{ ! item.managed && NO_VALUE }
 				{ editable && (
@@ -315,7 +316,7 @@ function Row( { item, checked, onToggle, onSaved, canEdit } ) {
 				) }
 				{ item.managed && ! canEdit && item.stock_qty }
 			</TableCell>
-			<TableCell role="cell" data-title={ HEADINGS[ 4 ] }>
+			<TableCell role="cell" data-title={ HEADINGS[ 4 ].label }>
 				{ ! item.managed && NO_VALUE }
 				{ /* Empty: the threshold that applies without an amount of
 				     its own (WooCommerce's store-wide one) shows instead. */ }
@@ -343,7 +344,7 @@ function Row( { item, checked, onToggle, onSaved, canEdit } ) {
 			     not fit on one line. */ }
 			<TableCell
 				role="cell"
-				data-title={ HEADINGS[ 5 ] }
+				data-title={ HEADINGS[ 5 ].label }
 				className="ss:flex-wrap"
 			>
 				{ ! item.managed && NO_VALUE }
@@ -735,22 +736,22 @@ export default function StockList() {
 								</label>
 							</TableHead>
 						) }
-						{ HEADINGS.map( ( heading, index ) =>
-							SORTS[ index ] ? (
+						{ HEADINGS.map( ( heading ) =>
+							heading.sort ? (
 								<SortableHead
-									key={ heading }
-									label={ heading }
-									sort={ SORTS[ index ] }
+									key={ heading.label }
+									label={ heading.label }
+									sort={ heading.sort }
 									filters={ filters }
 									onSort={ sortBy }
 								/>
 							) : (
 								<TableHead
-									key={ heading }
+									key={ heading.label }
 									role="columnheader"
 									scope="col"
 								>
-									{ heading }
+									{ heading.label }
 								</TableHead>
 							)
 						) }
