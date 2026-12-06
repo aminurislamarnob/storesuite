@@ -324,7 +324,7 @@ export default function RoleForm( { role, onSave, onCancel } ) {
 								className="storesuite-form-text"
 							>
 								{ __(
-									'Add, Edit, Delete, Refund and Export include View. Every role can sign in to the dashboard.',
+									'Add, Edit, Delete, Moderate, Reply, Refund and Export include View. Every role can sign in to the dashboard.',
 									'storesuite'
 								) }
 								{ restricted &&

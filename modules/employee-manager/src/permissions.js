@@ -2,17 +2,19 @@ import { __ } from '@wordpress/i18n';
 import config from './config';
 
 /**
- * The grid's main columns, in order. Refund and Export share the Extra
- * column.
+ * The grid's main columns, in order. Moderate, Reply, Refund and Export
+ * share the Extra column.
  */
 export const COLUMNS = [ 'view', 'create', 'edit', 'delete' ];
-export const EXTRA = [ 'refund', 'export' ];
+export const EXTRA = [ 'moderate', 'reply', 'refund', 'export' ];
 
 const labels = {
 	view: __( 'View', 'storesuite' ),
 	create: __( 'Add', 'storesuite' ),
 	edit: __( 'Edit', 'storesuite' ),
 	delete: __( 'Delete', 'storesuite' ),
+	moderate: __( 'Moderate', 'storesuite' ),
+	reply: __( 'Reply', 'storesuite' ),
 	refund: __( 'Refund', 'storesuite' ),
 	export: __( 'Export', 'storesuite' ),
 };
@@ -23,6 +25,8 @@ const summaryLabels = {
 	create: __( 'add', 'storesuite' ),
 	edit: __( 'edit', 'storesuite' ),
 	delete: __( 'delete', 'storesuite' ),
+	moderate: __( 'moderate', 'storesuite' ),
+	reply: __( 'reply', 'storesuite' ),
 	refund: __( 'refund', 'storesuite' ),
 	export: __( 'export', 'storesuite' ),
 };

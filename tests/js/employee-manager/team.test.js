@@ -42,6 +42,11 @@ jest.mock( '../../../modules/employee-manager/src/config', () => {
 				},
 				{ key: 'coupons', label: 'Coupons', actions: crud },
 				{ key: 'analytics', label: 'Analytics', actions: [ 'view' ] },
+				{
+					key: 'reviews',
+					label: 'Reviews',
+					actions: [ 'view', 'moderate', 'edit', 'reply', 'delete' ],
+				},
 				{ key: 'team', label: 'Team', actions: crud },
 				{ key: 'roles', label: 'Roles', actions: crud },
 			],
@@ -51,6 +56,7 @@ jest.mock( '../../../modules/employee-manager/src/config', () => {
 				products: crud,
 				orders: [ 'view', 'edit' ],
 				analytics: [ 'view' ],
+				reviews: [ 'view', 'moderate', 'reply' ],
 				team: crud,
 				roles: crud,
 			},
@@ -127,6 +133,14 @@ const roles = [
 		slug: 'storesuite_custom_refunders',
 		label: 'Refunders',
 		permissions: { orders: [ 'view', 'edit', 'refund' ] },
+		is_custom: true,
+		members: 0,
+		assignable: false,
+	},
+	{
+		slug: 'storesuite_custom_moderators',
+		label: 'Moderators',
+		permissions: { reviews: [ 'view', 'moderate', 'reply' ] },
 		is_custom: true,
 		members: 0,
 		assignable: false,
@@ -490,6 +504,53 @@ describe( 'RoleManager', () => {
 				'Dashboard access only'
 			)
 		).toBeInTheDocument();
+	} );
+
+	it( 'offers Reviews moderate and reply with the extra actions', async () => {
+		const user = userEvent.setup();
+		api.createRole.mockResolvedValue( {
+			slug: 'storesuite_custom_answers',
+			label: 'Answers',
+		} );
+		render( <RoleManager /> );
+
+		expect(
+			within( await rowFor( 'Moderators' ) ).getByText(
+				'Reviews: view, moderate, reply'
+			)
+		).toBeInTheDocument();
+
+		const reviews = screen.getByRole( 'rowheader', {
+			name: 'Reviews',
+		} ).parentElement;
+		expect(
+			within( reviews )
+				.getAllByRole( 'checkbox' )
+				.map( ( box ) => box.getAttribute( 'aria-label' ) )
+		).toEqual( [
+			'Reviews: View',
+			'Reviews: Edit',
+			'Reviews: Delete',
+			'Reviews: Moderate',
+			'Reviews: Reply',
+		] );
+		expect( within( reviews ).getAllByText( 'Not available' ) ).toHaveLength(
+			1
+		);
+		expect( checkbox( 'Reviews: Edit' ) ).toBeDisabled();
+		expect(
+			screen.getByText( /Moderate, Reply, Refund and Export include View/ )
+		).toBeInTheDocument();
+
+		await user.type( screen.getByLabelText( /Role name/ ), 'Answers' );
+		await user.click( checkbox( 'Reviews: Reply' ) );
+		expect( checkbox( 'Reviews: View' ) ).toBeChecked();
+		await user.click( screen.getByRole( 'button', { name: 'Add role' } ) );
+
+		expect( api.createRole ).toHaveBeenCalledWith( {
+			label: 'Answers',
+			permissions: { reviews: [ 'view', 'reply' ] },
+		} );
 	} );
 
 	it( 'offers actions on custom roles only and opens one in the grid', async () => {
