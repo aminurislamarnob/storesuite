@@ -46,7 +46,11 @@ const SKELETON_COLUMNS = [
 ];
 
 // Render "before → after", or just "→ after" when there's no before value.
+// A status change has no quantities: it moved between two statuses.
 function change( row ) {
+	if ( row.status_before && row.status_after ) {
+		return `${ row.status_before } → ${ row.status_after }`;
+	}
 	if ( row.qty_before !== null && row.qty_after !== null ) {
 		return `${ row.qty_before } → ${ row.qty_after }`;
 	}

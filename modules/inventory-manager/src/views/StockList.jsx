@@ -44,6 +44,8 @@ import {
 import Pagination from '../components/Pagination';
 import TableSkeleton from '../components/TableSkeleton';
 import HistoryLink from '../components/HistoryLink';
+import StockStatusSelect from '../components/StockStatusSelect';
+import { statusBadge } from '../lib/stockStatus';
 
 const cfg = window.StoreSuiteInventory || {};
 const PER_PAGE = cfg.perPage || 20;
@@ -79,13 +81,6 @@ const SELECT_ALL_LABEL = __( 'Select all stock rows', 'storesuite' );
 // Shown for a value the row does not have.
 const NO_VALUE = '—';
 
-// Map a WC stock status to a badge variant + label.
-const STATUS = {
-	instock: { variant: 'success', label: __( 'In stock', 'storesuite' ) },
-	outofstock: { variant: 'danger', label: __( 'Out of stock', 'storesuite' ) },
-	onbackorder: { variant: 'warning', label: __( 'On backorder', 'storesuite' ) },
-};
-
 // Read the initial filters from the URL so deep links keep working.
 function initialFilters() {
 	const q = new URLSearchParams( window.location.search );
@@ -116,10 +111,7 @@ function filtersSearch( filters ) {
 function Row( { item, checked, onToggle, onSaved, canEdit } ) {
 	const [ qty, setQty ] = useState( item.stock_qty );
 	const [ saving, setSaving ] = useState( false );
-	const status = STATUS[ item.stock_status ] || {
-		variant: 'neutral',
-		label: item.stock_status,
-	};
+	const status = statusBadge( item.stock_status );
 
 	const isDirty = String( qty ) !== String( item.stock_qty );
 
@@ -160,7 +152,13 @@ function Row( { item, checked, onToggle, onSaved, canEdit } ) {
 			</TableCell>
 			<TableCell role="cell" data-title={ HEADINGS[ 1 ] }>{ item.sku || NO_VALUE }</TableCell>
 			<TableCell role="cell" data-title={ HEADINGS[ 2 ] }>
-				<Badge variant={ status.variant }>{ status.label }</Badge>
+				{ /* WooCommerce derives a stock-managed row's status from its
+				     quantity; only a row without stock management sets it. */ }
+				{ ! item.managed && canEdit ? (
+					<StockStatusSelect item={ item } onSaved={ onSaved } />
+				) : (
+					<Badge variant={ status.variant }>{ status.label }</Badge>
+				) }
 			</TableCell>
 			<TableCell role="cell" data-title={ HEADINGS[ 3 ] } className="storesuite-stock-quantity-cell">
 				{ /* No count is kept without stock management. */ }
