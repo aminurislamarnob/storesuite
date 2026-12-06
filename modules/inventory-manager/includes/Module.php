@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  * Inventory management module: a stock list across products/variations with
  * inline + bulk quantity edits, a low-stock view, a stock
  * movement log, and low-stock email alerts. Registers the `inventory`
- * permission area: view, and edit for stock changes.
+ * permission area: view, edit for stock changes, and export for the CSV.
  */
 class Module extends BaseModule {
 
@@ -137,7 +137,7 @@ class Module extends BaseModule {
 		if ( is_array( $areas ) ) {
 			$areas[ self::AREA ] = array(
 				'label'   => __( 'Inventory', 'storesuite' ),
-				'actions' => array( 'view', 'edit' ),
+				'actions' => array( 'view', 'edit', 'export' ),
 				'order'   => 100,
 			);
 		}
@@ -175,6 +175,7 @@ class Module extends BaseModule {
 
 		$routes = array(
 			'GET /' . $base                         => 'inventory.view',
+			'GET /' . $base . '/export'             => 'inventory.export',
 			'POST /' . $base . '/(?P<id>\\d+)/stock' => 'inventory.edit',
 			'POST /' . $base . '/bulk'              => 'inventory.edit',
 			'GET /' . $base . '/log'                => 'inventory.view',

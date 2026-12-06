@@ -64,6 +64,21 @@ class RestController extends WP_REST_Controller {
 			)
 		);
 
+		// The stock list as a CSV download: every item the list's search,
+		// filters and sort name, from all pages.
+		register_rest_route(
+			$this->namespace,
+			'/' . $this->rest_base . '/export',
+			array(
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'callback'            => array( $this, 'export' ),
+					'permission_callback' => $this->allow( 'export' ),
+					'args'                => $this->stock_query_args(),
+				),
+			)
+		);
+
 		// Change one item's stock: any of the ITEM_FIELDS that apply to it.
 		register_rest_route(
 			$this->namespace,
@@ -231,7 +246,7 @@ class RestController extends WP_REST_Controller {
 
 	/**
 	 * A permission callback requiring one Inventory action: view to read the
-	 * stock list and log, edit to change stock.
+	 * stock list and log, edit to change stock, export to download the list.
 	 *
 	 * @param string $action Action key.
 	 * @return callable
@@ -285,6 +300,121 @@ class RestController extends WP_REST_Controller {
 		$response->header( 'X-WP-TotalPages', (string) $result['total_pages'] );
 
 		return $response;
+	}
+
+	/**
+	 * GET the stock list as a CSV file: every item the request's search,
+	 * filters and sort name, read in batches and written to a temporary
+	 * stream, then served as the download (see Customer CRM's export).
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function export( $request ) {
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen -- Stream to a local temporary resource.
+		$stream = fopen( 'php://temp', 'w+b' );
+		if ( ! $stream ) {
+			return new \WP_Error( 'storesuite_csv_open_failed', __( 'The CSV could not be generated.', 'storesuite' ), array( 'status' => 500 ) );
+		}
+
+		fputcsv(
+			$stream,
+			array(
+				__( 'ID', 'storesuite' ),
+				__( 'Product', 'storesuite' ),
+				__( 'SKU', 'storesuite' ),
+				__( 'Type', 'storesuite' ),
+				__( 'Stock managed', 'storesuite' ),
+				__( 'Status', 'storesuite' ),
+				__( 'Stock', 'storesuite' ),
+				__( 'Low threshold', 'storesuite' ),
+				__( 'Backorders', 'storesuite' ),
+			),
+			',',
+			'"',
+			''
+		);
+
+		$query = $this->stock_query( $request );
+		/**
+		 * How many stock items the CSV export reads at a time.
+		 *
+		 * @param int $batch_size Items per batch. Default 100.
+		 */
+		$batch = max( 1, (int) apply_filters( 'storesuite_inventory_export_batch_size', 100 ) );
+		$page  = 1;
+		do {
+			$result = StockRepository::get_paginated(
+				$query + array(
+					'paged'    => $page++,
+					'per_page' => $batch,
+				)
+			);
+			foreach ( $result['items'] as $item ) {
+				fputcsv( $stream, $this->csv_row( $item ), ',', '"', '' );
+			}
+		} while ( $page <= $result['total_pages'] );
+
+		$response = new \WP_REST_Response();
+		$response->header( 'Content-Type', 'text/csv; charset=UTF-8' );
+		$response->header( 'Content-Disposition', 'attachment; filename="storesuite-inventory.csv"' );
+		$response->header( 'Cache-Control', 'private, no-store' );
+		add_filter(
+			'rest_pre_serve_request',
+			static function ( $served, $result, $current_request ) use ( $stream, $request ) {
+				if ( $request !== $current_request || 200 !== $result->get_status() ) {
+					return $served;
+				}
+				if ( ! $served && 'HEAD' !== $current_request->get_method() ) {
+					rewind( $stream );
+					fpassthru( $stream );
+				}
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose -- Close the temporary stream.
+				fclose( $stream );
+				return true;
+			},
+			10,
+			3
+		);
+
+		return $response;
+	}
+
+	/**
+	 * One stock item as a row of the CSV, in readable words. An item without
+	 * stock management has no quantity and no threshold.
+	 *
+	 * @param array $item StockRepository::describe() row.
+	 * @return array
+	 */
+	private function csv_row( array $item ) {
+		$types      = wc_get_product_types() + array( 'variation' => __( 'Variation', 'storesuite' ) );
+		$backorders = wc_get_product_backorder_options();
+
+		return array(
+			$item['id'],
+			self::csv_text( $item['name'] ),
+			self::csv_text( $item['sku'] ),
+			$types[ $item['type'] ] ?? $item['type'],
+			$item['managed'] ? __( 'Yes', 'storesuite' ) : __( 'No', 'storesuite' ),
+			StockLog::status_label( $item['stock_status'] ),
+			$item['stock_qty'],
+			$item['low_stock'],
+			$backorders[ $item['backorders'] ] ?? $item['backorders'],
+		);
+	}
+
+	/**
+	 * Keep untrusted text from being run as a spreadsheet formula, as the
+	 * Customer CRM export does.
+	 *
+	 * @param string $value CSV text.
+	 * @return string
+	 */
+	private static function csv_text( $value ) {
+		$value = (string) $value;
+
+		return preg_match( '/^[\x00-\x20]*[=+@-]/', $value ) ? "'" . $value : $value;
 	}
 
 	/**
