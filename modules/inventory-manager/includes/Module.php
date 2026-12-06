@@ -416,7 +416,7 @@ class Module extends BaseModule {
 		return array(
 			'label'       => __( 'Inventory', 'storesuite' ),
 			'title'       => __( 'Inventory Settings', 'storesuite' ),
-			'description' => __( 'Configure stock alert emails, the stock movement log, and the default low-stock threshold.', 'storesuite' ),
+			'description' => __( 'Configure stock alert emails and the stock movement log. The store-wide low-stock threshold is set in WooCommerce → Settings → Products → Inventory.', 'storesuite' ),
 		);
 	}
 

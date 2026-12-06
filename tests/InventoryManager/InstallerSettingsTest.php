@@ -92,7 +92,6 @@ class InstallerSettingsTest extends WP_UnitTestCase {
 
 		$this->assertTrue( $settings['enable_stock_log'] );
 		$this->assertSame( 180, $settings['log_retention_days'] );
-		$this->assertSame( 2, $settings['low_stock_default_threshold'] );
 
 		// Email toggles default to the emails' own defaults (alert on, digest off).
 		$this->assertTrue( $settings['enable_low_stock_alert_email'] );
@@ -105,16 +104,15 @@ class InstallerSettingsTest extends WP_UnitTestCase {
 	public function test_update_sanitizes_by_field_type_and_ignores_unknown_keys() {
 		$saved = Settings::update(
 			array(
-				'enable_stock_log'            => '0',
-				'log_retention_days'          => 999999,
-				'low_stock_default_threshold' => -5,
-				'made_up_key'                 => 'evil',
+				'enable_stock_log'   => '0',
+				'log_retention_days' => 999999,
+				'made_up_key'        => 'evil',
 			)
 		);
 
 		$this->assertFalse( $saved['enable_stock_log'] );
 		$this->assertSame( 3650, $saved['log_retention_days'], 'Numbers clamp to the schema max.' );
-		$this->assertSame( 0, $saved['low_stock_default_threshold'], 'Numbers clamp to the schema min.' );
+		$this->assertSame( 0, Settings::update( array( 'log_retention_days' => -5 ) )['log_retention_days'], 'Numbers clamp to the schema min.' );
 		$this->assertArrayNotHasKey( 'made_up_key', $saved );
 
 		$stored = get_option( Settings::OPTION_KEY );

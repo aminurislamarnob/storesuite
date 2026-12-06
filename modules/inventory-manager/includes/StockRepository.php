@@ -39,7 +39,9 @@ class StockRepository {
 		$search    = isset( $args['search'] ) ? trim( (string) $args['search'] ) : '';
 		$status    = isset( $args['stock_status'] ) ? sanitize_text_field( $args['stock_status'] ) : '';
 		$low_only  = ! empty( $args['low_only'] );
-		$threshold = (int) Settings::value( 'low_stock_default_threshold' );
+		// WooCommerce's store-wide low-stock amount, the fallback
+		// wc_get_low_stock_amount() uses for an item without its own.
+		$threshold = (int) get_option( 'woocommerce_notify_low_stock_amount', 2 );
 
 		$posts    = $wpdb->posts;
 		$meta     = $wpdb->postmeta;
@@ -117,10 +119,9 @@ class StockRepository {
 			return null;
 		}
 
-		$low = $product->get_low_stock_amount();
-		if ( '' === $low || null === $low ) {
-			$low = (int) Settings::value( 'low_stock_default_threshold' );
-		}
+		// The amount WooCommerce raises its low-stock event at: the item's
+		// own, else WooCommerce's store-wide threshold.
+		$low = wc_get_low_stock_amount( $product );
 
 		$qty = $product->get_stock_quantity();
 
