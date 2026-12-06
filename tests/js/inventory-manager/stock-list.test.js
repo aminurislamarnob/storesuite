@@ -129,6 +129,12 @@ describe( 'Inventory stock list', () => {
 		expect(
 			within( row ).getByRole( 'checkbox', { name: 'Select stock row' } )
 		).toBeInTheDocument();
+		// Its movement history is still one click away (#305).
+		expect(
+			within( row ).getByRole( 'link', {
+				name: 'View history of Paper Card',
+			} )
+		).toHaveAttribute( 'href', expect.stringContaining( 'product_id=12' ) );
 	} );
 
 	it( 'offers stock editing and bulk updates with edit', async () => {
