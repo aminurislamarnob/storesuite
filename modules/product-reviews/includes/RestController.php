@@ -158,6 +158,44 @@ class RestController extends WP_REST_Controller {
 
 		register_rest_route(
 			$this->namespace,
+			'/' . $this->rest_base . '/(?P<id>\d+)/replies',
+			array(
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'create_reply' ),
+					'permission_callback' => $this->allow( 'reply' ),
+					'args'                => $this->reply_args(),
+				),
+			)
+		);
+
+		register_rest_route(
+			$this->namespace,
+			'/' . $this->rest_base . '/replies/(?P<id>\d+)',
+			array(
+				array(
+					'methods'             => array( 'PUT', 'PATCH' ),
+					'callback'            => array( $this, 'update_reply' ),
+					'permission_callback' => $this->allow( 'reply' ),
+					'args'                => $this->reply_args(),
+				),
+				array(
+					'methods'             => WP_REST_Server::DELETABLE,
+					'callback'            => array( $this, 'delete_reply' ),
+					'permission_callback' => $this->allow( 'reply' ),
+					'args'                => array(
+						'id' => array(
+							'type'              => 'integer',
+							'minimum'           => 1,
+							'sanitize_callback' => 'absint',
+						),
+					),
+				),
+			)
+		);
+
+		register_rest_route(
+			$this->namespace,
 			'/' . $this->rest_base . '/bulk',
 			array(
 				array(
@@ -318,6 +356,28 @@ class RestController extends WP_REST_Controller {
 	}
 
 	/**
+	 * Argument schema for the reply routes. The text is checked by the
+	 * handler (ReviewReplies::validate()); a null `sanitize_callback` keeps
+	 * WordPress's own type check from answering first.
+	 *
+	 * @return array
+	 */
+	private function reply_args() {
+		return array(
+			'id'      => array(
+				'type'              => 'integer',
+				'minimum'           => 1,
+				'sanitize_callback' => 'absint',
+			),
+			'content' => array(
+				'description'       => __( 'The reply text.', 'storesuite' ),
+				'type'              => 'string',
+				'sanitize_callback' => null,
+			),
+		);
+	}
+
+	/**
 	 * GET a page of products that have reviews, with their average rating
 	 * and review count.
 	 *
@@ -466,6 +526,157 @@ class RestController extends WP_REST_Controller {
 	}
 
 	/**
+	 * POST a store reply to a review, written by the signed-in user.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|WP_Error The review with its replies, as GET
+	 *                                    returns it (201).
+	 */
+	public function create_reply( $request ) {
+		$review = ReviewRepository::find( (int) $request->get_param( 'id' ) );
+
+		if ( ! $review ) {
+			return $this->review_not_found();
+		}
+
+		if ( in_array( ReviewRepository::status_of( $review ), array( 'spam', 'trash' ), true ) ) {
+			return new WP_Error(
+				'storesuite_review_not_repliable',
+				__( 'A review in Spam or Trash cannot be replied to. Restore it first.', 'storesuite' ),
+				array( 'status' => 409 )
+			);
+		}
+
+		$content = $request->get_param( 'content' );
+		$invalid = ReviewReplies::validate( $content );
+
+		if ( $invalid ) {
+			return $invalid;
+		}
+
+		$reply = ReviewReplies::create( $review, $content );
+
+		if ( is_wp_error( $reply ) ) {
+			return $reply;
+		}
+
+		/**
+		 * Fires after a store reply was posted from the dashboard. Replies
+		 * written anywhere else do not fire it.
+		 *
+		 * @param int         $reply_id Reply (comment) ID.
+		 * @param \WP_Comment $reply    The saved reply.
+		 */
+		do_action( 'storesuite_review_reply_created', (int) $reply->comment_ID, $reply );
+
+		$response = rest_ensure_response( ReviewRepository::format_thread( get_comment( (int) $review->comment_ID ) ) );
+		$response->set_status( 201 );
+
+		return $response;
+	}
+
+	/**
+	 * PUT a store reply's new text.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|WP_Error The review the reply is under, with
+	 *                                    its replies, as GET returns it.
+	 */
+	public function update_reply( $request ) {
+		$reply = $this->find_store_reply( (int) $request->get_param( 'id' ) );
+
+		if ( is_wp_error( $reply ) ) {
+			return $reply;
+		}
+
+		$content = $request->get_param( 'content' );
+		$invalid = ReviewReplies::validate( $content );
+
+		if ( $invalid ) {
+			return $invalid;
+		}
+
+		$saved = ReviewReplies::update( $reply, $content );
+
+		if ( is_wp_error( $saved ) ) {
+			return $saved;
+		}
+
+		/**
+		 * Fires after a store reply's text was changed from the dashboard.
+		 * Edits made in WordPress admin do not fire it.
+		 *
+		 * @param int         $reply_id Reply (comment) ID.
+		 * @param \WP_Comment $reply    The saved reply.
+		 */
+		do_action( 'storesuite_review_reply_updated', (int) $saved->comment_ID, $saved );
+
+		return rest_ensure_response( ReviewRepository::format_thread( ReviewRepository::review_of_reply( $saved ) ) );
+	}
+
+	/**
+	 * DELETE a store reply permanently.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|WP_Error The review the reply was under, with
+	 *                                    the replies left, as GET returns it.
+	 */
+	public function delete_reply( $request ) {
+		$reply = $this->find_store_reply( (int) $request->get_param( 'id' ) );
+
+		if ( is_wp_error( $reply ) ) {
+			return $reply;
+		}
+
+		$review  = ReviewRepository::review_of_reply( $reply );
+		$deleted = ReviewReplies::delete( $reply );
+
+		if ( is_wp_error( $deleted ) ) {
+			return $deleted;
+		}
+
+		/**
+		 * Fires after a store reply was deleted permanently from the
+		 * dashboard. Deletes made in WordPress admin do not fire it.
+		 *
+		 * @param int         $reply_id Reply (comment) ID.
+		 * @param \WP_Comment $reply    The reply as it was before the delete.
+		 */
+		do_action( 'storesuite_review_reply_deleted', (int) $reply->comment_ID, $reply );
+
+		return rest_ensure_response( ReviewRepository::format_thread( get_comment( (int) $review->comment_ID ) ) );
+	}
+
+	/**
+	 * The store reply a reply route may change. A customer reply is refused:
+	 * the store changes only what the store wrote.
+	 *
+	 * @param int $id Comment ID.
+	 * @return \WP_Comment|WP_Error
+	 */
+	private function find_store_reply( $id ) {
+		$reply = ReviewRepository::find_reply( $id );
+
+		if ( ! $reply ) {
+			return new WP_Error(
+				'storesuite_review_reply_not_found',
+				__( 'This reply does not exist, or it is not a reply to a product review.', 'storesuite' ),
+				array( 'status' => 404 )
+			);
+		}
+
+		if ( ! ReviewRepository::is_store_reply( $reply ) ) {
+			return new WP_Error(
+				'storesuite_review_customer_reply',
+				__( 'Only a store reply can be edited or deleted. A customer reply can be moderated instead.', 'storesuite' ),
+				array( 'status' => 403 )
+			);
+		}
+
+		return $reply;
+	}
+
+	/**
 	 * POST a status change on one review: `{ id, changed, status, review,
 	 * pending_count }`, where `review` is the review as GET reviews/{id}
 	 * returns it and `pending_count` the number of reviews still waiting for
@@ -544,24 +755,35 @@ class RestController extends WP_REST_Controller {
 	}
 
 	/**
-	 * The comment a status change may apply to: a review.
+	 * The comment a status change may apply to: a review, or a customer
+	 * reply in a review's thread. A store reply is never moderated.
 	 *
 	 * @param int $id Comment ID.
 	 * @return \WP_Comment|null
 	 */
 	private function find_moderatable( $id ) {
-		return ReviewRepository::find( $id );
+		$review = ReviewRepository::find( $id );
+
+		if ( $review ) {
+			return $review;
+		}
+
+		$reply = ReviewRepository::find_reply( $id );
+
+		return $reply && ! ReviewRepository::is_store_reply( $reply ) ? $reply : null;
 	}
 
 	/**
 	 * The review a moderated comment belongs to, as it is now: the review
-	 * itself.
+	 * itself, or the review a reply is under.
 	 *
 	 * @param \WP_Comment $comment A comment find_moderatable() returned.
 	 * @return \WP_Comment
 	 */
 	private function review_of( $comment ) {
-		return get_comment( (int) $comment->comment_ID );
+		$comment = get_comment( (int) $comment->comment_ID );
+
+		return (int) $comment->comment_parent > 0 ? ReviewRepository::review_of_reply( $comment ) : $comment;
 	}
 
 	/**

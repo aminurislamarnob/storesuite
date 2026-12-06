@@ -142,6 +142,7 @@ class Module extends BaseModule {
 
 		$base   = 'storesuite/v1/reviews';
 		$review = $base . '/(?P<id>\\d+)';
+		$reply  = $base . '/replies/(?P<id>\\d+)';
 
 		$entries[ 'endpoint:' . self::ENDPOINT ] = array(
 			'variants' => array(
@@ -167,6 +168,9 @@ class Module extends BaseModule {
 			'POST,PUT,PATCH /' . $review        => 'reviews.edit',
 			'POST /' . $review . '/status'      => 'reviews.moderate',
 			'POST /' . $base . '/bulk'          => 'reviews.moderate',
+			'POST /' . $review . '/replies'     => 'reviews.reply',
+			'PUT,PATCH /' . $reply              => 'reviews.reply',
+			'DELETE /' . $reply                 => 'reviews.reply',
 		);
 
 		foreach ( $routes as $route => $needs ) {

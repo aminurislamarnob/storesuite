@@ -232,11 +232,13 @@ class ModerateReviewTest extends StoreSuiteTestCase {
 
 		$cases = array(
 			'no such comment'              => 999999,
-			'a reply'                      => self::factory()->comment->create(
+			// A customer reply is moderated like a review (ReplyTest).
+			'a store reply'                => self::factory()->comment->create(
 				array(
 					'comment_post_ID'  => $product->get_id(),
 					'comment_parent'   => $review,
 					'comment_approved' => '0',
+					'user_id'          => $this->shop_manager_id,
 				)
 			),
 			'a plain comment on a product' => self::factory()->comment->create(

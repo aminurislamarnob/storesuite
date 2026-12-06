@@ -17,6 +17,7 @@ require_once __DIR__ . '/includes/ReviewRepository.php';
 require_once __DIR__ . '/includes/ReviewModeration.php';
 require_once __DIR__ . '/includes/ProductRatings.php';
 require_once __DIR__ . '/includes/ReviewEditor.php';
+require_once __DIR__ . '/includes/ReviewReplies.php';
 require_once __DIR__ . '/includes/RestController.php';
 require_once __DIR__ . '/includes/Module.php';
 

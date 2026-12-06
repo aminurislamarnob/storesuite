@@ -282,6 +282,47 @@ class ReviewRepository {
 	}
 
 	/**
+	 * The reply with this ID: a comment in a review's thread (a reply to the
+	 * review or to one of its replies), whatever its status or author.
+	 *
+	 * @param int $id Comment ID.
+	 * @return WP_Comment|null
+	 */
+	public static function find_reply( $id ) {
+		$comment = $id > 0 ? get_comment( $id ) : null;
+
+		if ( ! $comment instanceof WP_Comment || 0 === (int) $comment->comment_parent ) {
+			return null;
+		}
+
+		return self::review_of_reply( $comment ) ? $comment : null;
+	}
+
+	/**
+	 * The review whose thread a reply is in: the top of its chain of
+	 * parents, when that is a review on the same product.
+	 *
+	 * @param WP_Comment $reply Reply.
+	 * @return WP_Comment|null
+	 */
+	public static function review_of_reply( WP_Comment $reply ) {
+		$comment = $reply;
+		$seen    = array( (int) $reply->comment_ID => true );
+
+		while ( (int) $comment->comment_parent > 0 ) {
+			$parent_id = (int) $comment->comment_parent;
+			$comment   = isset( $seen[ $parent_id ] ) ? null : get_comment( $parent_id );
+
+			if ( ! $comment instanceof WP_Comment || (int) $comment->comment_post_ID !== (int) $reply->comment_post_ID ) {
+				return null;
+			}
+			$seen[ $parent_id ] = true;
+		}
+
+		return $comment === $reply ? null : self::find( (int) $comment->comment_ID );
+	}
+
+	/**
 	 * A review as the review panel shows it: the list row's fields, the
 	 * whole text and every reply under it. Write routes answer with it, so
 	 * the panel and the review's list row can both follow a change.
