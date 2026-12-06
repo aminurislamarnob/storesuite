@@ -186,19 +186,22 @@ class StockRepository {
 		$low = $managed ? wc_get_low_stock_amount( $product ) : '';
 
 		return array(
-			'id'           => $product->get_id(),
-			'name'         => $product->get_name(),
-			'sku'          => $product->get_sku(),
-			'type'         => $product->get_type(),
-			'managed'      => $managed,
-			'stock_status' => $product->get_stock_status(),
+			'id'               => $product->get_id(),
+			'name'             => $product->get_name(),
+			'sku'              => $product->get_sku(),
+			'type'             => $product->get_type(),
+			'managed'          => $managed,
+			'stock_status'     => $product->get_stock_status(),
 			// No count is kept without stock management: quantity and
 			// threshold stay empty.
-			'stock_qty'    => null === $qty ? '' : (int) $qty,
-			'low_stock'    => $low,
-			'backorders'   => $product->get_backorders(),
-			'is_low'       => ( null !== $qty && (int) $qty <= $low ),
-			'edit_url'     => storesuite_get_navigation_url( 'edit-product' ) . ( $product->get_parent_id() ? $product->get_parent_id() : $product->get_id() ),
+			'stock_qty'        => null === $qty ? '' : (int) $qty,
+			// The item's own low-stock amount ('' when it has none), which
+			// the row edits; `low_stock` is the amount that applies.
+			'low_stock_amount' => $managed ? $product->get_low_stock_amount() : '',
+			'low_stock'        => $low,
+			'backorders'       => $product->get_backorders(),
+			'is_low'           => ( null !== $qty && (int) $qty <= $low ),
+			'edit_url'         => storesuite_get_navigation_url( 'edit-product' ) . ( $product->get_parent_id() ? $product->get_parent_id() : $product->get_id() ),
 		);
 	}
 

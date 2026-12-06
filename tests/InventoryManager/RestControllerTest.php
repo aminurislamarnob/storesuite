@@ -467,6 +467,7 @@ class RestControllerTest extends WP_UnitTestCase {
 		$item     = $response->get_data()['item'];
 
 		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( 6, $item['low_stock_amount'], 'The row carries its own amount for the input.' );
 		$this->assertSame( 6, $item['low_stock'] );
 		$this->assertTrue( $item['is_low'], 'Five left is at or below its own amount of six.' );
 		$this->assertSame( 5, $item['stock_qty'], 'The quantity was not sent, so it stays.' );
@@ -481,6 +482,7 @@ class RestControllerTest extends WP_UnitTestCase {
 
 		$item = $this->dispatch( 'POST', '/inventory/' . $product->get_id() . '/stock', array( 'low_stock_amount' => '' ) )->get_data()['item'];
 
+		$this->assertSame( '', $item['low_stock_amount'], 'No amount of its own any more.' );
 		$this->assertSame( 3, $item['low_stock'], 'The row shows the store-wide number.' );
 		$this->assertFalse( $item['is_low'] );
 		$this->assertSame( '', wc_get_product( $product->get_id() )->get_low_stock_amount() );
