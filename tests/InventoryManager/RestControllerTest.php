@@ -594,6 +594,21 @@ class RestControllerTest extends WP_UnitTestCase {
 		$this->assertSame( 'manual', $log['items'][0]['change_type'] );
 	}
 
+	public function test_a_row_save_answers_with_the_low_stock_total_for_the_banner() {
+		update_option( 'woocommerce_notify_low_stock_amount', 2 );
+		$this->create_product( 'Already Low', 1 );
+		$product = $this->create_product( 'Adjustable', 10 );
+		$route   = '/inventory/' . $product->get_id() . '/stock';
+
+		$this->assertSame( array( 'low' => 2 ), $this->dispatch( 'POST', $route, array( 'qty' => 2 ) )->get_data()['totals'] );
+		$this->assertSame( array( 'low' => 1 ), $this->dispatch( 'POST', $route, array( 'low_stock_amount' => 1 ) )->get_data()['totals'] );
+		$this->assertSame(
+			array( 'low' => 1 ),
+			$this->dispatch( 'GET', '/inventory', array( 'search' => 'Adjustable' ) )->get_data()['totals'],
+			'The same total the list gives, whatever the list is filtered to.'
+		);
+	}
+
 	public function test_set_item_stock_refuses_a_quantity_for_a_product_without_stock_management() {
 		$product = $this->create_unmanaged_product( 'Marked Out', 'outofstock' );
 

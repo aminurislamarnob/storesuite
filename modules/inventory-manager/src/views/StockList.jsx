@@ -247,7 +247,7 @@ function Row( { item, checked, onToggle, onSaved, canEdit } ) {
 		try {
 			const res = await setStock( item.id, changes );
 			setValues( savedValues( res.item ) );
-			onSaved( res.item );
+			onSaved( res.item, res.totals );
 			toast.success( res.message );
 		} catch ( e ) {
 			toast.error( e.message || __( 'Something went wrong', 'storesuite' ) );
@@ -492,11 +492,13 @@ export default function StockList() {
 		setSelected( ( s ) => ( s.length === ids.length ? [] : ids ) );
 	}
 
-	// Patch a single row in place after an inline save.
-	function patchRow( item ) {
+	// Patch a single row in place after an inline save, and the low-stock
+	// banner from the save's totals; the rows are not reloaded or re-sorted.
+	function patchRow( item, totals ) {
 		setData( ( d ) => ( {
 			...d,
 			items: d.items.map( ( i ) => ( i.id === item.id ? item : i ) ),
+			low: totals ? totals.low : d.low,
 		} ) );
 	}
 

@@ -563,6 +563,35 @@ describe( 'Inventory stock list', () => {
 		).toBeVisible();
 	} );
 
+	it( 'updates the low-stock banner after a row save without reloading the list', async () => {
+		const user = userEvent.setup();
+		window.StoreSuiteInventory.can = [ 'view', 'edit' ];
+		getStock.mockResolvedValue( { ...stock, totals: { low: 1 } } );
+		setStock.mockResolvedValue( {
+			message: 'Stock updated.',
+			item: { ...stock.items[ 0 ], stock_qty: 1, is_low: true },
+			totals: { low: 2 },
+		} );
+		render( <StockList />, { wrapper: BrowserRouter } );
+
+		const banner = (
+			await screen.findByText( /at or below their low-stock threshold/ )
+		).parentElement;
+		expect( banner ).toHaveTextContent( /^1product\(s\)/ );
+
+		const quantity = screen.getByRole( 'spinbutton', {
+			name: 'Stock quantity',
+		} );
+		await user.clear( quantity );
+		await user.type( quantity, '1' );
+		await user.click( screen.getByRole( 'button', { name: 'Save' } ) );
+
+		await waitFor( () =>
+			expect( banner ).toHaveTextContent( /^2product\(s\)/ )
+		);
+		expect( getStock ).toHaveBeenCalledTimes( 1 );
+	} );
+
 	it( 'says how many rows a bulk change skipped', async () => {
 		window.StoreSuiteInventory.can = [ 'view', 'edit' ];
 		getStock.mockResolvedValue( {

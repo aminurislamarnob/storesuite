@@ -311,26 +311,14 @@ class RestController extends WP_REST_Controller {
 			)
 		);
 
-		// Low-stock total for the banner. When already filtering low-only it's
-		// just the current total; otherwise run a cheap count-only query.
-		if ( $low_only ) {
-			$low_total = $result['total'];
-		} else {
-			$low_total = StockRepository::get_paginated(
-				array(
-					'low_only' => true,
-					'per_page' => 1,
-					'paged'    => 1,
-				)
-			)['total'];
-		}
-
 		$response = rest_ensure_response(
 			array(
 				'items'       => $result['items'],
 				'total'       => $result['total'],
 				'total_pages' => $result['total_pages'],
-				'totals'      => array( 'low' => (int) $low_total ),
+				// Low-stock total for the banner. When already filtering
+				// low-only it's just the current total.
+				'totals'      => array( 'low' => $low_only ? $result['total'] : $this->low_total() ),
 			)
 		);
 		$response->header( 'X-WP-Total', (string) $result['total'] );
@@ -502,8 +490,26 @@ class RestController extends WP_REST_Controller {
 			array(
 				'message' => __( 'Stock updated.', 'storesuite' ),
 				'item'    => StockRepository::describe( $id ),
+				// The save may move the item into or out of the low state.
+				'totals'  => array( 'low' => $this->low_total() ),
 			)
 		);
+	}
+
+	/**
+	 * How many items are low on stock across the whole list: the low-stock
+	 * banner's number.
+	 *
+	 * @return int
+	 */
+	private function low_total() {
+		return (int) StockRepository::get_paginated(
+			array(
+				'low_only' => true,
+				'per_page' => 1,
+				'paged'    => 1,
+			)
+		)['total'];
 	}
 
 	/**

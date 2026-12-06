@@ -31,7 +31,7 @@ export default function StockStatusSelect( { item, onSaved } ) {
 		setPending( status );
 		try {
 			const res = await setStockStatus( item.id, status );
-			onSaved( res.item );
+			onSaved( res.item, res.totals );
 			toast.success( res.message );
 		} catch ( e ) {
 			toast.error(
