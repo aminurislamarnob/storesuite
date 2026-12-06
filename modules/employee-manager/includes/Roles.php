@@ -36,7 +36,7 @@ class Roles {
 	 * Version of the predefined roles' definitions. Bump it whenever
 	 * predefined() changes, so existing sites rebuild the roles.
 	 */
-	const DEFINITION_VERSION = '3';
+	const DEFINITION_VERSION = '4';
 
 	/**
 	 * Option holding the definition version the predefined roles were built from.
@@ -69,7 +69,7 @@ class Roles {
 					'attributes' => $crud,
 					'analytics'  => $view,
 					'customers'  => array( 'view', 'create', 'edit', 'export' ),
-					'inventory'  => array( 'view', 'edit' ),
+					'inventory'  => array( 'view', 'edit', 'export' ),
 					'reviews'    => array( 'view', 'moderate', 'reply', 'delete' ),
 					'team'       => $crud,
 					'roles'      => $crud,

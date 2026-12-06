@@ -3,7 +3,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import { Notice } from '@wordpress/components';
 import { createRole, updateRole } from '../api';
 import config from '../config';
-import { actionLabel, canGrant, COLUMNS, EXTRA } from '../permissions';
+import { actionLabel, canGrant } from '../permissions';
 import Field from './field';
 
 /**
@@ -42,13 +42,12 @@ function toMap( sets ) {
 }
 
 /**
- * Add a custom role, or edit one, in the card below the roles table: a name
- * and a grid of areas and actions.
+ * Add or edit a custom role using a name and permissions grouped by area.
  *
- * @param {Object}   props
- * @param {Object}   props.role     Custom role to edit; omit to add one.
- * @param {Function} props.onSave   Called with the saved role.
- * @param {Function} props.onCancel Leaves edit mode.
+ * @param {Object}                                   props
+ * @param {Object}                                   props.role     Custom role to edit; omit to add one.
+ * @param {(role: Object, created: boolean) => void} props.onSave   Called with the saved role.
+ * @param {() => void}                               props.onCancel Returns to the roles list.
  */
 export default function RoleForm( { role, onSave, onCancel } ) {
 	const [ label, setLabel ] = useState( role?.label || '' );
@@ -59,10 +58,19 @@ export default function RoleForm( { role, onSave, onCancel } ) {
 	const [ error, setError ] = useState( '' );
 	const labelRef = useRef( null );
 	const errorRef = useRef( null );
-	const noteId = useId();
+	const mounted = useRef( false );
+	const permissionsId = useId();
+	const noteId = `${ permissionsId }-note`;
 	const restricted = config.areas.some( ( area ) =>
 		area.actions.some( ( action ) => ! canGrant( area.key, action ) )
 	);
+
+	useEffect( () => {
+		mounted.current = true;
+		return () => {
+			mounted.current = false;
+		};
+	}, [] );
 
 	// Opening a role for editing puts the cursor in its name.
 	useEffect( () => {
@@ -78,13 +86,12 @@ export default function RoleForm( { role, onSave, onCancel } ) {
 	}, [ error ] );
 
 	/**
-	 * Whether a cell can't be changed: the user doesn't hold that permission,
-	 * or it is View while the row holds an action the user can't take away
-	 * (every action needs View).
+	 * View stays locked when the role holds an action the user cannot remove.
+	 * Every other permission is editable only if the user holds it.
 	 *
 	 * @param {Object} area   Registry area.
 	 * @param {string} action Action key.
-	 * @return {boolean} Whether the cell is locked.
+	 * @return {boolean} Whether the permission is locked.
 	 */
 	function locked( area, action ) {
 		if ( ! canGrant( area.key, action ) ) {
@@ -133,7 +140,9 @@ export default function RoleForm( { role, onSave, onCancel } ) {
 				? await updateRole( role.slug, data )
 				: await createRole( data );
 			setSaving( false );
-			onSave( saved, ! role );
+			if ( mounted.current ) {
+				onSave( saved, ! role );
+			}
 		} catch ( failure ) {
 			setSaving( false );
 			setError(
@@ -143,11 +152,15 @@ export default function RoleForm( { role, onSave, onCancel } ) {
 		}
 	}
 
-	function checkbox( area, action, withLabel ) {
+	function checkbox( area, action ) {
 		const name = actionLabel( area.key, action );
-		const id = `${ noteId }-${ area.key }-${ action }`;
+		const id = `${ permissionsId }-${ area.key }-${ action }`;
 		return (
-			<span key={ action } className="storesuite-team-grid-check">
+			<label
+				key={ action }
+				htmlFor={ id }
+				className="storesuite-team-permission-option"
+			>
 				<span className="my-storesuite-checkbox">
 					<input
 						type="checkbox"
@@ -179,64 +192,44 @@ export default function RoleForm( { role, onSave, onCancel } ) {
 						</svg>
 					</span>
 				</span>
-				<label
-					htmlFor={ id }
-					aria-hidden="true"
-					className={
-						withLabel ? undefined : 'storesuite-team-grid-name'
-					}
-				>
-					{ name }
-				</label>
-			</span>
+				{ name }
+			</label>
 		);
 	}
-
-	function unavailable( action ) {
-		return (
-			<span className="storesuite-team-grid-na">
-				{ action && (
-					<span
-						aria-hidden="true"
-						className="storesuite-team-grid-name"
-					>
-						{ actionLabel( '', action ) }
-					</span>
-				) }
-				<span aria-hidden="true">—</span>
-				<span className="screen-reader-text">
-					{ __( 'Not available', 'storesuite' ) }
-				</span>
-			</span>
-		);
-	}
-
-	const columnLabels = [
-		...COLUMNS.map( ( action ) => actionLabel( '', action ) ),
-		__( 'Extra', 'storesuite' ),
-	];
 
 	return (
-		<div className="storesuite-card storesuite-card-with-header storesuite-team-role-form">
-			<h3 className="storesuite-card-title">
-				{ role
-					? sprintf(
-							/* translators: %s: role name. */
-							__( 'Edit %s', 'storesuite' ),
-							role.label
-					  )
-					: __( 'Add custom role', 'storesuite' ) }
-			</h3>
-			<div className="storesuite-card-content">
-				<form onSubmit={ submit }>
-					{ error && (
-						<div tabIndex={ -1 } ref={ errorRef }>
-							<Notice status="error" isDismissible={ false }>
-								{ error }
-							</Notice>
-						</div>
-					) }
-					<fieldset disabled={ saving }>
+		<form className="storesuite-team-role-form" onSubmit={ submit }>
+			<fieldset
+				disabled={ saving }
+				className="storesuite-team-role-fields"
+			>
+				<div className="storesuite-card storesuite-card-with-header storesuite-team-role-details">
+					<div className="storesuite-card-title storesuite-team-role-header">
+						<h3>
+							{ role
+								? sprintf(
+										/* translators: %s: role name. */
+										__( 'Edit %s', 'storesuite' ),
+										role.label
+									)
+								: __( 'Add custom role', 'storesuite' ) }
+						</h3>
+						<button
+							type="button"
+							className="my-storesuite-button my-storesuite-button-light"
+							onClick={ onCancel }
+						>
+							{ __( 'Back to roles', 'storesuite' ) }
+						</button>
+					</div>
+					<div className="storesuite-card-content">
+						{ error && (
+							<div tabIndex={ -1 } ref={ errorRef }>
+								<Notice status="error" isDismissible={ false }>
+									{ error }
+								</Notice>
+							</div>
+						) }
 						<Field
 							label={ __( 'Role name', 'storesuite' ) }
 							required
@@ -256,111 +249,77 @@ export default function RoleForm( { role, onSave, onCancel } ) {
 								/>
 							) }
 						</Field>
-						<fieldset
-							className="storesuite-team-permissions"
-							aria-describedby={ noteId }
-						>
-							<legend>
-								{ __( 'Permissions', 'storesuite' ) }
-							</legend>
-							<table className="storesuite-team-grid">
-								<thead>
-									<tr>
-										<th scope="col">
-											{ __( 'Area', 'storesuite' ) }
-										</th>
-										{ columnLabels.map( ( heading ) => (
-											<th key={ heading } scope="col">
-												{ heading }
-											</th>
-										) ) }
-									</tr>
-								</thead>
-								<tbody>
-									{ config.areas.map( ( area ) => {
-										const extra = EXTRA.filter(
-											( action ) =>
-												area.actions.includes( action )
-										);
-										return (
-											<tr key={ area.key }>
-												<th scope="row">
-													{ area.label }
-												</th>
-												{ COLUMNS.map( ( action ) => (
-													<td key={ action }>
-														{ area.actions.includes(
-															action
-														)
-															? checkbox(
-																	area,
-																	action,
-																	false
-															  )
-															: unavailable(
-																	action
-															  ) }
-													</td>
-												) ) }
-												<td className="storesuite-team-grid-extra">
-													{ extra.length
-														? extra.map(
-																( action ) =>
-																	checkbox(
-																		area,
-																		action,
-																		true
-																	)
-														  )
-														: unavailable() }
-												</td>
-											</tr>
-										);
-									} ) }
-								</tbody>
-							</table>
-							<small
-								id={ noteId }
-								className="storesuite-form-text"
-							>
-								{ __(
-									'Add, Edit, Delete, Moderate, Reply, Refund and Export include View. Every role can sign in to the dashboard.',
+					</div>
+				</div>
+				<div
+					role="group"
+					aria-labelledby={ permissionsId }
+					aria-describedby={ noteId }
+				>
+					<h3
+						id={ permissionsId }
+						className="storesuite-team-permissions-title"
+					>
+						{ __( 'Permissions', 'storesuite' ) }
+					</h3>
+					<p
+						id={ noteId }
+						className="storesuite-team-permissions-note"
+					>
+						{ __(
+							'Add, Edit, Delete, Moderate, Reply, Refund and Export include View. Every role can sign in to the dashboard.',
+							'storesuite'
+						) }
+						{ restricted &&
+							' ' +
+								__(
+									'You can only give permissions you have yourself.',
 									'storesuite'
 								) }
-								{ restricted &&
-									' ' +
-										__(
-											'You can only give permissions you have yourself.',
-											'storesuite'
+					</p>
+					<div className="storesuite-team-permission-cards">
+						{ config.areas.map( ( area ) => {
+							const areaId = `${ permissionsId }-${ area.key }`;
+							return (
+								<div
+									key={ area.key }
+									className="storesuite-team-permission-card"
+									role="group"
+									aria-labelledby={ areaId }
+								>
+									<h4 id={ areaId }>{ area.label }</h4>
+									<div className="storesuite-team-permission-options">
+										{ area.actions.map( ( action ) =>
+											checkbox( area, action )
 										) }
-							</small>
-						</fieldset>
-					</fieldset>
-					<div className="storesuite-team-form-actions">
-						{ role && (
-							<button
-								type="button"
-								className="my-storesuite-button my-storesuite-button-light"
-								onClick={ onCancel }
-								disabled={ saving }
-							>
-								{ __( 'Cancel', 'storesuite' ) }
-							</button>
-						) }
-						<button
-							type="submit"
-							className="my-storesuite-button"
-							disabled={ saving }
-						>
-							{ saving && __( 'Saving…', 'storesuite' ) }
-							{ ! saving &&
-								( role
-									? __( 'Save changes', 'storesuite' )
-									: __( 'Add role', 'storesuite' ) ) }
-						</button>
+									</div>
+								</div>
+							);
+						} ) }
 					</div>
-				</form>
+				</div>
+			</fieldset>
+			<div className="storesuite-team-form-actions">
+				<button
+					type="button"
+					className="my-storesuite-button my-storesuite-button-light"
+					onClick={ onCancel }
+					disabled={ saving }
+				>
+					{ __( 'Cancel', 'storesuite' ) }
+				</button>
+				<button
+					type="submit"
+					className="my-storesuite-button"
+					disabled={ saving }
+				>
+					{ saving && __( 'Saving…', 'storesuite' ) }
+					{ ! saving &&
+						( role
+							? __( 'Save changes', 'storesuite' )
+							: __( 'Add role', 'storesuite' ) ) }
+				</button>
 			</div>
-		</div>
+		</form>
 	);
 }

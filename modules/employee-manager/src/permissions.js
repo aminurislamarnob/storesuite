@@ -1,13 +1,6 @@
 import { __ } from '@wordpress/i18n';
 import config from './config';
 
-/**
- * The grid's main columns, in order. Moderate, Reply, Refund and Export
- * share the Extra column.
- */
-export const COLUMNS = [ 'view', 'create', 'edit', 'delete' ];
-export const EXTRA = [ 'moderate', 'reply', 'refund', 'export' ];
-
 const labels = {
 	view: __( 'View', 'storesuite' ),
 	create: __( 'Add', 'storesuite' ),

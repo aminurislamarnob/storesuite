@@ -1,10 +1,10 @@
-import { useEffect, useRef, useState } from '@wordpress/element';
+import { useRef, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { Notice } from '@wordpress/components';
-import { deleteRole, fetchRoles } from '../api';
+import { deleteRole } from '../api';
+import useRoles from '../hooks/use-roles';
 import { summarize, userCan } from '../permissions';
 import ConfirmDialog from './confirm-dialog';
-import RoleForm from './role-form';
 import RowActions from './row-actions';
 import TableSkeletonRows from './table-skeleton-rows';
 
@@ -16,54 +16,28 @@ const headings = [
 	__( 'Actions', 'storesuite' ),
 ];
 
-/**
- * The staff roles table and the custom role form.
- */
-export default function RoleManager() {
-	const [ roles, setRoles ] = useState( [] );
-	const [ loading, setLoading ] = useState( true );
-	const [ loadError, setLoadError ] = useState( '' );
-	const [ version, setVersion ] = useState( 0 );
-	const [ notice, setNotice ] = useState( null );
-	const [ editing, setEditing ] = useState( null );
-	const [ formKey, setFormKey ] = useState( 0 );
+export default function RoleManager( {
+	roleType,
+	onFilter,
+	editorUrl,
+	savedNotice,
+} ) {
+	const { roles, loading, error, reload } = useRoles();
+	const [ notice, setNotice ] = useState(
+		savedNotice ? { status: 'success', message: savedNotice } : null
+	);
 	const [ confirm, setConfirm ] = useState( null );
 	const tableRef = useRef( null );
-
-	useEffect( () => {
-		let active = true;
-		setLoading( true );
-		setLoadError( '' );
-		fetchRoles()
-			.then( ( items ) => active && setRoles( items ) )
-			.catch(
-				( failure ) =>
-					active &&
-					setLoadError(
-						failure.message ||
-							__( 'Roles could not be loaded.', 'storesuite' )
-					)
+	const visibleRoles = roleType
+		? roles.filter(
+				( role ) => role.is_custom === ( roleType === 'custom' )
 			)
-			.finally( () => active && setLoading( false ) );
-		return () => {
-			active = false;
-		};
-	}, [ version ] );
-
-	const reload = () => setVersion( ( value ) => value + 1 );
-
-	function closeForm() {
-		setEditing( null );
-		setFormKey( ( value ) => value + 1 );
-	}
+		: roles;
 
 	async function remove( role ) {
 		setNotice( null );
 		try {
 			await deleteRole( role.slug );
-			if ( editing?.slug === role.slug ) {
-				closeForm();
-			}
 			// The row and its menu are gone; continue from the table.
 			tableRef.current?.focus();
 			setNotice( {
@@ -91,7 +65,7 @@ export default function RoleManager() {
 		if ( userCan( 'roles', 'edit' ) ) {
 			actions.push( {
 				label: __( 'Edit', 'storesuite' ),
-				onSelect: () => setEditing( role ),
+				href: editorUrl( role.slug ),
 			} );
 		}
 		if ( userCan( 'roles', 'delete' ) ) {
@@ -112,12 +86,41 @@ export default function RoleManager() {
 		);
 	}
 
-	const showForm = editing
-		? userCan( 'roles', 'edit' )
-		: userCan( 'roles', 'create' );
-
 	return (
 		<section className="storesuite-team storesuite-team-roles">
+			<div className="storesuite-table-header-part storesuite-team-toolbar">
+				<select
+					className="storesuite-form-control storesuite-team-filter"
+					aria-label={ __( 'Filter by role type', 'storesuite' ) }
+					value={ roleType }
+					onChange={ ( event ) => onFilter( event.target.value ) }
+				>
+					<option value="">
+						{ __( 'All roles', 'storesuite' ) }
+					</option>
+					<option value="custom">
+						{ __( 'Custom', 'storesuite' ) }
+					</option>
+					<option value="predefined">
+						{ __( 'Predefined', 'storesuite' ) }
+					</option>
+				</select>
+				{ userCan( 'roles', 'create' ) && (
+					<a
+						href={ editorUrl( 'new' ) }
+						className="my-storesuite-button storesuite-team-add-role"
+					>
+						<svg
+							viewBox="0 0 24 24"
+							aria-hidden="true"
+							focusable="false"
+						>
+							<path d="M11 1h2v10h10v2H13v10h-2V13H1v-2h10z" />
+						</svg>
+						{ __( 'Add custom role', 'storesuite' ) }
+					</a>
+				) }
+			</div>
 			{ notice && (
 				<Notice
 					status={ notice.status }
@@ -126,7 +129,7 @@ export default function RoleManager() {
 					{ notice.message }
 				</Notice>
 			) }
-			{ loadError && (
+			{ error && (
 				<Notice
 					status="error"
 					isDismissible={ false }
@@ -134,141 +137,111 @@ export default function RoleManager() {
 						{ label: __( 'Retry', 'storesuite' ), onClick: reload },
 					] }
 				>
-					{ loadError }
+					{ error }
 				</Notice>
 			) }
-			<div className="storesuite-team-roles-layout">
-				<div
-					ref={ tableRef }
-					className="storesuite-table-responsive"
-					aria-busy={ loading }
-					aria-label={ __( 'Staff roles', 'storesuite' ) }
-					role="region"
-					tabIndex={ -1 }
-				>
-					<table className="my-storesuite-tbl storesuite-list-table">
-						<thead>
+			<div
+				ref={ tableRef }
+				className="storesuite-table-responsive"
+				aria-busy={ loading }
+				aria-label={ __( 'Staff roles', 'storesuite' ) }
+				role="region"
+				tabIndex={ -1 }
+			>
+				<table className="my-storesuite-tbl storesuite-list-table">
+					<thead>
+						<tr>
+							{ headings.map( ( label, index ) => (
+								<th
+									key={ label }
+									scope="col"
+									className={
+										index === headings.length - 1
+											? 'text-right'
+											: undefined
+									}
+								>
+									{ label }
+								</th>
+							) ) }
+						</tr>
+					</thead>
+					<tbody>
+						{ loading && ! roles.length && (
+							<TableSkeletonRows
+								headings={ headings }
+								count={ 4 }
+							/>
+						) }
+						{ ! loading && ! error && ! visibleRoles.length && (
 							<tr>
-								{ headings.map( ( label, index ) => (
-									<th
-										key={ label }
-										scope="col"
-										className={
-											index === headings.length - 1
-												? 'text-right'
-												: undefined
-										}
-									>
-										{ label }
-									</th>
-								) ) }
+								<td
+									colSpan={ headings.length }
+									className="text-center"
+								>
+									{ __(
+										'No roles match this filter.',
+										'storesuite'
+									) }
+								</td>
 							</tr>
-						</thead>
-						<tbody>
-							{ loading && ! roles.length && (
-								<TableSkeletonRows
-									headings={ headings }
-									count={ 4 }
-								/>
-							) }
-							{ roles.length > 0 &&
-								roles.map( ( role ) => (
-									<tr
-										key={ role.slug }
-										className="storesuite-list-row"
-									>
-										<td data-title={ headings[ 0 ] }>
-											{ role.label }
-										</td>
-										<td data-title={ headings[ 1 ] }>
-											{ summarize( role.permissions ) }
-										</td>
-										<td data-title={ headings[ 2 ] }>
-											{ role.members }
-										</td>
-										<td data-title={ headings[ 3 ] }>
-											{ role.is_custom ? (
-												<span className="storesuite-badge storesuite-badge-info">
-													{ __(
-														'Custom',
-														'storesuite'
-													) }
-												</span>
-											) : (
-												<span className="storesuite-badge">
-													{ __(
-														'Predefined',
-														'storesuite'
-													) }
-												</span>
-											) }
-										</td>
-										<td
-											className="text-right"
-											data-title={ headings[ 4 ] }
-										>
-											{ role.is_custom &&
-												roleActions( role ).length >
-													0 && (
-													<RowActions
-														label={ role.label }
-														actions={ roleActions(
-															role
-														) }
-													/>
-												) }
-											{ role.is_custom &&
-												! roleActions( role ).length &&
-												noActions(
-													__(
-														'You can’t change roles',
-														'storesuite'
-													)
-												) }
-											{ ! role.is_custom &&
-												noActions(
-													__(
-														'Predefined roles can’t be changed',
-														'storesuite'
-													)
-												) }
-										</td>
-									</tr>
-								) ) }
-						</tbody>
-					</table>
-				</div>
-				{ showForm && (
-					<RoleForm
-						key={ editing ? editing.slug : `new-${ formKey }` }
-						role={ editing }
-						onCancel={ closeForm }
-						onSave={ ( saved, created ) => {
-							closeForm();
-							setNotice( {
-								status: 'success',
-								message: created
-									? sprintf(
-											/* translators: %s: role name. */
+						) }
+						{ visibleRoles.map( ( role ) => (
+							<tr
+								key={ role.slug }
+								className="storesuite-list-row"
+							>
+								<td data-title={ headings[ 0 ] }>
+									{ role.label }
+								</td>
+								<td data-title={ headings[ 1 ] }>
+									{ summarize( role.permissions ) }
+								</td>
+								<td data-title={ headings[ 2 ] }>
+									{ role.members }
+								</td>
+								<td data-title={ headings[ 3 ] }>
+									{ role.is_custom ? (
+										<span className="storesuite-badge storesuite-badge-info">
+											{ __( 'Custom', 'storesuite' ) }
+										</span>
+									) : (
+										<span className="storesuite-badge">
+											{ __( 'Predefined', 'storesuite' ) }
+										</span>
+									) }
+								</td>
+								<td
+									className="text-right"
+									data-title={ headings[ 4 ] }
+								>
+									{ role.is_custom &&
+										roleActions( role ).length > 0 && (
+											<RowActions
+												label={ role.label }
+												actions={ roleActions( role ) }
+											/>
+										) }
+									{ role.is_custom &&
+										! roleActions( role ).length &&
+										noActions(
 											__(
-												'The %s role was added.',
+												'You can’t change roles',
 												'storesuite'
-											),
-											saved.label
-									  )
-									: sprintf(
-											/* translators: %s: role name. */
+											)
+										) }
+									{ ! role.is_custom &&
+										noActions(
 											__(
-												'The %s role was updated.',
+												'Predefined roles can’t be changed',
 												'storesuite'
-											),
-											saved.label
-									  ),
-							} );
-							reload();
-						} }
-					/>
-				) }
+											)
+										) }
+								</td>
+							</tr>
+						) ) }
+					</tbody>
+				</table>
 			</div>
 			{ confirm && confirm.members > 0 && (
 				<ConfirmDialog

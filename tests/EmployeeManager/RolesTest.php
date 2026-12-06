@@ -71,16 +71,33 @@ class RolesTest extends WP_UnitTestCase {
 		}
 	}
 
-	public function test_existing_sites_get_the_review_permissions_on_the_next_boot() {
+	/**
+	 * @dataProvider previous_role_definitions
+	 */
+	public function test_existing_sites_get_both_sets_of_permissions_on_the_next_boot( $version, $has_reviews, $has_export ) {
 		$role = get_role( 'storesuite_shop_manager' );
-		foreach ( array( 'view', 'moderate', 'reply', 'delete' ) as $action ) {
-			$role->remove_cap( 'storesuite_reviews_' . $action );
+		if ( ! $has_reviews ) {
+			foreach ( array( 'view', 'moderate', 'reply', 'delete' ) as $action ) {
+				$role->remove_cap( 'storesuite_reviews_' . $action );
+			}
 		}
-		update_option( Roles::VERSION_OPTION, '2' );
+		if ( ! $has_export ) {
+			$role->remove_cap( 'storesuite_inventory_export' );
+		}
+		update_option( Roles::VERSION_OPTION, $version );
 
 		Roles::maybe_upgrade();
 
 		$this->assertSame( array( 'view', 'moderate', 'reply', 'delete' ), $this->review_actions( 'storesuite_shop_manager' ) );
+		$this->assertTrue( get_role( 'storesuite_shop_manager' )->has_cap( 'storesuite_inventory_export' ) );
+	}
+
+	public static function previous_role_definitions() {
+		return array(
+			'before both changes'        => array( '2', false, false ),
+			'with Product Reviews only' => array( '3', true, false ),
+			'with Inventory export only' => array( '3', false, true ),
+		);
 	}
 
 	public function test_a_save_with_a_slug_only_reaches_existing_custom_roles() {

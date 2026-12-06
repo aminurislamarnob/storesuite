@@ -6,7 +6,7 @@ import { cva } from 'class-variance-authority';
 import { cn } from '../../lib/utils';
 
 const badgeVariants = cva(
-	'ss:inline-flex ss:items-center ss:justify-center ss:rounded-md ss:px-2.5 ss:py-1.5 ss:text-[11px] ss:font-medium ss:leading-none ss:capitalize',
+	'ss:inline-flex ss:items-center ss:justify-center ss:rounded-md ss:px-2.5 ss:py-1.5 ss:text-[11px] ss:font-medium ss:leading-none',
 	{
 		variants: {
 			variant: {

@@ -83,14 +83,6 @@ class Settings {
 				'min'         => 0,
 				'max'         => 3650,
 			),
-			'low_stock_default_threshold' => array(
-				'type'        => 'number',
-				'label'       => __( 'Default low-stock threshold', 'storesuite' ),
-				'description' => __( 'Used when a product has no per-product low-stock amount set.', 'storesuite' ),
-				'default'     => 2,
-				'min'         => 0,
-				'max'         => 10000,
-			),
 		);
 	}
 
@@ -113,7 +105,10 @@ class Settings {
 		if ( ! is_array( $stored ) ) {
 			$stored = array();
 		}
-		$values = array_merge( self::get_defaults(), $stored );
+		// Only keys the schema still has: a stored value of a removed setting
+		// (such as the former default low-stock threshold) is ignored.
+		$defaults = self::get_defaults();
+		$values   = array_merge( $defaults, array_intersect_key( $stored, $defaults ) );
 
 		// The email toggles always reflect the WooCommerce email settings.
 		foreach ( self::email_toggle_fields() as $key => $email ) {
@@ -138,7 +133,10 @@ class Settings {
 	 */
 	public static function update( array $data ) {
 		$schema = self::get_schema();
-		$clean  = self::get();
+		// Stored values the schema no longer lists stay stored: get() ignores
+		// them, and a save changes only what the schema names.
+		$stored = get_option( self::OPTION_KEY, array() );
+		$clean  = array_merge( is_array( $stored ) ? $stored : array(), self::get() );
 
 		$email_toggles = self::email_toggle_fields();
 

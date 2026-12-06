@@ -17,7 +17,6 @@ import App from '../../../modules/employee-manager/src/app';
 import config from '../../../modules/employee-manager/src/config';
 import ActivityLog from '../../../modules/employee-manager/src/components/activity-log';
 import EmployeeList from '../../../modules/employee-manager/src/components/employee-list';
-import RoleManager from '../../../modules/employee-manager/src/components/role-manager';
 
 jest.mock( '../../../modules/employee-manager/src/config', () => {
 	const crud = [ 'view', 'create', 'edit', 'delete' ];
@@ -480,9 +479,27 @@ describe( 'EmployeeList without every Team action', () => {
 	} );
 } );
 
-describe( 'RoleManager', () => {
+describe( 'Roles', () => {
+	function openRoles( query = '' ) {
+		window.history.replaceState(
+			null,
+			'',
+			`/dashboard/employees/?view=roles${ query }`
+		);
+		return render( <App />, { wrapper: BrowserRouter } );
+	}
+
+	beforeEach( () => {
+		jest.spyOn( window, 'scrollTo' ).mockImplementation( () => {} );
+	} );
+
+	afterEach( () => {
+		window.scrollTo.mockRestore();
+		window.history.replaceState( null, '', '/' );
+	} );
+
 	it( 'summarises each role area by area', async () => {
-		render( <RoleManager /> );
+		openRoles();
 
 		expect(
 			within( await rowFor( 'Order Fulfiller' ) ).getByText(
@@ -511,13 +528,13 @@ describe( 'RoleManager', () => {
 		).toBeInTheDocument();
 	} );
 
-	it( 'offers Reviews moderate and reply with the extra actions', async () => {
+	it( 'offers Moderate and Reply in the Reviews permissions card', async () => {
 		const user = userEvent.setup();
 		api.createRole.mockResolvedValue( {
 			slug: 'storesuite_custom_answers',
 			label: 'Answers',
 		} );
-		render( <RoleManager /> );
+		openRoles();
 
 		expect(
 			within( await rowFor( 'Moderators' ) ).getByText(
@@ -525,26 +542,27 @@ describe( 'RoleManager', () => {
 			)
 		).toBeInTheDocument();
 
-		const reviews = screen.getByRole( 'rowheader', {
-			name: 'Reviews',
-		} ).parentElement;
+		await user.click(
+			screen.getByRole( 'link', { name: 'Add custom role' } )
+		);
+		const reviews = screen.getByRole( 'group', { name: 'Reviews' } );
 		expect(
 			within( reviews )
 				.getAllByRole( 'checkbox' )
 				.map( ( box ) => box.getAttribute( 'aria-label' ) )
 		).toEqual( [
 			'Reviews: View',
-			'Reviews: Edit',
-			'Reviews: Delete',
 			'Reviews: Moderate',
+			'Reviews: Edit',
 			'Reviews: Reply',
+			'Reviews: Delete',
 		] );
-		expect( within( reviews ).getAllByText( 'Not available' ) ).toHaveLength(
-			1
-		);
+		expect( checkbox( 'Reviews: Moderate' ) ).toBeEnabled();
 		expect( checkbox( 'Reviews: Edit' ) ).toBeDisabled();
 		expect(
-			screen.getByText( /Moderate, Reply, Refund and Export include View/ )
+			screen.getByText(
+				/Moderate, Reply, Refund and Export include View/
+			)
 		).toBeInTheDocument();
 
 		await user.type( screen.getByLabelText( /Role name/ ), 'Answers' );
@@ -558,9 +576,9 @@ describe( 'RoleManager', () => {
 		} );
 	} );
 
-	it( 'offers actions on custom roles only and opens one in the grid', async () => {
+	it( 'offers actions on custom roles only and opens the editor', async () => {
 		const user = userEvent.setup();
-		render( <RoleManager /> );
+		openRoles();
 
 		const predefined = await rowFor( 'Order Fulfiller' );
 		expect( within( predefined ).queryByRole( 'button' ) ).toBeNull();
@@ -572,12 +590,18 @@ describe( 'RoleManager', () => {
 			} )
 		);
 		await user.click(
-			within( packers ).getByRole( 'button', { name: 'Edit' } )
+			within( packers ).getByRole( 'link', { name: 'Edit' } )
 		);
 
 		expect(
-			screen.getByRole( 'heading', { name: 'Edit Packers' } )
+			await screen.findByRole( 'heading', { name: 'Edit Packers' } )
 		).toBeInTheDocument();
+		expect( window.location.search ).toBe(
+			'?view=roles&role_editor=storesuite_custom_packers'
+		);
+		expect(
+			screen.queryByRole( 'region', { name: 'Staff roles' } )
+		).not.toBeInTheDocument();
 		expect( screen.getByLabelText( /Role name/ ) ).toHaveFocus();
 		expect( screen.getByLabelText( /Role name/ ) ).toHaveValue( 'Packers' );
 		expect( checkbox( 'Products: Delete' ) ).toBeChecked();
@@ -585,29 +609,31 @@ describe( 'RoleManager', () => {
 		expect( checkbox( 'Orders: Add' ) ).not.toBeChecked();
 	} );
 
-	it( 'disables what you do not hold and marks what an area does not offer', async () => {
-		render( <RoleManager /> );
-		await rowFor( 'Packers' );
+	it( 'groups available permissions by area and disables permissions you do not hold', () => {
+		openRoles( '&role_editor=new' );
 
 		// Not held by the signed-in user.
-		expect( checkbox( 'Orders: Refund' ) ).toBeDisabled();
 		expect( checkbox( 'Orders: Add' ) ).toBeDisabled();
 		expect( checkbox( 'Coupons: View' ) ).toBeDisabled();
 		expect( checkbox( 'Orders: Edit' ) ).toBeEnabled();
 
 		// Analytics offers View only.
-		const analytics = screen.getByRole( 'rowheader', {
+		const analytics = screen.getByRole( 'group', {
 			name: 'Analytics',
-		} ).parentElement;
+		} );
 		expect( within( analytics ).getAllByRole( 'checkbox' ) ).toHaveLength(
 			1
 		);
-		expect(
-			within( analytics ).getAllByText( 'Not available' )
-		).toHaveLength( 4 );
+		expect( within( analytics ).getByText( 'View' ) ).toBeVisible();
 		expect(
 			screen.queryByRole( 'checkbox', { name: 'Analytics: Add' } )
 		).not.toBeInTheDocument();
+
+		const orders = screen.getByRole( 'group', { name: 'Orders' } );
+		expect( within( orders ).getByText( 'Refund' ) ).toBeVisible();
+		expect(
+			within( orders ).getByRole( 'checkbox', { name: 'Orders: Refund' } )
+		).toBeDisabled();
 
 		// Delete is Remove on Team.
 		expect( checkbox( 'Team: Remove' ) ).toBeEnabled();
@@ -622,9 +648,15 @@ describe( 'RoleManager', () => {
 			slug: 'storesuite_custom_leads',
 			label: 'Leads',
 		} );
-		render( <RoleManager /> );
-		await rowFor( 'Packers' );
+		openRoles( '&role_type=predefined' );
+		await rowFor( 'Order Fulfiller' );
 
+		await user.click(
+			screen.getByRole( 'link', { name: 'Add custom role' } )
+		);
+		expect(
+			screen.queryByRole( 'region', { name: 'Staff roles' } )
+		).not.toBeInTheDocument();
 		await user.type( screen.getByLabelText( /Role name/ ), 'Leads' );
 		await user.click( checkbox( 'Products: Edit' ) );
 		await user.click( checkbox( 'Products: Delete' ) );
@@ -649,7 +681,13 @@ describe( 'RoleManager', () => {
 		expect(
 			await findNotice( 'The Leads role was added.' )
 		).toBeInTheDocument();
-		expect( screen.getByLabelText( /Role name/ ) ).toHaveValue( '' );
+		expect(
+			screen.queryByLabelText( /Role name/ )
+		).not.toBeInTheDocument();
+		expect(
+			screen.getByRole( 'combobox', { name: 'Filter by role type' } )
+		).toHaveValue( 'custom' );
+		await rowFor( 'Packers' );
 	} );
 
 	it( 'keeps what a role holds beyond you when you edit it', async () => {
@@ -658,7 +696,7 @@ describe( 'RoleManager', () => {
 			slug: 'storesuite_custom_refunders',
 			label: 'Refunders',
 		} );
-		render( <RoleManager /> );
+		openRoles();
 		const refunders = await rowFor( 'Refunders' );
 
 		await user.click(
@@ -667,9 +705,10 @@ describe( 'RoleManager', () => {
 			} )
 		);
 		await user.click(
-			within( refunders ).getByRole( 'button', { name: 'Edit' } )
+			within( refunders ).getByRole( 'link', { name: 'Edit' } )
 		);
 
+		await screen.findByRole( 'heading', { name: 'Edit Refunders' } );
 		expect( checkbox( 'Orders: Refund' ) ).toBeChecked();
 		expect( checkbox( 'Orders: Refund' ) ).toBeDisabled();
 		expect( checkbox( 'Orders: View' ) ).toBeDisabled();
@@ -686,11 +725,14 @@ describe( 'RoleManager', () => {
 				permissions: { orders: [ 'view', 'refund' ] },
 			}
 		);
+		expect(
+			await findNotice( 'The Refunders role was updated.' )
+		).toBeInTheDocument();
 	} );
 
 	it( 'hides role changes you may not make', async () => {
 		config.can = { team: [], roles: [ 'view' ] };
-		render( <RoleManager /> );
+		openRoles();
 
 		const packers = await rowFor( 'Packers' );
 		expect( within( packers ).queryByRole( 'button' ) ).toBeNull();
@@ -698,14 +740,14 @@ describe( 'RoleManager', () => {
 			within( packers ).getByText( 'You can’t change roles' )
 		).toBeInTheDocument();
 		expect(
-			screen.queryByRole( 'heading', { name: 'Add custom role' } )
+			screen.queryByRole( 'link', { name: 'Add custom role' } )
 		).not.toBeInTheDocument();
 	} );
 
 	it( 'offers only the role actions you hold', async () => {
 		const user = userEvent.setup();
 		config.can = { team: [], roles: [ 'view', 'create', 'delete' ] };
-		render( <RoleManager /> );
+		openRoles();
 
 		const packers = await rowFor( 'Packers' );
 		await user.click(
@@ -719,13 +761,108 @@ describe( 'RoleManager', () => {
 				.map( ( button ) => button.textContent )
 		).toEqual( [ '', 'Delete' ] );
 		expect(
-			screen.getByRole( 'heading', { name: 'Add custom role' } )
+			screen.getByRole( 'link', { name: 'Add custom role' } )
 		).toBeInTheDocument();
+	} );
+
+	it( 'filters roles by type and restores the filter after cancelling a new role', async () => {
+		const user = userEvent.setup();
+		openRoles();
+		await rowFor( 'Packers' );
+
+		const filter = screen.getByRole( 'combobox', {
+			name: 'Filter by role type',
+		} );
+		await user.selectOptions( filter, 'custom' );
+		expect(
+			screen.queryByText( 'Order Fulfiller' )
+		).not.toBeInTheDocument();
+		expect( screen.getByText( 'Packers' ) ).toBeInTheDocument();
+		expect( window.location.search ).toBe( '?view=roles&role_type=custom' );
+
+		await user.click(
+			screen.getByRole( 'link', { name: 'Add custom role' } )
+		);
+		await user.click(
+			await screen.findByRole( 'button', { name: 'Cancel' } )
+		);
+		await rowFor( 'Packers' );
+		expect(
+			screen.getByRole( 'combobox', { name: 'Filter by role type' } )
+		).toHaveValue( 'custom' );
+
+		const restoredFilter = screen.getByRole( 'combobox', {
+			name: 'Filter by role type',
+		} );
+		await user.selectOptions( restoredFilter, 'predefined' );
+		expect( screen.queryByText( 'Packers' ) ).not.toBeInTheDocument();
+		expect( screen.getByText( 'Order Fulfiller' ) ).toBeInTheDocument();
+		await user.selectOptions( restoredFilter, '' );
+		expect( screen.getByText( 'Packers' ) ).toBeInTheDocument();
+	} );
+
+	it( 'loads a custom role directly from the editor URL', async () => {
+		openRoles( '&role_editor=storesuite_custom_packers' );
+		expect(
+			await screen.findByRole( 'heading', { name: 'Edit Packers' } )
+		).toBeInTheDocument();
+		expect( screen.getByLabelText( /Role name/ ) ).toHaveValue( 'Packers' );
+	} );
+
+	it.each( [
+		[ 'new', 'Add custom role' ],
+		[ 'storesuite_custom_packers', 'Edit Packers' ],
+	] )(
+		'returns from the %s title row without saving',
+		async ( editor, title ) => {
+			const user = userEvent.setup();
+			openRoles( `&role_type=custom&role_editor=${ editor }` );
+			const heading = await screen.findByRole( 'heading', {
+				name: title,
+			} );
+			await user.type( screen.getByLabelText( /Role name/ ), ' Changed' );
+			await user.click(
+				within( heading.parentElement ).getByRole( 'button', {
+					name: 'Back to roles',
+				} )
+			);
+
+			await rowFor( 'Packers' );
+			expect( window.location.search ).toBe(
+				'?view=roles&role_type=custom'
+			);
+			expect( api.createRole ).not.toHaveBeenCalled();
+			expect( api.updateRole ).not.toHaveBeenCalled();
+		}
+	);
+
+	it( 'rejects direct editor links for predefined roles and restricted users', async () => {
+		const predefined = openRoles(
+			'&role_editor=storesuite_order_fulfiller'
+		);
+		expect(
+			await findNotice( 'This custom role is unavailable.' )
+		).toBeInTheDocument();
+		expect(
+			screen.queryByLabelText( /Role name/ )
+		).not.toBeInTheDocument();
+		predefined.unmount();
+
+		config.can = { team: [], roles: [ 'view' ] };
+		openRoles( '&role_editor=new' );
+		expect(
+			await findNotice(
+				'You do not have permission to change this role.'
+			)
+		).toBeInTheDocument();
+		expect(
+			screen.queryByLabelText( /Role name/ )
+		).not.toBeInTheDocument();
 	} );
 
 	it( 'explains instead of deleting a role someone holds', async () => {
 		const user = userEvent.setup();
-		render( <RoleManager /> );
+		openRoles();
 		const packers = await rowFor( 'Packers' );
 
 		await user.click(
@@ -756,7 +893,7 @@ describe( 'RoleManager', () => {
 	it( 'deletes an unused role after confirming', async () => {
 		const user = userEvent.setup();
 		api.deleteRole.mockResolvedValue( { deleted: true } );
-		render( <RoleManager /> );
+		openRoles();
 		const temps = await rowFor( 'Temps' );
 
 		await user.click(

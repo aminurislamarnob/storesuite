@@ -1,6 +1,5 @@
 .storesuite-team {
 	min-width: 0;
-	container: storesuite-team / inline-size;
 
 	.components-notice {
 		margin: 0 0 16px;
@@ -135,77 +134,115 @@
 	margin-inline-end: 8px;
 }
 
-// Roles: the table, then the form below it; the permission grid needs the
-// full width.
-.storesuite-team-roles-layout {
+.storesuite-team-roles {
+
+	.storesuite-team-filter {
+		flex-basis: 160px;
+	}
+
+	.storesuite-team-add-role {
+		margin-inline-start: auto;
+	}
+}
+
+.storesuite-team-role-fields {
+	display: grid;
+	gap: 24px;
+	min-width: 0;
+	margin: 0 0 24px;
+	padding: 0;
+	border: 0;
+}
+
+.storesuite-team-role-details .storesuite-form-group:last-child {
+	margin-bottom: 0;
+}
+
+.storesuite-card-title.storesuite-team-role-header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	padding-block: 8px;
+
+	h3 {
+		flex: 1 1 0;
+		min-width: 0;
+		margin: 0;
+		color: inherit;
+		font: inherit;
+		overflow-wrap: anywhere;
+	}
+
+	.my-storesuite-button-light {
+		margin-inline-start: auto;
+
+		&:not(:hover) {
+			background-color: var(--storesuite-surface-bg);
+			color: var(--storesuite-text-color);
+		}
+
+		&:focus-visible {
+			outline: 2px solid currentcolor;
+			outline-offset: 2px;
+		}
+	}
+}
+
+.storesuite-team-permissions-title {
+	margin: 0 0 4px;
+	color: var(--storesuite-text-black);
+	font-size: 16px;
+	font-weight: 600;
+}
+
+.storesuite-team-permissions-note {
+	margin: 0 0 16px;
+	color: var(--storesuite-text-color);
+	font-size: 13px;
+}
+
+.storesuite-team-permission-cards {
 	display: grid;
 	gap: 24px;
 }
 
-.storesuite-team-permissions {
+.storesuite-team-permission-card {
 	min-width: 0;
-	margin: 0 0 20px;
-	padding: 0;
-	border: 0;
+	padding: 16px;
+	border: 1px solid var(--storesuite-border-color);
+	border-radius: var(--storesuite-control-radius);
+	background-color: var(--storesuite-surface-bg);
 
-	legend {
-		margin-bottom: 12px;
+	h4 {
+		margin: 0 0 12px;
 		color: var(--storesuite-text-black);
-		font-weight: 500;
+		font-size: 16px;
+		font-weight: 600;
 	}
 }
 
-.storesuite-team-grid {
-	width: 100%;
-	margin: 0 0 8px;
-	border-collapse: collapse;
-
-	th,
-	td {
-		padding: 8px 10px;
-		border-bottom: 1px solid var(--storesuite-border-color, #e5e7eb);
-		text-align: center;
-		vertical-align: middle;
-	}
-
-	thead th {
-		color: var(--storesuite-text-color-light);
-		font-size: 13px;
-		font-weight: 500;
-	}
-
-	tbody th {
-		color: var(--storesuite-text-black);
-		font-weight: 500;
-	}
-
-	th:first-child {
-		text-align: start;
-	}
-
-	label {
-		cursor: pointer;
-	}
+.storesuite-team-permission-options {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 12px 16px;
 }
 
-// The dashboard's checkbox (`.my-storesuite-checkbox`), plus the focus ring
-// and the disabled look the core rules leave out.
-.storesuite-team-grid-check {
-	display: inline-flex;
+.storesuite-team-permission-option {
+	display: flex;
 	align-items: center;
-	gap: 6px;
-	vertical-align: middle;
+	gap: 16px;
+	min-height: 24px;
+	color: var(--storesuite-text-color);
+	font-size: 14px;
+	cursor: pointer;
 
 	.my-storesuite-checkbox {
 		flex: 0 0 auto;
 	}
 
 	.my-storesuite-checkbox-input {
-		cursor: pointer;
-
-		&:disabled {
-			cursor: not-allowed;
-		}
+		cursor: inherit;
 	}
 
 	.my-storesuite-tick {
@@ -216,7 +253,7 @@
 	}
 
 	.my-storesuite-checkbox-input:focus-visible ~ .my-storesuite-checkbox-back {
-		outline: 2px solid var(--storesuite-primary-bg);
+		outline: 2px solid currentcolor;
 		outline-offset: 2px;
 	}
 
@@ -224,95 +261,9 @@
 		opacity: 0.5;
 	}
 
-	&:has(:disabled) label {
+	&:has(:disabled) {
 		cursor: not-allowed;
 	}
-}
-
-.storesuite-team-grid-extra {
-	white-space: nowrap;
-
-	.storesuite-team-grid-check + .storesuite-team-grid-check {
-		margin-inline-start: 12px;
-	}
-}
-
-.storesuite-team-grid-na {
-	color: var(--storesuite-text-color-light);
-}
-
-// The action name beside each box shows only in the phone layout, where
-// there are no column headings.
-.storesuite-team-grid-name {
-	position: absolute;
-	width: 1px;
-	height: 1px;
-	overflow: hidden;
-	clip-path: inset(50%);
-	white-space: nowrap;
-}
-
-// Phones: each area becomes a card listing its actions.
-@container storesuite-team (width < 560px) {
-
-	.storesuite-team-grid {
-
-		&,
-		tbody,
-		tr,
-		th,
-		td {
-			display: block;
-		}
-
-		thead {
-			display: none;
-		}
-
-		tr {
-			margin-bottom: 12px;
-			padding: 12px;
-			border: 1px solid var(--storesuite-border-color, #e5e7eb);
-			border-radius: 6px;
-		}
-
-		tbody th {
-			padding: 0 0 8px;
-			border: 0;
-		}
-
-		td {
-			display: inline-block;
-			min-width: 0;
-			margin: 4px 16px 4px 0;
-			padding: 0;
-			border: 0;
-			text-align: start;
-		}
-
-		td.storesuite-team-grid-extra:has(> .storesuite-team-grid-na) {
-			display: none;
-		}
-
-		.storesuite-team-grid-name {
-			position: static;
-			width: auto;
-			height: auto;
-			overflow: visible;
-			clip-path: none;
-		}
-
-		.storesuite-team-grid-na .storesuite-team-grid-name {
-			margin-inline-end: 6px;
-		}
-	}
-}
-
-.storesuite-team-role-form fieldset {
-	min-width: 0;
-	margin: 0;
-	padding: 0;
-	border: 0;
 }
 
 .storesuite-team-form-actions {

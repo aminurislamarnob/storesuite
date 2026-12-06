@@ -19,6 +19,10 @@
 }
 
 @media ( max-width: 767px ) {
+	.storesuite-team-role-form .storesuite-team-permission-options {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+
 	/* Off-canvas sidebar */
 	.my-storesuite-container .my-storesuite-sidebar {
 		--storesuite-sidebar-current-width: var( --storesuite-sidebar-width-expanded );
@@ -240,12 +244,13 @@
 	}
 
 	/* No bulk action for this user: the select cell is empty, so the
-	   card starts at the next cell. */
-	.storesuite-list-table tr.storesuite-list-row td.check-column:not(:has(input)) {
+	   card starts at the next cell. React lists draw the row checkbox as a
+	   button with role="checkbox", so that counts as a checkbox too. */
+	.storesuite-list-table tr.storesuite-list-row td.check-column:not(:has(input, [role="checkbox"])) {
 		display: none;
 	}
 
-	.storesuite-list-table tr.storesuite-list-row td.check-column:not(:has(input)) + td {
+	.storesuite-list-table tr.storesuite-list-row td.check-column:not(:has(input, [role="checkbox"])) + td {
 		border-top: 0 !important;
 	}
 
@@ -288,6 +293,18 @@
 		clip-path: inset(50%);
 	}
 
+	/* The sortable headings stay on screen, in a line above the cards. */
+	.storesuite-stock-list thead th.storesuite-stock-sortable {
+		position: static;
+		display: inline-block;
+		width: auto;
+		height: auto;
+		padding: 8px 16px 8px 0 !important;
+		overflow: visible;
+		clip-path: none;
+		border: 0;
+	}
+
 	.storesuite-stock-list .storesuite-stock-select-all-label {
 		display: inline;
 	}
@@ -302,6 +319,12 @@
 
 	.storesuite-stock-list tr.storesuite-list-row td.storesuite-stock-quantity-cell {
 		flex-wrap: wrap;
+	}
+
+	/* A row without stock management has nothing to save: no empty
+	   "Actions" line on its card. */
+	.storesuite-stock-list tr.storesuite-list-row td:empty {
+		display: none;
 	}
 
 	.storesuite-list-table .storesuite-dropdown {
@@ -703,6 +726,10 @@
 }
 
 @media ( max-width: 575px ) {
+	.storesuite-team-role-form .storesuite-team-permission-options {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
 	/* Header: icon-only Visit Home button */
 	.storesuite-header-right {
 		gap: 10px;

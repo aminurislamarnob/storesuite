@@ -16,9 +16,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /**
  * Inventory management module: a stock list across products/variations with
- * inline + bulk quantity edits, a low-stock view and dashboard widget, a stock
+ * inline + bulk quantity edits, a low-stock view, a stock
  * movement log, and low-stock email alerts. Registers the `inventory`
- * permission area: view, and edit for stock changes.
+ * permission area: view, edit for stock changes, and export for the CSV.
  */
 class Module extends BaseModule {
 
@@ -93,10 +93,36 @@ class Module extends BaseModule {
 		add_filter( 'storesuite_capability_registry', array( $this, 'register_capability' ) );
 		add_filter( 'storesuite_permission_list', array( $this, 'register_permission_list' ) );
 		add_filter( 'storesuite_endpoint_inventory_title', array( $this, 'endpoint_title' ) );
+		add_filter( 'storesuite_notification', array( $this, 'link_stock_notification' ), 10, 2 );
 
 		( new StockLog() )->register();
 		( new Emails\Manager() )->register();
-		RestController::register_cache_busting();
+	}
+
+	/**
+	 * Point a bell stock notice at the stock list showing that product alone
+	 * (its `product_id` address argument), for users who can view Inventory.
+	 * Core links it to the product's edit page; a notice for a product that
+	 * no longer exists has no link and keeps none.
+	 *
+	 * @param array  $notification Notification as core built it.
+	 * @param object $row          Stored notification row.
+	 * @return array
+	 */
+	public function link_stock_notification( $notification, $row ) {
+		if ( ! is_array( $notification ) || ! is_object( $row )
+			|| ! in_array( $row->type ?? '', array( 'low_stock', 'out_of_stock' ), true )
+			|| '' === ( $notification['url'] ?? '' )
+			|| ! storesuite_current_user_can( self::AREA ) ) {
+			return $notification;
+		}
+
+		$page = storesuite_get_navigation_url( self::ENDPOINT );
+		if ( $page ) {
+			$notification['url'] = add_query_arg( 'product_id', (int) $row->object_id, $page );
+		}
+
+		return $notification;
 	}
 
 	/**
@@ -138,7 +164,7 @@ class Module extends BaseModule {
 		if ( is_array( $areas ) ) {
 			$areas[ self::AREA ] = array(
 				'label'   => __( 'Inventory', 'storesuite' ),
-				'actions' => array( 'view', 'edit' ),
+				'actions' => array( 'view', 'edit', 'export' ),
 				'order'   => 100,
 			);
 		}
@@ -176,10 +202,10 @@ class Module extends BaseModule {
 
 		$routes = array(
 			'GET /' . $base                         => 'inventory.view',
+			'GET /' . $base . '/export'             => 'inventory.export',
 			'POST /' . $base . '/(?P<id>\\d+)/stock' => 'inventory.edit',
 			'POST /' . $base . '/bulk'              => 'inventory.edit',
 			'GET /' . $base . '/log'                => 'inventory.view',
-			'GET /' . $base . '/low-stock'          => 'inventory.view',
 		);
 
 		foreach ( $routes as $route => $needs ) {
@@ -368,6 +394,15 @@ class Module extends BaseModule {
 			);
 		}
 
+		// The movement log's type filter, named as the log rows are.
+		$log_types = array();
+		foreach ( StockLog::type_labels() as $key => $label ) {
+			$log_types[] = array(
+				'key'   => $key,
+				'label' => $label,
+			);
+		}
+
 		return array(
 			'root'       => esc_url_raw( rest_url() ),
 			'nonce'      => wp_create_nonce( 'wp_rest' ),
@@ -375,6 +410,7 @@ class Module extends BaseModule {
 			'views'      => $views,
 			'perPage'    => (int) apply_filters( 'storesuite_inventory_per_page', 20 ),
 			'logPerPage' => (int) apply_filters( 'storesuite_stock_log_per_page', 30 ),
+			'logTypes'   => $log_types,
 			// The Inventory actions the user holds; without edit the list is read-only.
 			'can'        => Registry::current_user_actions( self::AREA ),
 			// The empty-list illustration, with the Inventory icon.
@@ -418,7 +454,7 @@ class Module extends BaseModule {
 		return array(
 			'label'       => __( 'Inventory', 'storesuite' ),
 			'title'       => __( 'Inventory Settings', 'storesuite' ),
-			'description' => __( 'Configure stock alert emails, the stock movement log, and the default low-stock threshold.', 'storesuite' ),
+			'description' => __( 'Configure stock alert emails and the stock movement log. The store-wide low-stock threshold is set in WooCommerce → Settings → Products → Inventory.', 'storesuite' ),
 		);
 	}
 

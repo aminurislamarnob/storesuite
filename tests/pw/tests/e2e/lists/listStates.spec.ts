@@ -42,16 +42,16 @@ test( 'a stale Inventory page returns to available rows without dropping the sea
 } ) => {
 	const product = seed.products.hoodie;
 	await page.goto(
-		`${ dashboardPath }/inventory/?search_by=${ product.sku }&paged=2`
+		`${ dashboardPath }/inventory/?search_by=${ product.sku }&pg=2`
 	);
 	const table = page.getByRole( 'table', { name: 'Inventory stock' } );
 	await expect(
-		table.getByRole( 'link', { name: product.name } )
+		table.getByRole( 'link', { name: product.name, exact: true } )
 	).toBeVisible();
 	await expect( page ).toHaveURL(
 		( url ) =>
 			url.searchParams.get( 'search_by' ) === product.sku &&
-			! url.searchParams.has( 'paged' )
+			! url.searchParams.has( 'pg' )
 	);
 } );
 
@@ -191,7 +191,7 @@ test( 'the Inventory Stock list exposes loading and retries the current search a
 		page.getByPlaceholder( 'Search product or SKU' )
 	).toHaveValue( product.sku );
 	await expect(
-		table.getByRole( 'link', { name: product.name } )
+		table.getByRole( 'link', { name: product.name, exact: true } )
 	).toBeVisible();
 	await expect( retry ).toBeHidden();
 } );
@@ -217,17 +217,17 @@ test( 'the Inventory Stock list distinguishes an empty collection from a search 
 	await page.goto( `${ dashboardPath }/inventory/` );
 	const table = page.getByRole( 'table', { name: 'Inventory stock' } );
 	await expect(
-		table.getByText( 'No stock-managed products yet.' )
+		table.getByText( 'No products yet.' )
 	).toBeVisible();
 
 	await page
 		.getByPlaceholder( 'Search product or SKU' )
 		.fill( 'missing-stock-276' );
 	await expect(
-		table.getByText( 'No matching stock-managed products.' )
+		table.getByText( 'No matching products.' )
 	).toBeVisible();
 	await expect(
-		table.getByText( 'No stock-managed products yet.' )
+		table.getByText( 'No products yet.' )
 	).toBeHidden();
 } );
 

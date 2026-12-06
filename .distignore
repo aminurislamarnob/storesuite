@@ -50,4 +50,8 @@ webpack-dependency-mapping.js
 webpack-entries.js
 base-tailwind.config.js
 CLAUDE.md
+AGENTS.md
+.nvmrc
 /.claude
+/.agents
+phpcs.xml

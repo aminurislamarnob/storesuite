@@ -95,6 +95,19 @@ class SettingsControllerTest extends StoreSuiteTestCase {
 		$this->assertSame( 'no', storesuite_get_option_by_key( 'storesuite_acf_product_fields' ), 'A denied write must not persist anything.' );
 	}
 
+	public function test_stock_notification_switch_round_trips() {
+		wp_set_current_user( $this->admin_id );
+
+		$response = $this->do_rest_request( 'POST', self::ROUTE, array( 'storesuite_notification_stock' => 'no' ) );
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( 'no', $response->get_data()['storesuite_notification_stock'] );
+		$this->assertSame( 'no', $this->do_rest_request( 'GET', self::ROUTE )->get_data()['storesuite_notification_stock'] );
+
+		$this->assertSame( 400, $this->do_rest_request( 'POST', self::ROUTE, array( 'storesuite_notification_stock' => 'maybe' ) )->get_status() );
+		$this->assertSame( 'no', storesuite_get_option_by_key( 'storesuite_notification_stock' ) );
+	}
+
 	public function test_seo_editor_preference_requires_an_administrator_and_a_supported_provider() {
 		wp_set_current_user( $this->admin_id );
 		$request = array( 'storesuite_seo_provider' => 'rank_math' );

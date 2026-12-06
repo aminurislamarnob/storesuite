@@ -166,9 +166,9 @@ When a customer leaves a review, the bell in the top bar lets you know. If you c
 
 ## Who Can Do What
 
-![Reviews permissions in the role editor](screenshots/screenshot-62.png)
+![Reviews permissions card in the role editor](screenshots/screenshot-62.png)
 
-If you run your store with a team, each kind of review work is its own permission. You decide exactly who can do what. Set them in **Team → Roles**, on the **Reviews** row of a role:
+In **Team → Roles**, click **Add custom role** or choose **Edit** from an existing custom role’s actions menu. Use the **Reviews** card under **Permissions** to choose what the role can do.
 
 | Permission | What it lets a team member do |
 |------------|-------------------------------|
