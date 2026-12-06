@@ -137,7 +137,8 @@ class Module extends BaseModule {
 			return $entries;
 		}
 
-		$base = 'storesuite/v1/reviews';
+		$base   = 'storesuite/v1/reviews';
+		$review = $base . '/(?P<id>\\d+)';
 
 		$entries[ 'endpoint:' . self::ENDPOINT ] = array(
 			'variants' => array(
@@ -150,7 +151,8 @@ class Module extends BaseModule {
 		);
 
 		$routes = array(
-			'GET /' . $base => 'reviews.view',
+			'GET /' . $base   => 'reviews.view',
+			'GET /' . $review => 'reviews.view',
 		);
 
 		foreach ( $routes as $route => $needs ) {
