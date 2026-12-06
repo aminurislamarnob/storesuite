@@ -35,3 +35,20 @@ export function getReviews( params ) {
 export function getReview( id ) {
 	return apiFetch( { path: `${ BASE }/${ id }` } );
 }
+
+/**
+ * PUT a review's new text, stars or both. Resolves with the saved review as
+ * getReview() returns it; invalid changes reject with the code
+ * `storesuite_review_invalid` and a message to show.
+ *
+ * @param {number} id      Review ID.
+ * @param {Object} changes `{ content?: string, rating?: number }`.
+ * @return {Promise<Object>} The saved review.
+ */
+export function updateReview( id, changes ) {
+	return apiFetch( {
+		path: `${ BASE }/${ id }`,
+		method: 'PUT',
+		data: changes,
+	} );
+}
