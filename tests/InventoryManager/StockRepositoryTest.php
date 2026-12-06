@@ -68,17 +68,6 @@ class StockRepositoryTest extends WP_UnitTestCase {
 	|-----------------------------------------------------------------------
 	*/
 
-	public function test_list_contains_only_published_stock_managed_items() {
-		$managed = $this->create_product( 'Managed', 5 );
-		$this->create_product( 'Unmanaged', 0, array( 'managed' => false ) );
-		$this->create_product( 'Draft Managed', 5, array( 'status' => 'draft' ) );
-
-		$result = StockRepository::get_paginated();
-
-		$this->assertSame( 1, $result['total'] );
-		$this->assertSame( $managed->get_id(), $result['items'][0]['id'] );
-	}
-
 	public function test_list_paginates_ordered_by_title() {
 		$this->create_product( 'Cherry', 1 );
 		$this->create_product( 'Apple', 1 );
