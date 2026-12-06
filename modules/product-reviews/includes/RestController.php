@@ -115,6 +115,34 @@ class RestController extends WP_REST_Controller {
 				),
 			)
 		);
+
+		register_rest_route(
+			$this->namespace,
+			'/' . $this->rest_base . '/bulk',
+			array(
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => array( $this, 'bulk_change_status' ),
+					'permission_callback' => $this->allow( 'moderate' ),
+					'args'                => array(
+						// Restore is offered on one review only.
+						'action' => array(
+							'type'     => 'string',
+							'enum'     => array( 'approve', 'unapprove', 'spam', 'trash' ),
+							'required' => true,
+						),
+						// At most one list page of reviews.
+						'ids'    => array(
+							'type'     => 'array',
+							'items'    => array( 'type' => 'integer' ),
+							'minItems' => 1,
+							'maxItems' => 100,
+							'required' => true,
+						),
+					),
+				),
+			)
+		);
 	}
 
 	/**
@@ -271,6 +299,51 @@ class RestController extends WP_REST_Controller {
 				'changed'       => $result['changed'],
 				'status'        => $result['status'],
 				'review'        => ReviewRepository::format_thread( $this->review_of( $comment ) ),
+				'pending_count' => ReviewRepository::pending_count(),
+			)
+		);
+	}
+
+	/**
+	 * POST one status change on several reviews: `{ results, pending_count }`.
+	 * `results` holds one entry per review, in the order asked, a repeated
+	 * ID once: `{ id, success: true, changed, status }`, or `{ id, success:
+	 * false, code, message }` for an ID that names no review or a change that
+	 * failed. Replies are never changed here.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response
+	 */
+	public function bulk_change_status( $request ) {
+		$action  = (string) $request->get_param( 'action' );
+		$ids     = array_unique( array_map( 'intval', (array) $request->get_param( 'ids' ) ) );
+		$results = array();
+
+		foreach ( $ids as $id ) {
+			$review = ReviewRepository::find( $id );
+			$result = $review ? ReviewModeration::apply( $review, $action ) : $this->review_not_found();
+
+			if ( is_wp_error( $result ) ) {
+				$results[] = array(
+					'id'      => $id,
+					'success' => false,
+					'code'    => $result->get_error_code(),
+					'message' => $result->get_error_message(),
+				);
+				continue;
+			}
+
+			$results[] = array(
+				'id'      => $id,
+				'success' => true,
+				'changed' => $result['changed'],
+				'status'  => $result['status'],
+			);
+		}
+
+		return rest_ensure_response(
+			array(
+				'results'       => $results,
 				'pending_count' => ReviewRepository::pending_count(),
 			)
 		);

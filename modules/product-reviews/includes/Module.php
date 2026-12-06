@@ -157,6 +157,7 @@ class Module extends BaseModule {
 			'GET /' . $base . '/product-lookup' => 'reviews.view',
 			'GET /' . $review                   => 'reviews.view',
 			'POST /' . $review . '/status'      => 'reviews.moderate',
+			'POST /' . $base . '/bulk'          => 'reviews.moderate',
 		);
 
 		foreach ( $routes as $route => $needs ) {
