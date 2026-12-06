@@ -104,6 +104,12 @@ class RestController extends WP_REST_Controller {
 						),
 					),
 				),
+				array(
+					'methods'             => WP_REST_Server::EDITABLE,
+					'callback'            => array( $this, 'update_item' ),
+					'permission_callback' => $this->allow( 'edit' ),
+					'args'                => $this->edit_args(),
+				),
 			)
 		);
 	}
@@ -211,6 +217,36 @@ class RestController extends WP_REST_Controller {
 	}
 
 	/**
+	 * Argument schema for the edit route. The text and the rating are
+	 * checked by the handler (ReviewEditor::validate()), which says what is
+	 * wrong in words a store owner reads; a null `sanitize_callback` keeps
+	 * WordPress's own type check from answering first.
+	 *
+	 * @return array
+	 */
+	private function edit_args() {
+		return array(
+			'id'      => array(
+				'type'              => 'integer',
+				'minimum'           => 1,
+				'sanitize_callback' => 'absint',
+			),
+			'content' => array(
+				'description'       => __( 'The review text.', 'storesuite' ),
+				'type'              => 'string',
+				'sanitize_callback' => null,
+			),
+			'rating'  => array(
+				'description'       => __( 'The star rating, 1 to 5.', 'storesuite' ),
+				'type'              => 'integer',
+				'minimum'           => 1,
+				'maximum'           => 5,
+				'sanitize_callback' => null,
+			),
+		);
+	}
+
+	/**
 	 * GET a page of products that have reviews, with their average rating
 	 * and review count.
 	 *
@@ -296,5 +332,50 @@ class RestController extends WP_REST_Controller {
 		}
 
 		return rest_ensure_response( ReviewRepository::format_thread( $review ) );
+	}
+
+	/**
+	 * PUT a review's new text, star rating or both.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return \WP_REST_Response|WP_Error The review with its replies, as GET returns it.
+	 */
+	public function update_item( $request ) {
+		$review = ReviewRepository::find( (int) $request->get_param( 'id' ) );
+
+		if ( ! $review ) {
+			return new WP_Error(
+				'storesuite_review_not_found',
+				__( 'This review does not exist, or it is not a product review.', 'storesuite' ),
+				array( 'status' => 404 )
+			);
+		}
+
+		$changes = array(
+			'content' => $request->get_param( 'content' ),
+			'rating'  => $request->get_param( 'rating' ),
+		);
+		$invalid = ReviewEditor::validate( $changes );
+
+		if ( $invalid ) {
+			return $invalid;
+		}
+
+		$saved = ReviewEditor::update( $review, $changes );
+
+		if ( is_wp_error( $saved ) ) {
+			return $saved;
+		}
+
+		/**
+		 * Fires after a review's text or stars were changed from the
+		 * dashboard. Edits made in WordPress admin do not fire it.
+		 *
+		 * @param int         $review_id Review (comment) ID.
+		 * @param \WP_Comment $review    The saved review.
+		 */
+		do_action( 'storesuite_review_updated', (int) $saved->comment_ID, $saved );
+
+		return rest_ensure_response( ReviewRepository::format_thread( $saved ) );
 	}
 }

@@ -377,7 +377,7 @@ class NotificationManager {
 				break;
 		}
 
-		return array(
+		$notification = array(
 			'id'       => (int) $row->id,
 			'type'     => $row->type,
 			'title'    => $title,
@@ -387,5 +387,24 @@ class NotificationManager {
 			'time_ago' => sprintf( __( '%s ago', 'storesuite' ), human_time_diff( strtotime( $row->created_at . ' UTC' ), time() ) ),
 			'is_seen'  => null !== $row->seen_at,
 		);
+
+		/**
+		 * Filters a notification as the bell and the notifications page show
+		 * it, for the current user. A module can point a notification at its
+		 * own dashboard page, for example.
+		 *
+		 * @param array  $notification {
+		 *     @type int    $id       Notification ID.
+		 *     @type string $type     Event type: new_order, new_customer or product_review.
+		 *     @type string $title    Title.
+		 *     @type string $message  Message.
+		 *     @type string $url      Link; empty when the object no longer exists.
+		 *     @type string $time_ago Human-readable age, e.g. "5 mins ago".
+		 *     @type bool   $is_seen  Whether the user has seen it.
+		 * }
+		 * @param object $row The stored row (id, user_id, type, object_id,
+		 *                    created_at, seen_at).
+		 */
+		return apply_filters( 'storesuite_notification', $notification, $row );
 	}
 }

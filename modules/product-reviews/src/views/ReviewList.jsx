@@ -265,6 +265,24 @@ export default function ReviewList() {
 		// eslint-disable-next-line react-hooks/exhaustive-deps
 	}, [ requestKey, attempt ] );
 
+	// A review saved in the panel: its row takes the saved values of the
+	// fields it shows (write routes answer with every row field).
+	function updateRow( saved ) {
+		setData( ( current ) => ( {
+			...current,
+			items: current.items.map( ( item ) =>
+				item.id === saved.id
+					? Object.fromEntries(
+							Object.keys( item ).map( ( key ) => [
+								key,
+								key in saved ? saved[ key ] : item[ key ],
+							] )
+						)
+					: item
+			),
+		} ) );
+	}
+
 	const showResult = ! loading && ! error;
 	const hasFilters = Object.keys( filters ).length > 0;
 
@@ -511,6 +529,7 @@ export default function ReviewList() {
 				<ReviewPanel
 					reviewId={ state.review }
 					onClose={ () => change( { review: 0 } ) }
+					onChange={ updateRow }
 				/>
 			) }
 		</div>
