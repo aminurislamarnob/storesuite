@@ -1,10 +1,10 @@
 /**
  * ConfirmDialog — asks before a change that cannot be undone, such as
- * deleting a review permanently. The child element opens it; focus goes
- * back to that element when it closes. Cancel (or Escape) closes it and
- * does nothing; the confirm button closes it and calls `onConfirm`.
+ * deleting a review permanently. Open it from a button or row menu and
+ * return focus to that control when it closes.
  */
 import { __ } from '@wordpress/i18n';
+import { Trash2 } from 'lucide-react';
 import {
 	AlertDialog,
 	AlertDialogTrigger,
@@ -18,16 +18,18 @@ import {
 } from './ui/alert-dialog';
 
 /**
- * The confirmation dialog, opened by its child.
+ * Confirmation for deleting a review or store reply.
  *
- * @param {Object}     props              Props.
- * @param {string}     props.title        The question, e.g. "Delete this review
- *                                        permanently?".
- * @param {string}     props.description  What happens on confirm.
- * @param {string}     props.confirmLabel The confirm button's name.
- * @param {() => void} props.onConfirm    Called after the user confirms.
- * @param {Element}    props.children     The one element that opens the dialog
- *                                        (it must accept a ref, e.g. ui/button).
+ * @param {Object}                  props                Props.
+ * @param {string}                  props.title          The question, e.g. "Delete this review
+ *                                                       permanently?".
+ * @param {string}                  props.description    What happens on confirm.
+ * @param {string}                  props.confirmLabel   The confirm button's name.
+ * @param {() => void}              props.onConfirm      Called after the user confirms.
+ * @param {Element}                 props.children       Optional inline trigger.
+ * @param {boolean}                 props.open           Open state when controlled by a menu.
+ * @param {(open: boolean) => void} props.onOpenChange   Updates the controlled state.
+ * @param {Object}                  props.returnFocusRef Menu trigger to focus on close.
  */
 export default function ConfirmDialog( {
 	title,
@@ -35,16 +37,34 @@ export default function ConfirmDialog( {
 	confirmLabel,
 	onConfirm,
 	children,
+	open,
+	onOpenChange,
+	returnFocusRef,
 } ) {
 	return (
-		<AlertDialog>
-			<AlertDialogTrigger asChild>{ children }</AlertDialogTrigger>
-			<AlertDialogContent className="storesuite-review-confirm">
+		<AlertDialog open={ open } onOpenChange={ onOpenChange }>
+			{ children && (
+				<AlertDialogTrigger asChild>{ children }</AlertDialogTrigger>
+			) }
+			<AlertDialogContent
+				className="storesuite-review-confirm"
+				onCloseAutoFocus={ ( event ) => {
+					if ( returnFocusRef?.current ) {
+						event.preventDefault();
+						returnFocusRef.current.focus();
+					}
+				} }
+			>
 				<AlertDialogHeader>
-					<AlertDialogTitle>{ title }</AlertDialogTitle>
-					<AlertDialogDescription>
-						{ description }
-					</AlertDialogDescription>
+					<span className="storesuite-review-confirm-icon">
+						<Trash2 aria-hidden="true" focusable="false" />
+					</span>
+					<div>
+						<AlertDialogTitle>{ title }</AlertDialogTitle>
+						<AlertDialogDescription>
+							{ description }
+						</AlertDialogDescription>
+					</div>
 				</AlertDialogHeader>
 				<AlertDialogFooter>
 					<AlertDialogCancel>
@@ -52,6 +72,7 @@ export default function ConfirmDialog( {
 					</AlertDialogCancel>
 					<AlertDialogAction
 						variant="destructive"
+						className="storesuite-review-confirm-delete"
 						onClick={ onConfirm }
 					>
 						{ confirmLabel }

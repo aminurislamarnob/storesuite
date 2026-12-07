@@ -5,11 +5,17 @@
  * (the filters, the page and the open review) lives in the address; see
  * lib/listState.
  */
-import { useState, useEffect, useRef } from '@wordpress/element';
+import {
+	flushSync,
+	useState,
+	useEffect,
+	useId,
+	useRef,
+} from '@wordpress/element';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { __, sprintf } from '@wordpress/i18n';
 import { Notice } from '@wordpress/components';
-import { Search } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import { getReviews } from '../lib/api';
 import {
 	STATUSES,
@@ -60,9 +66,9 @@ const HEADINGS = {
 	author: __( 'Reviewer', 'storesuite' ),
 	product: __( 'Product', 'storesuite' ),
 	rating: __( 'Rating', 'storesuite' ),
-	excerpt: __( 'Review', 'storesuite' ),
 	date: __( 'Date', 'storesuite' ),
 	status: __( 'Status', 'storesuite' ),
+	actions: __( 'Actions', 'storesuite' ),
 };
 
 // Skeleton widths per column, in HEADINGS order.
@@ -70,19 +76,17 @@ const SKELETON_COLUMNS = [
 	'ss:h-5 ss:w-28',
 	'ss:h-5 ss:w-32',
 	'ss:h-4 ss:w-20',
-	'ss:h-5 ss:w-56',
 	'ss:h-5 ss:w-20',
 	'ss:h-6 ss:w-16',
+	'ss:h-7 ss:w-7',
 ];
 
-// The checkbox column, for users who may moderate, and the actions column,
-// for users who may moderate or delete.
-const ACTIONS_HEADING = __( 'Actions', 'storesuite' );
-const ACTIONS_SKELETON = 'ss:h-8 ss:w-24';
+// The checkbox column is visible to users who may moderate.
 const CHECK_SKELETON = 'ss:h-4 ss:w-4';
 
 // Clicks on these do their own thing instead of opening the review.
-const CONTROLS = 'a, button, input, select, textarea, label, [role="checkbox"]';
+const CONTROLS =
+	'a, button, input, select, textarea, label, [role="checkbox"], .storesuite-row-actions';
 
 // Status tab → label; "All" is pending plus approved.
 const TAB_LABELS = {
@@ -104,11 +108,11 @@ function Row( {
 	isOpen,
 	onOpen,
 	moderate,
-	actions,
 	onChanged,
 	selected,
 	onSelect,
 } ) {
+	const reviewButton = useRef( null );
 	// The row is a mouse shortcut; keyboard users open the review with the
 	// reviewer button, which is in the row's tab order.
 	function openFromRow( event ) {
@@ -116,10 +120,14 @@ function Row( {
 		const selection = event.currentTarget.ownerDocument.defaultView
 			.getSelection()
 			.toString();
-		if ( event.target.closest( CONTROLS ) || selection ) {
+		if (
+			! event.currentTarget.contains( event.target ) ||
+			event.target.closest( CONTROLS ) ||
+			selection
+		) {
 			return;
 		}
-		onOpen( review.id );
+		onOpen( review.id, reviewButton.current );
 	}
 
 	return (
@@ -145,10 +153,11 @@ function Row( {
 			) }
 			<TableCell data-title={ HEADINGS.author }>
 				<button
+					ref={ reviewButton }
 					type="button"
 					className="storesuite-review-open ss:block ss:p-0 ss:text-left ss:font-medium ss:text-foreground ss:hover:underline"
 					aria-haspopup="dialog"
-					onClick={ () => onOpen( review.id ) }
+					onClick={ () => onOpen( review.id, reviewButton.current ) }
 				>
 					{ authorName( review ) }
 				</button>
@@ -169,27 +178,22 @@ function Row( {
 			<TableCell data-title={ HEADINGS.rating }>
 				<Stars rating={ review.rating } />
 			</TableCell>
-			<TableCell
-				data-title={ HEADINGS.excerpt }
-				className="storesuite-review-excerpt"
-			>
-				{ review.excerpt }
-			</TableCell>
 			<TableCell data-title={ HEADINGS.date }>
 				<time dateTime={ review.date_gmt }>{ review.date }</time>
 			</TableCell>
 			<TableCell data-title={ HEADINGS.status }>
 				<StatusBadge status={ review.status } />
 			</TableCell>
-			{ actions && (
-				<TableCell data-title={ ACTIONS_HEADING }>
-					<ModerationButtons
-						review={ review }
-						compact
-						onChanged={ onChanged }
-					/>
-				</TableCell>
-			) }
+			<TableCell
+				className="ss:text-right"
+				data-title={ HEADINGS.actions }
+			>
+				<ModerationButtons
+					review={ review }
+					onView={ ( trigger ) => onOpen( review.id, trigger ) }
+					onChanged={ onChanged }
+				/>
+			</TableCell>
 		</TableRow>
 	);
 }
@@ -211,8 +215,14 @@ export default function ReviewList() {
 	// Reviews saved in the panel; the rating summary loads again after each.
 	const [ saves, setSaves ] = useState( 0 );
 	const [ searchText, setSearchText ] = useState( state.search );
+	const [ searchOpen, setSearchOpen ] = useState( !! state.search );
+	const searchId = useId();
+	const searchToggle = useRef( null );
+	const searchInput = useRef( null );
+	const statusTabs = useRef( null );
+	const hasTabCounts = !! data.counts;
+	const reviewTrigger = useRef( null );
 	const moderate = userCan( 'moderate' );
-	const actions = moderate || userCan( 'delete' );
 	// The rows picked for a bulk change, by review ID.
 	const [ selected, setSelected ] = useState( [] );
 	// A reload after an action keeps the rows on screen until it arrives.
@@ -273,10 +283,76 @@ export default function ReviewList() {
 		change( { ...patch, page: 1 }, options );
 	}
 
+	function toggleSearch() {
+		if ( searchOpen ) {
+			setSearchOpen( false );
+			searchToggle.current?.focus();
+			return;
+		}
+
+		// Reveal the field before focusing it within the tap or key press.
+		flushSync( () => setSearchOpen( true ) );
+		searchInput.current?.focus();
+	}
+
+	function closeSearchOnEscape( event ) {
+		if (
+			event.key === 'Escape' &&
+			searchOpen &&
+			searchToggle.current?.getClientRects().length
+		) {
+			event.preventDefault();
+			toggleSearch();
+		}
+	}
+
 	// The search box follows the address (back/forward, Clear filters).
 	useEffect( () => {
 		setSearchText( state.search );
 	}, [ state.search ] );
+
+	// Reveal the selected tab on deep links without scrolling the page.
+	useEffect( () => {
+		const list = statusTabs.current;
+		if ( ! list ) {
+			return;
+		}
+
+		let active = true;
+		function revealSelectedTab() {
+			if ( ! active || list.scrollWidth <= list.clientWidth ) {
+				return;
+			}
+			const selectedTab = list.querySelector( '[aria-selected="true"]' );
+			if ( ! selectedTab ) {
+				return;
+			}
+
+			const tab = selectedTab.getBoundingClientRect();
+			const viewport = list.getBoundingClientRect();
+			const { paddingLeft, paddingRight } =
+				window.getComputedStyle( list );
+			list.scrollBy(
+				Math.min(
+					0,
+					tab.left - viewport.left - parseFloat( paddingLeft )
+				) +
+					Math.max(
+						0,
+						tab.right - viewport.right + parseFloat( paddingRight )
+					),
+				0
+			);
+		}
+
+		revealSelectedTab();
+		if ( document.fonts?.status === 'loading' ) {
+			document.fonts.ready.then( revealSelectedTab );
+		}
+		return () => {
+			active = false;
+		};
+	}, [ state.status, hasTabCounts ] );
 
 	// Search a moment after typing stops. Typing replaces the address
 	// entry instead of adding one per pause.
@@ -367,13 +443,9 @@ export default function ReviewList() {
 
 	const showResult = ! loading && ! error;
 	const hasFilters = Object.keys( filters ).length > 0;
-	const headings = Object.values( HEADINGS ).concat(
-		actions ? [ ACTIONS_HEADING ] : []
-	);
 	const skeletonColumns = [
 		...( moderate ? [ CHECK_SKELETON ] : [] ),
 		...SKELETON_COLUMNS,
-		...( actions ? [ ACTIONS_SKELETON ] : [] ),
 	];
 	const pageSelection = data.items.filter( ( item ) =>
 		selected.includes( item.id )
@@ -410,8 +482,9 @@ export default function ReviewList() {
 				activationMode="manual"
 			>
 				<TabsList
+					ref={ statusTabs }
 					aria-label={ __( 'Review status', 'storesuite' ) }
-					className="ss:mb-4"
+					className="storesuite-review-status-tabs ss:mb-4"
 				>
 					{ STATUSES.map( ( status ) => (
 						<TabsTrigger key={ status } value={ status }>
@@ -426,7 +499,7 @@ export default function ReviewList() {
 				</TabsList>
 
 				<TabsContent value={ state.status }>
-					<div className="ss:mb-4 ss:flex ss:flex-wrap ss:items-center ss:gap-3">
+					<div className="storesuite-review-toolbar ss:mb-4 ss:flex ss:flex-wrap ss:items-center ss:gap-3">
 						{ moderate && (
 							<BulkActions
 								selected={ selected }
@@ -434,9 +507,36 @@ export default function ReviewList() {
 								onDone={ bulkChanged }
 							/>
 						) }
+						<Button
+							ref={ searchToggle }
+							type="button"
+							variant="outline"
+							size="icon"
+							className={ cn(
+								'storesuite-review-search-toggle ss:hidden ss:size-10 ss:focus-visible:ring-2 ss:focus-visible:ring-ring',
+								( searchOpen || searchText ) &&
+									'ss:text-primary'
+							) }
+							aria-controls={ searchId }
+							aria-expanded={ searchOpen }
+							aria-label={
+								searchOpen
+									? __( 'Hide review search', 'storesuite' )
+									: __( 'Show review search', 'storesuite' )
+							}
+							onClick={ toggleSearch }
+						>
+							{ searchOpen ? (
+								<X aria-hidden="true" focusable="false" />
+							) : (
+								<Search aria-hidden="true" focusable="false" />
+							) }
+						</Button>
 						<form
+							id={ searchId }
 							role="search"
-							className="ss:relative ss:w-full ss:sm:max-w-[290px]"
+							className="storesuite-review-search ss:relative ss:w-full ss:sm:max-w-[290px]"
+							data-expanded={ searchOpen }
 							onSubmit={ ( event ) => {
 								event.preventDefault();
 								filter(
@@ -451,6 +551,7 @@ export default function ReviewList() {
 								className="ss:pointer-events-none ss:absolute ss:left-3 ss:top-1/2 ss:h-4 ss:w-4 ss:-translate-y-1/2 ss:text-muted-foreground"
 							/>
 							<Input
+								ref={ searchInput }
 								type="search"
 								aria-label={ __(
 									'Search reviews',
@@ -464,11 +565,12 @@ export default function ReviewList() {
 								onChange={ ( event ) =>
 									setSearchText( event.target.value )
 								}
+								onKeyDown={ closeSearchOnEscape }
 								className="ss:pl-9"
 							/>
 						</form>
 
-						<div className="ss:flex ss:w-full ss:flex-wrap ss:items-center ss:gap-3 ss:sm:ml-auto ss:sm:w-auto">
+						<div className="storesuite-review-filters ss:flex ss:w-full ss:flex-wrap ss:items-center ss:gap-3 ss:sm:ml-auto ss:sm:w-auto">
 							<ProductFilter
 								productId={ state.product }
 								onChange={ ( product ) =>
@@ -541,6 +643,7 @@ export default function ReviewList() {
 						aria-label={ __( 'Product reviews', 'storesuite' ) }
 						aria-busy={ loading }
 						className="my-storesuite-tbl storesuite-list-table storesuite-review-list"
+						containerClassName="storesuite-review-list-region"
 						scrollLabel={ __( 'Product reviews', 'storesuite' ) }
 					>
 						<TableHeader>
@@ -566,11 +669,13 @@ export default function ReviewList() {
 										/>
 									</TableHead>
 								) }
-								{ headings.map( ( heading ) => (
-									<TableHead key={ heading } scope="col">
-										{ heading }
-									</TableHead>
-								) ) }
+								{ Object.values( HEADINGS ).map(
+									( heading ) => (
+										<TableHead key={ heading } scope="col">
+											{ heading }
+										</TableHead>
+									)
+								) }
 							</TableRow>
 						</TableHeader>
 						<TableBody>
@@ -634,11 +739,11 @@ export default function ReviewList() {
 										key={ review.id }
 										review={ review }
 										isOpen={ review.id === state.review }
-										onOpen={ ( id ) =>
-											change( { review: id } )
-										}
+										onOpen={ ( id, trigger ) => {
+											reviewTrigger.current = trigger;
+											change( { review: id } );
+										} }
 										moderate={ moderate }
-										actions={ actions }
 										onChanged={ moderated }
 										selected={ selected.includes(
 											review.id
@@ -661,14 +766,13 @@ export default function ReviewList() {
 				</TabsContent>
 			</Tabs>
 
-			{ state.review > 0 && (
-				<ReviewPanel
-					reviewId={ state.review }
-					onClose={ () => change( { review: 0 } ) }
-					onSaved={ updateRow }
-					onModerated={ moderated }
-				/>
-			) }
+			<ReviewPanel
+				reviewId={ state.review }
+				returnFocusRef={ reviewTrigger }
+				onClose={ () => change( { review: 0 } ) }
+				onSaved={ updateRow }
+				onModerated={ moderated }
+			/>
 		</div>
 	);
 }

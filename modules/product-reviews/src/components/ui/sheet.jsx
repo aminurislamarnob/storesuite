@@ -18,19 +18,19 @@ const SheetClose = DialogPrimitive.Close;
 function SheetContent( { className, children, ...props } ) {
 	return (
 		<DialogPrimitive.Portal>
-			<DialogPrimitive.Overlay className="ss-ui ss:fixed ss:inset-0 ss:z-[100050] ss:bg-[rgba(15,23,42,0.45)]" />
+			<DialogPrimitive.Overlay className="storesuite-review-panel-overlay ss-ui ss:fixed ss:inset-0 ss:z-[100050] ss:bg-[var(--storesuite-dialog-backdrop)]" />
 			<DialogPrimitive.Content
 				// The title names the sheet; it has no separate description.
 				aria-describedby={ undefined }
 				className={ cn(
-					'ss-ui ss:fixed ss:inset-y-0 ss:right-0 ss:z-[100051] ss:flex ss:h-full ss:w-full ss:max-w-[560px] ss:flex-col ss:border-l ss:border-border ss:bg-background ss:text-foreground ss:shadow-[0_20px_50px_rgba(15,23,42,0.2)] ss:outline-none',
+					'ss-ui ss:fixed ss:inset-y-0 ss:end-0 ss:z-[100051] ss:flex ss:h-full ss:w-full ss:max-w-[560px] ss:flex-col ss:border-s ss:border-border ss:bg-background ss:shadow-[var(--storesuite-drawer-shadow)] ss:outline-none',
 					className
 				) }
 				{ ...props }
 			>
 				{ children }
 				<DialogPrimitive.Close
-					className="ss:absolute ss:right-4 ss:top-4 ss:inline-flex ss:h-8 ss:w-8 ss:items-center ss:justify-center ss:rounded-md ss:text-muted-foreground ss:hover:bg-muted ss:hover:text-foreground"
+					className="storesuite-review-panel-close ss:absolute ss:right-4 ss:top-4 ss:inline-flex ss:h-8 ss:w-8 ss:items-center ss:justify-center ss:rounded-md ss:hover:bg-muted"
 					aria-label={ __( 'Close', 'storesuite' ) }
 				>
 					<X
@@ -68,21 +68,13 @@ function SheetBody( { className, ...props } ) {
 	);
 }
 
-// Rendered via `asChild` as a <div> instead of Radix's default <h2>: the
-// dashboard theme styles bare heading tags with rules our scoped utilities
-// can't override. Radix still wires up the dialog's aria-labelledby.
 const SheetTitle = forwardRef( ( { className, children, ...props }, ref ) => (
-	<DialogPrimitive.Title asChild>
-		<div
-			ref={ ref }
-			className={ cn(
-				'ss:text-lg ss:font-semibold ss:text-foreground',
-				className
-			) }
-			{ ...props }
-		>
-			{ children }
-		</div>
+	<DialogPrimitive.Title
+		ref={ ref }
+		className={ cn( 'storesuite-review-panel-title', className ) }
+		{ ...props }
+	>
+		{ children }
 	</DialogPrimitive.Title>
 ) );
 

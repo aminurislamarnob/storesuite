@@ -21,14 +21,16 @@ import { __, sprintf } from '@wordpress/i18n';
  * `StoreSuiteRowActions.float()`, as the dashboard's own row menus do.
  *
  * @param {Object} props
- * @param {string} props.label   Name of the row, for the trigger's label.
- * @param {Array}  props.actions `{ label, onSelect }` items; `{ label, href }` opens a page.
+ * @param {string} props.label     Name of the row, for the trigger's label.
+ * @param {Array}  props.actions   `{ label, onSelect, disabled }` items; `{ label, href }` opens a page.
+ * @param {Object} props.buttonRef Optional ref for returning focus to the trigger.
  */
-export default function RowActions( { label, actions } ) {
+export default function RowActions( { label, actions, buttonRef } ) {
 	const [ open, setOpen ] = useState( false );
 	const menuId = useId();
 	const wrapperRef = useRef( null );
-	const triggerRef = useRef( null );
+	const localTriggerRef = useRef( null );
+	const triggerRef = buttonRef || localTriggerRef;
 	const menuRef = useRef( null );
 
 	useLayoutEffect( () => {
@@ -39,7 +41,7 @@ export default function RowActions( { label, actions } ) {
 			triggerRef.current,
 			menuRef.current
 		);
-	}, [ open ] );
+	}, [ open, triggerRef ] );
 
 	useEffect( () => {
 		if ( ! open ) {
@@ -58,7 +60,7 @@ export default function RowActions( { label, actions } ) {
 		// eslint-disable-next-line jsx-a11y/no-static-element-interactions -- Escape closes the menu from any item inside it.
 		<div
 			ref={ wrapperRef }
-			className="storesuite-dropdown storesuite-row-actions storesuite-team-row-actions"
+			className="storesuite-dropdown storesuite-row-actions"
 			onKeyDown={ ( event ) => {
 				if ( event.key === 'Escape' && open ) {
 					event.preventDefault();
@@ -71,7 +73,7 @@ export default function RowActions( { label, actions } ) {
 			<button
 				ref={ triggerRef }
 				type="button"
-				className="storesuite-team-row-actions-trigger"
+				className="storesuite-dropdown-icon storesuite-react-row-actions-trigger"
 				aria-label={ sprintf(
 					/* translators: %s: name of the list row. */
 					__( 'Actions for %s', 'storesuite' ),
@@ -107,6 +109,7 @@ export default function RowActions( { label, actions } ) {
 							<button
 								type="button"
 								className="inline-button dropdown-link"
+								disabled={ action.disabled }
 								onClick={ () => {
 									triggerRef.current.focus();
 									setOpen( false );

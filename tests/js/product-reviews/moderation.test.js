@@ -106,24 +106,17 @@ const badgeNumber = () =>
 		?.textContent;
 
 /**
- * The names of a row's moderation buttons (icon buttons, named by their
- * label).
+ * The actions in a row's dropdown, which may be closed.
  *
  * @param {Element} tableRow Row.
  * @return {string[]} Button names.
  */
 function rowActions( tableRow ) {
-	const group = within( tableRow ).queryByRole( 'group', {
-		name: /Moderate/,
-	} );
-	return group
-		? within( group )
-				.getAllByRole( 'button' )
-				.map(
-					( button ) =>
-						button.getAttribute( 'aria-label' ) ||
-						button.textContent
-				)
+	const menu = within( tableRow ).queryByRole( 'list', { hidden: true } );
+	return menu
+		? within( menu )
+				.getAllByRole( 'button', { hidden: true } )
+				.map( ( button ) => button.textContent )
 		: [];
 }
 
@@ -167,20 +160,43 @@ describe( 'Review moderation', () => {
 	} );
 
 	it( 'offers the actions that fit each review status', async () => {
+		const user = userEvent.setup();
 		open();
 
-		expect( rowActions( await rowOf( 'Ann Lee' ) ) ).toEqual( [
+		const ann = within( await rowOf( 'Ann Lee' ) );
+		const trigger = ann.getByRole( 'button', {
+			name: 'Actions for Ann Lee',
+		} );
+		expect( ann.queryByRole( 'button', { name: 'Approve' } ) ).toBeNull();
+		trigger.focus();
+		await user.keyboard( '{Enter}' );
+		expect( trigger ).toHaveAttribute( 'aria-expanded', 'true' );
+		expect( rowActions( trigger.closest( 'tr' ) ) ).toEqual( [
+			'View',
 			'Approve',
 			'Spam',
 			'Trash',
 		] );
+		await user.tab();
+		expect( ann.getByRole( 'button', { name: 'View' } ) ).toHaveFocus();
+		await user.keyboard( '{Escape}' );
+		expect( trigger ).toHaveAttribute( 'aria-expanded', 'false' );
+		expect( trigger ).toHaveFocus();
+		expect( screen.queryByRole( 'dialog' ) ).toBeNull();
 		expect( rowActions( await rowOf( 'Bo' ) ) ).toEqual( [
+			'View',
 			'Unapprove',
 			'Spam',
 			'Trash',
 		] );
-		expect( rowActions( await rowOf( 'Cy' ) ) ).toEqual( [ 'Restore' ] );
-		expect( rowActions( await rowOf( 'Di' ) ) ).toEqual( [ 'Restore' ] );
+		expect( rowActions( await rowOf( 'Cy' ) ) ).toEqual( [
+			'View',
+			'Restore',
+		] );
+		expect( rowActions( await rowOf( 'Di' ) ) ).toEqual( [
+			'View',
+			'Restore',
+		] );
 	} );
 
 	it( 'approves a review from its row, then reloads the list, its counts and the badge', async () => {
@@ -196,6 +212,9 @@ describe( 'Review moderation', () => {
 		open( '?status=pending' );
 
 		const ann = await rowOf( 'Ann Lee' );
+		await user.click(
+			within( ann ).getByRole( 'button', { name: 'Actions for Ann Lee' } )
+		);
 		getReviews.mockResolvedValue(
 			page( [ row( { id: 32, author: 'Bo' } ) ], {
 				...counts,
@@ -239,8 +258,12 @@ describe( 'Review moderation', () => {
 		} );
 		open();
 
+		const bo = within( await rowOf( 'Bo' ) );
 		await user.click(
-			within( await rowOf( 'Bo' ) ).getByRole( 'button', {
+			bo.getByRole( 'button', { name: 'Actions for Bo' } )
+		);
+		await user.click(
+			bo.getByRole( 'button', {
 				name: 'Spam',
 			} )
 		);
@@ -332,9 +355,20 @@ describe( 'Review moderation', () => {
 	} );
 
 	// Reviews delete alone is in delete.test.js: it brings the actions column.
-	it( 'offers no moderation, bulk menu or row checkboxes without Reviews moderate', async () => {
-		window.StoreSuiteReviews.can = [ 'view', 'reply', 'edit' ];
-		open( '?review=31' );
+	it( 'lets read-only staff open the review from the View action', async () => {
+		const user = userEvent.setup();
+		window.StoreSuiteReviews.can = [ 'view' ];
+		open();
+
+		const ann = await rowOf( 'Ann Lee' );
+		const trigger = within( ann ).getByRole( 'button', {
+			name: 'Actions for Ann Lee',
+		} );
+		await user.click( trigger );
+		expect( rowActions( ann ) ).toEqual( [ 'View' ] );
+		await user.click(
+			within( ann ).getByRole( 'button', { name: 'View' } )
+		);
 
 		const panel = await screen.findByRole( 'dialog', {
 			name: 'Review by Ann Lee',
@@ -347,10 +381,6 @@ describe( 'Review moderation', () => {
 			within( panel ).queryByRole( 'button', { name: 'Approve' } )
 		).toBeNull();
 
-		const ann = screen
-			.getByRole( 'button', { name: 'Ann Lee', hidden: true } )
-			.closest( 'tr' );
-		expect( rowActions( ann ) ).toEqual( [] );
 		expect(
 			screen.queryAllByRole( 'checkbox', { hidden: true } )
 		).toHaveLength( 0 );
@@ -360,12 +390,10 @@ describe( 'Review moderation', () => {
 				hidden: true,
 			} )
 		).toBeNull();
-		expect(
-			screen.queryByRole( 'columnheader', {
-				name: 'Actions',
-				hidden: true,
-			} )
-		).toBeNull();
+		await user.click(
+			within( panel ).getByRole( 'button', { name: 'Close' } )
+		);
+		await waitFor( () => expect( trigger ).toHaveFocus() );
 	} );
 
 	it( 'moderates the review open in the panel', async () => {

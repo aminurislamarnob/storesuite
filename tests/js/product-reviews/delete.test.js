@@ -82,25 +82,17 @@ function open( search = '' ) {
 }
 
 /**
- * The names of a row's action buttons (icon buttons, named by their label),
- * also while the open panel hides the list from assistive technology.
+ * The actions in a row's dropdown, including while the panel is open.
  *
  * @param {Element} tableRow Row.
  * @return {string[]} Button names.
  */
 function rowActions( tableRow ) {
-	const group = within( tableRow ).queryByRole( 'group', {
-		name: /Moderate/,
-		hidden: true,
-	} );
-	return group
-		? within( group )
+	const menu = within( tableRow ).queryByRole( 'list', { hidden: true } );
+	return menu
+		? within( menu )
 				.getAllByRole( 'button', { hidden: true } )
-				.map(
-					( button ) =>
-						button.getAttribute( 'aria-label' ) ||
-						button.textContent
-				)
+				.map( ( button ) => button.textContent )
 		: [];
 }
 
@@ -140,20 +132,24 @@ describe( 'Deleting a review permanently', () => {
 		open();
 
 		expect( rowActions( await rowOf( 'Ann Lee' ) ) ).toEqual( [
+			'View',
 			'Approve',
 			'Spam',
 			'Trash',
 		] );
 		expect( rowActions( await rowOf( 'Bo' ) ) ).toEqual( [
+			'View',
 			'Unapprove',
 			'Spam',
 			'Trash',
 		] );
 		expect( rowActions( await rowOf( 'Cy' ) ) ).toEqual( [
+			'View',
 			'Restore',
 			'Delete permanently',
 		] );
 		expect( rowActions( await rowOf( 'Di' ) ) ).toEqual( [
+			'View',
 			'Restore',
 			'Delete permanently',
 		] );
@@ -181,9 +177,10 @@ describe( 'Deleting a review permanently', () => {
 			screen
 				.getByRole( 'button', { name: author, hidden: true } )
 				.closest( 'tr' );
-		expect( rowActions( rowNamed( 'Ann Lee' ) ) ).toEqual( [] );
-		expect( rowActions( rowNamed( 'Bo' ) ) ).toEqual( [] );
+		expect( rowActions( rowNamed( 'Ann Lee' ) ) ).toEqual( [ 'View' ] );
+		expect( rowActions( rowNamed( 'Bo' ) ) ).toEqual( [ 'View' ] );
 		expect( rowActions( rowNamed( 'Cy' ) ) ).toEqual( [
+			'View',
 			'Delete permanently',
 		] );
 		expect(
@@ -207,6 +204,10 @@ describe( 'Deleting a review permanently', () => {
 		open( '?status=spam' );
 
 		const cy = await rowOf( 'Cy' );
+		const actions = within( cy ).getByRole( 'button', {
+			name: 'Actions for Cy',
+		} );
+		await user.click( actions );
 		await user.click(
 			within( cy ).getByRole( 'button', { name: 'Delete permanently' } )
 		);
@@ -227,6 +228,8 @@ describe( 'Deleting a review permanently', () => {
 		);
 		expect( deleteReview ).not.toHaveBeenCalled();
 
+		await waitFor( () => expect( actions ).toHaveFocus() );
+		await user.click( actions );
 		await user.click(
 			within( cy ).getByRole( 'button', { name: 'Delete permanently' } )
 		);
@@ -259,8 +262,12 @@ describe( 'Deleting a review permanently', () => {
 		} );
 		open();
 
+		const di = within( await rowOf( 'Di' ) );
 		await user.click(
-			within( await rowOf( 'Di' ) ).getByRole( 'button', {
+			di.getByRole( 'button', { name: 'Actions for Di' } )
+		);
+		await user.click(
+			di.getByRole( 'button', {
 				name: 'Delete permanently',
 			} )
 		);
@@ -337,6 +344,6 @@ describe( 'Deleting a review permanently', () => {
 		const di = screen
 			.getByRole( 'button', { name: 'Di', hidden: true } )
 			.closest( 'tr' );
-		expect( rowActions( di ) ).toEqual( [ 'Restore' ] );
+		expect( rowActions( di ) ).toEqual( [ 'View', 'Restore' ] );
 	} );
 } );

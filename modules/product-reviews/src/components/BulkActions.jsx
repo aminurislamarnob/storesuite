@@ -109,7 +109,7 @@ export default function BulkActions( { selected, items, onDone } ) {
 			<Select value={ action } onValueChange={ setAction }>
 				<SelectTrigger
 					aria-label={ __( 'Bulk action', 'storesuite' ) }
-					className="ss:w-40"
+					className="ss:min-w-0 ss:w-40"
 				>
 					<SelectValue
 						placeholder={ __( 'Bulk actions', 'storesuite' ) }

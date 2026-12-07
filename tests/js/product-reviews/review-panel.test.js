@@ -94,7 +94,7 @@ describe( 'Review panel', () => {
 		open( '?pg=2' );
 
 		const first = ( await screen.findByText( 'Ann Lee' ) ).closest( 'tr' );
-		await user.click( within( first ).getByText( 'Warm and soft.' ) );
+		await user.click( within( first ).getByText( 'March 4, 2026' ) );
 
 		const panel = await screen.findByRole( 'dialog', {
 			name: 'Review by Ann Lee',
@@ -284,9 +284,13 @@ describe( 'Review panel', () => {
 		expect( screen.getByText( 'Bo' ) ).toBeInTheDocument();
 	} );
 
-	it( 'closes on Escape', async () => {
+	it( 'closes on Escape and returns focus to the review button', async () => {
 		const user = userEvent.setup();
-		open( '?pg=2&review=31' );
+		open( '?pg=2' );
+		const trigger = await screen.findByRole( 'button', {
+			name: 'Ann Lee',
+		} );
+		await user.click( trigger );
 
 		await screen.findByRole( 'dialog', { name: 'Review by Ann Lee' } );
 		await user.keyboard( '{Escape}' );
@@ -295,6 +299,7 @@ describe( 'Review panel', () => {
 			expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument()
 		);
 		expect( window.location.search ).toBe( '?pg=2' );
+		await waitFor( () => expect( trigger ).toHaveFocus() );
 	} );
 
 	it( 'says so clearly when the address names a review that does not exist', async () => {

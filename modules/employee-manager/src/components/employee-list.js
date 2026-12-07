@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { Notice } from '@wordpress/components';
 import { addQueryArgs } from '@wordpress/url';
+import RowActions from '../../../../src/Components/RowActions';
 import {
 	fetchEmployees,
 	fetchRoles,
@@ -17,7 +18,6 @@ import ConfirmDialog from './confirm-dialog';
 import EmployeeForm from './employee-form';
 import EmptyState from './empty-state';
 import Pagination from './pagination';
-import RowActions from './row-actions';
 import SearchInput from './search-input';
 import TableSkeletonRows from './table-skeleton-rows';
 

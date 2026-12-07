@@ -76,13 +76,15 @@ export default function RatingSummary( { productId, refresh } ) {
 				</p>
 			) }
 			{ ! summary && ! failed && (
-				<div className="ss:grid ss:items-center ss:gap-6 ss:sm:grid-cols-[minmax(160px,auto)_1fr_auto]">
-					<div className="ss:grid ss:gap-2">
-						<Skeleton className="ss:h-4 ss:w-24" />
-						<Skeleton className="ss:h-8 ss:w-20" />
-						<Skeleton className="ss:h-4 ss:w-28" />
+				<div className="storesuite-rating-summary-layout ss:grid ss:items-center ss:gap-6 ss:sm:grid-cols-[minmax(160px,auto)_1fr_auto]">
+					<div className="storesuite-rating-summary-intro ss:grid ss:gap-2">
+						<Skeleton className="storesuite-rating-summary-title ss:h-4 ss:w-24" />
+						<div className="storesuite-rating-summary-score ss:grid ss:gap-2">
+							<Skeleton className="ss:h-8 ss:w-20" />
+							<Skeleton className="ss:h-4 ss:w-full ss:max-w-28" />
+						</div>
 					</div>
-					<div className="ss:grid ss:gap-2">
+					<div className="storesuite-rating-summary-distribution ss:grid ss:gap-2">
 						{ LEVELS.map( ( level ) => (
 							<Skeleton
 								key={ level }
@@ -90,19 +92,19 @@ export default function RatingSummary( { productId, refresh } ) {
 							/>
 						) ) }
 					</div>
-					<Skeleton className="ss:h-4 ss:w-36" />
+					<Skeleton className="storesuite-rating-summary-pending ss:h-4 ss:w-36" />
 				</div>
 			) }
 			{ summary && (
-				<div className="ss:grid ss:items-center ss:gap-6 ss:sm:grid-cols-[minmax(160px,auto)_1fr_auto]">
-					<div>
+				<div className="storesuite-rating-summary-layout ss:grid ss:items-center ss:gap-6 ss:sm:grid-cols-[minmax(160px,auto)_1fr_auto]">
+					<div className="storesuite-rating-summary-intro">
 						{ /* A <div> with a heading role, not an <h2>: the theme's
 						   unlayered global styles size and colour every <h2>,
 						   and they beat the layered `ss:` utilities. */ }
 						<div
 							role="heading"
 							aria-level={ 2 }
-							className="ss:mb-2 ss:text-sm ss:font-medium ss:text-muted-foreground"
+							className="storesuite-rating-summary-title ss:mb-2 ss:text-sm ss:font-medium ss:text-muted-foreground"
 						>
 							{ summary.product
 								? sprintf(
@@ -112,49 +114,53 @@ export default function RatingSummary( { productId, refresh } ) {
 									)
 								: __( 'Store rating', 'storesuite' ) }
 						</div>
-						{ rated ? (
-							<>
-								<div className="ss:flex ss:items-baseline ss:gap-1">
-									<span className="ss:text-3xl ss:font-semibold ss:leading-none ss:tabular-nums">
-										{ Number( summary.average ).toFixed(
-											1
-										) }
+						<div className="storesuite-rating-summary-score">
+							{ rated ? (
+								<>
+									<div className="ss:flex ss:items-baseline ss:gap-1">
+										<span className="storesuite-rating-summary-average ss:text-3xl ss:font-semibold ss:leading-none ss:tabular-nums">
+											{ Number( summary.average ).toFixed(
+												1
+											) }
+										</span>
+										<span className="storesuite-rating-summary-scale ss:text-sm ss:text-muted-foreground">
+											{ __( 'out of 5', 'storesuite' ) }
+										</span>
+									</div>
+									<span
+										aria-hidden="true"
+										className="storesuite-rating-summary-stars ss:mt-2 ss:block"
+									>
+										<Stars
+											rating={ Math.round(
+												summary.average
+											) }
+										/>
 									</span>
-									<span className="ss:text-sm ss:text-muted-foreground">
-										{ __( 'out of 5', 'storesuite' ) }
-									</span>
-								</div>
-								<span
-									aria-hidden="true"
-									className="ss:mt-2 ss:block"
-								>
-									<Stars
-										rating={ Math.round( summary.average ) }
-									/>
-								</span>
-							</>
-						) : (
-							<p className="ss:text-lg ss:font-medium">
-								{ __( 'No ratings yet', 'storesuite' ) }
-							</p>
-						) }
-						<p className="ss:mt-2 ss:text-sm ss:text-muted-foreground">
-							{ sprintf(
-								/* translators: %s: number of reviews. */
-								_n(
-									'%s approved review',
-									'%s approved reviews',
-									summary.total,
-									'storesuite'
-								),
-								summary.total
+								</>
+							) : (
+								<p className="storesuite-rating-summary-empty ss:text-lg ss:font-medium">
+									{ __( 'No ratings yet', 'storesuite' ) }
+								</p>
 							) }
-						</p>
+							<p className="storesuite-rating-summary-approved ss:mt-2 ss:text-sm ss:text-muted-foreground">
+								{ sprintf(
+									/* translators: %s: number of reviews. */
+									_n(
+										'%s approved review',
+										'%s approved reviews',
+										summary.total,
+										'storesuite'
+									),
+									summary.total
+								) }
+							</p>
+						</div>
 					</div>
 
 					<ul
 						aria-label={ __( 'Reviews by stars', 'storesuite' ) }
-						className="ss:m-0 ss:grid ss:list-none ss:gap-1.5 ss:p-0"
+						className="storesuite-rating-summary-distribution ss:m-0 ss:grid ss:list-none ss:gap-1.5 ss:p-0"
 					>
 						{ LEVELS.map( ( level ) => {
 							const count = stars[ level ] || 0;
@@ -168,7 +174,7 @@ export default function RatingSummary( { productId, refresh } ) {
 									</span>
 									<span
 										aria-hidden="true"
-										className="ss:h-2 ss:overflow-hidden ss:rounded-full ss:bg-border"
+										className="storesuite-rating-summary-track ss:h-2 ss:overflow-hidden ss:rounded-full ss:bg-border"
 									>
 										<span
 											className="storesuite-rating-bar-fill ss:block ss:h-full ss:rounded-full"
@@ -187,7 +193,7 @@ export default function RatingSummary( { productId, refresh } ) {
 						} ) }
 					</ul>
 
-					<p className="ss:text-sm">
+					<p className="storesuite-rating-summary-pending ss:text-sm">
 						{ sprintf(
 							/* translators: %s: number of reviews. */
 							_n(

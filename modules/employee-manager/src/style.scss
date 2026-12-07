@@ -84,23 +84,6 @@
 	font-size: 13px;
 }
 
-// Row menu trigger: core styles `.storesuite-row-actions-trigger`, which
-// this menu does not use (see row-actions.js).
-.storesuite-team-row-actions-trigger {
-	display: inline-flex;
-	padding: 4px;
-	border: 0;
-	border-radius: 4px;
-	background: transparent;
-	cursor: pointer;
-
-	&:focus-visible {
-		outline: 2px solid var(--storesuite-primary-bg);
-		outline-offset: 2px;
-		scroll-margin-block: 4px;
-	}
-}
-
 .storesuite-team-placeholder .storesuite-skeleton {
 	display: block;
 	width: var(--storesuite-placeholder-width, 6rem);

@@ -1,11 +1,11 @@
 import { useRef, useState } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { Notice } from '@wordpress/components';
+import RowActions from '../../../../src/Components/RowActions';
 import { deleteRole } from '../api';
 import useRoles from '../hooks/use-roles';
 import { summarize, userCan } from '../permissions';
 import ConfirmDialog from './confirm-dialog';
-import RowActions from './row-actions';
 import TableSkeletonRows from './table-skeleton-rows';
 
 const headings = [

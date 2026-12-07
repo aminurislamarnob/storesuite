@@ -71,7 +71,7 @@ describe( 'Reviews list', () => {
 		};
 	} );
 
-	it( 'shows each review with its product, stars, excerpt, date and status', async () => {
+	it( 'shows each review with its product, stars, date and status', async () => {
 		getReviews.mockResolvedValue(
 			page( [
 				row(),
@@ -98,8 +98,14 @@ describe( 'Reviews list', () => {
 			within( first ).getByRole( 'img', { name: 'Rated 4 out of 5' } )
 		).toBeInTheDocument();
 		expect(
-			within( first ).getByText( 'Warm and soft.' )
-		).toBeInTheDocument();
+			within( first ).queryByText( 'Warm and soft.' )
+		).not.toBeInTheDocument();
+		expect(
+			screen.queryByRole( 'columnheader', {
+				name: 'Review',
+				exact: true,
+			} )
+		).not.toBeInTheDocument();
 		expect(
 			within( first ).getByText( 'March 4, 2026' )
 		).toBeInTheDocument();

@@ -1,15 +1,16 @@
 /**
  * ModerationButtons — the actions that fit a review's status and that the
- * user holds (lib/moderation), used by a list row (icon buttons) and the
+ * user holds (lib/moderation), used by a list row (dropdown) and the
  * review panel (labelled buttons). A click changes the status through the
  * REST route, toasts the result and hands the response to `onChanged`.
  * "Delete permanently" asks for a confirmation first, then deletes the
  * review. A customer reply (`isReply`) gets the status changes only.
  *
- * Render it only for users who hold Reviews moderate or Reviews delete.
+ * The row menu also opens the full review from its View action.
  */
-import { useState } from '@wordpress/element';
+import { useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
+import RowActions from '../../../../src/Components/RowActions';
 import {
 	Check,
 	CircleX,
@@ -41,8 +42,7 @@ const ICONS = {
  *
  * @param {Object}                                props           Props.
  * @param {Object}                                props.review    `{ id, author, status }`.
- * @param {boolean}                               props.compact   Icon buttons (a list row) instead of
- *                                                                labelled ones.
+ * @param {(trigger: HTMLElement) => void}        props.onView    Opens the review from the row dropdown.
  * @param {(res: Object, action: string) => void} props.onChanged Called with the route's
  *                                                                response and the action
  *                                                                after a change; `delete`
@@ -55,12 +55,14 @@ const ICONS = {
  */
 export default function ModerationButtons( {
 	review,
-	compact = false,
+	onView,
 	onChanged,
 	className,
 	isReply = false,
 } ) {
 	const [ busy, setBusy ] = useState( '' );
+	const [ confirming, setConfirming ] = useState( false );
+	const menuTrigger = useRef( null );
 	const actions = isReply
 		? actionsFor(
 				review.status,
@@ -68,7 +70,7 @@ export default function ModerationButtons( {
 			)
 		: actionsFor( review.status );
 
-	if ( ! actions.length ) {
+	if ( ! onView && ! actions.length ) {
 		return null;
 	}
 
@@ -113,13 +115,62 @@ export default function ModerationButtons( {
 		}
 	}
 
+	function confirmDelete( trigger ) {
+		return (
+			<ConfirmDialog
+				key="delete"
+				title={ __( 'Delete this review permanently?', 'storesuite' ) }
+				description={ sprintf(
+					/* translators: %s: reviewer name. */
+					__(
+						'The review by %s and every reply under it will be deleted. This cannot be undone.',
+						'storesuite'
+					),
+					name
+				) }
+				confirmLabel={ MODERATION.delete.label }
+				onConfirm={ () => run( 'delete' ) }
+				open={ onView ? confirming : undefined }
+				onOpenChange={ onView ? setConfirming : undefined }
+				returnFocusRef={ onView ? menuTrigger : undefined }
+			>
+				{ trigger }
+			</ConfirmDialog>
+		);
+	}
+
+	if ( onView ) {
+		return (
+			<>
+				<RowActions
+					label={ name }
+					buttonRef={ menuTrigger }
+					actions={ [
+						{
+							label: __( 'View', 'storesuite' ),
+							onSelect: () => onView( menuTrigger.current ),
+						},
+						...actions.map( ( action ) => ( {
+							label: MODERATION[ action ].label,
+							disabled: !! busy,
+							onSelect: () =>
+								action === 'delete'
+									? setConfirming( true )
+									: run( action ),
+						} ) ),
+					] }
+				/>
+				{ actions.includes( 'delete' ) && confirmDelete() }
+			</>
+		);
+	}
+
 	return (
 		<div
 			role="group"
 			aria-label={ groupLabel }
 			className={ cn(
-				'storesuite-review-moderation ss:flex ss:flex-wrap ss:items-center',
-				compact ? 'ss:gap-1' : 'ss:gap-2',
+				'storesuite-review-moderation ss:flex ss:flex-wrap ss:items-center ss:gap-2',
 				className
 			) }
 		>
@@ -132,47 +183,22 @@ export default function ModerationButtons( {
 					<Button
 						key={ action }
 						type="button"
-						variant={ compact ? 'ghost' : 'outline' }
-						size={ compact ? 'icon' : 'sm' }
+						variant="outline"
+						size="sm"
 						className={ cn(
 							`storesuite-review-${ action }`,
-							compact && 'ss:h-8 ss:w-8',
-							isDelete && 'ss:text-destructive'
+							isDelete && 'storesuite-review-delete'
 						) }
-						aria-label={ compact ? label : undefined }
-						title={ compact ? label : undefined }
 						disabled={ !! busy }
 						// Delete runs from the confirmation dialog instead.
 						onClick={ isDelete ? undefined : () => run( action ) }
 					>
 						<Icon aria-hidden="true" focusable="false" />
-						{ ! compact && label }
+						{ label }
 					</Button>
 				);
 
-				return isDelete ? (
-					<ConfirmDialog
-						key={ action }
-						title={ __(
-							'Delete this review permanently?',
-							'storesuite'
-						) }
-						description={ sprintf(
-							/* translators: %s: reviewer name. */
-							__(
-								'The review by %s and every reply under it will be deleted. This cannot be undone.',
-								'storesuite'
-							),
-							name
-						) }
-						confirmLabel={ label }
-						onConfirm={ () => run( action ) }
-					>
-						{ button }
-					</ConfirmDialog>
-				) : (
-					button
-				);
+				return isDelete ? confirmDelete( button ) : button;
 			} ) }
 		</div>
 	);

@@ -60,24 +60,24 @@ function ProductName( { product } ) {
 function ReviewDetails( { review, children } ) {
 	return (
 		<>
-			<dl className="storesuite-review-facts ss:grid ss:grid-cols-[auto_1fr] ss:gap-x-4 ss:gap-y-2 ss:text-sm">
-				<dt className="ss:text-muted-foreground">
-					{ __( 'Product', 'storesuite' ) }
-				</dt>
-				<dd>
-					<ProductName product={ review.product } />
-				</dd>
-				<dt className="ss:text-muted-foreground">
-					{ __( 'Date', 'storesuite' ) }
-				</dt>
-				<dd>
-					<time dateTime={ review.date_gmt }>{ review.date }</time>
-				</dd>
+			<dl className="storesuite-review-facts">
+				<div>
+					<dt>{ __( 'Product', 'storesuite' ) }</dt>
+					<dd>
+						<ProductName product={ review.product } />
+					</dd>
+				</div>
+				<div>
+					<dt>{ __( 'Date', 'storesuite' ) }</dt>
+					<dd>
+						<time dateTime={ review.date_gmt }>
+							{ review.date }
+						</time>
+					</dd>
+				</div>
 			</dl>
 			{ children || (
-				<p className="storesuite-review-content ss:mt-5 ss:whitespace-pre-line ss:break-words">
-					{ review.content }
-				</p>
+				<p className="storesuite-review-content">{ review.content }</p>
 			) }
 		</>
 	);
@@ -130,11 +130,11 @@ function Reply( { reply, onReplied, onModerated } ) {
 				reply.is_store_reply ? 'is-store ss:bg-muted' : 'is-customer'
 			) }
 		>
-			<div className="ss:flex ss:flex-wrap ss:items-center ss:gap-x-2 ss:gap-y-1 ss:text-sm">
-				<span className="ss:font-medium ss:text-foreground">
+			<div className="storesuite-review-reply-meta ss:flex ss:flex-wrap ss:items-center ss:gap-x-2 ss:gap-y-1">
+				<span className="storesuite-review-reply-author">
 					{ author }
 				</span>
-				<span className="storesuite-review-reply-kind ss:inline-flex ss:items-center ss:gap-1 ss:text-xs ss:text-muted-foreground">
+				<span className="storesuite-review-reply-kind ss:inline-flex ss:items-center ss:gap-1">
 					<KindIcon
 						aria-hidden="true"
 						focusable="false"
@@ -145,10 +145,7 @@ function Reply( { reply, onReplied, onModerated } ) {
 						: __( 'Customer reply', 'storesuite' ) }
 				</span>
 				<StatusBadge status={ reply.status } />
-				<time
-					dateTime={ reply.date_gmt }
-					className="ss:ml-auto ss:text-xs ss:text-muted-foreground"
-				>
+				<time dateTime={ reply.date_gmt } className="ss:ms-auto">
 					{ reply.date }
 				</time>
 			</div>
@@ -165,7 +162,7 @@ function Reply( { reply, onReplied, onModerated } ) {
 					/>
 				</div>
 			) : (
-				<p className="ss:mt-2 ss:whitespace-pre-line ss:break-words ss:text-sm">
+				<p className="storesuite-review-reply-text">
 					{ reply.content }
 				</p>
 			) }
@@ -214,7 +211,7 @@ function Reply( { reply, onReplied, onModerated } ) {
 							type="button"
 							variant="outline"
 							size="sm"
-							className="ss:text-destructive"
+							className="storesuite-review-delete"
 							aria-label={ sprintf(
 								/* translators: %s: reply author name. */
 								__( 'Delete the reply by %s', 'storesuite' ),
@@ -244,14 +241,12 @@ function Reply( { reply, onReplied, onModerated } ) {
 function ReplyList( { replies, onReplied, onModerated } ) {
 	return (
 		<section className="storesuite-review-replies ss:mt-6 ss:border-t ss:border-border ss:pt-5">
-			<div className="ss:mb-3 ss:font-semibold ss:text-foreground">
+			<h3 className="storesuite-review-replies-title">
 				{ __( 'Replies', 'storesuite' ) }
 				{ replies.length > 0 && (
-					<span className="ss:ml-2 ss:font-normal ss:text-muted-foreground">
-						{ replies.length }
-					</span>
+					<span className="ss:ms-2">{ replies.length }</span>
 				) }
-			</div>
+			</h3>
 			{ replies.length ? (
 				<ol
 					className="ss:m-0 ss:flex ss:list-none ss:flex-col ss:gap-3 ss:p-0"
@@ -365,40 +360,52 @@ function panelTitle( review, notFound ) {
 /**
  * The review panel.
  *
- * @param {Object}                   props               Props.
- * @param {number}                   props.reviewId      The review to show.
- * @param {() => void}               props.onClose       Called when the user closes the panel.
- * @param {(review: Object) => void} [props.onSaved]     Called with the review
- *                                                       after its text or stars were saved.
- * @param {(res: Object) => void}    [props.onModerated] Called with the route's
- *                                                       response after a status change or a
- *                                                       permanent delete (the review's or a
- *                                                       customer reply's).
+ * @param {Object}                   props                Props.
+ * @param {number}                   props.reviewId       The review to show, or zero when closed.
+ * @param {Object}                   props.returnFocusRef The review button that opened the panel.
+ * @param {() => void}               props.onClose        Called when the user closes the panel.
+ * @param {(review: Object) => void} [props.onSaved]      Called with the review
+ *                                                        after its text or stars were saved.
+ * @param {(res: Object) => void}    [props.onModerated]  Called with the route's
+ *                                                        response after a status change or a
+ *                                                        permanent delete (the review's or a
+ *                                                        customer reply's).
  */
 export default function ReviewPanel( {
 	reviewId,
+	returnFocusRef,
 	onClose,
 	onSaved,
 	onModerated,
 } ) {
-	const [ review, setReview ] = useState( null );
-	const [ loading, setLoading ] = useState( true );
-	const [ failure, setFailure ] = useState( null );
+	const [ result, setResult ] = useState( null );
 	const [ attempt, setAttempt ] = useState( 0 );
 	const [ editing, setEditing ] = useState( false );
 	// Leaving the form (saved or cancelled) gives focus back to Edit.
 	const editButton = useFocusReturn( editing );
+	const open = reviewId > 0;
+	// Keep the outgoing review visible during the sheet's exit animation.
+	const visibleResult = ! open || result?.id === reviewId ? result : null;
+	const { review, failure } = visibleResult || {};
+	const loading = ! visibleResult;
 
 	useEffect( () => {
+		if ( ! reviewId ) {
+			return;
+		}
+
 		let active = true;
-		setReview( null );
-		setFailure( null );
+		setResult( null );
 		setEditing( false );
-		setLoading( true );
 		getReview( reviewId )
-			.then( ( res ) => active && setReview( res ) )
-			.catch( ( error ) => active && setFailure( error || {} ) )
-			.finally( () => active && setLoading( false ) );
+			.then(
+				( res ) => active && setResult( { id: reviewId, review: res } )
+			)
+			.catch(
+				( error ) =>
+					active &&
+					setResult( { id: reviewId, failure: error || {} } )
+			);
 		return () => {
 			active = false;
 		};
@@ -407,7 +414,7 @@ export default function ReviewPanel( {
 	const notFound = !! failure && isNotFound( failure );
 
 	function saved( next ) {
-		setReview( next );
+		setResult( { id: reviewId, review: next } );
 		setEditing( false );
 		toast.success( __( 'Review updated.', 'storesuite' ) );
 		onSaved?.( next );
@@ -415,7 +422,7 @@ export default function ReviewPanel( {
 
 	// A reply change answers with the review and its replies as they are now.
 	function replied( next, message ) {
-		setReview( next );
+		setResult( { id: reviewId, review: next } );
 		toast.success( message );
 	}
 
@@ -423,7 +430,7 @@ export default function ReviewPanel( {
 	// good has nothing left to show, so the panel closes.
 	function moderated( res, action ) {
 		if ( res?.review ) {
-			setReview( res.review );
+			setResult( { id: reviewId, review: res.review } );
 		}
 		onModerated?.( res );
 		if ( action === 'delete' ) {
@@ -432,13 +439,24 @@ export default function ReviewPanel( {
 	}
 
 	return (
-		<Sheet open onOpenChange={ ( open ) => ! open && onClose() }>
+		<Sheet
+			open={ open }
+			onOpenChange={ ( nextOpen ) => ! nextOpen && onClose() }
+		>
 			<SheetContent
 				className="storesuite-review-panel"
 				aria-busy={ loading }
 				onEscapeKeyDown={ keepOpenForFormEscape }
+				onCloseAutoFocus={ ( event ) => {
+					const trigger = returnFocusRef.current;
+					returnFocusRef.current = null;
+					if ( trigger?.isConnected ) {
+						event.preventDefault();
+						trigger.focus();
+					}
+				} }
 			>
-				<SheetHeader>
+				<SheetHeader className="storesuite-review-panel-header">
 					<SheetTitle>{ panelTitle( review, notFound ) }</SheetTitle>
 					{ review && (
 						<div className="ss:flex ss:flex-wrap ss:items-center ss:gap-x-3 ss:gap-y-2">
@@ -455,7 +473,7 @@ export default function ReviewPanel( {
 							/>
 						) }
 				</SheetHeader>
-				<SheetBody>
+				<SheetBody className="storesuite-review-panel-body">
 					<span className="screen-reader-text" role="status">
 						{ loading && __( 'Loading the review…', 'storesuite' ) }
 					</span>
@@ -500,7 +518,7 @@ export default function ReviewPanel( {
 								) }
 							</ReviewDetails>
 							{ ! editing && userCan( 'edit' ) && (
-								<div className="storesuite-review-actions ss:mt-4 ss:flex ss:flex-wrap ss:gap-2">
+								<div className="ss:mt-3 ss:flex ss:flex-wrap ss:gap-2">
 									<Button
 										ref={ editButton }
 										type="button"

@@ -109,7 +109,7 @@ describe( 'Editing a review', () => {
 		).toBeInTheDocument();
 	} );
 
-	it( 'saves new text and stars, and the panel and the list row show them', async () => {
+	it( 'shows the saved text and stars in the panel and updates the row rating', async () => {
 		const user = userEvent.setup();
 		updateReview.mockResolvedValue(
 			thread( {
@@ -163,13 +163,10 @@ describe( 'Editing a review', () => {
 			within( dialog ).getByRole( 'img', { name: 'Rated 5 out of 5' } )
 		).toBeInTheDocument();
 
-		// So does its row in the list; the list is not loaded again.
+		// The row rating updates without reloading the list.
 		const listRow = screen
 			.getByRole( 'button', { name: 'Ann Lee', hidden: true } )
 			.closest( 'tr' );
-		expect(
-			within( listRow ).getByText( 'Lovely hoodie. Warm too.' )
-		).toBeInTheDocument();
 		expect(
 			within( listRow ).getByRole( 'img', {
 				name: 'Rated 5 out of 5',
@@ -181,7 +178,12 @@ describe( 'Editing a review', () => {
 		const other = screen
 			.getByRole( 'button', { name: 'Bo', hidden: true } )
 			.closest( 'tr' );
-		expect( within( other ).getByText( 'Meh.' ) ).toBeInTheDocument();
+		expect(
+			within( other ).getByRole( 'img', {
+				name: 'Rated 2 out of 5',
+				hidden: true,
+			} )
+		).toBeInTheDocument();
 	} );
 
 	it( 'refuses empty text with a clear message, without saving', async () => {

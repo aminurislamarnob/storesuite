@@ -950,7 +950,8 @@ form.storesuite-filters-form .row {
   fill: #fff;
 }
 
-.storesuite-row-actions-trigger {
+.storesuite-row-actions-trigger,
+.storesuite-react-row-actions-trigger {
   display: inline-flex;
   padding: 4px;
   border: 0;
@@ -963,6 +964,7 @@ form.storesuite-filters-form .row {
 }
 
 .storesuite-row-actions-trigger:focus-visible,
+.storesuite-react-row-actions-trigger:focus-visible,
 .storesuite-row-actions .dropdown-link:focus-visible {
   outline: 2px solid var(--storesuite-primary-bg);
   outline-offset: 2px;
@@ -971,6 +973,11 @@ form.storesuite-filters-form .row {
 
 .storesuite-row-actions .dropdown-link:focus-visible {
   outline-offset: -2px;
+}
+
+.storesuite-row-actions .dropdown-link:disabled {
+	opacity: 0.55;
+	pointer-events: none;
 }
 
 /*Stock Badge*/
@@ -2354,13 +2361,16 @@ span.storesuite-sidebar-trigger svg {
   position: relative;
   top: 1px;
 }
-.storesuite-page-main-title {
-  font-weight: 600;
-  margin-top: 0;
-  margin-bottom: 0;
-  font-size: 20px;
-  color: var(--storesuite-text-color);
+
+/* Block themes can apply important font sizes to all headings. */
+.storesuite-dashboard-title .storesuite-page-main-title {
+	font-weight: 600;
+	margin-top: 0;
+	margin-bottom: 0;
+	font-size: var(--storesuite-page-title-size, 20px) !important;
+	color: var(--storesuite-text-color);
 }
+
 /* Apps that switch views in place (Team, Inventory) focus the title so
    screen readers announce the new view; it is not a control, so no ring. */
 .storesuite-page-main-title[tabindex="-1"]:focus {

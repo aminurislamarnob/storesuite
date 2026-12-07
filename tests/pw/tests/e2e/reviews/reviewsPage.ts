@@ -52,9 +52,11 @@ export class ReviewsPage {
 		return this.page.getByRole( 'dialog', { name: `Review by ${ reviewer }` } );
 	}
 
-	/** Open a review in the panel from its list row. */
+	/** Open a review from its row action dropdown. */
 	async openReview( reviewer: string ): Promise< Locator > {
-		await this.row( reviewer ).getByRole( 'button', { name: reviewer, exact: true } ).click();
+		const row = this.row( reviewer );
+		await row.getByRole( 'button', { name: `Actions for ${ reviewer }`, exact: true } ).click();
+		await row.getByRole( 'button', { name: 'View', exact: true } ).click();
 		const panel = this.panel( reviewer );
 		await panel.waitFor( { state: 'visible' } );
 		return panel;
