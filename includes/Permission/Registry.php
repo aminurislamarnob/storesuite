@@ -28,15 +28,15 @@ defined( 'ABSPATH' ) || exit;
  *         return $areas;
  *     } );
  *
- * Every area offers `view`; create, edit, delete, refund and export each
- * imply it (see normalize()).
+ * Every area offers `view`; create, moderate, edit, reply, delete, refund and
+ * export each imply it (see normalize()).
  */
 class Registry {
 
 	/**
 	 * Every action an area can offer, in display order.
 	 */
-	const ACTIONS = array( 'view', 'create', 'edit', 'delete', 'refund', 'export' );
+	const ACTIONS = array( 'view', 'create', 'moderate', 'edit', 'reply', 'delete', 'refund', 'export' );
 
 	/**
 	 * The WordPress capability behind a permission: `storesuite_{area}_{action}`,

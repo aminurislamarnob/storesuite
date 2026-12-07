@@ -291,8 +291,9 @@ renders the schema for you:
   after the built-in sections (General, Appearance, Pagination, AI,
   Notifications). `get_settings_section()` sets the sidebar `label`, the
   form `title` and `description`, the `icon` and the `priority` (default 50;
-  lower comes first). Icon keys: `puzzle` (default), `users`, `inventory`,
-  `archive`, `document` (see `src/Components/sectionIcons.js`).
+  lower comes first). Icon keys: `puzzle` (default), `users`, `team`,
+  `inventory`, `archive`, `document`, `reviews` (see
+  `src/Components/sectionIcons.js`).
 - **A field in a built-in section.** Add
   `'section' => 'general' | 'pagination' | 'ai' | 'notifications'` to a
   field and it renders in that section instead, saved with the core values
@@ -580,12 +581,29 @@ inflate the bundle):
   StoreSuite primitives. Today these are bundled; later they can be flipped
   to externals without touching module source.
 
-**Imports to avoid** (they bloat the bundle):
+**Icons** follow the stack the screen is built on. Neither library is
+externalized: each icon a module uses (~1 KB, tree-shaken) ships in that
+module's bundle, so import only the icons you render.
 
-- `@heroicons/react/24/outline` — fine in small doses (~1 KB per icon,
-  tree-shaken) but each icon ships in every module that uses it.
-- `react-router-dom` — not externalized; use plain `<a href="#/path">` for
-  intra-app navigation in module screens.
+- An admin screen in the Settings app (`storesuite_admin_routes`):
+  heroicons (`@heroicons/react/24/outline`), as the admin app, which
+  imports them through `src/Components/icons.js`.
+- A frontend dashboard app on the Inventory/shadcn stack (Tailwind with
+  the `ss:` prefix, shadcn components in the module's
+  `src/components/ui/`; Inventory and Product Reviews): `lucide-react`,
+  which those components already import. Don't mix heroicons into it.
+
+**Several views on one dashboard page.** `react-router-dom` is not
+externalized, so it ships inside each module bundle that imports it. A
+frontend dashboard app whose sidebar submenu switches between `?view=`
+addresses of one page uses it with the shared in-place views hook, as
+Inventory (`modules/inventory-manager/src/index.jsx` and `App.jsx`) and Team
+(`modules/employee-manager/src/index.js` and `app.js`) do: wrap the app in
+`<BrowserRouter>` and call `useInPlaceViews()` from
+`@storesuite/components/InPlaceViews`, which follows those links without a
+page load and keeps the sidebar highlight, page title and breadcrumb in
+step. An admin screen registered through `storesuite_admin_routes` already
+runs under the admin app's router; use plain `<a href="#/path">` links there.
 
 ### 3.7 React route registration
 

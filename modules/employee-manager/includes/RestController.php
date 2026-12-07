@@ -199,6 +199,11 @@ class RestController extends WP_REST_Controller {
 							'type'        => 'integer',
 							'minimum'     => 1,
 						),
+						'action'   => array(
+							'description' => __( 'Only entries of this action.', 'storesuite' ),
+							'type'        => 'string',
+							'enum'        => array_keys( ActivityLogger::action_labels() ),
+						),
 					),
 				),
 			)
@@ -489,7 +494,8 @@ class RestController extends WP_REST_Controller {
 	 * --------------------------------------------------------------- */
 
 	/**
-	 * GET a page of the activity log, newest first.
+	 * GET a page of the activity log, newest first, optionally only one
+	 * employee's entries (`employee`), one action's (`action`) or both.
 	 *
 	 * @param WP_REST_Request $request Request.
 	 * @return WP_REST_Response
@@ -500,6 +506,7 @@ class RestController extends WP_REST_Controller {
 				'paged'    => $request['page'],
 				'per_page' => $request['per_page'],
 				'user_id'  => (int) $request['employee'],
+				'action'   => (string) $request['action'],
 			)
 		);
 

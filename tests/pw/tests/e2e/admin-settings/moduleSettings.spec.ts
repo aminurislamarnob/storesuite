@@ -64,9 +64,9 @@ async function saveAndCapture( page: Page, action: () => Promise< void > ) {
 
 /**
  * Module settings inside the unified Settings screen: Customer CRM and
- * Inventory Manager sections, Customers per page injected into Pagination,
- * the Modules screen shortcut and live toggling. The provisioner activates
- * both modules, plus Employee Manager (the Team section).
+ * Inventory Manager sections, Customer and Product Reviews fields in
+ * Pagination, the Modules screen shortcut and live toggling. The
+ * provisioner activates these modules and Employee Manager (the Team section).
  */
 test.describe.serial( 'module settings in the Settings screen', () => {
 	test.afterEach( async ( { page } ) => {
@@ -149,11 +149,12 @@ test.describe.serial( 'module settings in the Settings screen', () => {
 		}
 	} );
 
-	test( 'Customers per page saves with the core page sizes in one click', async ( { page } ) => {
+	test( 'Customers and Reviews per page save with the core page sizes in one click', async ( { page } ) => {
 		await page.goto( `${ SETTINGS_PAGE }#/settings/pagination` );
 		const main = page.getByRole( 'main' );
 		const products = main.getByRole( 'textbox', { name: 'Products per page' } );
 		const customers = main.getByRole( 'spinbutton', { name: 'Customers per page' } );
+		const reviews = main.getByRole( 'spinbutton', { name: 'Reviews per page' } );
 
 		await expect( customers ).toBeVisible();
 		expect(
@@ -162,31 +163,40 @@ test.describe.serial( 'module settings in the Settings screen', () => {
 		).toBe( true );
 
 		const previousProducts = await products.inputValue();
-		const previousCustomers = ( await registry( page ) ).module_values.customers.per_page;
+		const previousValues = ( await registry( page ) ).module_values;
 
 		try {
 			await products.fill( '14' );
 			await customers.fill( '35' );
+			await reviews.fill( '25' );
 
 			const body = await saveAndCapture( page, () =>
 				main.getByRole( 'button', { name: 'Save Changes' } ).click()
 			);
 			expect( body.storesuite_product_per_page ).toBe( '14' );
-			expect( body.module_values ).toEqual( { customers: { per_page: '35' } } );
+			expect( body.module_values ).toEqual( {
+				customers: { per_page: '35' },
+				'product-reviews': { per_page: '25' },
+			} );
 
 			await page.reload();
 			await expect( products ).toHaveValue( '14' );
 			await expect( customers ).toHaveValue( '35' );
+			await expect( reviews ).toHaveValue( '25' );
 
-			// Stored by Customer CRM in its own option, not in storesuite_settings.
-			expect( ( await registry( page ) ).module_values.customers.per_page ).toBe( 35 );
+			const savedValues = ( await registry( page ) ).module_values;
+			expect( savedValues.customers.per_page ).toBe( 35 );
+			expect( savedValues[ 'product-reviews' ].per_page ).toBe( 25 );
 			const core = await api( page, '/storesuite/v1/settings' );
 			expect( core ).not.toHaveProperty( 'per_page' );
 			expect( core ).not.toHaveProperty( 'module_values' );
 		} finally {
 			await api( page, '/storesuite/v1/settings', 'POST', {
 				storesuite_product_per_page: previousProducts,
-				module_values: { customers: { per_page: previousCustomers } },
+				module_values: {
+					customers: { per_page: previousValues.customers.per_page },
+					'product-reviews': { per_page: previousValues[ 'product-reviews' ].per_page },
+				},
 			} );
 		}
 	} );

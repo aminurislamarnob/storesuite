@@ -3,14 +3,15 @@
 The browser suite covers dashboard access, orders, coupons, categories, the
 account form, the Inventory Stock list and Movement log, and wp-admin
 settings. HTTP-level REST contract tests live in `tests/api`. The provisioner
-activates Inventory Manager and Customer CRM for their browser specs.
+activates Inventory Manager, Customer CRM, Employee Manager and Product
+Reviews for their browser specs.
 
 ## Layout
 
 ```
 tests/pw/
 ├── playwright.config.ts      One config; projects form the pipeline auth_setup → e2e_tests
-├── bin/e2e-provision.sh      wp-cli provisioning: users, permalinks, seed products/coupon
+├── bin/e2e-provision.sh      wp-cli provisioning: users, permalinks, seed products/coupon/reviews
 ├── utils/
 │   ├── test.ts               Import { test, expect } from here, never from @playwright/test
 │   ├── authStates.ts         Storage-state paths for admin / shop manager / customer
@@ -76,7 +77,9 @@ See `docs/component-reference/README.md` for manual verification steps and
   `playwright/.auth/*.json` already exist.
 - **Seed data is shared** across specs and described in `utils/testData.ts`;
   specs must not delete it. Data a spec creates (e.g. coupons) uses
-  run-unique names.
+  run-unique names. A spec that changes seed data puts it back first: the
+  reviews spec returns the seeded pending review to pending before it
+  approves it, and deletes its own reply afterwards.
 - The suite runs with one worker until specs own their data.
 
 ## Optional: Yoast SEO specs

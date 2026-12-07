@@ -42,7 +42,7 @@ test( 'a stale Inventory page returns to available rows without dropping the sea
 } ) => {
 	const product = seed.products.hoodie;
 	await page.goto(
-		`${ dashboardPath }/inventory/?search_by=${ product.sku }&paged=2`
+		`${ dashboardPath }/inventory/?search_by=${ product.sku }&pg=2`
 	);
 	const table = page.getByRole( 'table', { name: 'Inventory stock' } );
 	await expect(
@@ -51,7 +51,7 @@ test( 'a stale Inventory page returns to available rows without dropping the sea
 	await expect( page ).toHaveURL(
 		( url ) =>
 			url.searchParams.get( 'search_by' ) === product.sku &&
-			! url.searchParams.has( 'paged' )
+			! url.searchParams.has( 'pg' )
 	);
 } );
 

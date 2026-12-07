@@ -41,6 +41,11 @@ jest.mock( '../../../modules/employee-manager/src/config', () => {
 				},
 				{ key: 'coupons', label: 'Coupons', actions: crud },
 				{ key: 'analytics', label: 'Analytics', actions: [ 'view' ] },
+				{
+					key: 'reviews',
+					label: 'Reviews',
+					actions: [ 'view', 'moderate', 'edit', 'reply', 'delete' ],
+				},
 				{ key: 'team', label: 'Team', actions: crud },
 				{ key: 'roles', label: 'Roles', actions: crud },
 			],
@@ -50,6 +55,7 @@ jest.mock( '../../../modules/employee-manager/src/config', () => {
 				products: crud,
 				orders: [ 'view', 'edit' ],
 				analytics: [ 'view' ],
+				reviews: [ 'view', 'moderate', 'reply' ],
 				team: crud,
 				roles: crud,
 			},
@@ -57,6 +63,11 @@ jest.mock( '../../../modules/employee-manager/src/config', () => {
 			activityLogEnabled: true,
 			activityUrl: 'https://shop.test/dashboard/employees/?view=activity',
 			teamMembers: [],
+			activityActions: [
+				{ key: 'login', label: 'Signed in' },
+				{ key: 'review.approve', label: 'Review approved' },
+				{ key: 'review_reply.create', label: 'Reply posted' },
+			],
 		},
 	};
 } );
@@ -126,6 +137,14 @@ const roles = [
 		slug: 'storesuite_custom_refunders',
 		label: 'Refunders',
 		permissions: { orders: [ 'view', 'edit', 'refund' ] },
+		is_custom: true,
+		members: 0,
+		assignable: false,
+	},
+	{
+		slug: 'storesuite_custom_moderators',
+		label: 'Moderators',
+		permissions: { reviews: [ 'view', 'moderate', 'reply' ] },
 		is_custom: true,
 		members: 0,
 		assignable: false,
@@ -509,7 +528,55 @@ describe( 'Roles', () => {
 		).toBeInTheDocument();
 	} );
 
-	it( 'offers actions on custom roles only and opens one in the grid', async () => {
+	it( 'offers Moderate and Reply in the Reviews permissions card', async () => {
+		const user = userEvent.setup();
+		api.createRole.mockResolvedValue( {
+			slug: 'storesuite_custom_answers',
+			label: 'Answers',
+		} );
+		openRoles();
+
+		expect(
+			within( await rowFor( 'Moderators' ) ).getByText(
+				'Reviews: view, moderate, reply'
+			)
+		).toBeInTheDocument();
+
+		await user.click(
+			screen.getByRole( 'link', { name: 'Add custom role' } )
+		);
+		const reviews = screen.getByRole( 'group', { name: 'Reviews' } );
+		expect(
+			within( reviews )
+				.getAllByRole( 'checkbox' )
+				.map( ( box ) => box.getAttribute( 'aria-label' ) )
+		).toEqual( [
+			'Reviews: View',
+			'Reviews: Moderate',
+			'Reviews: Edit',
+			'Reviews: Reply',
+			'Reviews: Delete',
+		] );
+		expect( checkbox( 'Reviews: Moderate' ) ).toBeEnabled();
+		expect( checkbox( 'Reviews: Edit' ) ).toBeDisabled();
+		expect(
+			screen.getByText(
+				/Moderate, Reply, Refund and Export include View/
+			)
+		).toBeInTheDocument();
+
+		await user.type( screen.getByLabelText( /Role name/ ), 'Answers' );
+		await user.click( checkbox( 'Reviews: Reply' ) );
+		expect( checkbox( 'Reviews: View' ) ).toBeChecked();
+		await user.click( screen.getByRole( 'button', { name: 'Add role' } ) );
+
+		expect( api.createRole ).toHaveBeenCalledWith( {
+			label: 'Answers',
+			permissions: { reviews: [ 'view', 'reply' ] },
+		} );
+	} );
+
+	it( 'offers actions on custom roles only and opens the editor', async () => {
 		const user = userEvent.setup();
 		openRoles();
 
@@ -941,6 +1008,109 @@ describe( 'ActivityLog', () => {
 			expect( api.fetchActivity ).toHaveBeenCalledWith( {
 				page: 1,
 				employee: 7,
+				per_page: 30,
+			} )
+		);
+		window.history.replaceState( null, '', '/' );
+	} );
+
+	it( 'filters by action, with the employee, and keeps both in the address', async () => {
+		const user = userEvent.setup();
+		window.history.replaceState(
+			null,
+			'',
+			'/dashboard/employees/?view=activity&employee=7'
+		);
+		api.fetchActivity.mockResolvedValue( { items: [], total: 0 } );
+		render( <ActivityLog />, { wrapper: BrowserRouter } );
+
+		const filter = screen.getByRole( 'combobox', {
+			name: 'Filter by action',
+		} );
+		expect(
+			within( filter )
+				.getAllByRole( 'option' )
+				.map( ( option ) => option.textContent )
+		).toEqual( [
+			'All actions',
+			'Signed in',
+			'Review approved',
+			'Reply posted',
+		] );
+
+		await user.selectOptions( filter, 'Review approved' );
+		await waitFor( () =>
+			expect( api.fetchActivity ).toHaveBeenLastCalledWith( {
+				page: 1,
+				employee: 7,
+				action: 'review.approve',
+				per_page: 30,
+			} )
+		);
+		expect( window.location.search ).toBe(
+			'?view=activity&employee=7&action=review.approve'
+		);
+		expect(
+			await screen.findByText( 'No matching activity' )
+		).toBeInTheDocument();
+
+		await user.selectOptions(
+			screen.getByRole( 'combobox', { name: 'Filter by employee' } ),
+			'All employees'
+		);
+		await waitFor( () =>
+			expect( api.fetchActivity ).toHaveBeenLastCalledWith( {
+				page: 1,
+				action: 'review.approve',
+				per_page: 30,
+			} )
+		);
+
+		await user.selectOptions( filter, 'All actions' );
+		await waitFor( () =>
+			expect( api.fetchActivity ).toHaveBeenLastCalledWith( {
+				page: 1,
+				per_page: 30,
+			} )
+		);
+		expect( window.location.search ).toBe( '?view=activity' );
+	} );
+
+	it( 'opens filtered by the action in the address, ignoring an unknown one', async () => {
+		window.history.replaceState(
+			null,
+			'',
+			'/dashboard/employees/?view=activity&action=review_reply.create'
+		);
+		api.fetchActivity.mockResolvedValue( { items: [], total: 0 } );
+		const { unmount } = render( <ActivityLog />, {
+			wrapper: BrowserRouter,
+		} );
+
+		expect(
+			screen.getByRole( 'combobox', { name: 'Filter by action' } )
+		).toHaveValue( 'review_reply.create' );
+		await waitFor( () =>
+			expect( api.fetchActivity ).toHaveBeenCalledWith( {
+				page: 1,
+				action: 'review_reply.create',
+				per_page: 30,
+			} )
+		);
+		unmount();
+
+		window.history.replaceState(
+			null,
+			'',
+			'/dashboard/employees/?view=activity&action=nope'
+		);
+		render( <ActivityLog />, { wrapper: BrowserRouter } );
+		expect(
+			screen.getByRole( 'combobox', { name: 'Filter by action' } )
+		).toHaveValue( '' );
+		await waitFor( () =>
+			expect( api.fetchActivity ).toHaveBeenLastCalledWith( {
+				page: 1,
 				per_page: 30,
 			} )
 		);

@@ -7,6 +7,8 @@
 
 namespace PluginizeLab\StoreSuite\Modules\EmployeeManager;
 
+use PluginizeLab\StoreSuite\Modules\ProductReviews\ReviewRepository;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -61,6 +63,24 @@ class ActivityLogger {
 		add_action( 'storesuite_role_created', array( $this, 'on_role_created' ), 10, 2 );
 		add_action( 'storesuite_role_updated', array( $this, 'on_role_updated' ), 10, 2 );
 		add_action( 'storesuite_role_deleted', array( $this, 'on_role_deleted' ), 10, 2 );
+
+		// Product reviews and replies, changed from the dashboard (the Product
+		// Reviews module fires these from its REST routes only).
+		add_action( 'storesuite_review_approved', array( $this, 'on_review_approved' ), 10, 2 );
+		add_action( 'storesuite_review_unapproved', array( $this, 'on_review_unapproved' ), 10, 2 );
+		add_action( 'storesuite_review_spammed', array( $this, 'on_review_spammed' ), 10, 2 );
+		add_action( 'storesuite_review_trashed', array( $this, 'on_review_trashed' ), 10, 2 );
+		add_action( 'storesuite_review_restored', array( $this, 'on_review_restored' ), 10, 2 );
+		add_action( 'storesuite_review_deleted', array( $this, 'on_review_deleted' ), 10, 2 );
+		add_action( 'storesuite_review_updated', array( $this, 'on_review_updated' ), 10, 2 );
+		add_action( 'storesuite_review_reply_created', array( $this, 'on_review_reply_created' ), 10, 2 );
+		add_action( 'storesuite_review_reply_updated', array( $this, 'on_review_reply_updated' ), 10, 2 );
+		add_action( 'storesuite_review_reply_deleted', array( $this, 'on_review_reply_deleted' ), 10, 2 );
+		add_action( 'storesuite_review_reply_approved', array( $this, 'on_review_reply_approved' ), 10, 2 );
+		add_action( 'storesuite_review_reply_unapproved', array( $this, 'on_review_reply_unapproved' ), 10, 2 );
+		add_action( 'storesuite_review_reply_spammed', array( $this, 'on_review_reply_spammed' ), 10, 2 );
+		add_action( 'storesuite_review_reply_trashed', array( $this, 'on_review_reply_trashed' ), 10, 2 );
+		add_action( 'storesuite_review_reply_restored', array( $this, 'on_review_reply_restored' ), 10, 2 );
 
 		// Sign-ins (only employees are recorded, inside on_login()).
 		add_action( 'wp_login', array( $this, 'on_login' ), 10, 2 );
@@ -180,23 +200,38 @@ class ActivityLogger {
 	 */
 	public static function action_labels() {
 		return array(
-			'product.create'      => __( 'Product added', 'storesuite' ),
-			'product.update'      => __( 'Product updated', 'storesuite' ),
-			'product.delete'      => __( 'Product deleted', 'storesuite' ),
-			'order.create'        => __( 'Order created', 'storesuite' ),
-			'order.update'        => __( 'Order updated', 'storesuite' ),
-			'order.delete'        => __( 'Order deleted', 'storesuite' ),
-			'order.refund'        => __( 'Order refunded', 'storesuite' ),
-			'order.status_change' => __( 'Order status changed', 'storesuite' ),
-			'employee.create'     => __( 'Team member added', 'storesuite' ),
-			'employee.update'     => __( 'Team member updated', 'storesuite' ),
-			'employee.status'     => __( 'Team member status changed', 'storesuite' ),
-			'employee.delete'     => __( 'Team member removed', 'storesuite' ),
-			'employee.invite'     => __( 'Invite sent', 'storesuite' ),
-			'role.create'         => __( 'Role added', 'storesuite' ),
-			'role.update'         => __( 'Role updated', 'storesuite' ),
-			'role.delete'         => __( 'Role deleted', 'storesuite' ),
-			'login'               => __( 'Signed in', 'storesuite' ),
+			'product.create'         => __( 'Product added', 'storesuite' ),
+			'product.update'         => __( 'Product updated', 'storesuite' ),
+			'product.delete'         => __( 'Product deleted', 'storesuite' ),
+			'order.create'           => __( 'Order created', 'storesuite' ),
+			'order.update'           => __( 'Order updated', 'storesuite' ),
+			'order.delete'           => __( 'Order deleted', 'storesuite' ),
+			'order.refund'           => __( 'Order refunded', 'storesuite' ),
+			'order.status_change'    => __( 'Order status changed', 'storesuite' ),
+			'employee.create'        => __( 'Team member added', 'storesuite' ),
+			'employee.update'        => __( 'Team member updated', 'storesuite' ),
+			'employee.status'        => __( 'Team member status changed', 'storesuite' ),
+			'employee.delete'        => __( 'Team member removed', 'storesuite' ),
+			'employee.invite'        => __( 'Invite sent', 'storesuite' ),
+			'role.create'            => __( 'Role added', 'storesuite' ),
+			'role.update'            => __( 'Role updated', 'storesuite' ),
+			'role.delete'            => __( 'Role deleted', 'storesuite' ),
+			'review.approve'         => __( 'Review approved', 'storesuite' ),
+			'review.unapprove'       => __( 'Review unapproved', 'storesuite' ),
+			'review.spam'            => __( 'Review marked as spam', 'storesuite' ),
+			'review.trash'           => __( 'Review moved to trash', 'storesuite' ),
+			'review.restore'         => __( 'Review restored', 'storesuite' ),
+			'review.update'          => __( 'Review edited', 'storesuite' ),
+			'review.delete'          => __( 'Review deleted', 'storesuite' ),
+			'review_reply.create'    => __( 'Reply posted', 'storesuite' ),
+			'review_reply.update'    => __( 'Reply edited', 'storesuite' ),
+			'review_reply.delete'    => __( 'Reply deleted', 'storesuite' ),
+			'review_reply.approve'   => __( 'Reply approved', 'storesuite' ),
+			'review_reply.unapprove' => __( 'Reply unapproved', 'storesuite' ),
+			'review_reply.spam'      => __( 'Reply marked as spam', 'storesuite' ),
+			'review_reply.trash'     => __( 'Reply moved to trash', 'storesuite' ),
+			'review_reply.restore'   => __( 'Reply restored', 'storesuite' ),
+			'login'                  => __( 'Signed in', 'storesuite' ),
 		);
 	}
 
@@ -402,6 +437,157 @@ class ActivityLogger {
 	}
 
 	/**
+	 * @param int         $comment_id Review ID.
+	 * @param \WP_Comment $comment    The review after the change.
+	 * @return void
+	 */
+	public function on_review_approved( $comment_id, $comment ) {
+		$this->log_review( 'approve', $comment );
+	}
+
+	/**
+	 * @param int         $comment_id Review ID.
+	 * @param \WP_Comment $comment    The review after the change.
+	 * @return void
+	 */
+	public function on_review_unapproved( $comment_id, $comment ) {
+		$this->log_review( 'unapprove', $comment );
+	}
+
+	/**
+	 * @param int         $comment_id Review ID.
+	 * @param \WP_Comment $comment    The review after the change.
+	 * @return void
+	 */
+	public function on_review_spammed( $comment_id, $comment ) {
+		$this->log_review( 'spam', $comment );
+	}
+
+	/**
+	 * @param int         $comment_id Review ID.
+	 * @param \WP_Comment $comment    The review after the change.
+	 * @return void
+	 */
+	public function on_review_trashed( $comment_id, $comment ) {
+		$this->log_review( 'trash', $comment );
+	}
+
+	/**
+	 * @param int         $comment_id Review ID.
+	 * @param \WP_Comment $comment    The review after the change.
+	 * @return void
+	 */
+	public function on_review_restored( $comment_id, $comment ) {
+		$this->log_review( 'restore', $comment );
+	}
+
+	/**
+	 * @param int         $comment_id Review ID.
+	 * @param \WP_Comment $comment    The review as it was before the delete.
+	 * @return void
+	 */
+	public function on_review_deleted( $comment_id, $comment ) {
+		$this->log_review( 'delete', $comment );
+	}
+
+	/**
+	 * @param int         $comment_id Review ID.
+	 * @param \WP_Comment $comment    The saved review.
+	 * @return void
+	 */
+	public function on_review_updated( $comment_id, $comment ) {
+		$this->log_review( 'update', $comment );
+	}
+
+	/**
+	 * @param int         $reply_id Reply ID.
+	 * @param \WP_Comment $reply    The saved reply.
+	 * @return void
+	 */
+	public function on_review_reply_created( $reply_id, $reply ) {
+		if ( $reply instanceof \WP_Comment ) {
+			$this->log_reply( 'create', $reply );
+		}
+	}
+
+	/**
+	 * @param int         $reply_id Reply ID.
+	 * @param \WP_Comment $reply    The saved reply.
+	 * @return void
+	 */
+	public function on_review_reply_updated( $reply_id, $reply ) {
+		if ( $reply instanceof \WP_Comment ) {
+			$this->log_reply( 'update', $reply );
+		}
+	}
+
+	/**
+	 * @param int         $reply_id Reply ID.
+	 * @param \WP_Comment $reply    The reply as it was before the delete.
+	 * @return void
+	 */
+	public function on_review_reply_deleted( $reply_id, $reply ) {
+		if ( $reply instanceof \WP_Comment ) {
+			$this->log_reply( 'delete', $reply );
+		}
+	}
+
+	/**
+	 * @param int         $reply_id Customer reply ID.
+	 * @param \WP_Comment $reply    The reply after the change.
+	 * @return void
+	 */
+	public function on_review_reply_approved( $reply_id, $reply ) {
+		if ( $reply instanceof \WP_Comment ) {
+			$this->log_reply( 'approve', $reply );
+		}
+	}
+
+	/**
+	 * @param int         $reply_id Customer reply ID.
+	 * @param \WP_Comment $reply    The reply after the change.
+	 * @return void
+	 */
+	public function on_review_reply_unapproved( $reply_id, $reply ) {
+		if ( $reply instanceof \WP_Comment ) {
+			$this->log_reply( 'unapprove', $reply );
+		}
+	}
+
+	/**
+	 * @param int         $reply_id Customer reply ID.
+	 * @param \WP_Comment $reply    The reply after the change.
+	 * @return void
+	 */
+	public function on_review_reply_spammed( $reply_id, $reply ) {
+		if ( $reply instanceof \WP_Comment ) {
+			$this->log_reply( 'spam', $reply );
+		}
+	}
+
+	/**
+	 * @param int         $reply_id Customer reply ID.
+	 * @param \WP_Comment $reply    The reply after the change.
+	 * @return void
+	 */
+	public function on_review_reply_trashed( $reply_id, $reply ) {
+		if ( $reply instanceof \WP_Comment ) {
+			$this->log_reply( 'trash', $reply );
+		}
+	}
+
+	/**
+	 * @param int         $reply_id Customer reply ID.
+	 * @param \WP_Comment $reply    The reply after the change.
+	 * @return void
+	 */
+	public function on_review_reply_restored( $reply_id, $reply ) {
+		if ( $reply instanceof \WP_Comment ) {
+			$this->log_reply( 'restore', $reply );
+		}
+	}
+
+	/**
 	 * @param string   $user_login Login name.
 	 * @param \WP_User $user       User object.
 	 * @return void
@@ -431,6 +617,156 @@ class ActivityLogger {
 	private static function product_summary( $product_id, $verb ) {
 		$name = get_the_title( $product_id );
 		return $name ? sprintf( '%s "%s" (#%d)', $verb, $name, $product_id ) : sprintf( '%s #%d', $verb, $product_id );
+	}
+
+	/**
+	 * Record a change made to a product review, naming the reviewer and the
+	 * product.
+	 *
+	 * @param string      $event   approve, unapprove, spam, trash, restore,
+	 *                             delete or update.
+	 * @param \WP_Comment $comment The review.
+	 * @return void
+	 */
+	private function log_review( $event, $comment ) {
+		if ( ! $comment instanceof \WP_Comment ) {
+			return;
+		}
+
+		$review_id  = (int) $comment->comment_ID;
+		$product_id = (int) $comment->comment_post_ID;
+		$formats    = array(
+			/* translators: 1: reviewer name, 2: product name. */
+			'approve'   => __( 'approved the review by %1$s on "%2$s"', 'storesuite' ),
+			/* translators: 1: reviewer name, 2: product name. */
+			'unapprove' => __( 'unapproved the review by %1$s on "%2$s"', 'storesuite' ),
+			/* translators: 1: reviewer name, 2: product name. */
+			'spam'      => __( 'marked the review by %1$s on "%2$s" as spam', 'storesuite' ),
+			/* translators: 1: reviewer name, 2: product name. */
+			'trash'     => __( 'moved the review by %1$s on "%2$s" to the trash', 'storesuite' ),
+			/* translators: 1: reviewer name, 2: product name. */
+			'restore'   => __( 'restored the review by %1$s on "%2$s"', 'storesuite' ),
+			/* translators: 1: reviewer name, 2: product name. */
+			'delete'    => __( 'deleted the review by %1$s on "%2$s"', 'storesuite' ),
+			/* translators: 1: reviewer name, 2: product name. */
+			'update'    => __( 'edited the review by %1$s on "%2$s"', 'storesuite' ),
+		);
+
+		$this->log(
+			'review.' . $event,
+			'review',
+			$review_id,
+			sprintf( $formats[ $event ], self::comment_author_name( $comment ), self::product_name( $product_id ) ),
+			array(
+				'product_id' => $product_id,
+				'review_id'  => $review_id,
+			)
+		);
+	}
+
+	/**
+	 * Record a change made to a reply in a review's thread, naming who wrote
+	 * the reply, the reviewer and the product: a store reply posted, edited
+	 * or deleted, or a customer reply moderated.
+	 *
+	 * @param string      $event create, update or delete (store replies);
+	 *                           approve, unapprove, spam, trash or restore
+	 *                           (customer replies).
+	 * @param \WP_Comment $reply The reply.
+	 * @return void
+	 */
+	private function log_reply( $event, \WP_Comment $reply ) {
+		$review     = self::review_of_reply( $reply );
+		$product_id = (int) $reply->comment_post_ID;
+		$reviewer   = self::comment_author_name( $review );
+		$product    = self::product_name( $product_id );
+
+		if ( 'create' === $event ) {
+			/* translators: 1: reviewer name, 2: product name. */
+			$summary = sprintf( __( 'replied to the review by %1$s on "%2$s"', 'storesuite' ), $reviewer, $product );
+		} else {
+			$summary = sprintf( self::reply_formats()[ $event ], self::comment_author_name( $reply ), $reviewer, $product );
+		}
+
+		$this->log(
+			'review_reply.' . $event,
+			'review_reply',
+			(int) $reply->comment_ID,
+			$summary,
+			array(
+				'product_id' => $product_id,
+				'review_id'  => (int) $review->comment_ID,
+			)
+		);
+	}
+
+	/**
+	 * Summaries of a change to an existing reply, by event.
+	 *
+	 * @return array<string,string> Event => format taking the reply author,
+	 *                              the reviewer and the product names.
+	 */
+	private static function reply_formats() {
+		return array(
+			/* translators: 1: reply author name, 2: reviewer name, 3: product name. */
+			'update'    => __( 'edited the reply by %1$s to the review by %2$s on "%3$s"', 'storesuite' ),
+			/* translators: 1: reply author name, 2: reviewer name, 3: product name. */
+			'delete'    => __( 'deleted the reply by %1$s to the review by %2$s on "%3$s"', 'storesuite' ),
+			/* translators: 1: reply author name, 2: reviewer name, 3: product name. */
+			'approve'   => __( 'approved the reply by %1$s to the review by %2$s on "%3$s"', 'storesuite' ),
+			/* translators: 1: reply author name, 2: reviewer name, 3: product name. */
+			'unapprove' => __( 'unapproved the reply by %1$s to the review by %2$s on "%3$s"', 'storesuite' ),
+			/* translators: 1: reply author name, 2: reviewer name, 3: product name. */
+			'spam'      => __( 'marked the reply by %1$s to the review by %2$s on "%3$s" as spam', 'storesuite' ),
+			/* translators: 1: reply author name, 2: reviewer name, 3: product name. */
+			'trash'     => __( 'moved the reply by %1$s to the review by %2$s on "%3$s" to the trash', 'storesuite' ),
+			/* translators: 1: reply author name, 2: reviewer name, 3: product name. */
+			'restore'   => __( 'restored the reply by %1$s to the review by %2$s on "%3$s"', 'storesuite' ),
+		);
+	}
+
+	/**
+	 * The review a reply is under. The reply actions come from the Product
+	 * Reviews module, whose lookup walks the whole thread; without it, the
+	 * comment the reply answers stands in, then the reply itself.
+	 *
+	 * @param \WP_Comment $reply Reply.
+	 * @return \WP_Comment
+	 */
+	private static function review_of_reply( \WP_Comment $reply ) {
+		$review = class_exists( ReviewRepository::class ) ? ReviewRepository::review_of_reply( $reply ) : null;
+
+		if ( $review ) {
+			return $review;
+		}
+
+		$parent = get_comment( (int) $reply->comment_parent );
+
+		return $parent instanceof \WP_Comment ? $parent : $reply;
+	}
+
+	/**
+	 * The name a review or reply was written under, as plain text.
+	 *
+	 * @param \WP_Comment $comment Comment.
+	 * @return string
+	 */
+	private static function comment_author_name( \WP_Comment $comment ) {
+		$name = trim( html_entity_decode( wp_strip_all_tags( (string) $comment->comment_author ), ENT_QUOTES, 'UTF-8' ) );
+
+		return '' !== $name ? $name : __( 'Anonymous', 'storesuite' );
+	}
+
+	/**
+	 * A product's name as typed, or its ID when the product is gone.
+	 *
+	 * @param int $product_id Product ID.
+	 * @return string
+	 */
+	private static function product_name( $product_id ) {
+		$name = trim( (string) get_post_field( 'post_title', (int) $product_id, 'raw' ) );
+
+		return '' !== $name ? $name : '#' . (int) $product_id;
 	}
 
 	/**

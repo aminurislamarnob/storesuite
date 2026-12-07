@@ -21,6 +21,9 @@ type Controls = false | { add: boolean; edit: boolean; delete: boolean };
 const ALL: Controls = { add: true, edit: true, delete: true };
 const VIEW: Controls = { add: false, edit: false, delete: false };
 
+/** Sidebar item titles, without a count badge such as the reviews waiting for approval. */
+const MENU_TITLES = '.storesuite-dashboard-menu > li > a > span:not(.storesuite-menu-count)';
+
 /** The term and attribute lists: page, Add button, and a row that is always there. */
 const TERM_LISTS = [
 	{ area: 'categories', endpoint: 'categories', add: 'Add Category', row: 'Uncategorized' },
@@ -47,7 +50,7 @@ const ROLES: Record<
 	}
 > = {
 	shopManager: {
-		sidebar: [ 'Dashboard', 'Products', 'Orders', 'Coupons', 'Analytics', 'Customers', 'Inventory', 'Team', 'Account', 'Visit Home', 'Logout' ],
+		sidebar: [ 'Dashboard', 'Products', 'Orders', 'Coupons', 'Reviews', 'Analytics', 'Customers', 'Inventory', 'Team', 'Account', 'Visit Home', 'Logout' ],
 		products: ALL,
 		orders: ALL,
 		coupons: ALL,
@@ -59,7 +62,7 @@ const ROLES: Record<
 		denied: [ 'notifications' ],
 	},
 	productEditor: {
-		sidebar: [ 'Dashboard', 'Products', 'Inventory', 'Account', 'Visit Home', 'Logout' ],
+		sidebar: [ 'Dashboard', 'Products', 'Reviews', 'Inventory', 'Account', 'Visit Home', 'Logout' ],
 		products: ALL,
 		orders: false,
 		coupons: false,
@@ -78,10 +81,10 @@ const ROLES: Record<
 		inventoryEdit: null,
 		teamAdd: null,
 		refund: false,
-		denied: [ 'products', 'categories', 'attributes', 'inventory', 'add-new-order', 'coupons' ],
+		denied: [ 'products', 'categories', 'attributes', 'inventory', 'reviews', 'add-new-order', 'coupons' ],
 	},
 	readOnly: {
-		sidebar: [ 'Dashboard', 'Products', 'Orders', 'Coupons', 'Analytics', 'Customers', 'Inventory', 'Account', 'Visit Home', 'Logout' ],
+		sidebar: [ 'Dashboard', 'Products', 'Orders', 'Coupons', 'Reviews', 'Analytics', 'Customers', 'Inventory', 'Account', 'Visit Home', 'Logout' ],
 		products: VIEW,
 		orders: VIEW,
 		coupons: VIEW,
@@ -126,7 +129,7 @@ for ( const [ key, role ] of Object.entries( ROLES ) as [ Role, ( typeof ROLES )
 			await page.goto( `${ dashboardPath }/` );
 
 			const sidebar = page.getByRole( 'navigation', { name: 'Store dashboard navigation' } );
-			await expect( sidebar.locator( '.storesuite-dashboard-menu > li > a' ) ).toHaveText( role.sidebar );
+			await expect( sidebar.locator( MENU_TITLES ) ).toHaveText( role.sidebar );
 		} );
 
 		test( 'see only the product, order and coupon controls they hold', async ( { page } ) => {
@@ -251,7 +254,7 @@ for ( const [ key, role ] of Object.entries( ROLES ) as [ Role, ( typeof ROLES )
 				await expect( page.getByRole( 'heading', { name: 'Permission denied' } ), endpoint ).toBeVisible();
 				// The refusal sits inside the dashboard, so the role can move on.
 				const sidebar = page.getByRole( 'navigation', { name: 'Store dashboard navigation' } );
-				await expect( sidebar.locator( '.storesuite-dashboard-menu > li > a' ), endpoint ).toHaveText( role.sidebar );
+				await expect( sidebar.locator( MENU_TITLES ), endpoint ).toHaveText( role.sidebar );
 			}
 		} );
 	} );

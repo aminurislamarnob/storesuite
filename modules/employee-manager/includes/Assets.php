@@ -150,6 +150,15 @@ class Assets {
 
 		$base_url = storesuite_get_navigation_url( Module::ENDPOINT );
 
+		// What the activity log can be filtered by, in label order.
+		$activity_actions = array();
+		foreach ( ActivityLogger::action_labels() as $key => $label ) {
+			$activity_actions[] = array(
+				'key'   => $key,
+				'label' => $label,
+			);
+		}
+
 		// The views the app may switch to in place, in menu order; any
 		// other view is left to a page load and its permission check.
 		$views = array();
@@ -173,6 +182,8 @@ class Assets {
 			// Sent whenever the user may open the activity log, which the
 			// app can switch to from any view.
 			'teamMembers'        => Module::can_open_view( 'activity' ) ? self::team_members() : array(),
+			// The activity log's action filter, which `action=<key>` sets.
+			'activityActions'    => $activity_actions,
 			'perPage'            => self::page_size( 'storesuite_employees_per_page', 20 ),
 			'logPerPage'         => self::page_size( 'storesuite_activity_log_per_page', 30 ),
 			'areas'              => $areas,

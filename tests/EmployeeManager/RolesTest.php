@@ -11,6 +11,7 @@ namespace PluginizeLab\StoreSuite\Tests\EmployeeManager;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\EmployeeManager;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Installer;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Roles;
+use PluginizeLab\StoreSuite\Permission\Registry;
 use WP_UnitTestCase;
 
 /**
@@ -40,6 +41,63 @@ class RolesTest extends WP_UnitTestCase {
 	public function tear_down() {
 		parent::tear_down();
 		wp_roles()->for_site();
+	}
+
+	/**
+	 * The Reviews actions a role's capabilities hold, in Registry order.
+	 *
+	 * @param string $slug Role slug.
+	 * @return string[]
+	 */
+	private function review_actions( $slug ) {
+		$actions = array();
+		foreach ( Roles::held_permissions( $slug ) as $permission ) {
+			if ( 'reviews' === $permission[0] ) {
+				$actions[] = $permission[1];
+			}
+		}
+
+		return array_values( array_intersect( Registry::ACTIONS, $actions ) );
+	}
+
+	public function test_ready_made_roles_start_with_their_review_permissions() {
+		$this->assertSame( array( 'view', 'moderate', 'reply', 'delete' ), $this->review_actions( 'storesuite_shop_manager' ) );
+		$this->assertSame( array( 'view', 'reply' ), $this->review_actions( 'storesuite_product_editor' ) );
+		$this->assertSame( array( 'view' ), $this->review_actions( 'storesuite_read_only' ) );
+		$this->assertSame( array(), $this->review_actions( 'storesuite_order_fulfiller' ) );
+
+		foreach ( array_keys( Roles::predefined() ) as $slug ) {
+			$this->assertFalse( get_role( $slug )->has_cap( 'storesuite_reviews_edit' ), $slug . ' may not edit customers\' reviews.' );
+		}
+	}
+
+	/**
+	 * @dataProvider previous_role_definitions
+	 */
+	public function test_existing_sites_get_both_sets_of_permissions_on_the_next_boot( $version, $has_reviews, $has_export ) {
+		$role = get_role( 'storesuite_shop_manager' );
+		if ( ! $has_reviews ) {
+			foreach ( array( 'view', 'moderate', 'reply', 'delete' ) as $action ) {
+				$role->remove_cap( 'storesuite_reviews_' . $action );
+			}
+		}
+		if ( ! $has_export ) {
+			$role->remove_cap( 'storesuite_inventory_export' );
+		}
+		update_option( Roles::VERSION_OPTION, $version );
+
+		Roles::maybe_upgrade();
+
+		$this->assertSame( array( 'view', 'moderate', 'reply', 'delete' ), $this->review_actions( 'storesuite_shop_manager' ) );
+		$this->assertTrue( get_role( 'storesuite_shop_manager' )->has_cap( 'storesuite_inventory_export' ) );
+	}
+
+	public static function previous_role_definitions() {
+		return array(
+			'before both changes'        => array( '2', false, false ),
+			'with Product Reviews only' => array( '3', true, false ),
+			'with Inventory export only' => array( '3', false, true ),
+		);
 	}
 
 	public function test_a_save_with_a_slug_only_reaches_existing_custom_roles() {

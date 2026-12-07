@@ -5,7 +5,7 @@
  *
  * `$icon` names the icon: products, orders, coupons, categories, tags,
  * brands, attributes, attribute-terms, customers, inventory, employees,
- * activity or notifications. Any other value draws an empty box. The React
+ * reviews, activity or notifications. Any other value draws an empty box. The React
  * apps get this markup through `storesuite_get_not_found_image()`.
  *
  * @package StoreSuite
@@ -103,6 +103,13 @@ $storesuite_not_found_icons = array(
 			'M7.5,13A4.5,4.5,0,1,1,12,8.5,4.505,4.505,0,0,1,7.5,13Zm0-7A2.5,2.5,0,1,0,10,8.5,2.5,2.5,0,0,0,7.5,6ZM15,23V22.5a7.5,7.5,0,0,0-15,0V23a1,1,0,0,0,2,0V22.5a5.5,5.5,0,0,1,11,0V23a1,1,0,0,0,2,0Zm9-5a7.008,7.008,0,0,0-11.667-5.217,1,1,0,1,0,1.334,1.49A5,5,0,0,1,22,18a1,1,0,0,0,2,0ZM17.5,9A4.5,4.5,0,1,1,22,4.5,4.505,4.505,0,0,1,17.5,9Zm0-7A2.5,2.5,0,1,0,20,4.5,2.5,2.5,0,0,0,17.5,2Z',
 		),
 		'stroke' => array(),
+	),
+	// A star.
+	'reviews'         => array(
+		'fill'   => array(),
+		'stroke' => array(
+			'M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9Z',
+		),
 	),
 	// A clock.
 	'activity'        => array(

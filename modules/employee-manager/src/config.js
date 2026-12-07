@@ -17,6 +17,7 @@ const config =
 				activityLogEnabled: true,
 				activityUrl: '',
 				teamMembers: [],
+				activityActions: [],
 				emptyImages: {},
 		  }
 		: storeSuiteTeamConfig;

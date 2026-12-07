@@ -6,6 +6,8 @@ const labels = {
 	create: __( 'Add', 'storesuite' ),
 	edit: __( 'Edit', 'storesuite' ),
 	delete: __( 'Delete', 'storesuite' ),
+	moderate: __( 'Moderate', 'storesuite' ),
+	reply: __( 'Reply', 'storesuite' ),
 	refund: __( 'Refund', 'storesuite' ),
 	export: __( 'Export', 'storesuite' ),
 };
@@ -16,6 +18,8 @@ const summaryLabels = {
 	create: __( 'add', 'storesuite' ),
 	edit: __( 'edit', 'storesuite' ),
 	delete: __( 'delete', 'storesuite' ),
+	moderate: __( 'moderate', 'storesuite' ),
+	reply: __( 'reply', 'storesuite' ),
 	refund: __( 'refund', 'storesuite' ),
 	export: __( 'export', 'storesuite' ),
 };

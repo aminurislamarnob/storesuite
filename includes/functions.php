@@ -485,8 +485,8 @@ function storesuite_log( $message, $level = 'debug' ) {
  * stored as `storesuite_access_dashboard` whatever the action.
  *
  * @param string $area   Area key, e.g. `products`, or `access_dashboard`.
- * @param string $action Action key: `view`, `create`, `edit`, `delete`,
- *                       `refund` or `export`.
+ * @param string $action Action key: `view`, `create`, `moderate`, `edit`,
+ *                       `reply`, `delete`, `refund` or `export`.
  * @return string
  */
 function storesuite_permission_cap( $area, $action = 'view' ) {

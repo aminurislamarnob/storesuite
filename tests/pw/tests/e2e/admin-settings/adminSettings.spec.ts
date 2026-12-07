@@ -25,7 +25,8 @@ async function expectNoSideScroll( page: Page ) {
 
 /**
  * Settings sections in sidebar order, with the heading each one renders.
- * The provisioner activates Customer CRM, Inventory Manager and Employee Manager.
+ * The provisioner activates Customer CRM, Inventory Manager, Employee Manager
+ * and Product Reviews (whose one setting sits under Pagination).
  */
 const SECTIONS = [
 	[ 'General', 'general', 'General Settings' ],
@@ -150,6 +151,7 @@ test.describe( 'admin settings app', () => {
 				} else if ( 'pagination' === slug ) {
 					await expectReachable( main.getByRole( 'textbox', { name: 'Products per page' } ) );
 					await expectReachable( main.getByRole( 'spinbutton', { name: 'Customers per page' } ) );
+					await expectReachable( main.getByRole( 'spinbutton', { name: 'Reviews per page' } ) );
 				} else if ( 'customers' === slug ) {
 					await expectReachable( main.getByRole( 'combobox', { name: 'Default sort' } ) );
 				} else if ( 'inventory-manager' === slug ) {
