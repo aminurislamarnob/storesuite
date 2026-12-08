@@ -359,15 +359,30 @@ class Roles {
 	}
 
 	/**
-	 * Remove every StoreSuite-managed role, reassigning holders to customer,
-	 * and the record of which definition they were built from. Called on
-	 * module uninstall only.
+	 * Remove every StoreSuite-managed role, reassigning holders to `customer`
+	 * (or a valid non-StoreSuite default/subscriber fallback when WooCommerce
+	 * is unavailable), and forget the definition version. Called on module
+	 * uninstall only.
 	 *
 	 * @return void
 	 */
 	public static function remove_all() {
-		foreach ( array_keys( self::all() ) as $slug ) {
-			self::reassign_users( $slug, 'customer' );
+		$managed  = array_keys( self::all() );
+		$default  = (string) get_option( 'default_role', 'subscriber' );
+		$fallback = '';
+
+		if ( get_role( 'customer' ) ) {
+			$fallback = 'customer';
+		} elseif ( '' !== $default && ! in_array( $default, $managed, true ) && get_role( $default ) ) {
+			$fallback = $default;
+		} elseif ( get_role( 'subscriber' ) ) {
+			$fallback = 'subscriber';
+		}
+
+		foreach ( $managed as $slug ) {
+			if ( '' !== $fallback ) {
+				self::reassign_users( $slug, $fallback );
+			}
 			remove_role( $slug );
 		}
 

@@ -3,8 +3,15 @@
  * StoreSuite uninstall routine.
  *
  * Runs when the plugin is deleted from wp-admin. The plugin itself is NOT
- * bootstrapped here, so we load just enough to let each module clean up after
- * itself and then remove the module-system's own options.
+ * bootstrapped here:
+ *  - Scheduled core WP-Cron hooks and bundled module background schedules
+ *    (via `Module\Manager::deactivate_all()`) are always cleared so deleting
+ *    the plugin never leaves orphaned background jobs behind.
+ *  - Tables, module data, staff roles, pages, metadata, and settings are
+ *    preserved by default (matching WooCommerce and Dokan) so reinstalling
+ *    never wipes store data. Destructive cleanup runs only when the admin
+ *    explicitly enables "Delete all data on uninstall" in General Settings or
+ *    defines `STORESUITE_REMOVE_ALL_DATA` as `true`.
  *
  * @package StoreSuite
  */
@@ -15,36 +22,117 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 }
 
 $storesuite_autoload = __DIR__ . '/vendor/autoload.php';
-if ( ! file_exists( $storesuite_autoload ) ) {
-	// Without the autoloader we can't resolve the module classes; still remove
-	// the core option so we don't leave obvious orphans behind.
-	delete_option( 'storesuite_active_modules' );
-	delete_option( 'storesuite_flush_rewrite_rules' );
-	return;
+if ( file_exists( $storesuite_autoload ) ) {
+	require_once $storesuite_autoload;
 }
 
-require_once $storesuite_autoload;
-
-// The module Manager resolves the bundled modules directory from STORESUITE_DIR.
 if ( ! defined( 'STORESUITE_DIR' ) ) {
 	define( 'STORESUITE_DIR', __DIR__ );
 }
 
-// Discover every bundled module and let each run its permanent teardown
-// (dropping tables, deleting its own options).
-//
-// Deliberately limit this to BUNDLED modules: other active plugins are loaded
-// during an uninstall request. Disable extension registration and directory
-// overrides before discovery so each plugin handles cleanup for its own data.
-if ( class_exists( \PluginizeLab\StoreSuite\Module\Manager::class ) ) {
-	remove_all_actions( \PluginizeLab\StoreSuite\Module\Manager::REGISTRATION_ACTION );
-	remove_all_filters( 'storesuite_register_modules' );
-	remove_all_filters( 'storesuite_modules_dir' );
+if ( ! function_exists( 'storesuite_uninstall_site' ) ) {
+	/**
+	 * Clean up StoreSuite schedules and (when opted in) all StoreSuite data
+	 * on the current site.
+	 *
+	 * @return void
+	 */
+	function storesuite_uninstall_site() {
+		// Always clear core scheduled WP-Cron hooks (safe, non-destructive).
+		wp_clear_scheduled_hook( 'storesuite_notifications_cleanup' );
+		wp_clear_scheduled_hook( 'storesuite_scheduled_auto_draft_delete' );
 
-	$storesuite_manager = new \PluginizeLab\StoreSuite\Module\Manager();
-	$storesuite_manager->uninstall_all();
+		$storesuite_settings        = get_option( 'storesuite_settings', array() );
+		$storesuite_remove_all_data = ( defined( 'STORESUITE_REMOVE_ALL_DATA' ) && true === STORESUITE_REMOVE_ALL_DATA )
+			|| ( is_array( $storesuite_settings ) && isset( $storesuite_settings['storesuite_delete_data_on_uninstall'] ) && 'yes' === $storesuite_settings['storesuite_delete_data_on_uninstall'] );
+
+		// Discover bundled modules only: other active plugins are loaded during
+		// an uninstall request, so disable extension registration and directory
+		// overrides so each plugin owns cleanup for its own modules.
+		$storesuite_manager = null;
+		if ( class_exists( \PluginizeLab\StoreSuite\Module\Manager::class ) ) {
+			remove_all_actions( \PluginizeLab\StoreSuite\Module\Manager::REGISTRATION_ACTION );
+			remove_all_filters( 'storesuite_register_modules' );
+			remove_all_filters( 'storesuite_modules_dir' );
+
+			$storesuite_manager = new \PluginizeLab\StoreSuite\Module\Manager();
+		}
+
+		if ( ! $storesuite_remove_all_data ) {
+			if ( $storesuite_manager ) {
+				$storesuite_manager->deactivate_all();
+			}
+			return;
+		}
+
+		if ( $storesuite_manager ) {
+			$storesuite_manager->uninstall_all();
+		}
+
+		// Delete the StoreSuite Dashboard page created on activation.
+		$dashboard_page_id = (int) get_option( 'storesuite_myshopdashboard_page_id' );
+		if ( $dashboard_page_id > 0 && 'page' === get_post_type( $dashboard_page_id ) ) {
+			wp_delete_post( $dashboard_page_id, true );
+		}
+
+		// Drop core plugin tables and clean endpoint options / transients.
+		global $wpdb;
+		$notifications_table = $wpdb->prefix . 'storesuite_notifications';
+		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.DirectDatabaseQuery.NoCaching -- Trusted $wpdb prefix + hard-coded table name.
+		$wpdb->query( "DROP TABLE IF EXISTS {$notifications_table}" );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Removing plugin-owned endpoint options and transients on full uninstall.
+		$wpdb->query(
+			$wpdb->prepare(
+				"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s",
+				'storesuite_myshop_%',
+				'_transient_storesuite_%',
+				'_transient_timeout_storesuite_%'
+			)
+		);
+
+		// Remove core post and user metadata.
+		delete_metadata( 'post', 0, '_storesuite_stock_notice', '', true );
+		delete_metadata( 'user', 0, 'storesuite_profile_picture_id', '', true );
+
+		// Remove core and module-system options.
+		delete_option( 'storesuite_settings' );
+		delete_option( 'storesuite_active_modules' );
+		delete_option( 'storesuite_flush_rewrite_rules' );
+		delete_option( 'storesuite_rewrite_version' );
+		delete_option( 'storesuite_db_version' );
+		delete_option( 'storesuite_myshopdashboard_page_id' );
+		delete_option( 'storesuite_notifications_last_id' );
+
+		wp_cache_flush();
+	}
 }
 
-// Remove the module-system's own bookkeeping options.
-delete_option( 'storesuite_active_modules' );
-delete_option( 'storesuite_flush_rewrite_rules' );
+if ( ! is_multisite() ) {
+	storesuite_uninstall_site();
+	return;
+}
+
+$storesuite_site_offset = 0;
+do {
+	$storesuite_site_ids = get_sites(
+		array(
+			'fields'  => 'ids',
+			'number'  => 100,
+			'offset'  => $storesuite_site_offset,
+			'orderby' => 'id',
+			'order'   => 'ASC',
+		)
+	);
+
+	foreach ( $storesuite_site_ids as $storesuite_site_id ) {
+		switch_to_blog( (int) $storesuite_site_id );
+		try {
+			storesuite_uninstall_site();
+		} finally {
+			restore_current_blog();
+		}
+	}
+
+	$storesuite_site_count   = count( $storesuite_site_ids );
+	$storesuite_site_offset += $storesuite_site_count;
+} while ( 100 === $storesuite_site_count );

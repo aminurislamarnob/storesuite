@@ -805,10 +805,11 @@ performance writeup in PR discussion if curious.
 Documented here so they don't get lost:
 
 1. **Cleanup for retired bundled modules.** StoreSuite's root
-   `uninstall.php` runs `uninstall()` for modules it discovers in its
-   bundled directory. Extension plugins own their uninstall routines.
-   Data from a module removed from the bundled directory would need a
-   separate cleanup path.
+   `uninstall.php` preserves data by default (running `deactivate_all()` to
+   clear scheduled jobs) and runs `uninstall()` for modules it discovers in its
+   bundled directory when **Delete all data on uninstall** is enabled. Extension
+   plugins own their uninstall routines. Data from a module removed from the
+   bundled directory would need a separate cleanup path.
 2. **Cross-module Redux store registration.** Dokan Pro registers a
    `@wordpress/data` store per module (e.g., `dokan/vendor-staff`).
    Premature for StoreSuite today; revisit when modules need to share

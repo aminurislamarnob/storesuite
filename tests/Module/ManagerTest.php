@@ -444,6 +444,19 @@ class ManagerTest extends WP_UnitTestCase {
 		$this->assertSame( 1, $inactive->uninstall_calls );
 	}
 
+	public function test_deactivate_all_runs_on_every_discovered_module_without_clearing_active_option() {
+		$active   = new FixtureModule( 'active-mod' );
+		$inactive = new FixtureModule( 'inactive-mod' );
+		$manager  = $this->make_manager( array( $active, $inactive ) );
+		$manager->activate( 'active-mod' );
+
+		$manager->deactivate_all();
+
+		$this->assertSame( 1, $active->deactivate_calls );
+		$this->assertSame( 1, $inactive->deactivate_calls );
+		$this->assertSame( array( 'active-mod' ), get_option( Manager::ACTIVE_OPTION ) );
+	}
+
 	public function test_discovery_finds_module_bootstraps_on_disk() {
 		add_filter(
 			'storesuite_modules_dir',

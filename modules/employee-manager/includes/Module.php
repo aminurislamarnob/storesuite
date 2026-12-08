@@ -439,6 +439,7 @@ class Module extends BaseModule {
 	 * @return void
 	 */
 	public function uninstall() {
+		ActivityLogger::unschedule();
 		Roles::remove_all();
 		Installer::uninstall();
 		LoginHandler::remove_page();

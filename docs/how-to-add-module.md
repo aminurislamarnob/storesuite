@@ -275,10 +275,12 @@ class Installer {
 }
 ```
 
-**Don't drop the table on `deactivate()`** — preserve user data. Drops belong
-in the module's `uninstall()` method (shown in the `Module` class above),
-which the plugin's root `uninstall.php` invokes via
-`Module\Manager::uninstall_all()` when StoreSuite is deleted.
+**Don't drop the table on `deactivate()`** — preserve user data (unschedule
+background jobs here instead). Drops belong in the module's `uninstall()` method
+(shown in the `Module` class above), which the plugin's root `uninstall.php`
+invokes via `Module\Manager::uninstall_all()` when StoreSuite is deleted with
+**Delete all data on uninstall** enabled (otherwise `uninstall.php` runs
+`Module\Manager::deactivate_all()` to clear scheduled jobs while preserving data).
 
 ### 3.4 Settings (Settings screen) — `modules/customer-manager/includes/Settings.php`
 
@@ -708,8 +710,8 @@ Module abstract methods to override (all optional unless noted):
 | `get_version()` | `'1.0.0'` | Modules screen version badge. |
 | `get_requires()` | `[]` | Plugin basenames the module depends on. Enforced by the Manager: activation is refused and boot is skipped while any are inactive. |
 | `activate()` | no-op | One-shot setup (DB table, seed options). |
-| `deactivate()` | no-op | One-shot teardown (NEVER drop data). |
-| `uninstall()` | no-op | Permanent teardown (drop tables, delete options). Runs from root `uninstall.php`. |
+| `deactivate()` | no-op | One-shot teardown (unschedule jobs; NEVER drop data). Runs on module off or preserved-data plugin uninstall. |
+| `uninstall()` | no-op | Permanent teardown (unschedule jobs, drop tables, delete options). Runs from root `uninstall.php` when opted in. |
 | `has_settings()` | `false` | Put the module's settings on the Settings screen and show the Settings button on its card. |
 | `get_settings_schema()` | `[]` | Fields for the Settings screen; a field's `section` key places it in a built-in section. |
 | `get_settings_section()` | `[]` | Sidebar `label`, form `title`/`description`, `icon`, `priority` of the module's own section. |

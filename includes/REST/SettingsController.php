@@ -132,6 +132,10 @@ class SettingsController extends WP_REST_Controller {
 			$storesuite_settings['storesuite_prevent_admin_access'] = sanitize_text_field( $val );
 		}
 
+		if ( $request->has_param( 'storesuite_delete_data_on_uninstall' ) ) {
+			$storesuite_settings['storesuite_delete_data_on_uninstall'] = 'yes' === $request->get_param( 'storesuite_delete_data_on_uninstall' ) ? 'yes' : 'no';
+		}
+
 		if ( $request->has_param( SeoProvider::SETTING ) ) {
 			// The schema enum has already rejected anything but a supported provider key or ''.
 			$provider = sanitize_key( $request->get_param( SeoProvider::SETTING ) );
@@ -406,6 +410,12 @@ class SettingsController extends WP_REST_Controller {
 					),
 					'storesuite_prevent_admin_access'          => array(
 						'description' => __( 'Prevent vendors from accessing wp-admin. If HPOS is enabled, admin access is blocked regardless.', 'storesuite' ),
+						'type'        => 'string',
+						'enum'        => array( 'yes', 'no' ),
+						'context'     => array( 'view', 'edit' ),
+					),
+					'storesuite_delete_data_on_uninstall'      => array(
+						'description' => __( 'Remove StoreSuite tables, module data, staff roles, and settings when the plugin is deleted.', 'storesuite' ),
 						'type'        => 'string',
 						'enum'        => array( 'yes', 'no' ),
 						'context'     => array( 'view', 'edit' ),

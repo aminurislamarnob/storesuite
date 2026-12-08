@@ -174,6 +174,7 @@ final class StoreSuite {
 	 */
 	public function deactivate() {
 		wp_clear_scheduled_hook( Notification\NotificationHooks::CLEANUP_HOOK );
+		wp_clear_scheduled_hook( 'storesuite_scheduled_auto_draft_delete' );
 	}
 
 	/**

@@ -311,6 +311,19 @@ class Manager {
 	}
 
 	/**
+	 * Run every discovered module's non-destructive `deactivate()` teardown
+	 * without changing `storesuite_active_modules`. Used on uninstall when data
+	 * is preserved so background schedules stop cleanly.
+	 *
+	 * @return void
+	 */
+	public function deactivate_all() {
+		foreach ( $this->get_all() as $module ) {
+			$module->deactivate();
+		}
+	}
+
+	/**
 	 * Run every discovered module's `uninstall()` teardown. Intended to be
 	 * called from the plugin's root `uninstall.php` when StoreSuite is deleted,
 	 * giving each module a chance to drop its tables and options.

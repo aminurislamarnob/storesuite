@@ -420,4 +420,29 @@ class ModuleTest extends WP_UnitTestCase {
 		);
 		$this->assertSame( add_query_arg( 'view', 'activity', storesuite_get_navigation_url( 'employees' ) ), $config['activityUrl'] );
 	}
+
+	/**
+	 * Kept LAST: uninstall() drops the module tables (DDL commits the test
+	 * transaction), so it re-installs immediately for later tests.
+	 */
+	public function test_uninstall_unschedules_activity_log_cron_and_cleans_module_data() {
+		global $wpdb;
+
+		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
+		remove_filter( 'query', array( $this, '_drop_temporary_tables' ) );
+
+		Roles::install();
+		wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', ActivityLogger::CRON_HOOK );
+		update_option( Settings::OPTION_KEY, array( 'enable_activity_log' => false ) );
+
+		$this->make_module()->uninstall();
+
+		$this->assertFalse( wp_next_scheduled( ActivityLogger::CRON_HOOK ) );
+		$this->assertFalse( get_option( Settings::OPTION_KEY ) );
+		$this->assertNull( get_role( 'storesuite_read_only' ) );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$this->assertNull( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', Installer::employees_table() ) ) );
+
+		Installer::install();
+	}
 }

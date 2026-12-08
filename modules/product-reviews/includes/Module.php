@@ -461,5 +461,7 @@ class Module extends BaseModule {
 	 */
 	public function uninstall() {
 		delete_option( Settings::OPTION_KEY );
+		delete_metadata( 'comment', 0, ReviewRepository::STORE_REPLY_META, '', true );
+		ReviewRepository::clear_cache();
 	}
 }

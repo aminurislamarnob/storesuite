@@ -478,6 +478,8 @@ class Module extends BaseModule {
 	 * @return void
 	 */
 	public function uninstall() {
+		StockLog::unschedule();
+		Emails\Manager::unschedule();
 		Installer::uninstall();
 		delete_option( Settings::OPTION_KEY );
 		delete_option( Emails\Manager::QUEUE_OPTION );

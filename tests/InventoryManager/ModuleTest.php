@@ -274,8 +274,13 @@ class ModuleTest extends WP_UnitTestCase {
 		update_option( EmailManager::QUEUE_OPTION, array( 1 ) );
 		update_option( EmailManager::ALERT_SETTINGS_OPTION, array( 'enabled' => 'yes' ) );
 		update_option( EmailManager::DIGEST_SETTINGS_OPTION, array( 'enabled' => 'yes' ) );
+		wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', \PluginizeLab\StoreSuite\Modules\InventoryManager\StockLog::CRON_HOOK );
+		wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', EmailManager::DIGEST_HOOK );
 
 		$this->make_module()->uninstall();
+
+		$this->assertFalse( wp_next_scheduled( \PluginizeLab\StoreSuite\Modules\InventoryManager\StockLog::CRON_HOOK ) );
+		$this->assertFalse( wp_next_scheduled( EmailManager::DIGEST_HOOK ) );
 
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 		$this->assertNull( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', Installer::stock_log_table() ) ) );

@@ -193,6 +193,19 @@ class SettingsControllerTest extends WP_UnitTestCase {
 		$this->assertSame( 'not-a-hex', $stored['storesuite_color_button_background'], 'Non-hex values are stripped by sanitize_text_field.' );
 	}
 
+	public function test_delete_data_on_uninstall_setting_validates_and_persists() {
+		$yes = $this->dispatch( 'POST', '/settings', array( 'storesuite_delete_data_on_uninstall' => 'yes' ) );
+		$this->assertSame( 200, $yes->get_status() );
+		$this->assertSame( 'yes', get_option( 'storesuite_settings' )['storesuite_delete_data_on_uninstall'] );
+
+		$no = $this->dispatch( 'POST', '/settings', array( 'storesuite_delete_data_on_uninstall' => 'no' ) );
+		$this->assertSame( 200, $no->get_status() );
+		$this->assertSame( 'no', get_option( 'storesuite_settings' )['storesuite_delete_data_on_uninstall'] );
+
+		$bad = $this->dispatch( 'POST', '/settings', array( 'storesuite_delete_data_on_uninstall' => 'maybe' ) );
+		$this->assertSame( 400, $bad->get_status() );
+	}
+
 	/*
 	|-----------------------------------------------------------------------
 	| GET /changelog

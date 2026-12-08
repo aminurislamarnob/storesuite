@@ -24,6 +24,8 @@ const ACF_ACTIVE = window.storeSuiteAdmin?.acfActive ?? false;
 const SEO_PROVIDERS = window.storeSuiteAdmin?.seoProviders ?? [];
 const SHOW_SEO_PROVIDER = SEO_PROVIDERS.length > 1;
 
+const isYes = ( value ) => value === 'yes' || value === true;
+
 const GeneralSettings = () => {
 	const { settings, isSaving } = useSettings();
 	const injected = useInjectedFields( 'general' );
@@ -41,8 +43,11 @@ const GeneralSettings = () => {
 		settings.storesuite_dashboard_page_id ?? ''
 	);
 	const [ preventAdminAccess, setPreventAdminAccess ] = useState(
-		settings.storesuite_prevent_admin_access === 'yes' ||
-			settings.storesuite_prevent_admin_access === true
+		isYes( settings.storesuite_prevent_admin_access )
+	);
+	// Defaults to off so reinstalling StoreSuite never wipes store data.
+	const [ deleteDataOnUninstall, setDeleteDataOnUninstall ] = useState(
+		isYes( settings.storesuite_delete_data_on_uninstall )
 	);
 	// Defaults to on: an unset value means the integration is enabled.
 	const [ acfProductFields, setAcfProductFields ] = useState(
@@ -84,6 +89,9 @@ const GeneralSettings = () => {
 		const data = {
 			storesuite_dashboard_page_id: dashboardPage,
 			storesuite_prevent_admin_access: preventAdminAccess ? 'yes' : 'no',
+			storesuite_delete_data_on_uninstall: deleteDataOnUninstall
+				? 'yes'
+				: 'no',
 			...( SHOW_SEO_PROVIDER && {
 				storesuite_seo_provider: seoProvider,
 			} ),
@@ -219,6 +227,20 @@ const GeneralSettings = () => {
 							</div>
 						) }
 						<SchemaFields fields={ injected } />
+						<div className="storesuite-settings-group delete-data-on-uninstall">
+							<ToggleControl
+								label={ __(
+									'Delete all data on uninstall',
+									'storesuite'
+								) }
+								help={ __(
+									'Remove StoreSuite tables, module data, staff roles, and settings when the plugin is deleted from WordPress. Leave off to keep your data if you reinstall later.',
+									'storesuite'
+								) }
+								checked={ deleteDataOnUninstall }
+								onChange={ setDeleteDataOnUninstall }
+							/>
+						</div>
 						<Button
 							variant="primary"
 							type="submit"

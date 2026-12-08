@@ -148,4 +148,19 @@ class RolesTest extends WP_UnitTestCase {
 		$this->assertNull( get_role( 'storesuite_custom_packers' ) );
 		$this->assertFalse( get_option( Roles::VERSION_OPTION ), 'The definition version goes with the roles.' );
 	}
+
+	public function test_remove_all_falls_back_to_subscriber_when_customer_and_default_role_are_invalid() {
+		Roles::install();
+		$staff_id = self::factory()->user->create( array( 'role' => 'storesuite_read_only' ) );
+
+		remove_role( 'customer' );
+		update_option( 'default_role', 'storesuite_shop_manager' );
+
+		Roles::remove_all();
+
+		$user = get_userdata( $staff_id );
+		$this->assertContains( 'subscriber', $user->roles );
+		$this->assertNotContains( 'storesuite_shop_manager', $user->roles );
+		$this->assertNull( get_role( 'storesuite_read_only' ) );
+	}
 }

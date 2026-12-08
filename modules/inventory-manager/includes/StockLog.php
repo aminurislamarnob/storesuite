@@ -457,14 +457,6 @@ class StockLog {
 	 * @return void
 	 */
 	public static function unschedule() {
-		if ( function_exists( 'as_unschedule_all_actions' ) ) {
-			as_unschedule_all_actions( self::CRON_HOOK, array(), Emails\Manager::AS_GROUP );
-		}
-
-		// Also clear the legacy WP-Cron event from pre-Action Scheduler versions.
-		$ts = wp_next_scheduled( self::CRON_HOOK );
-		if ( $ts ) {
-			wp_unschedule_event( $ts, self::CRON_HOOK );
-		}
+		Emails\Manager::unschedule_action( self::CRON_HOOK, Emails\Manager::AS_GROUP );
 	}
 }
