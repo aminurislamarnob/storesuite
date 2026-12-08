@@ -30,6 +30,30 @@ if ( ! defined( 'STORESUITE_DIR' ) ) {
 	define( 'STORESUITE_DIR', __DIR__ );
 }
 
+if ( ! function_exists( 'storesuite_should_remove_all_data' ) ) {
+	/**
+	 * Determine whether StoreSuite uninstall should remove all stored data.
+	 *
+	 * @param bool|null $constant_override Optional override simulating
+	 *                                     `STORESUITE_REMOVE_ALL_DATA` in tests.
+	 * @return bool
+	 */
+	function storesuite_should_remove_all_data( $constant_override = null ) {
+		$constant_enabled = null === $constant_override
+			? ( defined( 'STORESUITE_REMOVE_ALL_DATA' ) && true === STORESUITE_REMOVE_ALL_DATA )
+			: (bool) $constant_override;
+
+		if ( $constant_enabled ) {
+			return true;
+		}
+
+		$storesuite_settings = get_option( 'storesuite_settings', array() );
+		return is_array( $storesuite_settings )
+			&& isset( $storesuite_settings['storesuite_delete_data_on_uninstall'] )
+			&& 'yes' === $storesuite_settings['storesuite_delete_data_on_uninstall'];
+	}
+}
+
 if ( ! function_exists( 'storesuite_uninstall_site' ) ) {
 	/**
 	 * Clean up StoreSuite schedules and (when opted in) all StoreSuite data
@@ -42,9 +66,7 @@ if ( ! function_exists( 'storesuite_uninstall_site' ) ) {
 		wp_clear_scheduled_hook( 'storesuite_notifications_cleanup' );
 		wp_clear_scheduled_hook( 'storesuite_scheduled_auto_draft_delete' );
 
-		$storesuite_settings        = get_option( 'storesuite_settings', array() );
-		$storesuite_remove_all_data = ( defined( 'STORESUITE_REMOVE_ALL_DATA' ) && true === STORESUITE_REMOVE_ALL_DATA )
-			|| ( is_array( $storesuite_settings ) && isset( $storesuite_settings['storesuite_delete_data_on_uninstall'] ) && 'yes' === $storesuite_settings['storesuite_delete_data_on_uninstall'] );
+		$storesuite_remove_all_data = storesuite_should_remove_all_data();
 
 		// Discover bundled modules only: other active plugins are loaded during
 		// an uninstall request, so disable extension registration and directory
@@ -84,9 +106,9 @@ if ( ! function_exists( 'storesuite_uninstall_site' ) ) {
 		$wpdb->query(
 			$wpdb->prepare(
 				"DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s",
-				'storesuite_myshop_%',
-				'_transient_storesuite_%',
-				'_transient_timeout_storesuite_%'
+				$wpdb->esc_like( 'storesuite_myshop_' ) . '%',
+				$wpdb->esc_like( '_transient_storesuite_' ) . '%',
+				$wpdb->esc_like( '_transient_timeout_storesuite_' ) . '%'
 			)
 		);
 
@@ -107,32 +129,4 @@ if ( ! function_exists( 'storesuite_uninstall_site' ) ) {
 	}
 }
 
-if ( ! is_multisite() ) {
-	storesuite_uninstall_site();
-	return;
-}
-
-$storesuite_site_offset = 0;
-do {
-	$storesuite_site_ids = get_sites(
-		array(
-			'fields'  => 'ids',
-			'number'  => 100,
-			'offset'  => $storesuite_site_offset,
-			'orderby' => 'id',
-			'order'   => 'ASC',
-		)
-	);
-
-	foreach ( $storesuite_site_ids as $storesuite_site_id ) {
-		switch_to_blog( (int) $storesuite_site_id );
-		try {
-			storesuite_uninstall_site();
-		} finally {
-			restore_current_blog();
-		}
-	}
-
-	$storesuite_site_count   = count( $storesuite_site_ids );
-	$storesuite_site_offset += $storesuite_site_count;
-} while ( 100 === $storesuite_site_count );
+storesuite_uninstall_site();

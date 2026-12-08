@@ -35,6 +35,18 @@ class Manager {
 	private $modules = array();
 
 	/**
+	 * Prototype instances cached per resolved bootstrap file path.
+	 *
+	 * `include_once` returns a bootstrap's Module only on its first inclusion
+	 * in a PHP process and `true` thereafter. Caching a clone lets repeated
+	 * Manager instances (e.g. `uninstall.php` or tests) obtain fresh instances
+	 * without re-executing bootstrap files.
+	 *
+	 * @var array<string, Module>
+	 */
+	private static $bootstrap_modules = array();
+
+	/**
 	 * Whether discovery has run yet.
 	 *
 	 * @var bool
@@ -84,11 +96,18 @@ class Manager {
 		// Collect extension modules even when the bundled directory is absent.
 		if ( is_dir( $dir ) ) {
 			foreach ( (array) glob( $dir . '/*/module.php' ) as $bootstrap ) {
-				// `include_once` returns the file's return value only the first
-				// time it is included; a second include yields `true`. Discovery
-				// runs once per request (guarded by `$this->discovered`), so each
-				// bootstrap is included exactly once here and returns its Module.
+				$resolved = realpath( $bootstrap );
+				$key      = false !== $resolved ? $resolved : $bootstrap;
+
+				// `include_once` returns the bootstrap's Module only on its first
+				// inclusion in a PHP process; subsequent includes return `true`.
 				$module = include_once $bootstrap;
+
+				if ( $module instanceof Module ) {
+					self::$bootstrap_modules[ $key ] = clone $module;
+				} elseif ( true === $module && isset( self::$bootstrap_modules[ $key ] ) ) {
+					$module = clone self::$bootstrap_modules[ $key ];
+				}
 
 				$this->register_module( $module );
 			}

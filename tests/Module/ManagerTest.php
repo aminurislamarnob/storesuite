@@ -471,4 +471,23 @@ class ManagerTest extends WP_UnitTestCase {
 		$this->assertArrayHasKey( 'alpha', $modules );
 		$this->assertInstanceOf( FixtureModule::class, $modules['alpha'] );
 	}
+
+	public function test_repeated_discovery_returns_fresh_module_instances_from_same_disk_dir() {
+		add_filter(
+			'storesuite_modules_dir',
+			function () {
+				return dirname( __DIR__ ) . '/fixtures/modules';
+			}
+		);
+
+		$first  = ( new Manager() )->get_all();
+		$first['alpha']->boot_calls = 99;
+
+		$second = ( new Manager() )->get_all();
+
+		$this->assertArrayHasKey( 'alpha', $second );
+		$this->assertInstanceOf( FixtureModule::class, $second['alpha'] );
+		$this->assertNotSame( $first['alpha'], $second['alpha'] );
+		$this->assertSame( 0, $second['alpha']->boot_calls );
+	}
 }

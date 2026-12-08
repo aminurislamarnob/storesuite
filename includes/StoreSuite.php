@@ -168,13 +168,16 @@ final class StoreSuite {
 	}
 
 	/**
-	 * Placeholder for deactivation function
+	 * Clear scheduled core hooks and module background jobs on plugin deactivation.
 	 *
-	 * Nothing being called here yet.
+	 * @return void
 	 */
 	public function deactivate() {
 		wp_clear_scheduled_hook( Notification\NotificationHooks::CLEANUP_HOOK );
 		wp_clear_scheduled_hook( 'storesuite_scheduled_auto_draft_delete' );
+
+		$modules = isset( $this->container['modules'] ) ? $this->container['modules'] : new Module\Manager();
+		$modules->deactivate_all();
 	}
 
 	/**

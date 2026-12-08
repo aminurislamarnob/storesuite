@@ -103,12 +103,14 @@ and activation and deactivation side effects.
 
 | Method | Used by |
 |---|---|
-| `discover()` | Triggered by the first `get_all()` call and cached for the request. The normal boot path triggers it during `storesuite_loaded`. |
+| `discover()` | Triggered by the first `get_all()` call and cached for the request (reusing cloned prototypes across multiple `Manager` instances in one process). The normal boot path triggers it during `storesuite_loaded`. |
 | `get_all()` | `ModulesController::get_items()` for the listing endpoint. |
 | `get_active()`, `get_active_slugs()`, `is_active( $slug )` | Read saved selections for currently registered modules. |
 | `get_missing_requirements( $slug )` | Lists inactive plugin dependencies for activation checks, runtime eligibility, and the Modules screen. |
 | `get_runnable()` | Shared runtime query for `Manager::boot_active()` and `Assets::enqueue_active_module_assets()`. |
 | `activate( $slug )` / `deactivate( $slug )` | `ModulesController::activate_item()` / `deactivate_item()`. |
+| `deactivate_all()` | Runs non-destructive `deactivate()` on every discovered module (called by `StoreSuite::deactivate()` and default `uninstall.php` to clear schedules while keeping data). |
+| `uninstall_all()` | Runs destructive `uninstall()` on every discovered module during opt-in `uninstall.php`. |
 
 **Design notes.**
 

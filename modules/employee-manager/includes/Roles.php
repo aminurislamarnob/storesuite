@@ -373,7 +373,7 @@ class Roles {
 
 		if ( get_role( 'customer' ) ) {
 			$fallback = 'customer';
-		} elseif ( '' !== $default && ! in_array( $default, $managed, true ) && get_role( $default ) ) {
+		} elseif ( '' !== $default && 0 !== strpos( $default, self::ROLE_PREFIX ) && ! in_array( $default, $managed, true ) && get_role( $default ) ) {
 			$fallback = $default;
 		} elseif ( get_role( 'subscriber' ) ) {
 			$fallback = 'subscriber';

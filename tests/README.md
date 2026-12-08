@@ -141,22 +141,18 @@ $module->settings_values = array( ... ); // returned by get_settings(); update_s
                                          // writes back here, dropping keys not in the schema
 ```
 
-### Disk fixtures and the `include_once` rule ⚠️
+### Disk fixtures and prototype cloning
 
 `Manager::discover()` loads each `modules/<slug>/module.php` with
-`include_once`, and PHP returns a file's `return` value **only the first time**
-it is included — a second `include_once` of the same file returns `true`.
-
-Consequence: **each disk fixture directory can be scanned by exactly one test
-per PHPUnit process.** That's why there are two separate fixture trees:
+`include_once` and caches a prototype clone keyed by resolved bootstrap path so
+repeated `Manager` instances in one PHP process still receive fresh `Module`
+clones without re-executing bootstrap files. Existing tests still keep separate
+fixture directories for clarity:
 
 | Directory                       | Returns module | Used by (one test each)                                    |
 | ------------------------------- | -------------- | ---------------------------------------------------------- |
 | `fixtures/modules/alpha/`       | `alpha`        | `test_discovery_finds_module_bootstraps_on_disk`           |
 | `fixtures/modules-merge/beta/`  | `beta`         | `test_register_modules_filter_merges_with_disk_discovered_modules` |
-
-If you write a new test that needs disk discovery, **create a new fixture
-directory** — never reuse an existing one.
 
 ## The two injection points every test relies on
 
@@ -346,6 +342,3 @@ Hard-won stability notes, so nobody re-discovers them:
   or `WP_TESTS_*` env vars in your gitignored `phpunit.xml`.
 - **Weird failures after a WP upgrade:** keep `wp-phpunit/wp-phpunit` matched
   to the WP core version (`composer update wp-phpunit/wp-phpunit`).
-- **A disk-discovery test suddenly gets no module:** two tests are scanning
-  the same fixture directory — the second `include_once` returns `true`
-  instead of the module. Give each test its own directory.

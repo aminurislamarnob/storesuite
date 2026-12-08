@@ -163,4 +163,20 @@ class RolesTest extends WP_UnitTestCase {
 		$this->assertNotContains( 'storesuite_shop_manager', $user->roles );
 		$this->assertNull( get_role( 'storesuite_read_only' ) );
 	}
+
+	public function test_remove_all_rejects_unlisted_storesuite_prefixed_default_role() {
+		Roles::install();
+		add_role( 'storesuite_legacy_role', 'Legacy', array( 'read' => true ) );
+		$staff_id = self::factory()->user->create( array( 'role' => 'storesuite_read_only' ) );
+
+		remove_role( 'customer' );
+		update_option( 'default_role', 'storesuite_legacy_role' );
+
+		Roles::remove_all();
+		remove_role( 'storesuite_legacy_role' );
+
+		$user = get_userdata( $staff_id );
+		$this->assertContains( 'subscriber', $user->roles );
+		$this->assertNotContains( 'storesuite_legacy_role', $user->roles );
+	}
 }

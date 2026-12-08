@@ -10,7 +10,19 @@
 namespace PluginizeLab\StoreSuite\Tests;
 
 use PluginizeLab\StoreSuite\Module\Manager;
+use PluginizeLab\StoreSuite\Modules\Customers\Installer as CustomersInstaller;
+use PluginizeLab\StoreSuite\Modules\Customers\Settings as CustomersSettings;
+use PluginizeLab\StoreSuite\Modules\EmployeeManager\ActivityLogger;
+use PluginizeLab\StoreSuite\Modules\EmployeeManager\Installer as EmployeeInstaller;
+use PluginizeLab\StoreSuite\Modules\EmployeeManager\LoginHandler;
+use PluginizeLab\StoreSuite\Modules\EmployeeManager\Roles as EmployeeRoles;
+use PluginizeLab\StoreSuite\Modules\EmployeeManager\Settings as EmployeeSettings;
+use PluginizeLab\StoreSuite\Modules\InventoryManager\Emails\Manager as EmailManager;
+use PluginizeLab\StoreSuite\Modules\InventoryManager\Installer as InventoryInstaller;
+use PluginizeLab\StoreSuite\Modules\InventoryManager\Settings as InventorySettings;
+use PluginizeLab\StoreSuite\Modules\InventoryManager\StockLog;
 use PluginizeLab\StoreSuite\Modules\ProductReviews\ReviewRepository;
+use PluginizeLab\StoreSuite\Modules\ProductReviews\Settings as ReviewSettings;
 use PluginizeLab\StoreSuite\Notification\NotificationHooks;
 use PluginizeLab\StoreSuite\Notification\NotificationInstaller;
 use WP_UnitTestCase;
@@ -44,10 +56,63 @@ class UninstallTest extends WP_UnitTestCase {
 	public function tear_down() {
 		wp_clear_scheduled_hook( NotificationHooks::CLEANUP_HOOK );
 		wp_clear_scheduled_hook( 'storesuite_scheduled_auto_draft_delete' );
+		wp_clear_scheduled_hook( ActivityLogger::CRON_HOOK );
+		wp_clear_scheduled_hook( StockLog::CRON_HOOK );
+		wp_clear_scheduled_hook( EmailManager::DIGEST_HOOK );
+		if ( function_exists( 'as_unschedule_all_actions' ) && class_exists( 'ActionScheduler', false ) && \ActionScheduler::is_initialized() ) {
+			as_unschedule_all_actions( StockLog::CRON_HOOK, array(), EmailManager::AS_GROUP );
+			as_unschedule_all_actions( EmailManager::DIGEST_HOOK, array(), EmailManager::AS_GROUP );
+		}
 		parent::tear_down();
 	}
 
-	public function test_default_uninstall_preserves_data_and_clears_core_crons() {
+	/**
+	 * Schedule core crons and module crons / Action Scheduler jobs for tests.
+	 *
+	 * @return void
+	 */
+	private function seed_all_schedules() {
+		wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', NotificationHooks::CLEANUP_HOOK );
+		wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'storesuite_scheduled_auto_draft_delete' );
+		wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', ActivityLogger::CRON_HOOK );
+		wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', StockLog::CRON_HOOK );
+		wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', EmailManager::DIGEST_HOOK );
+
+		if ( function_exists( 'as_schedule_recurring_action' ) && class_exists( 'ActionScheduler', false ) && \ActionScheduler::is_initialized() ) {
+			as_schedule_recurring_action( time() + HOUR_IN_SECONDS, DAY_IN_SECONDS, StockLog::CRON_HOOK, array(), EmailManager::AS_GROUP, true );
+			as_schedule_recurring_action( time() + HOUR_IN_SECONDS, DAY_IN_SECONDS, EmailManager::DIGEST_HOOK, array(), EmailManager::AS_GROUP, true );
+		}
+	}
+
+	/**
+	 * Assert that core and module schedules are all cleared.
+	 *
+	 * @return void
+	 */
+	private function assert_all_schedules_cleared() {
+		$this->assertFalse( wp_next_scheduled( NotificationHooks::CLEANUP_HOOK ) );
+		$this->assertFalse( wp_next_scheduled( 'storesuite_scheduled_auto_draft_delete' ) );
+		$this->assertFalse( wp_next_scheduled( ActivityLogger::CRON_HOOK ) );
+		$this->assertFalse( wp_next_scheduled( StockLog::CRON_HOOK ) );
+		$this->assertFalse( wp_next_scheduled( EmailManager::DIGEST_HOOK ) );
+
+		if ( function_exists( 'as_next_scheduled_action' ) && class_exists( 'ActionScheduler', false ) && \ActionScheduler::is_initialized() ) {
+			$this->assertFalse( as_next_scheduled_action( StockLog::CRON_HOOK, array(), EmailManager::AS_GROUP ) );
+			$this->assertFalse( as_next_scheduled_action( EmailManager::DIGEST_HOOK, array(), EmailManager::AS_GROUP ) );
+		}
+	}
+
+	public function test_should_remove_all_data_honors_constant_override_and_option() {
+		update_option( 'storesuite_settings', array( 'storesuite_delete_data_on_uninstall' => 'no' ) );
+
+		$this->assertFalse( storesuite_should_remove_all_data( false ) );
+		$this->assertTrue( storesuite_should_remove_all_data( true ) );
+
+		update_option( 'storesuite_settings', array( 'storesuite_delete_data_on_uninstall' => 'yes' ) );
+		$this->assertTrue( storesuite_should_remove_all_data( false ) );
+	}
+
+	public function test_default_uninstall_preserves_data_and_clears_core_and_module_schedules() {
 		$page_id = self::factory()->post->create(
 			array(
 				'post_type'   => 'page',
@@ -57,18 +122,28 @@ class UninstallTest extends WP_UnitTestCase {
 		);
 
 		update_option( 'storesuite_settings', array( 'storesuite_delete_data_on_uninstall' => 'no' ) );
-		update_option( Manager::ACTIVE_OPTION, array( 'customers' ) );
+		update_option( Manager::ACTIVE_OPTION, array( 'customers', 'employee-manager' ) );
+		update_option( EmployeeSettings::OPTION_KEY, array( 'enable_activity_log' => true ) );
 		update_option( 'storesuite_myshopdashboard_page_id', $page_id );
-		wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', NotificationHooks::CLEANUP_HOOK );
-		wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'storesuite_scheduled_auto_draft_delete' );
+		$this->seed_all_schedules();
 
 		storesuite_uninstall_site();
 
-		$this->assertFalse( wp_next_scheduled( NotificationHooks::CLEANUP_HOOK ) );
-		$this->assertFalse( wp_next_scheduled( 'storesuite_scheduled_auto_draft_delete' ) );
+		$this->assert_all_schedules_cleared();
 		$this->assertSame( array( 'storesuite_delete_data_on_uninstall' => 'no' ), get_option( 'storesuite_settings' ) );
-		$this->assertSame( array( 'customers' ), get_option( Manager::ACTIVE_OPTION ) );
+		$this->assertSame( array( 'customers', 'employee-manager' ), get_option( Manager::ACTIVE_OPTION ) );
+		$this->assertSame( array( 'enable_activity_log' => true ), get_option( EmployeeSettings::OPTION_KEY ) );
 		$this->assertSame( 'page', get_post_type( $page_id ) );
+	}
+
+	public function test_plugin_deactivate_clears_core_and_module_schedules_without_losing_active_modules() {
+		update_option( Manager::ACTIVE_OPTION, array( 'employee-manager', 'inventory-manager' ) );
+		$this->seed_all_schedules();
+
+		pluginizelab_storesuite()->deactivate();
+
+		$this->assert_all_schedules_cleared();
+		$this->assertSame( array( 'employee-manager', 'inventory-manager' ), get_option( Manager::ACTIVE_OPTION ) );
 	}
 
 	public function test_product_reviews_uninstall_cleans_store_reply_comment_meta() {
@@ -83,10 +158,10 @@ class UninstallTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Kept LAST: full uninstall drops `storesuite_notifications` (DDL commits
-	 * the test transaction), so it restores the table immediately afterwards.
+	 * Drops core and bundled module tables (DDL commits the test transaction),
+	 * so it restores every table and role immediately afterwards in `finally`.
 	 */
-	public function test_opt_in_uninstall_removes_core_table_pages_options_transients_and_meta() {
+	public function test_opt_in_uninstall_removes_core_and_bundled_module_data() {
 		global $wpdb;
 
 		remove_filter( 'query', array( $this, '_create_temporary_tables' ) );
@@ -94,34 +169,89 @@ class UninstallTest extends WP_UnitTestCase {
 
 		$page_id    = self::factory()->post->create( array( 'post_type' => 'page', 'post_status' => 'publish' ) );
 		$product_id = self::factory()->post->create( array( 'post_type' => 'product' ) );
+		$comment_id = self::factory()->comment->create( array( 'comment_post_ID' => $product_id ) );
 		$user_id    = self::factory()->user->create();
 
+		CustomersInstaller::install();
+		InventoryInstaller::install();
+		EmployeeInstaller::install();
+		EmployeeRoles::install();
+		LoginHandler::create_page();
+		$login_page_id = (int) get_option( LoginHandler::PAGE_OPTION );
+
 		update_option( 'storesuite_settings', array( 'storesuite_delete_data_on_uninstall' => 'yes' ) );
-		update_option( Manager::ACTIVE_OPTION, array() );
+		update_option( Manager::ACTIVE_OPTION, array( 'customers', 'employee-manager', 'inventory-manager', 'product-reviews' ) );
 		update_option( 'storesuite_myshopdashboard_page_id', $page_id );
 		update_option( 'storesuite_myshop_products_endpoint', 'custom-products' );
+		update_option( 'storesuiteXmyshop_keep', 'preserve-me' );
+		update_option( 'unrelated_plugin_option', 'preserve-me-too' );
 		update_option( 'storesuite_rewrite_version', '1.5.1' );
 		update_option( 'storesuite_db_version', '1.5.1' );
 		update_option( 'storesuite_notifications_last_id', 5 );
-		set_transient( 'storesuite_test_cache', 'cached', HOUR_IN_SECONDS );
+		update_option( CustomersSettings::OPTION_KEY, array( 'include_guests' => true ) );
+		update_option( EmployeeSettings::OPTION_KEY, array( 'enable_activity_log' => true ) );
+		update_option( InventorySettings::OPTION_KEY, array( 'enable_stock_log' => true ) );
+		update_option( ReviewSettings::OPTION_KEY, array( 'allow_store_reply' => true ) );
+		update_option( EmailManager::QUEUE_OPTION, array( 1 ) );
+		set_transient( 'storesuite_analytics_preload_abc', 'cached', HOUR_IN_SECONDS );
+		set_transient( 'storesuite_ai_img_abc', array( 'mime' => 'image/png' ), HOUR_IN_SECONDS );
 		update_post_meta( $product_id, '_storesuite_stock_notice', 'low' );
 		update_user_meta( $user_id, 'storesuite_profile_picture_id', 99 );
+		update_comment_meta( $comment_id, ReviewRepository::STORE_REPLY_META, '1' );
+		$this->seed_all_schedules();
 
-		storesuite_uninstall_site();
+		try {
+			storesuite_uninstall_site();
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$this->assertNull( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', NotificationInstaller::get_table_name() ) ) );
-		$this->assertNull( get_post( $page_id ) );
-		$this->assertFalse( get_option( 'storesuite_settings' ) );
-		$this->assertFalse( get_option( Manager::ACTIVE_OPTION ) );
-		$this->assertFalse( get_option( 'storesuite_myshop_products_endpoint' ) );
-		$this->assertFalse( get_option( 'storesuite_rewrite_version' ) );
-		$this->assertFalse( get_option( 'storesuite_db_version' ) );
-		$this->assertFalse( get_option( 'storesuite_notifications_last_id' ) );
-		$this->assertFalse( get_transient( 'storesuite_test_cache' ) );
-		$this->assertSame( '', get_post_meta( $product_id, '_storesuite_stock_notice', true ) );
-		$this->assertSame( '', get_user_meta( $user_id, 'storesuite_profile_picture_id', true ) );
+			$this->assert_all_schedules_cleared();
 
-		NotificationInstaller::create_table();
+			$dropped_tables = array(
+				NotificationInstaller::get_table_name(),
+				CustomersInstaller::notes_table(),
+				CustomersInstaller::tags_table(),
+				CustomersInstaller::tag_rel_table(),
+				CustomersInstaller::identity_table(),
+				InventoryInstaller::stock_log_table(),
+				EmployeeInstaller::employees_table(),
+				EmployeeInstaller::activity_log_table(),
+			);
+
+			foreach ( $dropped_tables as $table ) {
+				// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+				$this->assertNull( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ), "Expected {$table} to be dropped." );
+			}
+
+			$this->assertNull( get_post( $page_id ) );
+			$this->assertNull( get_post( $login_page_id ) );
+			$this->assertNull( get_role( 'storesuite_read_only' ) );
+			$this->assertFalse( get_option( 'storesuite_settings' ) );
+			$this->assertFalse( get_option( Manager::ACTIVE_OPTION ) );
+			$this->assertFalse( get_option( 'storesuite_myshop_products_endpoint' ) );
+			$this->assertSame( 'preserve-me', get_option( 'storesuiteXmyshop_keep' ) );
+			$this->assertSame( 'preserve-me-too', get_option( 'unrelated_plugin_option' ) );
+			$this->assertFalse( get_option( 'storesuite_rewrite_version' ) );
+			$this->assertFalse( get_option( 'storesuite_db_version' ) );
+			$this->assertFalse( get_option( 'storesuite_notifications_last_id' ) );
+			$this->assertFalse( get_option( LoginHandler::PAGE_OPTION ) );
+			$this->assertFalse( get_option( CustomersSettings::OPTION_KEY ) );
+			$this->assertFalse( get_option( EmployeeSettings::OPTION_KEY ) );
+			$this->assertFalse( get_option( InventorySettings::OPTION_KEY ) );
+			$this->assertFalse( get_option( ReviewSettings::OPTION_KEY ) );
+			$this->assertFalse( get_option( EmailManager::QUEUE_OPTION ) );
+			$this->assertFalse( get_transient( 'storesuite_analytics_preload_abc' ) );
+			$this->assertFalse( get_transient( 'storesuite_ai_img_abc' ) );
+			$this->assertSame( '', get_post_meta( $product_id, '_storesuite_stock_notice', true ) );
+			$this->assertSame( '', get_user_meta( $user_id, 'storesuite_profile_picture_id', true ) );
+			$this->assertSame( '', get_comment_meta( $comment_id, ReviewRepository::STORE_REPLY_META, true ) );
+		} finally {
+			delete_option( 'storesuiteXmyshop_keep' );
+			delete_option( 'unrelated_plugin_option' );
+			delete_option( 'storesuite_settings' );
+			NotificationInstaller::create_table();
+			CustomersInstaller::install();
+			InventoryInstaller::install();
+			EmployeeInstaller::install();
+			EmployeeRoles::install();
+		}
 	}
 }

@@ -674,8 +674,7 @@ Smoke test:
 3. Deactivate. Confirm the menu/tab vanish, the Settings section and injected
    fields disappear without a reload, the option no longer lists the slug,
    and the DB table and saved settings are preserved.
-4. Delete the plugin (or run its uninstall). Confirm your `uninstall()` ran:
-   the DB table is dropped and the module's options are gone.
+4. Enable **Delete all data on uninstall** in StoreSuite General Settings (or define `STORESUITE_REMOVE_ALL_DATA` as `true`), then delete the plugin (or run its uninstall). Confirm your `uninstall()` ran: the DB table is dropped and the module's options are gone (leaving the setting off preserves data and runs `deactivate()` only).
 
 ---
 
