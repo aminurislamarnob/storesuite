@@ -218,7 +218,8 @@ class AcfSimpleFieldsTest extends StoreSuiteAjaxTestCase {
 
 		$html = $this->render_acf_cards( 0 );
 
-		$this->assertStringContainsString( '<div class="storesuite-acf-message">Keep it <strong>short</strong>.<br />', $html );
+		// WP / ACF formatting uses `<br>` or `<br />` depending on WP core version.
+		$this->assertMatchesRegularExpression( '/<div class="storesuite-acf-message">Keep it <strong>short<\/strong>\.<br\s*\/?>/', $html );
 		$this->assertStringNotContainsString( '<script>', $html, 'Message content goes through post-safe KSES.' );
 		$this->assertStringContainsString( '<hr class="storesuite-acf-separator">', $html );
 		$this->assertStringNotContainsString( 'storesuite_acf[field_ss_simple_message]', $html );

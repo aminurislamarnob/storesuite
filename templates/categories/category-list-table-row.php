@@ -8,10 +8,23 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+
+// Each control follows its own Categories action.
+$storesuite_can_edit   = storesuite_current_user_can( 'categories', 'edit', $category->term_id );
+$storesuite_can_delete = storesuite_current_user_can( 'categories', 'delete', $category->term_id );
 ?>
 <tr class="storesuite-list-row" id="category-row-<?php echo esc_attr( $category->term_id ); ?>">
 	<td class="check-column">
-		<?php storesuite_get_template_part( 'shared/list-bulk-checkbox', '', array( 'value' => $category->term_id ) ); ?>
+		<?php
+		storesuite_get_template_part(
+			'shared/list-bulk-checkbox',
+			'',
+			array(
+				'value'       => $category->term_id,
+				'object_type' => 'category',
+			)
+		);
+		?>
 	</td>
 	<td data-title="<?php esc_attr_e( 'Image', 'storesuite' ); ?>">
 		<?php
@@ -35,37 +48,56 @@ if ( ! defined( 'ABSPATH' ) ) {
 		?>
 	</td>
 	<td data-title="<?php esc_attr_e( 'Name', 'storesuite' ); ?>">
+		<?php if ( $storesuite_can_edit ) : ?>
 		<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-category' ) . '%s', $category->term_id ) ); ?>">
 			<?php echo esc_html( $dash_prefix . $category->name ); ?>
 		</a>
+		<?php else : ?>
+			<?php echo esc_html( $dash_prefix . $category->name ); ?>
+		<?php endif; ?>
 	</td>
 	<td data-title="<?php esc_attr_e( 'Description', 'storesuite' ); ?>"><?php echo esc_html( wp_trim_words( $category->description, '9', '...' ) ); ?></td>
 	<td data-title="<?php esc_attr_e( 'Parent', 'storesuite' ); ?>"><?php echo esc_html( $parent ? $parent->name : '-' ); ?></td>
 	<td data-title="<?php esc_attr_e( 'Slug', 'storesuite' ); ?>"><?php echo esc_html( $category->slug ); ?></td>
 	<td data-title="<?php esc_attr_e( 'Count', 'storesuite' ); ?>"><?php echo esc_html( $category->count ); ?></td>
 	<td class="text-right" data-title="<?php esc_attr_e( 'Actions', 'storesuite' ); ?>">
-		<div class="storesuite-dropdown">
-			<span class="storesuite-dropdown-icon">
-				<svg width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><use href="#storesuite-icon-three-dots"></use></svg>
-			</span>
-			<ul class="storesuite-dropdown-menu">
-				<li>
-					<a href="<?php echo esc_url( get_category_link( $category->term_id ) ); ?>" class="dropdown-link">
-						<?php echo esc_html__( 'View', 'storesuite' ); ?>
-					</a>
-				</li>
-				<li>
-					<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-category' ) . '%s', $category->term_id ) ); ?>" class="dropdown-link"><?php echo esc_html__( 'Edit', 'storesuite' ); ?></a>
-				</li>
-				<li>
-					<button type="button" class="inline-button dropdown-link storesuite-item-quick-edit" data-object-type="category" data-id="<?php echo esc_attr( $category->term_id ); ?>"><?php echo esc_html__( 'Quick edit', 'storesuite' ); ?></button>
-				</li>
-				<li>
-					<button type="button" class="inline-button dropdown-link storesuite-delete-category" data-category-id="<?php echo esc_attr( $category->term_id ); ?>">
-						<?php echo esc_html__( 'Delete', 'storesuite' ); ?>
-					</button>
-				</li>
-			</ul>
-		</div>
+		<?php
+		$storesuite_render_actions = static function () use ( $category, $storesuite_can_edit, $storesuite_can_delete ) {
+			?>
+			<li>
+				<a href="<?php echo esc_url( get_category_link( $category->term_id ) ); ?>" class="dropdown-link">
+					<?php echo esc_html__( 'View', 'storesuite' ); ?>
+				</a>
+			</li>
+			<?php if ( $storesuite_can_edit ) : ?>
+			<li>
+				<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-category' ) . '%s', $category->term_id ) ); ?>" class="dropdown-link"><?php echo esc_html__( 'Edit', 'storesuite' ); ?></a>
+			</li>
+			<?php endif; ?>
+			<?php if ( $storesuite_can_edit ) : ?>
+			<li>
+				<button type="button" class="inline-button dropdown-link storesuite-item-quick-edit" data-object-type="category" data-id="<?php echo esc_attr( $category->term_id ); ?>"><?php echo esc_html__( 'Quick edit', 'storesuite' ); ?></button>
+			</li>
+			<?php endif; ?>
+			<?php if ( $storesuite_can_delete ) : ?>
+			<li>
+				<button type="button" class="inline-button dropdown-link storesuite-delete-category" data-category-id="<?php echo esc_attr( $category->term_id ); ?>">
+					<?php echo esc_html__( 'Delete', 'storesuite' ); ?>
+				</button>
+			</li>
+			<?php endif; ?>
+			<?php
+		};
+
+		storesuite_get_template_part(
+			'shared/row-actions',
+			'',
+			array(
+				'row_key'        => 'category-' . $category->term_id,
+				'row_label'      => $category->name,
+				'render_actions' => $storesuite_render_actions,
+			)
+		);
+		?>
 	</td>
 </tr>

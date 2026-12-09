@@ -4,7 +4,7 @@
 			this.handleSidebarCollapseToggle();
 			this.handleSubmenuToggle();
 			this.handleDropdown();
-			this.closeDropdownOutside();
+			this.handleRowActions();
 			this.handleThemeToggle();
 		},
 
@@ -328,34 +328,174 @@
 		},
 
 		handleDropdown: function () {
+			const dropdown =
+				'.storesuite-dropdown:not(.storesuite-row-actions)';
+			const menu = '.storesuite-dropdown-menu';
+
 			$( document ).on(
 				'click',
-				'.storesuite-dropdown-icon',
+				dropdown + ' .storesuite-dropdown-icon',
 				function () {
-					var $menu = $( this )
-						.closest( '.storesuite-dropdown' )
-						.find( '.storesuite-dropdown-menu' );
-					$( '.storesuite-dropdown-menu' )
+					const $menu = $( this ).closest( dropdown ).find( menu );
+					$( dropdown )
+						.find( menu )
 						.not( $menu )
 						.stop( true, false )
 						.slideUp( 200 );
 					$menu.stop( true, false ).slideToggle( 200 );
 				}
 			);
-		},
 
-		closeDropdownOutside: function () {
 			$( document ).on( 'click', function ( event ) {
-				if (
-					! $( event.target ).closest( '.storesuite-dropdown' ).length
-				) {
-					$( '.storesuite-dropdown-menu' )
+				if ( ! $( event.target ).closest( dropdown ).length ) {
+					$( dropdown )
+						.find( menu )
 						.stop( true, false )
 						.slideUp( 200 );
 				}
 			} );
 		},
+
+		handleRowActions() {
+			const disclosure = '.storesuite-row-actions';
+			const trigger = '.storesuite-row-actions-trigger';
+			const expandedTrigger = trigger + '[aria-expanded="true"]';
+			const $document = $( document );
+			const releases = new WeakMap();
+
+			function setExpanded( $button, expanded ) {
+				const menu = $button
+					.attr( 'aria-expanded', expanded ? 'true' : 'false' )
+					.siblings( '.storesuite-dropdown-menu' )
+					.prop( 'hidden', ! expanded )[ 0 ];
+
+				if ( ! menu ) {
+					return;
+				}
+				if ( releases.has( menu ) ) {
+					releases.get( menu )();
+					releases.delete( menu );
+				}
+				if ( expanded ) {
+					releases.set( menu, floatRowMenu( $button[ 0 ], menu ) );
+				}
+			}
+
+			$document.on( 'click', trigger, function () {
+				const $button = $( this );
+				setExpanded( $button, ! $button.is( expandedTrigger ) );
+			} );
+
+			$document.on( 'click', function ( event ) {
+				const $current = $( event.target )
+					.closest( disclosure )
+					.children( trigger );
+
+				$( expandedTrigger )
+					.not( $current )
+					.each( function () {
+						setExpanded( $( this ), false );
+					} );
+			} );
+
+			$document.on(
+				'keydown storesuite:close-row-actions',
+				disclosure,
+				function ( event ) {
+					if ( event.type === 'keydown' && event.key !== 'Escape' ) {
+						return;
+					}
+
+					const $button = $( this ).children( expandedTrigger );
+					if ( ! $button.length ) {
+						return;
+					}
+
+					event.preventDefault();
+					event.stopPropagation();
+					$button[ 0 ].focus();
+					setExpanded( $button, false );
+				}
+			);
+		},
 	};
+
+	/**
+	 * Float an open row menu over the page, under its trigger (over it when
+	 * the window has no room below), so the menu neither stretches its row
+	 * nor is cut off by the table's scroll box. A menu the layout shows in
+	 * place (the phone card layout) is left where it is.
+	 *
+	 * @param {HTMLElement} trigger The button that opened the menu.
+	 * @param {HTMLElement} menu    The open menu.
+	 * @return {Function} Puts the menu back in the layout and stops following the trigger.
+	 */
+	function floatRowMenu( trigger, menu ) {
+		const gap = 4;
+		const margin = 8;
+		let floating = false;
+
+		function clear() {
+			[ 'position', 'top', 'left', 'right', 'bottom' ].forEach(
+				function ( property ) {
+					menu.style.removeProperty( property );
+				}
+			);
+			floating = false;
+		}
+
+		function place() {
+			if ( menu.hidden || ! trigger.isConnected ) {
+				release();
+				return;
+			}
+
+			const anchor = trigger.getBoundingClientRect();
+			const height = menu.offsetHeight;
+			const below = anchor.bottom + gap;
+			const above = anchor.top - gap - height;
+			const fitsBelow = below + height <= window.innerHeight - margin;
+
+			menu.style.position = 'fixed';
+			menu.style.top =
+				( fitsBelow || above < margin ? below : above ) + 'px';
+			menu.style.left =
+				Math.max( margin, anchor.right - menu.offsetWidth ) + 'px';
+			menu.style.right = 'auto';
+			menu.style.bottom = 'auto';
+		}
+
+		// The layout decides whether the menu floats: check it afresh when
+		// the window size changes, since a breakpoint may have been crossed.
+		function update() {
+			clear();
+			floating = window.getComputedStyle( menu ).position === 'absolute';
+			if ( floating ) {
+				place();
+			}
+		}
+
+		function follow() {
+			if ( floating ) {
+				place();
+			}
+		}
+
+		function release() {
+			window.removeEventListener( 'scroll', follow, true );
+			window.removeEventListener( 'resize', update );
+			clear();
+		}
+
+		update();
+		window.addEventListener( 'scroll', follow, true );
+		window.addEventListener( 'resize', update );
+
+		return release;
+	}
+
+	// The Team app's React row menus share the placement.
+	window.StoreSuiteRowActions = { float: floatRowMenu };
 
 	StoreSuiteGlobal.init();
 } )( jQuery );

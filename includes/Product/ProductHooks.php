@@ -19,6 +19,29 @@ class ProductHooks {
 		// Priority 5 so the link renders before the AI bundle launcher (10),
 		// keeping it next to the page title.
 		add_action( 'storesuite_dashboard_title_after', array( $this, 'render_view_product_link' ), 5 );
+		add_action( 'storesuite_dashboard_title_after', array( $this, 'render_title_add_product_button' ) );
+	}
+
+	/**
+	 * Render the Add Product action beside the product list title on narrow screens.
+	 *
+	 * @return void
+	 */
+	public function render_title_add_product_button() {
+		$query = pluginizelab_storesuite()->get_storesuite_query();
+		if ( ! $query || 'products' !== $query->get_current_endpoint() || ! storesuite_current_user_can( 'products', 'create' ) ) {
+			return;
+		}
+
+		storesuite_get_template_part(
+			'shared/list-add-button',
+			'',
+			array(
+				'url'   => storesuite_get_navigation_url( 'add-new-product' ),
+				'label' => __( 'Add Product', 'storesuite' ),
+				'class' => 'storesuite-title-action',
+			)
+		);
 	}
 
 	/**

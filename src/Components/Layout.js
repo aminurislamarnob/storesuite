@@ -1,4 +1,5 @@
 import { __ } from '@wordpress/i18n';
+import { useMemo } from '@wordpress/element';
 import {
 	Button,
 	Spinner,
@@ -6,56 +7,18 @@ import {
 	CardBody,
 	SnackbarList,
 } from '@wordpress/components';
-import { Link, Outlet, useLocation } from 'react-router-dom';
+import { NavLink, Outlet } from 'react-router-dom';
 import { useSelect, useDispatch } from '@wordpress/data';
 import { store as noticesStore } from '@wordpress/notices';
 
 import { useSettings } from '../context/SettingsContext';
-import {
-	BellIcon,
-	ClockIcon,
-	CodeBracketSquareIcon,
-	GearIcon,
-	PaletteIcon,
-	SparklesIcon,
-	Squares2X2Icon,
-} from './icons';
+import { ClockIcon, GearIcon, PuzzlePieceIcon, Squares2X2Icon } from './icons';
 import SettingsHeader from './SettingsHeader';
 
-const TABS = [
-	{ to: '/', icon: GearIcon, label: __( 'General', 'storesuite' ) },
-	{
-		to: '/appearance-settings',
-		icon: PaletteIcon,
-		label: __( 'Appearance', 'storesuite' ),
-	},
-	{
-		to: '/pagination-settings',
-		icon: CodeBracketSquareIcon,
-		label: __( 'Pagination', 'storesuite' ),
-	},
-	{
-		to: '/ai-settings',
-		icon: SparklesIcon,
-		label: __( 'AI', 'storesuite' ),
-	},
-	{
-		to: '/notifications-settings',
-		icon: BellIcon,
-		label: __( 'Notifications', 'storesuite' ),
-	},
-	{
-		to: '/changelog',
-		icon: ClockIcon,
-		label: __( 'Changelog', 'storesuite' ),
-	},
-];
-
-const SKELETON_WIDTHS = [ 120, 110, 100 ];
+const SKELETON_WIDTHS = [ 96, 88, 104 ];
 
 const Layout = () => {
-	const { isLoading } = useSettings();
-	const { pathname } = useLocation();
+	const { isLoading, modules } = useSettings();
 
 	const notices = useSelect( ( select ) =>
 		select( noticesStore ).getNotices()
@@ -64,6 +27,44 @@ const Layout = () => {
 	const snackbarNotices = notices.filter(
 		( notice ) => notice.type === 'snackbar'
 	);
+
+	// Custom React screens of active modules get their own top-level tab;
+	// blocked modules report no tabs.
+	const moduleTabs = useMemo(
+		() =>
+			modules
+				.filter(
+					( module ) =>
+						module.active && Array.isArray( module.admin_tabs )
+				)
+				.flatMap( ( module ) =>
+					module.admin_tabs.map( ( tab ) => ( {
+						to: tab.to,
+						label: tab.label,
+						icon: PuzzlePieceIcon,
+					} ) )
+				),
+		[ modules ]
+	);
+
+	const tabs = [
+		{
+			to: '/settings',
+			icon: GearIcon,
+			label: __( 'Settings', 'storesuite' ),
+		},
+		...moduleTabs,
+		{
+			to: '/modules',
+			icon: PuzzlePieceIcon,
+			label: __( 'Modules', 'storesuite' ),
+		},
+		{
+			to: '/changelog',
+			icon: ClockIcon,
+			label: __( 'Changelog', 'storesuite' ),
+		},
+	];
 
 	return (
 		<div className="storesuite-admin-app">
@@ -101,7 +102,10 @@ const Layout = () => {
 				<div className="storesuite-content-body">
 					{ isLoading ? (
 						<>
-							<div className="storesuite-hash-nav">
+							<div
+								className="storesuite-hash-nav"
+								aria-hidden="true"
+							>
 								{ SKELETON_WIDTHS.map( ( width ) => (
 									<div
 										key={ width }
@@ -122,20 +126,26 @@ const Layout = () => {
 						</>
 					) : (
 						<>
-							<div className="storesuite-hash-nav">
-								{ TABS.map( ( { to, icon: Icon, label } ) => (
-									<Link
+							<nav
+								className="storesuite-hash-nav"
+								aria-label={ __( 'StoreSuite', 'storesuite' ) }
+							>
+								{ tabs.map( ( { to, icon: Icon, label } ) => (
+									<NavLink
 										key={ to }
 										to={ to }
-										className={
-											pathname === to ? 'is-active' : ''
+										className={ ( { isActive } ) =>
+											isActive ? 'is-active' : ''
 										}
 									>
-										<Icon />
+										<Icon
+											aria-hidden="true"
+											focusable="false"
+										/>
 										{ label }
-									</Link>
+									</NavLink>
 								) ) }
-							</div>
+							</nav>
 							<Outlet />
 						</>
 					) }

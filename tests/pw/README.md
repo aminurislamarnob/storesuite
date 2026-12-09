@@ -1,17 +1,17 @@
 # StoreSuite Playwright end-to-end tests
 
-E2e coverage of the frontend dashboard — access control, orders (filters +
-bulk actions), coupons, categories, the account form and the wp-admin
-settings app — plus HTTP-level REST contract tests in `tests/api`.
-(Products/inventory specs and `feature-map.yml` arrive with the Tier 1
-branch, which extends this suite.)
+The browser suite covers dashboard access, orders, coupons, categories, the
+account form, the Inventory Stock list and Movement log, and wp-admin
+settings. HTTP-level REST contract tests live in `tests/api`. The provisioner
+activates Inventory Manager, Customer CRM, Employee Manager and Product
+Reviews for their browser specs.
 
 ## Layout
 
 ```
 tests/pw/
 ├── playwright.config.ts      One config; projects form the pipeline auth_setup → e2e_tests
-├── bin/e2e-provision.sh      wp-cli provisioning: users, permalinks, seed products/coupon
+├── bin/e2e-provision.sh      wp-cli provisioning: users, permalinks, seed products/coupon/reviews
 ├── utils/
 │   ├── test.ts               Import { test, expect } from here, never from @playwright/test
 │   ├── authStates.ts         Storage-state paths for admin / shop manager / customer
@@ -23,11 +23,10 @@ tests/pw/
                               //COVERAGE_TAG comments name the routes covered)
 ```
 
-The `api_tests` project needs the application passwords the provisioning
-script prints — copy them into `.env` (`ADMIN_APP_PASSWORD`,
-`MANAGER_APP_PASSWORD`). E2e specs that need their own data (e.g. the order
-bulk action) seed it through the WooCommerce REST API via
-`utils/apiUtils.ts` instead of mutating the shared seed.
+The `api_tests` project and e2e specs that create disposable fixtures need
+the application passwords the provisioning script prints. Copy
+`ADMIN_APP_PASSWORD` and `MANAGER_APP_PASSWORD` into `.env`. Specs that need
+their own data seed it through the WooCommerce REST API via `utils/apiUtils.ts`.
 
 ## Running against wp-env (Docker)
 
@@ -54,6 +53,20 @@ npm install && npm test
 In sandboxed environments without browser downloads, set `PW_CHROMIUM_PATH`
 in `.env` to an existing Chromium binary.
 
+## Component reference
+
+`component-reference.config.ts` starts the local PHP loopback server for
+`docs/component-reference/` and runs `tests/component-reference/` against
+fixture data without a provisioned store account:
+
+```bash
+cd tests/pw
+npx playwright test --config=component-reference.config.ts
+```
+
+See `docs/component-reference/README.md` for manual verification steps and
+`STORESUITE_COMPONENT_REFERENCE_WP_PATH` configuration.
+
 ## Conventions
 
 - **Page objects are co-located** with their spec (`products/productsPage.ts`),
@@ -64,7 +77,9 @@ in `.env` to an existing Chromium binary.
   `playwright/.auth/*.json` already exist.
 - **Seed data is shared** across specs and described in `utils/testData.ts`;
   specs must not delete it. Data a spec creates (e.g. coupons) uses
-  run-unique names.
+  run-unique names. A spec that changes seed data puts it back first: the
+  reviews spec returns the seeded pending review to pending before it
+  approves it, and deletes its own reply afterwards.
 - The suite runs with one worker until specs own their data.
 
 ## Optional: Yoast SEO specs
@@ -131,6 +146,20 @@ needs Rank Math's Advanced Mode, which the flag also switches on; the
 breadcrumb tests skip unless Rank Math breadcrumbs are enabled, which the
 flag also does (`wp option patch update rank-math-options-general breadcrumbs on`
 on a site provisioned before).
+
+## Optional: PDF invoice specs
+
+`tests/e2e/orders/pdfInvoices.spec.ts` signs in as Read Only staff (Orders
+view only) and opens every document on an order's Documents card, once per
+supported plugin: PDF Invoices & Packing Slips and WebToffee PDF Invoices.
+Each test skips while its plugin is inactive. To run them, provision with:
+
+```bash
+E2E_WITH_PDF_INVOICES=true bash tests/pw/bin/e2e-provision.sh
+```
+
+which installs and activates both plugins from WordPress.org. The nightly CI
+lanes set this flag.
 
 ## Optional: AI Generate specs
 

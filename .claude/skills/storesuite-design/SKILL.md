@@ -378,7 +378,11 @@ All inline SVGs are pasted directly (no icon font). Default sizes:
 
 Use `fill="currentColor"` so they inherit text color, except for slate-400 default icon color (`fill: var(--storesuite-icon-color)`) on dropdown indicators.
 
-For React (admin or dashboard) the project uses `@heroicons/react/24/outline`. **Do not** use heroicons in PHP templates — paste the SVG inline.
+React icons follow the app's stack:
+- **Admin settings app** (`src/`): heroicons (`@heroicons/react/24/outline`), imported through `src/Components/icons.js` (add a new icon there first). The dashboard home widgets (`src/dashboard/`) use heroicons too.
+- **Module React apps on the Inventory/shadcn stack** (Tailwind with the `ss:` prefix, shadcn components in the module's `src/components/ui/`; Inventory and Product Reviews): `lucide-react`, which those components already import. Don't mix heroicons into these apps.
+
+**Do not** use either library in PHP templates — paste the SVG inline.
 
 ## JavaScript handlers
 
@@ -444,3 +448,7 @@ Put **every** rule for a breakpoint inside a **single** `@media` block. Do not o
 4. Wrap data in `.storesuite-table-responsive > table.my-storesuite-tbl` for lists, or `.storesuite-card.storesuite-card-with-header` for forms.
 5. Append `<?php storesuite_get_template_part( 'pagination', null, [ ... ] ); ?>` for paginated lists.
 6. Register a rewrite endpoint in `includes/Rewrites.php`, a Controller (`includes/{Feature}/Controller.php`) to handle the request, and add the menu item via the `dashboard-menu` skill.
+
+## Component reference
+
+To try the shared list toolbars, row-action disclosures, quick edit modal, and dirty-form actions locally against fixture data (or run their standalone Playwright check), follow [`docs/component-reference/README.md`](../../../docs/component-reference/README.md).

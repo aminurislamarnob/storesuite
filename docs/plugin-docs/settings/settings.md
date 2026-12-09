@@ -99,6 +99,8 @@ Set how many items appear on each list before it breaks into pages. There's a se
 
 Each defaults to **10**. Turn it up if your team prefers scrolling over clicking through pages, or down to keep lists light and fast on slower connections.
 
+Optional modules add their own control here while they're switched on. With [Product Reviews](../reviews/reviews.md) active, for example, you'll also see **Reviews Per Page** (default **20**).
+
 ---
 
 ## AI — assisted content generation
@@ -152,11 +154,12 @@ If Yoast SEO isn't installed, this block isn't shown.
 
 ![Notification settings](screenshots/screenshot-47.png)
 
-The dashboard has a notification bell in its top bar that badges new store activity. This tab decides which events are worth a notification. There are three, all on by default:
+The dashboard has a notification bell in its top bar that badges new store activity. This tab decides which events are worth a notification. There are four, all on by default:
 
 - **New order** — a customer places an order
 - **New customer registration** — someone creates an account on your store
 - **New product review** — a customer reviews one of your products
+- **Low stock and out of stock** — an order takes a stock-managed product down to its low-stock amount, or sells its last unit
 
 Switch off anything you don't act on individually, and it stops being recorded from that moment — it won't quietly pile up out of sight. Click **Save Changes** to apply.
 

@@ -24,17 +24,8 @@ class ProductBulkEdit {
 	 * @return void
 	 */
 	public function handle_bulk_edit_products_ajax() {
+		storesuite_ajax_require( 'products', 'edit' );
 		check_ajax_referer( 'storesuite_bulk_edit_products', 'security' );
-
-		$post_type_object = get_post_type_object( 'product' );
-		if ( ! $post_type_object || ! current_user_can( $post_type_object->cap->edit_posts ) ) {
-			wp_send_json_error(
-				array(
-					'message' => __( 'You are not allowed to bulk edit products.', 'storesuite' ),
-				),
-				403
-			);
-		}
 
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- bulk_edit_posts / WC sanitize internally.
 		$post_data = wp_unslash( $_POST );
@@ -65,6 +56,7 @@ class ProductBulkEdit {
 	 * @return void
 	 */
 	public function handle_bulk_trash_products_ajax() {
+		storesuite_ajax_require( 'products', 'delete' );
 		check_ajax_referer( 'storesuite_bulk_trash_products', 'security' );
 
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Array sanitized below.
@@ -104,6 +96,8 @@ class ProductBulkEdit {
 
 			if ( wp_trash_post( $post_id ) ) {
 				++$trashed;
+				/** This action is documented in includes/Product/ProductController.php */
+				do_action( 'storesuite_product_deleted', $post_id );
 			}
 		}
 

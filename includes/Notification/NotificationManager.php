@@ -56,15 +56,18 @@ class NotificationManager {
 	/**
 	 * Insert a notification for every eligible recipient.
 	 *
-	 * Skips entirely when the event type is disabled in settings, and when a
-	 * row for the same type + object already exists (guards against an event
-	 * hook firing twice for the same object).
+	 * Skips entirely when the event type is disabled in settings, and, unless
+	 * `$once` is false, when a row for the same type + object already exists
+	 * (guards against an event hook firing twice for the same object).
 	 *
-	 * @param string $type      Event type: new_order, new_customer, or product_review.
-	 * @param int    $object_id Related object ID (order, user, or comment ID).
+	 * @param string $type      Event type: new_order, new_customer, product_review,
+	 *                          low_stock or out_of_stock.
+	 * @param int    $object_id Related object ID (order, user, comment or product ID).
+	 * @param bool   $once      One notification per type + object. Stock notices pass
+	 *                          false: a product can run low again after a restock.
 	 * @return int Number of rows inserted.
 	 */
-	public function insert( $type, $object_id ) {
+	public function insert( $type, $object_id, $once = true ) {
 		global $wpdb;
 
 		$object_id = absint( $object_id );
@@ -75,10 +78,12 @@ class NotificationManager {
 
 		$table = $this->get_table();
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table, name is plugin-controlled.
-		$exists = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$table} WHERE type = %s AND object_id = %d LIMIT 1", $type, $object_id ) );
-		if ( $exists ) {
-			return 0;
+		if ( $once ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table, name is plugin-controlled.
+			$exists = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$table} WHERE type = %s AND object_id = %d LIMIT 1", $type, $object_id ) );
+			if ( $exists ) {
+				return 0;
+			}
 		}
 
 		$recipient_ids = $this->get_recipient_ids();
@@ -316,6 +321,20 @@ class NotificationManager {
 	}
 
 	/**
+	 * Where a stock notice leads: the product's edit page in the dashboard (a
+	 * variation's parent product). The Inventory Manager module points it at
+	 * its stock list through the `storesuite_notification` filter.
+	 *
+	 * @param \WC_Product $product Product or variation.
+	 * @return string
+	 */
+	protected function get_stock_notice_url( $product ) {
+		$edit_id = $product->get_parent_id() ? $product->get_parent_id() : $product->get_id();
+
+		return storesuite_get_navigation_url( 'edit-product' ) . $edit_id;
+	}
+
+	/**
 	 * Build the display representation of a notification row.
 	 *
 	 * Text and URLs come from the live object so they follow the current
@@ -371,13 +390,38 @@ class NotificationManager {
 				}
 				break;
 
+			case 'low_stock':
+				$title   = __( 'Low stock', 'storesuite' );
+				$product = wc_get_product( $row->object_id );
+				if ( $product ) {
+					// Read at any later time: says what happened, then the stock now.
+					/* translators: 1: product name, 2: units in stock now */
+					$message = sprintf( __( '"%1$s" ran low on stock. Current stock: %2$s.', 'storesuite' ), $product->get_name(), wc_stock_amount( $product->get_stock_quantity() ) );
+					$url     = $this->get_stock_notice_url( $product );
+				} else {
+					$message = __( 'A product ran low on stock (product no longer exists).', 'storesuite' );
+				}
+				break;
+
+			case 'out_of_stock':
+				$title   = __( 'Out of stock', 'storesuite' );
+				$product = wc_get_product( $row->object_id );
+				if ( $product ) {
+					/* translators: 1: product name, 2: units in stock now */
+					$message = sprintf( __( '"%1$s" ran out of stock. Current stock: %2$s.', 'storesuite' ), $product->get_name(), wc_stock_amount( $product->get_stock_quantity() ) );
+					$url     = $this->get_stock_notice_url( $product );
+				} else {
+					$message = __( 'A product ran out of stock (product no longer exists).', 'storesuite' );
+				}
+				break;
+
 			default:
 				$title   = __( 'Notification', 'storesuite' );
 				$message = '';
 				break;
 		}
 
-		return array(
+		$notification = array(
 			'id'       => (int) $row->id,
 			'type'     => $row->type,
 			'title'    => $title,
@@ -387,5 +431,25 @@ class NotificationManager {
 			'time_ago' => sprintf( __( '%s ago', 'storesuite' ), human_time_diff( strtotime( $row->created_at . ' UTC' ), time() ) ),
 			'is_seen'  => null !== $row->seen_at,
 		);
+
+		/**
+		 * Filters a notification as the bell and the notifications page show
+		 * it, for the current user. A module can point a notification at its
+		 * own dashboard page, for example.
+		 *
+		 * @param array  $notification {
+		 *     @type int    $id       Notification ID.
+		 *     @type string $type     Event type: new_order, new_customer, product_review,
+		 *                            low_stock or out_of_stock.
+		 *     @type string $title    Title.
+		 *     @type string $message  Message.
+		 *     @type string $url      Link; empty when the object no longer exists.
+		 *     @type string $time_ago Human-readable age, e.g. "5 mins ago".
+		 *     @type bool   $is_seen  Whether the user has seen it.
+		 * }
+		 * @param object $row The stored row (id, user_id, type, object_id,
+		 *                    created_at, seen_at).
+		 */
+		return apply_filters( 'storesuite_notification', $notification, $row );
 	}
 }

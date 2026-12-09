@@ -12,6 +12,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+$storesuite_can_edit   = storesuite_current_user_can( 'products', 'edit', $product_id );
+$storesuite_can_delete = storesuite_current_user_can( 'products', 'delete', $product_id );
+
+// Staff who can't edit the product open its storefront page instead.
+$storesuite_name_url = $storesuite_can_edit ? storesuite_get_navigation_url( 'edit-product' ) . $product_id : get_permalink( $product_id );
+
 $storesuite_wfm_thumb = get_the_post_thumbnail_url( $product_id, 'thumbnail' );
 if ( empty( $storesuite_wfm_thumb ) ) {
 	$storesuite_wfm_thumb = wc_placeholder_img_src( 'thumbnail' );
@@ -33,7 +39,7 @@ if ( empty( $storesuite_wfm_thumb ) ) {
 		<img src="<?php echo esc_url( $storesuite_wfm_thumb ); ?>" class="my-storesuite-thumb" alt="<?php echo esc_attr( get_the_title( $product_id ) ); ?>">
 	</td>
 	<td class="tbl-product-name" data-title="<?php esc_attr_e( 'Name', 'storesuite' ); ?>">
-		<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-product' ) . '%s', $product_id ) ); ?>"><?php echo esc_html( get_the_title( $product_id ) ); ?></a>
+		<a href="<?php echo esc_url( $storesuite_name_url ); ?>"<?php echo $storesuite_can_edit ? '' : ' target="_blank" rel="noopener noreferrer"'; ?>><?php echo esc_html( get_the_title( $product_id ) ); ?></a>
 	</td>
 	<td data-title="<?php esc_attr_e( 'Category', 'storesuite' ); ?>">
 		<?php echo wp_kses_post( wc_get_product_category_list( $product_id, ', ', '', '' ) ); ?>
@@ -75,26 +81,38 @@ if ( empty( $storesuite_wfm_thumb ) ) {
 		<?php storesuite_get_product_type( $product ); ?>
 	</td>
 	<td class="text-right" data-title="<?php esc_attr_e( 'Actions', 'storesuite' ); ?>">
-		<div class="storesuite-dropdown">
-			<span class="storesuite-dropdown-icon">
-				<svg width="20" height="20" fill="currentColor" aria-hidden="true" focusable="false"><use href="#storesuite-icon-three-dots"></use></svg>
-			</span>
-			<ul class="storesuite-dropdown-menu">
-				<li>
-					<a href="<?php echo esc_url( get_permalink( $product_id ) ); ?>" target="_blank" class="dropdown-link"><?php esc_html_e( 'View', 'storesuite' ); ?></a>
-				</li>
-				<li>
-					<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-product' ) . '%s', $product_id ) ); ?>" class="dropdown-link"><?php esc_html_e( 'Edit', 'storesuite' ); ?></a>
-				</li>
-				<?php if ( current_user_can( 'edit_post', $product_id ) ) : ?>
-				<li>
-					<button type="button" class="inline-button dropdown-link storesuite-item-inline-edit" data-product-id="<?php echo esc_attr( (string) $product_id ); ?>"><?php esc_html_e( 'Quick edit', 'storesuite' ); ?></button>
-				</li>
-				<?php endif; ?>
-				<li>
-					<button type="button" class="inline-button dropdown-link storesuite-delete-product" data-product-id="<?php echo esc_attr( (string) $product_id ); ?>"><?php esc_html_e( 'Delete', 'storesuite' ); ?></button>
-				</li>
-			</ul>
-		</div>
+		<?php
+		$storesuite_product_title = get_the_title( $product_id );
+		$storesuite_render_actions = static function () use ( $product_id, $storesuite_can_edit, $storesuite_can_delete ) {
+			?>
+			<li>
+				<a href="<?php echo esc_url( get_permalink( $product_id ) ); ?>" target="_blank" class="dropdown-link"><?php esc_html_e( 'View', 'storesuite' ); ?></a>
+			</li>
+			<?php if ( $storesuite_can_edit ) : ?>
+			<li>
+				<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-product' ) . '%s', $product_id ) ); ?>" class="dropdown-link"><?php esc_html_e( 'Edit', 'storesuite' ); ?></a>
+			</li>
+			<li>
+				<button type="button" class="inline-button dropdown-link storesuite-item-inline-edit" data-product-id="<?php echo esc_attr( (string) $product_id ); ?>"><?php esc_html_e( 'Quick edit', 'storesuite' ); ?></button>
+			</li>
+			<?php endif; ?>
+			<?php if ( $storesuite_can_delete ) : ?>
+			<li>
+				<button type="button" class="inline-button dropdown-link storesuite-delete-product" data-product-id="<?php echo esc_attr( (string) $product_id ); ?>"><?php esc_html_e( 'Delete', 'storesuite' ); ?></button>
+			</li>
+			<?php endif; ?>
+			<?php
+		};
+
+		storesuite_get_template_part(
+			'shared/row-actions',
+			'',
+			array(
+				'row_key'        => 'product-' . $product_id,
+				'row_label'      => '' !== $storesuite_product_title ? $storesuite_product_title : '#' . $product_id,
+				'render_actions' => $storesuite_render_actions,
+			)
+		);
+		?>
 	</td>
 </tr>

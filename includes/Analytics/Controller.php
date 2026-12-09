@@ -17,10 +17,10 @@ class Controller {
 			return;
 		}
 
-		// Block non-admins from receiving the analytics React mount or the
-		// inlined preload globals. Anonymous traffic is already redirected by
-		// the upstream dashboard access guard.
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+		// Only users with Analytics view receive the analytics React mount or
+		// the inlined preload globals. The dashboard's page gate refuses the
+		// rest first; anonymous traffic is redirected before that.
+		if ( ! storesuite_current_user_can( 'analytics' ) ) {
 			wp_safe_redirect( storesuite_get_navigation_url() );
 			exit;
 		}

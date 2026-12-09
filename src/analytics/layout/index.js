@@ -107,10 +107,12 @@ const _PageLayout = () => {
 	);
 };
 
+const preloadOptions = getAdminSetting( 'preloadOptions', {} );
+
 export const PageLayout = compose(
-	window.wcSettings?.admin
+	Object.keys( preloadOptions ).length > 0
 		? withOptionsHydration( {
-			...getAdminSetting( 'preloadOptions', {} ),
+				...preloadOptions,
 		  } )
 		: identity
 )( _PageLayout );

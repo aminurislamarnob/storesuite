@@ -51,6 +51,20 @@ function storesuite_get_template_part( $slug, $name = '', $args = array() ) {
 }
 
 /**
+ * The empty-list illustration (`templates/not-found-image.php`) as markup,
+ * for the React apps' empty states.
+ *
+ * @param string $icon What is missing: products, orders, customers, …
+ *                     (see the template).
+ * @return string
+ */
+function storesuite_get_not_found_image( $icon = '' ) {
+	ob_start();
+	storesuite_get_template_part( 'not-found-image', '', array( 'icon' => $icon ) );
+	return (string) ob_get_clean();
+}
+
+/**
  * Storesuite_is_endpoint_url - Check if an endpoint is showing.
  *
  * @param string|false $endpoint Whether endpoint.
@@ -304,7 +318,8 @@ function storesuite_is_ai_field_enabled( $field ) {
  * defaults to enabled until a merchant explicitly turns it off. Checked at
  * insert time, so disabled events are never recorded.
  *
- * @param string $type Event type: new_order, new_customer, or product_review.
+ * @param string $type Event type: new_order, new_customer, product_review,
+ *                     low_stock or out_of_stock (one setting covers both).
  * @return bool
  */
 function storesuite_is_notification_enabled( $type ) {
@@ -312,6 +327,8 @@ function storesuite_is_notification_enabled( $type ) {
 		'new_order'      => 'storesuite_notification_new_order',
 		'new_customer'   => 'storesuite_notification_new_customer',
 		'product_review' => 'storesuite_notification_product_review',
+		'low_stock'      => 'storesuite_notification_stock',
+		'out_of_stock'   => 'storesuite_notification_stock',
 	);
 
 	if ( ! isset( $option_map[ $type ] ) ) {
@@ -385,11 +402,14 @@ function storesuite_is_pos_feature_enabled() {
 /**
  * Check if it's a store suite dashboard page
  *
+ * The answer is kept for the rest of the request.
+ *
+ * @param bool $refresh Work the answer out again (tests changing the page).
  * @return bool
  */
-function storesuite_is_dashboard_page() {
+function storesuite_is_dashboard_page( $refresh = false ) {
 	static $cached = null;
-	if ( null !== $cached ) {
+	if ( null !== $cached && ! $refresh ) {
 		return $cached;
 	}
 
@@ -457,13 +477,149 @@ function storesuite_log( $message, $level = 'debug' ) {
 }
 
 /**
+ * The WordPress capability behind a StoreSuite permission.
+ *
+ * A permission is an area plus an action (see Permission\Registry), stored
+ * as `storesuite_{area}_{action}`, for example `storesuite_orders_refund`.
+ * Signing in to the dashboard is the base permission `access_dashboard`,
+ * stored as `storesuite_access_dashboard` whatever the action.
+ *
+ * @param string $area   Area key, e.g. `products`, or `access_dashboard`.
+ * @param string $action Action key: `view`, `create`, `moderate`, `edit`,
+ *                       `reply`, `delete`, `refund` or `export`.
+ * @return string
+ */
+function storesuite_permission_cap( $area, $action = 'view' ) {
+	return \PluginizeLab\StoreSuite\Permission\Registry::cap( $area, $action );
+}
+
+/**
+ * Check whether the current user may take an action in a StoreSuite area.
+ *
+ * Users who can `manage_woocommerce` (store owners: admins and shop managers)
+ * pass every check, and the `storesuite_user_can` filter never runs for them,
+ * so they never lose access. For everyone else the result is the
+ * `storesuite_{area}_{action}` capability (see storesuite_permission_cap()),
+ * passed through the filter, so a staff module can restrict individual
+ * permissions further (for example, refuse suspended staff).
+ *
+ * The check is exact: no action implies another here. Staff role saves add
+ * `view` to every area holding another action instead.
+ *
+ * @param string $area      Area key (see Permission\Registry), or
+ *                          `access_dashboard` for signing in to the dashboard.
+ * @param string $action    Action key. Defaults to `view`.
+ * @param int    $object_id Optional object the check applies to (order ID,
+ *                          ...), passed to the filter.
+ * @return bool
+ */
+function storesuite_current_user_can( $area, $action = 'view', $object_id = 0 ) {
+	// Store owners are all-powerful and always pass, regardless of the filter.
+	if ( current_user_can( 'manage_woocommerce' ) ) {
+		return true;
+	}
+
+	$allowed = current_user_can( storesuite_permission_cap( $area, $action ) );
+
+	/**
+	 * Filter the result of a StoreSuite permission check.
+	 *
+	 * Only runs for users without `manage_woocommerce`; store owners pass
+	 * before it and cannot be restricted through it.
+	 *
+	 * @param bool   $allowed   Whether the current user holds the permission.
+	 * @param string $area      Area key, e.g. `products`, or `access_dashboard`.
+	 * @param string $action    Action key, e.g. `view` or `refund`.
+	 * @param int    $user_id   Current user ID.
+	 * @param int    $object_id Optional object ID the check applies to.
+	 */
+	return (bool) apply_filters( 'storesuite_user_can', $allowed, $area, $action, get_current_user_id(), $object_id );
+}
+
+/**
+ * End a dashboard AJAX request refused for a missing permission.
+ *
+ * The JSON carries `code` `storesuite_forbidden`, so callers (and the
+ * permission coverage test) can tell a refusal from other errors. Handlers
+ * check the permission before the nonce, so a refused request does nothing.
+ *
+ * @return void
+ */
+function storesuite_ajax_forbidden() {
+	$message = __( 'You do not have permission to perform this action.', 'storesuite' );
+
+	wp_send_json_error(
+		array(
+			'error'   => $message,
+			'message' => $message,
+			'code'    => 'storesuite_forbidden',
+		)
+	);
+}
+
+/**
+ * End a dashboard AJAX request unless the current user holds a permission.
+ *
+ * @param string $area      Area key.
+ * @param string $action    Action key.
+ * @param int    $object_id Optional object the request acts on.
+ * @return void
+ */
+function storesuite_ajax_require( $area, $action, $object_id = 0 ) {
+	if ( ! storesuite_current_user_can( $area, $action, $object_id ) ) {
+		storesuite_ajax_forbidden();
+	}
+}
+
+/**
+ * End a dashboard form submission unless the current user holds a
+ * permission. Call it before the nonce check, like storesuite_ajax_require().
+ *
+ * @param string $area      Area key.
+ * @param string $action    Action key.
+ * @param int    $object_id Optional object ID.
+ * @return void
+ */
+function storesuite_form_require( $area, $action, $object_id = 0 ) {
+	if ( ! storesuite_current_user_can( $area, $action, $object_id ) ) {
+		storesuite_form_forbidden();
+	}
+}
+
+/**
+ * End a dashboard form post the current user may not send, with a 403
+ * "Permission denied" page. Form handlers call it before verifying their
+ * nonce.
+ *
+ * @return void
+ */
+function storesuite_form_forbidden() {
+	wp_die(
+		esc_html__( 'You do not have permission to perform this action.', 'storesuite' ),
+		esc_html__( 'Permission denied', 'storesuite' ),
+		array(
+			'response'  => 403,
+			'back_link' => true,
+		)
+	);
+}
+
+/**
  * Redirect to login page if user not logged in
  *
  * @return void
  */
 function storesuite_redirect_if_not_logged_in() {
 	if ( ! is_user_logged_in() ) {
-		$redirect_url = wc_get_page_permalink( 'myaccount' );
+		/**
+		 * Filter the URL non-logged-in visitors of the dashboard are sent to.
+		 *
+		 * Defaults to the WooCommerce My Account page. A frontend-login module
+		 * can point this at its own login page instead.
+		 *
+		 * @param string $redirect_url Login page URL.
+		 */
+		$redirect_url = apply_filters( 'storesuite_login_redirect_url', wc_get_page_permalink( 'myaccount' ) );
 		wp_safe_redirect( $redirect_url );
 		exit();
 	}
@@ -475,7 +631,7 @@ function storesuite_redirect_if_not_logged_in() {
  * @param string $redirect
  */
 function storesuite_redirect_if_not_manager( $redirect = '' ) {
-	if ( ! current_user_can( 'manage_woocommerce' ) ) {
+	if ( ! storesuite_current_user_can( 'access_dashboard' ) ) {
 		$redirect = empty( $redirect ) ? home_url( '/' ) : $redirect;
 
 		wp_safe_redirect( $redirect );

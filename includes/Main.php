@@ -24,13 +24,47 @@ class Main {
 	public function __construct() {
 		add_filter( 'login_redirect', array( $this, 'filter_login_redirect' ), 1, 3 );
 		add_filter( 'woocommerce_login_redirect', array( $this, 'redirect_after_login' ), 1, 2 );
-		add_action( 'admin_init', array( $this, 'block_admin_access' ) );
+		// Run before WooCommerce's WC_Admin::prevent_admin_access() (priority 10)
+		// so staff users are sent to the StoreSuite dashboard instead of My Account.
+		add_action( 'admin_init', array( $this, 'block_admin_access' ), 5 );
 		add_action( 'template_redirect', array( $this, 'redirect_if_not_logged_in_manager' ), 11 );
 		add_filter( 'show_admin_bar', array( $this, 'hide_admin_bar' ) );
 		add_action( 'woocommerce_account_dashboard', array( $this, 'add_storesuite_dashboard_btn' ), 1 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'add_storesuite_dashboard_btn_css' ), 20 );
 		add_action( 'wp_enqueue_scripts', array( $this, 'add_storesuite_css_variables' ), 20 );
+		add_filter( 'user_has_cap', array( $this, 'grant_storesuite_caps_to_managers' ), 10, 2 );
 		add_action( 'wp_head', array( $this, 'add_storesuite_theme_mode_script' ), 1 );
+	}
+
+	/**
+	 * Treat `manage_woocommerce` as implicitly holding every granular
+	 * `storesuite_{area}` capability.
+	 *
+	 * The granular caps back the per-area permission model
+	 * (see storesuite_current_user_can()). Most call sites go through that
+	 * helper, which already accepts manage_woocommerce — but a few check a
+	 * granular cap with the raw current_user_can() (e.g. DashboardMenu's per-item
+	 * `permission` key). Without this, a shop manager or admin would lose menu
+	 * items whose permission was set to a granular cap. Granting the caps on
+	 * demand keeps managers all-powerful while letting granular-permission
+	 * modules restrict individual staff roles.
+	 *
+	 * @param array $allcaps The user's current capabilities.
+	 * @param array $caps    The primitive caps being checked this call.
+	 * @return array
+	 */
+	public function grant_storesuite_caps_to_managers( $allcaps, $caps ) {
+		if ( empty( $allcaps['manage_woocommerce'] ) ) {
+			return $allcaps;
+		}
+
+		foreach ( (array) $caps as $cap ) {
+			if ( is_string( $cap ) && 0 === strpos( $cap, 'storesuite_' ) ) {
+				$allcaps[ $cap ] = true;
+			}
+		}
+
+		return $allcaps;
 	}
 
 	/**
@@ -68,21 +102,45 @@ class Main {
 	public function block_admin_access() {
 		global $pagenow, $current_user;
 
-		if ( defined( 'WP_CLI' ) ) {
+		$valid_pages = array( 'admin-ajax.php', 'admin-post.php', 'async-upload.php', 'media-upload.php' );
+		if ( defined( 'WP_CLI' ) || in_array( $pagenow, $valid_pages, true ) || current_user_can( 'manage_options' ) ) {
 			return;
 		}
 
-		$is_prevent_admin_access = storesuite_get_option_by_key( 'storesuite_prevent_admin_access' );
-		$valid_pages = array( 'admin-ajax.php', 'admin-post.php', 'async-upload.php', 'media-upload.php' );
-		$user_role   = reset( $current_user->roles );
+		$user_roles    = isset( $current_user->roles ) ? (array) $current_user->roles : array();
+		$blocked_roles = array();
 
-		if ( ( 'yes' === $is_prevent_admin_access ) && in_array( $user_role, array( 'shop_manager', 'customer' ), true ) && ( ! in_array( $pagenow, $valid_pages, true ) ) ) {
-			// Managers have somewhere better to be than the shop homepage.
-			$redirect = current_user_can( 'manage_woocommerce' ) ? $this->get_storesuite_dashboard_url() : '';
-
-			wp_safe_redirect( $redirect ? $redirect : home_url() );
-			exit;
+		if ( 'yes' === storesuite_get_option_by_key( 'storesuite_prevent_admin_access' ) ) {
+			/**
+			 * Filter the roles blocked from wp-admin when "Restrict Admin Area Access" is on.
+			 *
+			 * @param string[] $roles Role slugs to block.
+			 */
+			$blocked_roles = apply_filters( 'storesuite_blocked_admin_roles', array( 'shop_manager', 'customer' ) );
 		}
+
+		/**
+		 * Filter roles always blocked from wp-admin regardless of the general
+		 * "Restrict Admin Area Access" setting (e.g. Employee Manager staff roles
+		 * when "Lock employees out of wp-admin" is enabled).
+		 *
+		 * @param string[] $roles Role slugs to block.
+		 */
+		$always_blocked = apply_filters( 'storesuite_always_blocked_admin_roles', array() );
+		if ( ! empty( $always_blocked ) ) {
+			$blocked_roles = array_values( array_unique( array_merge( (array) $blocked_roles, (array) $always_blocked ) ) );
+		}
+
+		if ( empty( array_intersect( $user_roles, (array) $blocked_roles ) ) ) {
+			return;
+		}
+
+		// Active managers and staff with dashboard access go to the StoreSuite
+		// dashboard; customers and suspended/non-dashboard users fall back to home.
+		$redirect = ( current_user_can( 'manage_woocommerce' ) || storesuite_current_user_can( 'access_dashboard' ) ) ? $this->get_storesuite_dashboard_url() : '';
+
+		wp_safe_redirect( $redirect ? $redirect : home_url() );
+		exit;
 	}
 
 	/**
@@ -152,8 +210,9 @@ class Main {
 			return admin_url();
 		}
 
-		// 2) Non-admins who can manage WooCommerce → StoreSuite dashboard.
-		if ( user_can( $user, 'manage_woocommerce' ) ) {
+		// 2) Non-admins who can manage WooCommerce, or hold a granular
+		// StoreSuite dashboard capability → StoreSuite dashboard.
+		if ( user_can( $user, 'manage_woocommerce' ) || user_can( $user, 'storesuite_access_dashboard' ) ) {
 			$dashboard_url = $this->get_storesuite_dashboard_url();
 
 			if ( $dashboard_url ) {
@@ -237,7 +296,7 @@ class Main {
 			border: 1px solid #213fd4;
 		}';
 
-		wp_register_style( 'storesuite-dashboard-btn', false );
+		wp_register_style( 'storesuite-dashboard-btn', false, array(), STORESUITE_PLUGIN_VERSION );
 		wp_enqueue_style( 'storesuite-dashboard-btn' );
 		wp_add_inline_style( 'storesuite-dashboard-btn', $css );
 	}
@@ -313,7 +372,7 @@ class Main {
 				. '.storesuite-dropdown svg{fill:#94a3b8}';
 		}
 
-		wp_register_style( 'storesuite-css-variables', false );
+		wp_register_style( 'storesuite-css-variables', false, array(), STORESUITE_PLUGIN_VERSION );
 		wp_enqueue_style( 'storesuite-css-variables' );
 		wp_add_inline_style( 'storesuite-css-variables', $css );
 	}

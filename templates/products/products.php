@@ -101,42 +101,45 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 				<?php
 			endif;
 			?>
-			<div class="storesuite-table-header-part storesuite-products-toolbar">
+			<div class="storesuite-table-header-part">
 				<div class="row align-items-center g-2">
 					<div class="col-md-auto storesuite-toolbar-bulk">
 						<div class="storesuite-form-group d-flex align-items-center storesuite-bulk-product-actions">
-							<select name="action" id="bulk-action-selector-products" class="storesuite-form-control" form="storesuite-product-bulk-actions">
+							<select name="action" id="bulk-action-selector-products" class="storesuite-form-control" form="storesuite-product-bulk-actions" aria-label="<?php esc_attr_e( 'Bulk actions', 'storesuite' ); ?>">
 								<option value="-1"><?php esc_html_e( 'Bulk actions', 'storesuite' ); ?></option>
-								<option value="edit"><?php esc_html_e( 'Edit', 'storesuite' ); ?></option>
-								<option value="trash"><?php esc_html_e( 'Move to Trash', 'storesuite' ); ?></option>
+								<?php if ( storesuite_current_user_can( 'products', 'edit' ) ) : ?>
+									<option value="edit"><?php esc_html_e( 'Edit', 'storesuite' ); ?></option>
+								<?php endif; ?>
+								<?php if ( storesuite_current_user_can( 'products', 'delete' ) ) : ?>
+									<option value="trash"><?php esc_html_e( 'Move to Trash', 'storesuite' ); ?></option>
+								<?php endif; ?>
 								<option value="export"><?php esc_html_e( 'Export', 'storesuite' ); ?></option>
 							</select>
-							<button type="submit" id="storesuite-product-doaction" class="my-storesuite-button" form="storesuite-product-bulk-actions"><?php esc_html_e( 'Apply', 'storesuite' ); ?></button>
+							<button type="submit" id="storesuite-product-doaction" class="my-storesuite-button" form="storesuite-product-bulk-actions" disabled><?php esc_html_e( 'Apply', 'storesuite' ); ?></button>
 						</div>
 					</div>
 					<div class="col-md storesuite-toolbar-search">
-						<form action="" method="get" class="storesuite-search-form">
-							<div class="storesuite-table-search-input">
-								<div class="storesuite-table-search-icon">
-									<svg xmlns="http://www.w3.org/2000/svg" id="Outline" viewBox="0 0 24 24" width="24" height="24">
-										<path d="M23.707,22.293l-5.969-5.969a10.016,10.016,0,1,0-1.414,1.414l5.969,5.969a1,1,0,0,0,1.414-1.414ZM10,18a8,8,0,1,1,8-8A8.009,8.009,0,0,1,10,18Z"/>
-									</svg>
-								</div>
-								<input type="text" name="search_by" id="search_by" placeholder="<?php esc_attr_e( 'Search Product', 'storesuite' ); ?>" value="<?php echo esc_attr( isset( $_GET['search_by'] ) ? sanitize_text_field( wp_unslash( $_GET['search_by'] ) ) : '' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only search; no state change. ?>" />
-							</div>
+						<form action="" method="get" role="search" class="storesuite-search-form">
+							<?php storesuite_get_template_part( 'shared/list-search-input', '', array( 'label' => __( 'Search Product', 'storesuite' ) ) ); ?>
 						</form>
 					</div>
 					<div class="col-md-auto text-md-end storesuite-toolbar-actions">
-						<div class="row justify-content-end g-2">
-							<div class="col-auto">
-								<a href="<?php echo esc_url( storesuite_get_navigation_url( 'add-new-product' ) ); ?>" class="my-storesuite-button">
-									<svg xmlns="http://www.w3.org/2000/svg" id="Outline" viewBox="0 0 24 24" width="24" height="24">
-										<path d="M23,11H13V1a1,1,0,0,0-1-1h0a1,1,0,0,0-1,1V11H1a1,1,0,0,0-1,1H0a1,1,0,0,0,1,1H11V23a1,1,0,0,0,1,1h0a1,1,0,0,0,1-1V13H23a1,1,0,0,0,1-1h0A1,1,0,0,0,23,11Z"/>
-									</svg>
-									<?php esc_html_e( 'Add', 'storesuite' ); ?>
-									<span class="storesuite-add-product-text"><?php esc_html_e( 'Product', 'storesuite' ); ?></span>
-								</a>
+						<div class="row justify-content-end">
+							<?php if ( storesuite_current_user_can( 'products', 'create' ) ) : ?>
+							<div class="col-auto storesuite-toolbar-add">
+								<?php
+								storesuite_get_template_part(
+									'shared/list-add-button',
+									'',
+									array(
+										'url'   => storesuite_get_navigation_url( 'add-new-product' ),
+										'label' => __( 'Add Product', 'storesuite' ),
+									)
+								);
+								?>
 							</div>
+							<?php endif; ?>
+							<?php if ( storesuite_current_user_can( 'products', 'create' ) ) : ?>
 							<div class="col-auto">
 								<a href="<?php echo esc_url( storesuite_get_navigation_url( 'import-products' ) ); ?>" class="my-storesuite-button storesuite-import-link">
 									<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true" focusable="false">
@@ -145,15 +148,9 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 									<?php esc_html_e( 'Import', 'storesuite' ); ?>
 								</a>
 							</div>
-							<div class="col-auto storesuite-search-toggle-col">
-								<button type="button" class="my-storesuite-button storesuite-search-toggle" id="storesuite-search-toggle" aria-label="<?php esc_attr_e( 'Search', 'storesuite' ); ?>" aria-expanded="false" aria-controls="search_by">
-									<svg xmlns="http://www.w3.org/2000/svg" id="Outline" viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true" focusable="false">
-										<path d="M23.707,22.293l-5.969-5.969a10.016,10.016,0,1,0-1.414,1.414l5.969,5.969a1,1,0,0,0,1.414-1.414ZM10,18a8,8,0,1,1,8-8A8.009,8.009,0,0,1,10,18Z"/>
-									</svg>
-								</button>
-							</div>
+							<?php endif; ?>
 							<div class="col-auto">
-								<button type="button" class="my-storesuite-button storesuite-export-toggle" id="storesuite-export-toggle">
+									<button type="button" class="my-storesuite-button storesuite-export-toggle" id="storesuite-export-toggle" aria-label="<?php esc_attr_e( 'Export', 'storesuite' ); ?>" aria-controls="storesuite-product-export-modal" aria-expanded="false">
 									<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true" focusable="false">
 										<path d="m19.949,5.536l-3.484-3.486c-1.323-1.322-3.081-2.05-4.95-2.05h-4.515C4.243,0,2,2.243,2,5v14c0,2.757,2.243,5,5,5h10c2.757,0,5-2.243,5-5v-8.515c0-1.871-.729-3.628-2.051-4.95Zm-1.414,1.415c.318.317.587.67.805,1.05h-4.341c-.552,0-1-.449-1-1V2.659c.38.218.733.487,1.051.805l3.484,3.486Zm1.465,12.05c0,1.654-1.346,3-3,3H7c-1.654,0-3-1.346-3-3V5c0-1.654,1.346-3,3-3h4.515c.163,0,.325.008.485.023v4.977c0,1.654,1.346,3,3,3h4.977c.015.16.023.322.023.485v8.515Zm-4.293-2.895c.391.39.391,1.023,0,1.414l-1.613,1.614c-.577.577-1.336.866-2.094.866s-1.517-.289-2.094-.866l-1.613-1.614c-.391-.391-.391-1.024,0-1.414.391-.391,1.023-.391,1.414,0l1.293,1.293v-4.398c0-.552.447-1,1-1s1,.448,1,1v4.398l1.293-1.293c.391-.391,1.023-.391,1.414,0Z"/>
 									</svg>
@@ -161,8 +158,8 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 								</button>
 							</div>
 							<div class="col-auto">
-								<button type="button" class="my-storesuite-button storesuite-filter-toggle" id="storesuite-filter-toggle">
-									<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-funnel" viewBox="0 0 16 16">
+								<button type="button" class="my-storesuite-button storesuite-filter-toggle" id="storesuite-filter-toggle" aria-label="<?php esc_attr_e( 'Filter', 'storesuite' ); ?>" aria-controls="storesuite-filter-offcanvas" aria-expanded="false">
+									<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
 										<path d="M1.5 1.5A.5.5 0 0 1 2 1h12a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-.128.334L10 8.692V13.5a.5.5 0 0 1-.342.474l-3 1A.5.5 0 0 1 6 14.5V8.692L1.628 3.834A.5.5 0 0 1 1.5 3.5zm1 .5v1.308l4.372 4.858A.5.5 0 0 1 7 8.5v5.306l2-.666V8.5a.5.5 0 0 1 .128-.334L13.5 3.308V2z"/>
 									</svg>
 									<span class="storesuite-button-label"><?php esc_html_e( 'Filter', 'storesuite' ); ?></span>
@@ -261,12 +258,14 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 						);
 					}
 				} else {
+					$has_filters = '' !== $search_term || array_filter( $filters );
 					storesuite_get_template_part(
 						'not-found',
 						'',
 						array(
-							'title' => esc_html__( 'No product found!', 'storesuite' ),
-							'desc'  => esc_html__( 'There is nothing to display at the moment. Please try adding a product.', 'storesuite' ),
+							'title' => $has_filters ? __( 'No matching products.', 'storesuite' ) : __( 'No products yet.', 'storesuite' ),
+							'desc'  => $has_filters ? __( 'Try a different search or change the filters.', 'storesuite' ) : __( 'Add a product to see it here.', 'storesuite' ),
+							'icon'  => 'products',
 						)
 					);
 				}

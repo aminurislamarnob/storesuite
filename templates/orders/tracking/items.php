@@ -10,6 +10,7 @@
  * @var int   $order_id Order ID.
  * @var array $items    Formatted AST tracking items, each with `display_carrier`,
  *                      `display_url` and `display_meta`.
+ * @var bool  $can_manage Whether the user may delete tracking.
  *
  * @package StoreSuite
  */
@@ -39,7 +40,9 @@ foreach ( $items as $item ) :
 		</div>
 		<p class="storesuite-tracking-meta">
 			<span><?php echo esc_html( $item['display_meta'] ); ?></span>
+			<?php if ( ! empty( $can_manage ) ) : ?>
 			<a href="#" class="storesuite-delete-tracking" role="button" data-order-id="<?php echo esc_attr( $order_id ); ?>" data-tracking-id="<?php echo esc_attr( $item['tracking_id'] ); ?>"><?php esc_html_e( 'Delete', 'storesuite' ); ?></a>
+			<?php endif; ?>
 		</p>
 	</li>
 	<?php

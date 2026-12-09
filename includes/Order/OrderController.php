@@ -37,14 +37,20 @@ class OrderController {
 		}
 		?>
 		<div class="storesuite-title-action storesuite-orders-title-actions">
-			<a href="<?php echo esc_url( storesuite_get_navigation_url( 'add-new-order' ) ); ?>" class="my-storesuite-button">
-				<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
-					<path d="M23,11H13V1a1,1,0,0,0-1-1h0a1,1,0,0,0-1,1V11H1a1,1,0,0,0-1,1H0a1,1,0,0,0,1,1H11V23a1,1,0,0,0,1,1h0a1,1,0,0,0,1-1V13H23a1,1,0,0,0,1-1h0A1,1,0,0,0,23,11Z"/>
-				</svg>
-				<?php esc_html_e( 'Add Order', 'storesuite' ); ?>
-			</a>
-			<button type="button" class="my-storesuite-button storesuite-filter-toggle" id="storesuite-order-filter-toggle-title">
-				<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" class="bi bi-funnel" viewBox="0 0 16 16">
+			<?php
+			if ( storesuite_current_user_can( 'orders', 'create' ) ) {
+				storesuite_get_template_part(
+					'shared/list-add-button',
+					'',
+					array(
+						'url'   => storesuite_get_navigation_url( 'add-new-order' ),
+						'label' => __( 'Add Order', 'storesuite' ),
+					)
+				);
+			}
+			?>
+			<button type="button" class="my-storesuite-button storesuite-filter-toggle" id="storesuite-order-filter-toggle-title" aria-label="<?php esc_attr_e( 'Filter', 'storesuite' ); ?>" aria-controls="storesuite-order-filter-offcanvas" aria-expanded="false">
+				<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
 					<path d="M1.5 1.5A.5.5 0 0 1 2 1h12a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-.128.334L10 8.692V13.5a.5.5 0 0 1-.342.474l-3 1A.5.5 0 0 1 6 14.5V8.692L1.628 3.834A.5.5 0 0 1 1.5 3.5zm1 .5v1.308l4.372 4.858A.5.5 0 0 1 7 8.5v5.306l2-.666V8.5a.5.5 0 0 1 .128-.334L13.5 3.308V2z"/>
 				</svg>
 			</button>
@@ -92,19 +98,15 @@ class OrderController {
 	 * Handle the AJAX request for adding a new order note.
 	 */
 	public function handle_add_order_note() {
+		$order_id = isset( $_POST['order_id'] ) ? absint( $_POST['order_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Decides the permission; the nonce is verified next.
+		OrderPermissions::require_change( $order_id ? wc_get_order( $order_id ) : false );
 
 		// Verify the nonce.
 		if ( ! isset( $_POST['storesuite_add_order_note_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['storesuite_add_order_note_nonce'] ) ), '_storesuite_add_order_note_' ) ) {
 			wp_send_json_error( array( 'error' => __( 'Nonce verification failed', 'storesuite' ) ) );
 		}
 
-		// Check user permissions.
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'error' => __( 'You do not have permission to perform this action.', 'storesuite' ) ) );
-		}
-
 		// Validate inputs.
-		$order_id         = isset( $_POST['order_id'] ) ? absint( $_POST['order_id'] ) : 0;
 		$order_note       = isset( $_POST['order_note'] ) ? wp_kses_post( trim( wp_unslash( $_POST['order_note'] ) ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized by wp_kses_post().
 		$note_type        = isset( $_POST['order_note_type'] ) ? sanitize_text_field( wp_unslash( $_POST['order_note_type'] ) ) : '';
 		$is_customer_note = ( 'customer' === $note_type ) ? 1 : 0;
@@ -172,16 +174,13 @@ class OrderController {
 	 * Delete order note via ajax.
 	 */
 	public static function handle_delete_order_note() {
+		$note_id = isset( $_POST['note_id'] ) ? absint( $_POST['note_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Decides the permission; the nonce is verified next.
+		OrderPermissions::require_change( OrderPermissions::order_of_note( $note_id ) );
+
 		// Verify the nonce.
 		if ( ! isset( $_POST['storesuite_delete_order_note_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['storesuite_delete_order_note_nonce'] ) ), '_storesuite_delete_nonce_' ) ) {
 			wp_send_json_error( array( 'error' => __( 'Nonce verification failed', 'storesuite' ) ) );
 		}
-
-		if ( ! current_user_can( 'manage_woocommerce' ) || ! isset( $_POST['note_id'] ) ) {
-			wp_send_json_error( array( 'error' => __( 'You do not have permission to perform this action.', 'storesuite' ) ) );
-		}
-
-		$note_id = isset( $_POST['note_id'] ) ? absint( $_POST['note_id'] ) : 0;
 
 		// Only comments that are actual order notes may be deleted through this handler.
 		$note = $note_id > 0 ? get_comment( $note_id ) : null;
@@ -202,19 +201,16 @@ class OrderController {
 	 * Add shipping to order
 	 */
 	public function storesuite_add_shipping_to_order() {
+		$order_id = isset( $_POST['order_id'] ) ? absint( $_POST['order_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Decides the permission; the nonce is verified next.
+		$order    = $order_id ? wc_get_order( $order_id ) : false;
+		OrderPermissions::require_change( $order );
+
 		// Verify nonce
 		check_ajax_referer( 'order-item', 'security' );
-
-		if ( ! current_user_can( 'edit_shop_orders' ) ) {
-			wp_die( -1 );
-		}
 
 		$response = array();
 
 		try {
-			$order_id = isset( $_POST['order_id'] ) ? absint( $_POST['order_id'] ) : 0;
-			$order    = wc_get_order( $order_id );
-
 			if ( ! $order ) {
 				throw new \Exception( __( 'Invalid order', 'storesuite' ) );
 			}
@@ -249,22 +245,23 @@ class OrderController {
 	 * Handle the AJAX request for creating a new order.
 	 */
 	public function storesuite_create_order() {
+		// Serves the add and edit forms: saving a new draft needs Orders
+		// add, saving a saved order needs Orders edit.
+		$order_id = isset( $_POST['order_id'] ) ? absint( $_POST['order_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Decides the permission; the nonce is verified next.
+		$order    = $order_id ? wc_get_order( $order_id ) : false;
+		OrderPermissions::require_change( $order );
+
 		// Verify nonce
 		check_ajax_referer( 'order-item', 'security' );
-
-		if ( ! current_user_can( 'edit_shop_orders' ) ) {
-			wp_die( -1 );
-		}
 
 		$response = array();
 
 		try {
-			$order_id = isset( $_POST['order_id'] ) ? absint( $_POST['order_id'] ) : 0;
-			$order    = wc_get_order( $order_id );
-
 			if ( ! $order ) {
 				throw new \Exception( __( 'Invalid order', 'storesuite' ) );
 			}
+
+			$is_new = OrderPermissions::is_new_draft( $order );
 
 			// Set customer id.
 			if ( isset( $_POST['customer_id'] ) ) {
@@ -298,9 +295,7 @@ class OrderController {
 					 * @since 1.0.0
 					 */
 					do_action( 'woocommerce_after_resend_order_email', $order, 'customer_invoice' );
-
 				} elseif ( 'send_order_details_admin' === $action ) {
-
 					do_action( 'woocommerce_before_resend_order_emails', $order, 'new_order' );
 
 					WC()->payment_gateways();
@@ -310,13 +305,10 @@ class OrderController {
 					remove_filter( 'woocommerce_new_order_email_allows_resend', '__return_true' );
 
 					do_action( 'woocommerce_after_resend_order_email', $order, 'new_order' );
-
 				} elseif ( 'regenerate_download_permissions' === $action ) {
-
 					$data_store = \WC_Data_Store::load( 'customer-download' );
 					$data_store->delete_by_order_id( $order_id );
 					wc_downloadable_product_permissions( $order_id, true );
-
 				} elseif ( ! did_action( 'woocommerce_order_action_' . sanitize_title( $action ) ) ) {
 					do_action( 'woocommerce_order_action_' . sanitize_title( $action ), $order );
 				}
@@ -407,6 +399,16 @@ class OrderController {
 			// $order->calculate_totals();
 			$order->save();
 
+			/**
+			 * Fires after an order was saved from the dashboard's order form:
+			 * `storesuite_order_created` on a new order's first save, else
+			 * `storesuite_order_updated`.
+			 *
+			 * @param int       $order_id Order ID.
+			 * @param \WC_Order $order    Order.
+			 */
+			do_action( $is_new ? 'storesuite_order_created' : 'storesuite_order_updated', $order_id, $order );
+
 			ob_start();
 			include WC()->plugin_path() . '/includes/admin/meta-boxes/views/html-order-items.php';
 			$items_html = ob_get_clean();
@@ -418,15 +420,16 @@ class OrderController {
 
 			$response = array(
 				'html'       => $items_html,
-				'notes_html' => $notes_html
+				'notes_html' => $notes_html,
 			);
 
 			if ( isset( $_POST['context'] ) && sanitize_text_field( wp_unslash( $_POST['context'] ) ) === 'add' ) {
-				$response['redirect_url'] = esc_url( storesuite_get_navigation_url( 'edit-order' ) . $order_id );
-				$response['message'] 	  = __( 'Order created successfully!', 'storesuite' );
-				$response['context'] 	  = 'add';
+				// Staff who may add but not edit orders land on the order's details.
+				$response['redirect_url'] = esc_url( storesuite_get_navigation_url( storesuite_current_user_can( 'orders', 'edit' ) ? 'edit-order' : 'order-details' ) . $order_id );
+				$response['message']      = __( 'Order created successfully!', 'storesuite' );
+				$response['context']      = 'add';
 				$response['is_order_editable'] = $order->is_editable();
-			}else{
+			} else {
 				$response['message'] = __( 'Order updated successfully!', 'storesuite' );
 				$response['context'] = 'edit';
 				$response['is_order_editable'] = $order->is_editable();
@@ -440,6 +443,21 @@ class OrderController {
 	}
 
 	/**
+	 * The Orders action a bulk action needs: delete to move orders to the
+	 * trash, edit to change their status.
+	 *
+	 * @param string $action Bulk action value.
+	 * @return string Orders action, or '' for an unknown bulk action.
+	 */
+	public static function bulk_action_needs( $action ) {
+		if ( 'trash' === $action ) {
+			return 'delete';
+		}
+
+		return 0 === strpos( (string) $action, 'mark_' ) ? 'edit' : '';
+	}
+
+	/**
 	 * Handle order bulk actions.
 	 */
 	public function handle_order_bulk_actions() {
@@ -448,12 +466,15 @@ class OrderController {
 			return;
 		}
 
-		if ( ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['storesuite_bulk_action_nonce'] ) ), 'storesuite_order_bulk_action' ) ) {
-			wp_safe_redirect( storesuite_get_navigation_url( 'orders' ) );
-			exit;
+		// Moving to the trash needs Orders delete; a status change needs
+		// Orders edit. Checked before the nonce.
+		$action = isset( $_POST['action'] ) ? sanitize_text_field( wp_unslash( $_POST['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$needs  = self::bulk_action_needs( $action );
+		if ( $needs ) {
+			storesuite_form_require( 'orders', $needs );
 		}
 
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+		if ( ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['storesuite_bulk_action_nonce'] ) ), 'storesuite_order_bulk_action' ) ) {
 			wp_safe_redirect( storesuite_get_navigation_url( 'orders' ) );
 			exit;
 		}
@@ -463,9 +484,7 @@ class OrderController {
 			exit;
 		}
 
-		$action = isset( $_POST['action'] ) ? sanitize_text_field( wp_unslash( $_POST['action'] ) ) : '';
-
-		if ( '-1' === $action || empty( $action ) ) {
+		if ( ! $needs ) {
 			wp_safe_redirect( storesuite_get_navigation_url( 'orders' ) );
 			exit;
 		}
@@ -478,22 +497,23 @@ class OrderController {
 				continue;
 			}
 
-			switch ( $action ) {
-				case 'mark_processing':
-					$order->update_status( 'processing' );
-					break;
-				case 'mark_on-hold':
-					$order->update_status( 'on-hold' );
-					break;
-				case 'mark_completed':
-					$order->update_status( 'completed' );
-					break;
-				case 'mark_cancelled':
-					$order->update_status( 'cancelled' );
-					break;
-				case 'trash':
-					$order->delete();
-					break;
+			if ( 'trash' === $action ) {
+				if ( $order->delete() ) {
+					/**
+					 * Fires after an order was moved to the trash from the dashboard.
+					 *
+					 * @param int $order_id Order ID.
+					 */
+					do_action( 'storesuite_order_deleted', $order_id );
+				}
+			} elseif ( 0 === strpos( $action, 'mark_' ) ) {
+				// Generic "mark_{status}" handling: valid for any registered
+				// order status, so custom statuses (e.g. from an order-status
+				// module) work without extending this switch.
+				$status = substr( $action, 5 );
+				if ( array_key_exists( 'wc-' . $status, wc_get_order_statuses() ) ) {
+					$order->update_status( $status );
+				}
 			}
 		}
 

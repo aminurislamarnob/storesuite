@@ -62,7 +62,12 @@ jobs:
             - name: Download WooCommerce
               run: |
                   curl -sL https://downloads.wordpress.org/plugin/woocommerce.latest-stable.zip -o /tmp/woocommerce.zip
-                  unzip -q /tmp/woocommerce.zip -d /tmp
+                  unzip -q /tmp/woocommerce.zip -d /tmp/wordpress/wp-content/plugins
+
+            # The suite (and StoreSuite's own URL/path helpers) assume the plugin
+            # lives under wp-content/plugins like a real install, next to WooCommerce.
+            - name: Install the plugin into the WordPress plugins directory
+              run: rsync -a --exclude .git ./ /tmp/wordpress/wp-content/plugins/storesuite/
 
             - name: Download Advanced Custom Fields
               run: |
@@ -75,9 +80,10 @@ jobs:
                   unzip -q /tmp/woo-advanced-shipment-tracking.zip -d /tmp
 
             - name: Run PHPUnit
+              working-directory: /tmp/wordpress/wp-content/plugins/storesuite
               env:
                   WP_CORE_DIR: /tmp/wordpress
-                  WC_DIR: /tmp/woocommerce
+                  WC_DIR: /tmp/wordpress/wp-content/plugins/woocommerce
                   ACF_DIR: /tmp/advanced-custom-fields
                   AST_DIR: /tmp/woo-advanced-shipment-tracking
                   WP_DB_NAME: wordpress_test

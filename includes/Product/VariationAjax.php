@@ -39,12 +39,13 @@ class VariationAjax {
      * @return void
      */
     public function storesuite_ajax_add_attribute() {
+        // Adding a row on the add form needs products create; on a saved
+        // product, products edit. Checked before the nonce.
+        $requested_id = isset( $_POST['product_id'] ) ? absint( $_POST['product_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+        storesuite_ajax_require( 'products', $requested_id ? 'edit' : 'create', $requested_id );
+
         if ( ! check_ajax_referer( 'add-attribute', 'security', false ) ) {
             wp_send_json_error( array( 'message' => __( 'Invalid nonce.', 'storesuite' ) ) );
-        }
-
-        if ( ! current_user_can( 'edit_products' ) ) {
-            wp_send_json_error( array( 'message' => __( 'You are not allowed to do this.', 'storesuite' ) ) );
         }
 
         $taxonomy     = isset( $_POST['taxonomy'] ) ? sanitize_text_field( wp_unslash( $_POST['taxonomy'] ) ) : '';
@@ -107,11 +108,13 @@ class VariationAjax {
 	 * @return void
 	 */
 	public function load_variations() {
+		storesuite_ajax_require( 'products', 'edit' );
+
 		if ( ! check_ajax_referer( 'storesuite-variation-nonce', 'security', false ) ) {
 			wp_send_json_error( array( 'message' => __( 'Invalid security token.', 'storesuite' ) ) );
 		}
 
-		if ( ! current_user_can( 'edit_products' ) || ! isset( $_POST['product_id'] ) ) {
+		if ( ! isset( $_POST['product_id'] ) ) {
 			wp_send_json_error( array( 'message' => __( 'Invalid request.', 'storesuite' ) ) );
 		}
 
@@ -188,11 +191,13 @@ class VariationAjax {
 	 * @return void
 	 */
 	public function generate_variations() {
+		storesuite_ajax_require( 'products', 'edit' );
+
 		if ( ! check_ajax_referer( 'storesuite-variation-nonce', 'security', false ) ) {
 			wp_send_json_error( array( 'message' => __( 'Invalid security token.', 'storesuite' ) ) );
 		}
 
-		if ( ! current_user_can( 'edit_products' ) || ! isset( $_POST['product_id'] ) ) {
+		if ( ! isset( $_POST['product_id'] ) ) {
 			wp_send_json_error( array( 'message' => __( 'Invalid request.', 'storesuite' ) ) );
 		}
 
@@ -330,11 +335,13 @@ class VariationAjax {
 	 * @return void
 	 */
 	public function add_variation() {
+		storesuite_ajax_require( 'products', 'edit' );
+
 		if ( ! check_ajax_referer( 'add-variation', 'security', false ) ) {
 			wp_send_json_error( array( 'message' => __( 'Invalid security token.', 'storesuite' ) ) );
 		}
 
-		if ( ! current_user_can( 'edit_products' ) || ! isset( $_POST['product_id'] ) ) {
+		if ( ! isset( $_POST['product_id'] ) ) {
 			wp_send_json_error( array( 'message' => __( 'Invalid request.', 'storesuite' ) ) );
 		}
 
@@ -390,11 +397,13 @@ class VariationAjax {
 	 * @return void
 	 */
 	public function remove_variation() {
+		storesuite_ajax_require( 'products', 'edit' );
+
 		if ( ! check_ajax_referer( 'remove-variation', 'security', false ) ) {
 			wp_send_json_error( array( 'message' => __( 'Invalid security token.', 'storesuite' ) ) );
 		}
 
-		if ( ! current_user_can( 'edit_products' ) || ! isset( $_POST['variation_id'] ) ) {
+		if ( ! isset( $_POST['variation_id'] ) ) {
 			wp_send_json_error( array( 'message' => __( 'Invalid request.', 'storesuite' ) ) );
 		}
 
@@ -432,11 +441,13 @@ class VariationAjax {
 	 * @return void
 	 */
 	public function save_variations() {
+		storesuite_ajax_require( 'products', 'edit' );
+
 		if ( ! check_ajax_referer( 'save-variations', 'security', false ) ) {
 			wp_send_json_error( array( 'message' => __( 'Invalid security token.', 'storesuite' ) ) );
 		}
 
-		if ( ! current_user_can( 'edit_products' ) || ! isset( $_POST['product_id'] ) ) {
+		if ( ! isset( $_POST['product_id'] ) ) {
 			wp_send_json_error( array( 'message' => __( 'Invalid request.', 'storesuite' ) ) );
 		}
 
@@ -652,11 +663,13 @@ class VariationAjax {
 	 * @return void
 	 */
 	public function bulk_edit_variations() {
+		storesuite_ajax_require( 'products', 'edit' );
+
 		if ( ! check_ajax_referer( 'bulk-edit-variations', 'security', false ) ) {
 			wp_send_json_error( array( 'message' => __( 'Invalid security token.', 'storesuite' ) ) );
 		}
 
-		if ( ! current_user_can( 'edit_products' ) || ! isset( $_POST['product_id'] ) ) {
+		if ( ! isset( $_POST['product_id'] ) ) {
 			wp_send_json_error( array( 'message' => __( 'Invalid request.', 'storesuite' ) ) );
 		}
 
@@ -909,11 +922,13 @@ class VariationAjax {
 	 * @return void
 	 */
 	public function save_default_attributes() {
+		storesuite_ajax_require( 'products', 'edit' );
+
 		if ( ! check_ajax_referer( 'save-default-attributes', 'security', false ) ) {
 			wp_send_json_error( array( 'message' => __( 'Invalid security token.', 'storesuite' ) ) );
 		}
 
-		if ( ! current_user_can( 'edit_products' ) || ! isset( $_POST['product_id'] ) ) {
+		if ( ! isset( $_POST['product_id'] ) ) {
 			wp_send_json_error( array( 'message' => __( 'Invalid request.', 'storesuite' ) ) );
 		}
 

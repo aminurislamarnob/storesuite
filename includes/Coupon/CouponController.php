@@ -34,17 +34,18 @@ class CouponController {
 	 */
 	public function render_title_add_coupon_button() {
 		$query = pluginizelab_storesuite()->get_storesuite_query();
-		if ( ! $query || 'coupons' !== $query->get_current_endpoint() ) {
+		if ( ! $query || 'coupons' !== $query->get_current_endpoint() || ! storesuite_current_user_can( 'coupons', 'create' ) ) {
 			return;
 		}
-		?>
-		<a href="<?php echo esc_url( storesuite_get_navigation_url( 'add-new-coupon' ) ); ?>" class="my-storesuite-button storesuite-title-action">
-			<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false">
-				<path d="M23,11H13V1a1,1,0,0,0-1-1h0a1,1,0,0,0-1,1V11H1a1,1,0,0,0-1,1H0a1,1,0,0,0,1,1H11V23a1,1,0,0,0,1,1h0a1,1,0,0,0,1-1V13H23a1,1,0,0,0,1-1h0A1,1,0,0,0,23,11Z"/>
-			</svg>
-			<?php esc_html_e( 'Add Coupon', 'storesuite' ); ?>
-		</a>
-		<?php
+		storesuite_get_template_part(
+			'shared/list-add-button',
+			'',
+			array(
+				'url'   => storesuite_get_navigation_url( 'add-new-coupon' ),
+				'label' => __( 'Add Coupon', 'storesuite' ),
+				'class' => 'storesuite-title-action',
+			)
+		);
 	}
 
 	/**
@@ -95,14 +96,11 @@ class CouponController {
 	 * Handle the AJAX request for adding a new coupon.
 	 */
 	public function handle_add_coupon() {
+		storesuite_ajax_require( 'coupons', 'create' );
+
 		// Verify the nonce.
 		if ( ! isset( $_POST['storesuite_add_coupon_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['storesuite_add_coupon_nonce'] ) ), '_storesuite_add_coupon_' ) ) {
 			wp_send_json_error( array( 'error' => __( 'Nonce verification failed', 'storesuite' ) ) );
-		}
-
-		// Check user permissions.
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'error' => __( 'You do not have permission to perform this action.', 'storesuite' ) ) );
 		}
 
 		// Validate coupon code.
@@ -149,14 +147,11 @@ class CouponController {
 	 * Handle the AJAX request for editing a coupon.
 	 */
 	public function handle_edit_coupon() {
+		storesuite_ajax_require( 'coupons', 'edit' );
+
 		// Verify the nonce.
 		if ( ! isset( $_POST['storesuite_edit_coupon_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['storesuite_edit_coupon_nonce'] ) ), '_storesuite_edit_coupon_' ) ) {
 			wp_send_json_error( array( 'error' => __( 'Nonce verification failed', 'storesuite' ) ) );
-		}
-
-		// Check user permissions.
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'error' => __( 'You do not have permission to perform this action.', 'storesuite' ) ) );
 		}
 
 		$coupon_id = isset( $_POST['coupon_id'] ) ? absint( $_POST['coupon_id'] ) : 0;
@@ -206,14 +201,11 @@ class CouponController {
 	 * Handle the AJAX request for deleting a coupon.
 	 */
 	public function handle_delete_coupon() {
+		storesuite_ajax_require( 'coupons', 'delete' );
+
 		// Verify the nonce.
 		if ( ! isset( $_POST['storesuite_delete_coupon_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['storesuite_delete_coupon_nonce'] ) ), '_storesuite_delete_coupon_' ) ) {
 			wp_send_json_error( array( 'error' => __( 'Nonce verification failed', 'storesuite' ) ) );
-		}
-
-		// Check user permissions.
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'error' => __( 'You do not have permission to perform this action.', 'storesuite' ) ) );
 		}
 
 		$coupon_id = isset( $_POST['coupon_id'] ) ? absint( $_POST['coupon_id'] ) : 0;

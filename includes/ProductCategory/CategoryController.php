@@ -41,6 +41,10 @@ class CategoryController {
 	}
 
 	private function render_add_button( $url, $label, $extra_class = '' ) {
+		if ( ! storesuite_current_user_can( 'categories', 'create' ) ) {
+			return;
+		}
+
 		$class = trim( 'my-storesuite-button ' . $extra_class );
 		?>
 		<a href="<?php echo esc_url( $url ); ?>" class="<?php echo esc_attr( $class ); ?>">
@@ -56,15 +60,11 @@ class CategoryController {
 	 * Handle the AJAX request for adding a new product category.
 	 */
 	public function handle_add_category() {
+		storesuite_ajax_require( 'categories', 'create' );
 
 		// Verify the nonce.
 		if ( ! isset( $_POST['storesuite_add_product_category_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['storesuite_add_product_category_nonce'] ) ), '_storesuite_add_product_category_' ) ) {
 			wp_send_json_error( array( 'error' => __( 'Nonce verification failed', 'storesuite' ) ) );
-		}
-
-		// Check user permissions.
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'error' => __( 'You do not have permission to perform this action.', 'storesuite' ) ) );
 		}
 
 		// Validate inputs.
@@ -130,15 +130,11 @@ class CategoryController {
 	 * Handle the AJAX request for editing an existing product category.
 	 */
 	public function handle_edit_category() {
+		storesuite_ajax_require( 'categories', 'edit' );
 
 		// Verify the nonce.
 		if ( ! isset( $_POST['storesuite_edit_product_category_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['storesuite_edit_product_category_nonce'] ) ), '_storesuite_edit_product_category_' ) ) {
 			wp_send_json_error( array( 'error' => __( 'Nonce verification failed', 'storesuite' ) ) );
-		}
-
-		// Check user permissions.
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'error' => __( 'You do not have permission to perform this action.', 'storesuite' ) ) );
 		}
 
 		// Validate inputs.
@@ -222,14 +218,11 @@ class CategoryController {
 	 * Handle the AJAX request for deleting an existing product category.
 	 */
 	public function handle_delete_category() {
+		storesuite_ajax_require( 'categories', 'delete' );
+
 		// Verify the nonce.
 		if ( ! isset( $_POST['storesuite_delete_product_category_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['storesuite_delete_product_category_nonce'] ) ), '_storesuite_delete_nonce_' ) ) {
 			wp_send_json_error( array( 'error' => __( 'Nonce verification failed', 'storesuite' ) ) );
-		}
-
-		// Check user permissions.
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'error' => __( 'You do not have permission to perform this action.', 'storesuite' ) ) );
 		}
 
 		// Validate category ID.

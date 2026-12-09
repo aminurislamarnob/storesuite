@@ -1,0 +1,340 @@
+.storesuite-team {
+	min-width: 0;
+
+	.components-notice {
+		margin: 0 0 16px;
+	}
+
+	// Rows (or the empty state) stay visible while a reload runs.
+	.storesuite-table-responsive[aria-busy="true"] :is(tbody, .storesuite-no-data-found) {
+		opacity: 0.6;
+		transition: opacity 0.2s;
+	}
+
+	// Labels are written in sentence case.
+	.storesuite-badge {
+		text-transform: none;
+	}
+
+	.storesuite-table-responsive:focus-visible {
+		outline: 2px solid var(--storesuite-primary-bg);
+		outline-offset: 2px;
+	}
+}
+
+.storesuite-team-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+
+	.storesuite-table-search-input {
+		flex: 0 1 290px;
+		min-width: 0;
+
+		input {
+			font: inherit;
+			height: 38px;
+		}
+	}
+
+	.storesuite-team-filter {
+		flex: 0 1 290px;
+		min-width: 0;
+		height: 38px;
+	}
+
+	// A row of filters only, kept together at the start.
+	&.storesuite-team-filters {
+		justify-content: flex-start;
+	}
+
+	.my-storesuite-button svg {
+		width: 11px;
+		height: 11px;
+		margin-right: 5px;
+		fill: currentcolor;
+	}
+}
+
+// Selects draw their own chevron about 12px in from the edge, as the
+// Customers app's do; the browser's own sits against the border.
+.storesuite-team,
+.storesuite-team-modal {
+
+	select.storesuite-form-control {
+		appearance: none;
+		padding-inline-end: 32px;
+		background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2.5 4.25 6 7.75l3.5-3.5' fill='none' stroke='%2394a3b8' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+		background-repeat: no-repeat;
+		background-position: right 10px center;
+		background-size: 12px;
+		text-overflow: ellipsis;
+
+		&:dir(rtl) {
+			background-position: left 10px center;
+		}
+	}
+}
+
+.storesuite-team-you {
+	margin-inline-start: 6px;
+	color: var(--storesuite-text-color-light);
+	font-size: 13px;
+}
+
+.storesuite-team-placeholder .storesuite-skeleton {
+	display: block;
+	width: var(--storesuite-placeholder-width, 6rem);
+	max-width: 100%;
+	height: 0.875rem;
+}
+
+.storesuite-team-pagination {
+	gap: 12px;
+
+	.page-numbers {
+		width: 32px;
+		height: 32px;
+		padding: 0;
+		border: 0;
+		border-radius: 5px;
+		background: var(--storesuite-surface-bg);
+		color: var(--storesuite-text-color);
+		font: inherit;
+		cursor: pointer;
+
+		&:hover,
+		&:focus-visible {
+			background: var(--storesuite-primary-bg);
+			color: var(--storesuite-button-text-color);
+		}
+	}
+}
+
+.storesuite-team-page-gap {
+	margin-inline-end: 8px;
+}
+
+.storesuite-team-roles {
+
+	.storesuite-team-filter {
+		flex-basis: 160px;
+	}
+
+	.storesuite-team-add-role {
+		margin-inline-start: auto;
+	}
+}
+
+.storesuite-team-role-fields {
+	display: grid;
+	gap: 24px;
+	min-width: 0;
+	margin: 0 0 24px;
+	padding: 0;
+	border: 0;
+}
+
+.storesuite-team-role-details .storesuite-form-group:last-child {
+	margin-bottom: 0;
+}
+
+.storesuite-card-title.storesuite-team-role-header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	padding-block: 8px;
+
+	h3 {
+		flex: 1 1 0;
+		min-width: 0;
+		margin: 0;
+		color: inherit;
+		font: inherit;
+		overflow-wrap: anywhere;
+	}
+
+	.my-storesuite-button-light {
+		margin-inline-start: auto;
+
+		&:not(:hover) {
+			background-color: var(--storesuite-surface-bg);
+			color: var(--storesuite-text-color);
+		}
+
+		&:focus-visible {
+			outline: 2px solid currentcolor;
+			outline-offset: 2px;
+		}
+	}
+}
+
+.storesuite-team-permissions-title {
+	margin: 0 0 4px;
+	color: var(--storesuite-text-black);
+	font-size: 16px;
+	font-weight: 600;
+}
+
+.storesuite-team-permissions-note {
+	margin: 0 0 16px;
+	color: var(--storesuite-text-color);
+	font-size: 13px;
+}
+
+.storesuite-team-permission-cards {
+	display: grid;
+	gap: 24px;
+}
+
+.storesuite-team-permission-card {
+	min-width: 0;
+	padding: 16px;
+	border: 1px solid var(--storesuite-border-color);
+	border-radius: var(--storesuite-control-radius);
+	background-color: var(--storesuite-surface-bg);
+
+	h4 {
+		margin: 0 0 12px;
+		color: var(--storesuite-text-black);
+		font-size: 16px;
+		font-weight: 600;
+	}
+}
+
+.storesuite-team-permission-options {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 12px 16px;
+}
+
+.storesuite-team-permission-option {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	min-height: 24px;
+	color: var(--storesuite-text-color);
+	font-size: 14px;
+	cursor: pointer;
+
+	.my-storesuite-checkbox {
+		flex: 0 0 auto;
+	}
+
+	.my-storesuite-checkbox-input {
+		cursor: inherit;
+	}
+
+	.my-storesuite-tick {
+		inset: 0;
+		display: grid;
+		place-items: center;
+		pointer-events: none;
+	}
+
+	.my-storesuite-checkbox-input:focus-visible ~ .my-storesuite-checkbox-back {
+		outline: 2px solid currentcolor;
+		outline-offset: 2px;
+	}
+
+	.my-storesuite-checkbox:has(:disabled) {
+		opacity: 0.5;
+	}
+
+	&:has(:disabled) {
+		cursor: not-allowed;
+	}
+}
+
+.storesuite-team-form-actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 8px;
+}
+
+.storesuite-team-field-error {
+	margin: 6px 0 0;
+	color: var(--storesuite-field-error-color);
+	font-size: 13px;
+}
+
+.storesuite-team .storesuite-form-control[aria-invalid="true"],
+.storesuite-team-modal .storesuite-form-control[aria-invalid="true"] {
+	border-color: var(--storesuite-field-error-color);
+}
+
+// Dialogs.
+html.storesuite-team-modal-open,
+body.storesuite-team-modal-open {
+	overflow: hidden;
+	overscroll-behavior: none;
+}
+
+html.storesuite-team-modal-open {
+	scrollbar-gutter: stable;
+}
+
+.storesuite-team-modal {
+	width: calc(100% - 32px);
+	margin: auto;
+	padding: 0;
+	border: 0;
+	color: var(--storesuite-text-color);
+
+	&:not([open]) {
+		display: none;
+	}
+
+	&::backdrop {
+		background: var(--storesuite-dialog-backdrop, rgb(15 23 42 / 45%));
+	}
+
+	.storesuite-product-bulk-edit-scroll {
+		overscroll-behavior: contain;
+	}
+
+	fieldset {
+		min-width: 0;
+		margin: 0;
+		padding: 0;
+		border: 0;
+	}
+
+	.components-notice {
+		margin: 0 0 16px;
+	}
+
+	.storesuite-product-bulk-modal-close.my-storesuite-button {
+		color: var(--storesuite-field-error-color);
+	}
+}
+
+.storesuite-team-confirm.storesuite-product-bulk-modal-dialog {
+	max-width: 480px;
+
+	p {
+		margin: 0;
+	}
+}
+
+.storesuite-team-form-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 16px;
+
+	.storesuite-form-group {
+		min-width: 0;
+	}
+}
+
+@media (max-width: 575px) {
+
+	.storesuite-team-form-grid {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 0;
+	}
+}

@@ -23,19 +23,12 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 			<?php do_action( 'storesuite_dashboard_before_main_content' ); ?>
 			<div class="storesuite-table-header-part">
 				<div class="row align-items-center g-2">
-					<div class="col-md-auto">
+					<div class="col-md-auto storesuite-toolbar-bulk">
 						<?php storesuite_get_template_part( 'shared/list-bulk-actions', '', array( 'object_type' => 'brand' ) ); ?>
 					</div>
-					<div class="col-md">
-					<form action="" method="get">
-						<div class="storesuite-table-search-input">
-							<div class="storesuite-table-search-icon">
-								<svg xmlns="http://www.w3.org/2000/svg" id="Outline" viewBox="0 0 24 24" width="24" height="24">
-									<path d="M23.707,22.293l-5.969-5.969a10.016,10.016,0,1,0-1.414,1.414l5.969,5.969a1,1,0,0,0,1.414-1.414ZM10,18a8,8,0,1,1,8-8A8.009,8.009,0,0,1,10,18Z"/>
-								</svg>
-							</div>
-							<input type="text" name="search_by" id="search_by" placeholder="<?php esc_attr_e( 'Search Brand', 'storesuite' ); ?>" value="<?php echo esc_attr( isset( $_GET['search_by'] ) ? sanitize_text_field( wp_unslash( $_GET['search_by'] ) ) : '' ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only search; no state change. ?>" />
-							</div>
+					<div class="col-md storesuite-toolbar-search">
+						<form action="" method="get" role="search">
+							<?php storesuite_get_template_part( 'shared/list-search-input', '', array( 'label' => __( 'Search Brand', 'storesuite' ) ) ); ?>
 						</form>
 					</div>
 					<div class="col-md-auto text-right storesuite-toolbar-add">
@@ -55,7 +48,16 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 					<thead>
 						<tr>
 							<th class="check-column">
-								<?php storesuite_get_template_part( 'shared/list-bulk-checkbox', '', array( 'is_all' => true ) ); ?>
+								<?php
+								storesuite_get_template_part(
+									'shared/list-bulk-checkbox',
+									'',
+									array(
+										'is_all'      => true,
+										'object_type' => 'brand',
+									)
+								);
+								?>
 							</th>
 							<th width="60"><?php esc_html_e( 'Image', 'storesuite' ); ?></th>
 							<th><?php esc_html_e( 'Name', 'storesuite' ); ?></th>
@@ -76,6 +78,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 								array(
 									'title' => esc_html__( 'No brand found!', 'storesuite' ),
 									'desc'  => esc_html__( 'There is nothing to display at the moment. Please try adding a brand.', 'storesuite' ),
+									'icon'  => 'brands',
 								)
 							);
 							echo '</td></tr>';

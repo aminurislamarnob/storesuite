@@ -10,7 +10,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 ?>
 <div class="storesuite-dashboard-order-details">
-	<form action="" method="post">
+	<form id="storesuite-order-form" action="" method="post" data-storesuite-dirty-form>
 		<div class="row">
 			<!-- Left Column -->
 			<div class="col-md-8">
@@ -37,7 +37,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 					</div>
 				</div>
 
-				<div id="woocommerce-order-items" class="storesuite-card storesuite-order-items-box">
+				<?php // WooCommerce's refund rows always carry a delete link; hide it from staff who can't refund. ?>
+				<div id="woocommerce-order-items" class="storesuite-card storesuite-order-items-box<?php echo \PluginizeLab\StoreSuite\Order\OrderPermissions::current_user_can_refund() ? '' : ' storesuite-cannot-refund'; ?>">
 					<div class="inside">
 						<?php
 						if ( $order->get_item_count() > 0 ) {
@@ -102,12 +103,12 @@ if ( ! defined( 'ABSPATH' ) ) {
 				</div>
 
 				<!-- Billing & Shipping Address Section -->
-				<div class="row">
+				<div class="row" data-storesuite-dirty-fields>
 					<div class="col-md-6">
 						<div class="storesuite-card customer-address-box <?php echo 'edit' === $context ? 'show-address' : 'hide-address'; ?>">
 							<h3 class="storesuite-card-title">
 								<?php esc_html_e( 'Billing Address', 'storesuite' ); ?>
-								<button class="edit-storesuite-order-address edit-storesuite-order-billing-address"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="m19,0H5C2.243,0,0,2.243,0,5v14c0,2.757,2.243,5,5,5h14c2.757,0,5-2.243,5-5V5c0-2.757-2.243-5-5-5Zm3,19c0,1.654-1.346,3-3,3H5c-1.654,0-3-1.346-3-3V5c0-1.654,1.346-3,3-3h14c1.654,0,3,1.346,3,3v14ZM13.879,6.379l-6.707,6.707c-.755.755-1.172,1.76-1.172,2.828v1.586c0,.553.448,1,1,1h1.586c1.068,0,2.073-.416,2.828-1.172l6.707-6.707c1.17-1.17,1.17-3.072,0-4.242-1.134-1.133-3.11-1.133-4.243,0Zm-3.879,9.535c-.373.372-.888.586-1.414.586h-.586v-.586c0-.534.208-1.036.586-1.414l4.25-4.25,1.414,1.414-4.25,4.25Zm6.707-6.707l-1.043,1.043-1.414-1.414,1.043-1.043c.377-.379,1.036-.379,1.414,0,.39.39.39,1.024,0,1.414Z"/></svg></button>
+								<button type="button" class="edit-storesuite-order-address edit-storesuite-order-billing-address" aria-expanded="false" aria-controls="storesuite-billing-address-fields" aria-label="<?php esc_attr_e( 'Edit billing address', 'storesuite' ); ?>"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="m19,0H5C2.243,0,0,2.243,0,5v14c0,2.757,2.243,5,5,5h14c2.757,0,5-2.243,5-5V5c0-2.757-2.243-5-5-5Zm3,19c0,1.654-1.346,3-3,3H5c-1.654,0-3-1.346-3-3V5c0-1.654,1.346-3,3-3h14c1.654,0,3,1.346,3,3v14ZM13.879,6.379l-6.707,6.707c-.755.755-1.172,1.76-1.172,2.828v1.586c0,.553.448,1,1,1h1.586c1.068,0,2.073-.416,2.828-1.172l6.707-6.707c1.17-1.17,1.17-3.072,0-4.242-1.134-1.133-3.11-1.133-4.243,0Zm-3.879,9.535c-.373.372-.888.586-1.414.586h-.586v-.586c0-.534.208-1.036.586-1.414l4.25-4.25,1.414,1.414-4.25,4.25Zm6.707-6.707l-1.043,1.043-1.414-1.414,1.043-1.043c.377-.379,1.036-.379,1.414,0,.39.39.39,1.024,0,1.414Z"/></svg></button>
 							</h3>
 							<div class="customer-billing-address">
 								<ul>
@@ -153,7 +154,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 									</li>
 								</ul>
 							</div>
-							<div class="storesuite-card-content storesuite-billing-address-fields">
+							<div id="storesuite-billing-address-fields" class="storesuite-card-content storesuite-billing-address-fields">
 								<div class="row">
 									<div class="col-md-6">
 										<div class="storesuite-form-group">
@@ -265,7 +266,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 									<div class="col-md-6">
 										<div class="storesuite-form-group">
 											<label for="_billing_email"><?php esc_html_e( 'Email Address', 'storesuite' ); ?></label>
-											<input type="text" class="storesuite-form-control" id="_billing_email" name="_billing_email" value="<?php echo esc_attr( $order->get_billing_email() ); ?>">
+											<input type="email" class="storesuite-form-control" id="_billing_email" autocomplete="email" name="_billing_email" value="<?php echo esc_attr( $order->get_billing_email() ); ?>">
 										</div>
 									</div>
 									<div class="col-md-6">
@@ -322,7 +323,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 						<div class="storesuite-card customer-address-box <?php echo 'edit' === $context ? 'show-address' : 'hide-address'; ?>">
 							<h3 class="storesuite-card-title">
 								<?php esc_html_e( 'Shipping Address', 'storesuite' ); ?>
-								<button class="edit-storesuite-order-address edit-storesuite-order-shipping-address"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="m19,0H5C2.243,0,0,2.243,0,5v14c0,2.757,2.243,5,5,5h14c2.757,0,5-2.243,5-5V5c0-2.757-2.243-5-5-5Zm3,19c0,1.654-1.346,3-3,3H5c-1.654,0-3-1.346-3-3V5c0-1.654,1.346-3,3-3h14c1.654,0,3,1.346,3,3v14ZM13.879,6.379l-6.707,6.707c-.755.755-1.172,1.76-1.172,2.828v1.586c0,.553.448,1,1,1h1.586c1.068,0,2.073-.416,2.828-1.172l6.707-6.707c1.17-1.17,1.17-3.072,0-4.242-1.134-1.133-3.11-1.133-4.243,0Zm-3.879,9.535c-.373.372-.888.586-1.414.586h-.586v-.586c0-.534.208-1.036.586-1.414l4.25-4.25,1.414,1.414-4.25,4.25Zm6.707-6.707l-1.043,1.043-1.414-1.414,1.043-1.043c.377-.379,1.036-.379,1.414,0,.39.39.39,1.024,0,1.414Z"/></svg></button>
+								<button type="button" class="edit-storesuite-order-address edit-storesuite-order-shipping-address" aria-expanded="false" aria-controls="storesuite-shipping-address-fields" aria-label="<?php esc_attr_e( 'Edit shipping address', 'storesuite' ); ?>"><svg aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="m19,0H5C2.243,0,0,2.243,0,5v14c0,2.757,2.243,5,5,5h14c2.757,0,5-2.243,5-5V5c0-2.757-2.243-5-5-5Zm3,19c0,1.654-1.346,3-3,3H5c-1.654,0-3-1.346-3-3V5c0-1.654,1.346-3,3-3h14c1.654,0,3,1.346,3,3v14ZM13.879,6.379l-6.707,6.707c-.755.755-1.172,1.76-1.172,2.828v1.586c0,.553.448,1,1,1h1.586c1.068,0,2.073-.416,2.828-1.172l6.707-6.707c1.17-1.17,1.17-3.072,0-4.242-1.134-1.133-3.11-1.133-4.243,0Zm-3.879,9.535c-.373.372-.888.586-1.414.586h-.586v-.586c0-.534.208-1.036.586-1.414l4.25-4.25,1.414,1.414-4.25,4.25Zm6.707-6.707l-1.043,1.043-1.414-1.414,1.043-1.043c.377-.379,1.036-.379,1.414,0,.39.39.39,1.024,0,1.414Z"/></svg></button>
 							</h3>
 							<div class="customer-shipping-address">
 								<ul>
@@ -368,7 +369,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 									</li>
 								</ul>
 							</div>
-							<div class="storesuite-card-content storesuite-shipping-address-fields">
+							<div id="storesuite-shipping-address-fields" class="storesuite-card-content storesuite-shipping-address-fields">
 								<div class="row">
 									<div class="col-md-6">
 										<div class="storesuite-form-group">
@@ -498,7 +499,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 				<!-- General Section -->
 				<div class="storesuite-card">
 					<h3 class="storesuite-card-title"><?php esc_html_e( 'General', 'storesuite' ); ?></h3>
-					<div class="storesuite-card-content">
+					<div class="storesuite-card-content" data-storesuite-dirty-fields>
 						<div class="storesuite-form-group search-group">
 							<?php
 							$user_id     = $order->get_customer_id();
@@ -516,7 +517,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 								}
 							}
 							?>
-							<label for="date_created"><?php esc_html_e( 'Customer', 'storesuite' ); ?></label>
+							<label for="customer_user"><?php esc_html_e( 'Customer', 'storesuite' ); ?></label>
 							<select class="wc-customer-search" id="customer_user" name="customer_user" data-placeholder="<?php esc_attr_e( 'Guest', 'storesuite' ); ?>" data-allow_clear="true">
 								<option value="<?php echo $user_id ? esc_attr( $user_id ) : ''; ?>"><?php echo $user_id ? esc_html( htmlspecialchars( wp_kses_post( $user_string ), ENT_QUOTES ) ) : esc_html__( 'Guest', 'storesuite' ); ?></option>
 							</select>
@@ -527,10 +528,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 								<?php
 								$order_date_created_localised = ! is_null( $order->get_date_created() ) ? $order->get_date_created()->getOffsetTimestamp() : '';
 								?>
-								<input type="text" class="date-picker storesuite-form-control date-input" name="order_date" maxlength="10" autocomplete="off" placeholder="<?php esc_attr_e( 'YYYY-MM-DD', 'storesuite' ); ?>" value="<?php echo esc_attr( date_i18n( 'Y-m-d', $order_date_created_localised ) ); ?>" pattern="<?php echo esc_attr( apply_filters( 'woocommerce_date_input_html_pattern', '[0-9]{4}-(0[1-9]|1[012])-(0[1-9]|1[0-9]|2[0-9]|3[01])' ) ); // phpcs:ignore WooCommerce.Commenting.CommentHooks.MissingHookComment ?>" />@
+								<input type="text" class="date-picker storesuite-form-control date-input" id="date_created" name="order_date" maxlength="10" autocomplete="off" placeholder="<?php esc_attr_e( 'YYYY-MM-DD', 'storesuite' ); ?>" value="<?php echo esc_attr( date_i18n( 'Y-m-d', $order_date_created_localised ) ); ?>" pattern="<?php echo esc_attr( apply_filters( 'woocommerce_date_input_html_pattern', '[0-9]{4}-(0[1-9]|1[012])-(0[1-9]|1[0-9]|2[0-9]|3[01])' ) ); // phpcs:ignore WooCommerce.Commenting.CommentHooks.MissingHookComment ?>" />@
 								&lrm;
-								<input type="number" class="hour storesuite-form-control time-input" placeholder="<?php esc_attr_e( 'h', 'storesuite' ); ?>" name="order_date_hour" min="0" max="23" step="1" value="<?php echo esc_attr( date_i18n( 'H', $order_date_created_localised ) ); ?>" pattern="([01]?[0-9]{1}|2[0-3]{1})" />:
-								<input type="number" class="minute storesuite-form-control time-input" placeholder="<?php esc_attr_e( 'm', 'storesuite' ); ?>" name="order_date_minute" min="0" max="59" step="1" value="<?php echo esc_attr( date_i18n( 'i', $order_date_created_localised ) ); ?>" pattern="[0-5]{1}[0-9]{1}" />
+								<input type="number" class="hour storesuite-form-control time-input" placeholder="<?php esc_attr_e( 'h', 'storesuite' ); ?>" name="order_date_hour" aria-label="<?php esc_attr_e( 'Order hour', 'storesuite' ); ?>" data-storesuite-validation-message="<?php esc_attr_e( 'Enter an hour from 0 to 23.', 'storesuite' ); ?>" min="0" max="23" step="1" value="<?php echo esc_attr( date_i18n( 'H', $order_date_created_localised ) ); ?>" pattern="([01]?[0-9]{1}|2[0-3]{1})" />:
+								<input type="number" class="minute storesuite-form-control time-input" placeholder="<?php esc_attr_e( 'm', 'storesuite' ); ?>" name="order_date_minute" aria-label="<?php esc_attr_e( 'Order minute', 'storesuite' ); ?>" data-storesuite-validation-message="<?php esc_attr_e( 'Enter a minute from 0 to 59.', 'storesuite' ); ?>" min="0" max="59" step="1" value="<?php echo esc_attr( date_i18n( 'i', $order_date_created_localised ) ); ?>" pattern="[0-5]{1}[0-9]{1}" />
 								<input type="hidden" name="order_date_second" value="<?php echo esc_attr( date_i18n( 's', $order_date_created_localised ) ); ?>" />
 							</div>
 						</div>
@@ -573,7 +574,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 				<!-- Action Buttons -->
 				<div class="action-buttons">
 					<input type="hidden" name="context" id="context" value="<?php echo esc_attr( $context ); ?>">
-					<button type="submit" class="create-order-btn"><?php echo ( 'auto-draft' === $order->get_status() ) ? esc_html__( 'Create Order', 'storesuite' ) : esc_html__( 'Update Order', 'storesuite' ); ?></button>
+					<button type="submit" class="my-storesuite-button create-order-btn" data-storesuite-form-submit><?php echo ( 'auto-draft' === $order->get_status() ) ? esc_html__( 'Create Order', 'storesuite' ) : esc_html__( 'Update Order', 'storesuite' ); ?></button>
 				</div>
 				<?php
 					/**
@@ -662,5 +663,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 			</div>
 		</div>
 		<input type="hidden" id="post_ID" name="post_ID" value="<?php echo esc_attr( $order->get_id() ); ?>">
+		<?php storesuite_get_template_part( 'shared/dirty-form-actions' ); ?>
 	</form>
 </div>

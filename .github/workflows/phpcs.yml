@@ -29,11 +29,15 @@ jobs:
             - name: Install dependencies
               run: composer install --prefer-dist --no-progress
 
-            - name: Fethc changed PHP files
+            - name: Fetch changed PHP files
               id: changes
+              env:
+                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
               run: |
-                  URL="https://api.github.com/repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files"
-                  FILES=$(curl --header 'authorization: Bearer ${{ secrets.GITHUB_TOKEN }}' -s -X GET -G $URL | jq -r '.[] | select(.filename | endswith(".php")) | .filename' | xargs)
+                  # Skip files the PR deletes (phpcs stops on a missing file), and
+                  # page through the list: the API returns 30 files per page.
+                  FILES=$(gh api --paginate "repos/${{ github.repository }}/pulls/${{ github.event.pull_request.number }}/files" \
+                      --jq '.[] | select(.status != "removed") | select(.filename | endswith(".php")) | .filename' | xargs)
                   echo "files=$FILES" >> $GITHUB_OUTPUT
             - name: Detect coding standard violations
               run: |

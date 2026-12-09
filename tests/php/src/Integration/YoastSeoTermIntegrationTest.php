@@ -466,7 +466,7 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 	 *
 	 * @return void
 	 */
-	public function test_save_requires_manage_woocommerce() {
+	public function test_save_refuses_users_without_the_term_permission() {
 		wp_set_current_user( $this->customer_id );
 		$this->post_form( array( 'storesuite_yoast_term_title' => 'Customer' ) );
 
@@ -474,6 +474,35 @@ class YoastSeoTermIntegrationTest extends StoreSuiteTestCase {
 		$this->save_term( $integration, $this->category_id, 'product_cat' );
 
 		$this->assertSame( array(), $integration->written );
+	}
+
+	/**
+	 * Staff save a term's SEO values with their area's add permission on the
+	 * add form and its edit permission on the edit form.
+	 *
+	 * @return void
+	 */
+	public function test_staff_save_with_the_term_areas_add_or_edit_permission() {
+		$integration = $this->make_integration();
+		$tag_id      = self::factory()->term->create( array( 'taxonomy' => 'product_tag' ) );
+
+		$this->sign_in_as_staff( 'categories.view', 'categories.create' );
+		$this->post_form( array( 'storesuite_yoast_term_title' => 'Added by staff' ), 'product_cat', 'created_term' );
+		$this->save_term( $integration, $this->category_id, 'product_cat', 'created_term' );
+		$this->assertSame( 'Added by staff', $this->last_written( $integration )['wpseo_title'] );
+
+		$this->post_form( array( 'storesuite_yoast_term_title' => 'Edited without edit' ) );
+		$this->save_term( $integration, $this->category_id, 'product_cat', 'edit_term' );
+		$this->assertCount( 1, $integration->written, 'Add alone does not edit.' );
+
+		$this->sign_in_as_staff( 'categories.view', 'categories.edit' );
+		$this->post_form( array( 'storesuite_yoast_term_title' => 'Edited by staff' ) );
+		$this->save_term( $integration, $this->category_id, 'product_cat', 'edit_term' );
+		$this->assertSame( 'Edited by staff', $this->last_written( $integration )['wpseo_title'] );
+
+		$this->post_form( array( 'storesuite_yoast_term_title' => 'A tag' ), 'product_tag', 'edit_term' );
+		$this->save_term( $integration, $tag_id, 'product_tag', 'edit_term' );
+		$this->assertCount( 2, $integration->written, 'Categories edit does not cover tags.' );
 	}
 
 	/**

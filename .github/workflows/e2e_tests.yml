@@ -65,7 +65,7 @@ jobs:
             - name: Setup Node
               uses: actions/setup-node@v4
               with:
-                  node-version: '20'
+                  node-version: '22'
                   cache: npm
                   cache-dependency-path: |
                       package-lock.json
@@ -122,6 +122,8 @@ jobs:
                   E2E_WITH_YOAST: 'true'
                   # Deterministic AI generator so the AI Generate specs run instead of skipping.
                   E2E_WITH_FAKE_AI: 'true'
+                  # Both PDF invoice plugins so the invoice documents spec runs instead of skipping.
+                  E2E_WITH_PDF_INVOICES: 'true'
               run: |
                   WP_CLI="wp --path=$WP_DIR" bash tests/pw/bin/e2e-provision.sh | tee /tmp/provision.log
                   {

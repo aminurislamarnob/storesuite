@@ -22,6 +22,10 @@ seed_e2e_image() {
 
 $WP_CLI plugin activate woocommerce
 $WP_CLI plugin activate storesuite
+$WP_CLI eval 'if ( ! pluginizelab_storesuite()->modules->activate( "inventory-manager" ) ) { WP_CLI::error( "Inventory Manager could not be activated." ); }'
+$WP_CLI eval 'if ( ! pluginizelab_storesuite()->modules->activate( "customers" ) ) { WP_CLI::error( "Customer CRM could not be activated." ); }'
+$WP_CLI eval 'if ( ! pluginizelab_storesuite()->modules->activate( "employee-manager" ) ) { WP_CLI::error( "Employee Manager could not be activated." ); }'
+$WP_CLI eval 'if ( ! pluginizelab_storesuite()->modules->activate( "product-reviews" ) ) { WP_CLI::error( "Product Reviews could not be activated." ); }'
 # Optional: the ACF integration spec skips itself when the plugin is absent.
 $WP_CLI plugin activate advanced-custom-fields || echo "ACF not installed; skipping."
 # Optional: the shipment tracking spec skips itself when the plugin is absent.
@@ -83,6 +87,23 @@ if [ "${E2E_WITH_RANK_MATH:-false}" = "true" ]; then
 	seed_e2e_image
 fi
 
+# Optional: both supported PDF invoice plugins, for the invoice documents spec
+# (it skips each plugin that is not active). PDF Invoices & Packing Slips turns
+# its documents on during its first wp-admin visit, so that step runs here.
+if [ "${E2E_WITH_PDF_INVOICES:-false}" = "true" ]; then
+	$WP_CLI plugin install woocommerce-pdf-invoices-packing-slips --activate \
+		|| echo "PDF Invoices & Packing Slips could not be installed here; its invoice spec will skip."
+	$WP_CLI eval 'if ( class_exists( "\\WPO\\IPS\\Install" ) ) { ( new \WPO\IPS\Install() )->do_install(); }' \
+		|| echo "PDF Invoices & Packing Slips setup did not run; its documents may be off."
+	$WP_CLI plugin install print-invoices-packing-slip-labels-for-woocommerce --activate \
+		|| echo "WebToffee PDF Invoices could not be installed here; its invoice spec will skip."
+	# Keep WebToffee's banners closed: the one it shows after the first print
+	# (set only while its option is missing) and its review request both widen
+	# wp-admin past a phone screen, which the admin Settings specs check.
+	$WP_CLI option update wt_pklist_banner_after_bulk_print_ipc 0
+	$WP_CLI option update wt_pklist_review_request 3
+fi
+
 # Optional: a deterministic AI text generator, so the AI Generate specs run
 # without a real provider (they skip themselves without it). Installed as a
 # must-use plugin next to this site's wp-content.
@@ -98,6 +119,31 @@ $WP_CLI rewrite flush
 
 $WP_CLI user create manager manager@example.com --role=shop_manager --user_pass=password || true
 $WP_CLI user create customer customer@example.com --role=customer --user_pass=password || true
+
+# One employee per ready-made staff role, for the role specs (utils/testData.ts
+# `staff`). Re-runnable: an existing account keeps its record and gets the role
+# and password back.
+$WP_CLI eval '
+$employees = "\\PluginizeLab\\StoreSuite\\Modules\\EmployeeManager\\EmployeeManager";
+$staff     = [
+	"shop-manager"    => "storesuite_shop_manager",
+	"product-editor"  => "storesuite_product_editor",
+	"order-fulfiller" => "storesuite_order_fulfiller",
+	"read-only"       => "storesuite_read_only",
+];
+foreach ( $staff as $name => $role ) {
+	$email = "e2e-{$name}@example.com";
+	$user  = get_user_by( "email", $email );
+	$id    = $user
+		? $employees::update( $user->ID, [ "role" => $role ] )
+		: $employees::create( [ "email" => $email, "first_name" => "E2E", "last_name" => ucwords( str_replace( "-", " ", $name ) ), "role" => $role ] );
+	if ( is_wp_error( $id ) ) {
+		WP_CLI::error( "{$email}: " . $id->get_error_message() );
+	}
+	wp_set_password( "password", $user ? $user->ID : $id );
+}
+echo "Staff seeded.\n";
+'
 
 $WP_CLI option update woocommerce_notify_low_stock_amount 3
 
@@ -177,6 +223,73 @@ if ( empty( $existing ) ) {
 	}
 }
 echo "Seeded.\n";
+'
+
+# Product reviews for the reviews spec (utils/testData.ts `seed.reviews`): two
+# approved reviews and one pending review on Green Scarf. Re-runnable: each
+# reviewer's review is added once; the spec puts the pending one back to
+# pending itself. The Team activity log is switched on, so the spec can find
+# its approval there.
+$WP_CLI eval '
+$product_id = wc_get_product_id_by_sku( "SCARF-1" );
+$reviews    = [
+	[ "Nadia Reviewer", "e2e-nadia@example.com", 5, 1, "Warm and soft, exactly as pictured." ],
+	[ "Omar Reviewer", "e2e-omar@example.com", 4, 1, "A good scarf, if a little short." ],
+	[ "Petra Reviewer", "e2e-petra@example.com", 2, 0, "The colour faded after one wash." ],
+];
+foreach ( $reviews as $r ) {
+	$existing = get_comments( [ "post_id" => $product_id, "post_type" => "product", "type" => "review", "parent" => 0, "author_email" => $r[1], "status" => "any", "count" => true ] );
+	if ( $existing ) {
+		continue;
+	}
+	$id = wp_insert_comment( [
+		"comment_post_ID"      => $product_id,
+		"comment_type"         => "review",
+		"comment_approved"     => $r[3],
+		"comment_author"       => $r[0],
+		"comment_author_email" => $r[1],
+		"comment_content"      => $r[4],
+	] );
+	update_comment_meta( $id, "rating", $r[2] );
+}
+// The rating data WooCommerce stores on the product counts the ratings only
+// once they are saved.
+WC_Comments::clear_transients( $product_id );
+\PluginizeLab\StoreSuite\Modules\EmployeeManager\Settings::update( [ "enable_activity_log" => true ] );
+echo "Reviews seeded.\n";
+'
+
+# The inventory run's products (utils/testData.ts `inventory`): two without
+# stock management marked "Out of stock" by hand, two stock-managed ones at 0
+# and one in stock. Re-runnable: each is put back to this state, so a run that
+# stopped half-way leaves nothing behind.
+$WP_CLI eval '
+$specs = [
+	[ "Stock Check Beanie", "STOCK-BEANIE", null ],
+	[ "Stock Check Candle", "STOCK-CANDLE", 0 ],
+	[ "Stock Check Kettle", "STOCK-KETTLE", null ],
+	[ "Stock Check Lantern", "STOCK-LANTERN", 0 ],
+	[ "Stock Check Mitten", "STOCK-MITTEN", 10 ],
+];
+foreach ( $specs as $s ) {
+	$id = wc_get_product_id_by_sku( $s[1] );
+	$p  = $id ? wc_get_product( $id ) : new WC_Product_Simple();
+	$p->set_name( $s[0] );
+	$p->set_regular_price( "10" );
+	$p->set_sku( $s[1] );
+	$p->set_status( "publish" );
+	$p->set_backorders( "no" );
+	$p->set_low_stock_amount( "" );
+	if ( null === $s[2] ) {
+		$p->set_manage_stock( false );
+		$p->set_stock_status( "outofstock" );
+	} else {
+		$p->set_manage_stock( true );
+		$p->set_stock_quantity( $s[2] );
+	}
+	$p->save();
+}
+echo "Inventory products seeded.\n";
 '
 
 # ACF field group covering every supported type, two conditional rules (equals
