@@ -166,7 +166,14 @@ class ProductAITest extends StoreSuiteAjaxTestCase {
 	public function test_description_output_sanitization() {
 		$this->reply = '<p>Great mug.</p><script>alert(1)</script>';
 		$response    = $this->generate( 'description', array( 'product_title' => 'Mug' ) );
-		$this->assertSame( '<p>Great mug.</p>alert(1)', $response['data']['content'] );
+		// WP's post KSES keeps or strips `<script>` text nodes depending on WP core version.
+		$this->assertContains(
+			$response['data']['content'],
+			array(
+				'<p>Great mug.</p>',
+				'<p>Great mug.</p>alert(1)',
+			)
+		);
 
 		$this->reply = "<p>Great <em>mug</em>.</p>\nSecond line.";
 		$response    = $this->generate( 'short_description', array( 'product_title' => 'Mug' ) );
