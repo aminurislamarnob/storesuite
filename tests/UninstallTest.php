@@ -188,6 +188,9 @@ class UninstallTest extends WP_UnitTestCase {
 		update_option( 'storesuite_rewrite_version', '1.5.1' );
 		update_option( 'storesuite_db_version', '1.5.1' );
 		update_option( 'storesuite_notifications_last_id', 5 );
+		update_option( 'storesuite_endpoints_signature', 'sig' );
+		update_option( 'storesuite_allow_tracking', 'no' );
+		update_option( 'storesuite_tracking_last_send', 12345 );
 		update_option( CustomersSettings::OPTION_KEY, array( 'include_guests' => true ) );
 		update_option( EmployeeSettings::OPTION_KEY, array( 'enable_activity_log' => true ) );
 		update_option( InventorySettings::OPTION_KEY, array( 'enable_stock_log' => true ) );
@@ -232,6 +235,9 @@ class UninstallTest extends WP_UnitTestCase {
 			$this->assertFalse( get_option( 'storesuite_rewrite_version' ) );
 			$this->assertFalse( get_option( 'storesuite_db_version' ) );
 			$this->assertFalse( get_option( 'storesuite_notifications_last_id' ) );
+			$this->assertFalse( get_option( 'storesuite_endpoints_signature' ) );
+			$this->assertFalse( get_option( 'storesuite_allow_tracking' ) );
+			$this->assertFalse( get_option( 'storesuite_tracking_last_send' ) );
 			$this->assertFalse( get_option( LoginHandler::PAGE_OPTION ) );
 			$this->assertFalse( get_option( CustomersSettings::OPTION_KEY ) );
 			$this->assertFalse( get_option( EmployeeSettings::OPTION_KEY ) );

@@ -142,6 +142,61 @@ class MainTest extends StoreSuiteTestCase {
 		$this->assertNull( $this->capture_redirect( array( $this->main(), 'block_admin_access' ) ) );
 	}
 
+	public function test_block_admin_access_hooks_before_woocommerce_default_priority() {
+		$this->assertSame( 5, has_action( 'admin_init', array( $this->main(), 'block_admin_access' ) ) );
+	}
+
+	public function test_always_blocked_staff_role_redirects_to_dashboard_even_when_general_setting_is_off() {
+		$this->create_dashboard_page();
+		$this->set_storesuite_option( 'storesuite_prevent_admin_access', 'no' );
+
+		add_role(
+			'qa_staff_role',
+			'QA Staff',
+			array(
+				'read'                        => true,
+				'storesuite_access_dashboard' => true,
+			)
+		);
+		$staff_id = self::factory()->user->create( array( 'role' => 'qa_staff_role' ) );
+		add_filter(
+			'storesuite_always_blocked_admin_roles',
+			function ( $roles ) {
+				$roles[] = 'qa_staff_role';
+				return $roles;
+			}
+		);
+
+		try {
+			// Active staff go straight to the StoreSuite dashboard.
+			$this->set_admin_request( $staff_id );
+			$this->assertSame( storesuite_get_navigation_url(), $this->capture_redirect( array( $this->main(), 'block_admin_access' ) ) );
+
+			// Customers remain unaffected by storesuite_always_blocked_admin_roles when the general toggle is off.
+			$this->set_admin_request( $this->customer_id );
+			$this->assertNull( $this->capture_redirect( array( $this->main(), 'block_admin_access' ) ) );
+
+			// Suspended staff (no effective access_dashboard) fall back to home, never the dashboard.
+			add_filter( 'storesuite_user_can', '__return_false', 99 );
+			$this->set_admin_request( $staff_id );
+			$this->assertSame( home_url(), $this->capture_redirect( array( $this->main(), 'block_admin_access' ) ) );
+		} finally {
+			remove_filter( 'storesuite_user_can', '__return_false', 99 );
+			remove_all_filters( 'storesuite_always_blocked_admin_roles' );
+			remove_role( 'qa_staff_role' );
+		}
+	}
+
+	public function test_administrator_with_extra_blocked_role_is_never_blocked_from_admin() {
+		$this->create_dashboard_page();
+		$this->set_storesuite_option( 'storesuite_prevent_admin_access', 'yes' );
+		$admin = get_user_by( 'id', $this->admin_id );
+		$admin->add_role( 'customer' );
+
+		$this->set_admin_request( $this->admin_id );
+		$this->assertNull( $this->capture_redirect( array( $this->main(), 'block_admin_access' ) ) );
+	}
+
 	/**
 	 * Pretend the given user is loading a regular wp-admin screen.
 	 *

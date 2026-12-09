@@ -131,9 +131,19 @@ class Settings {
 			]
 		);
 
+		$defaults = [
+			'woocommerce_default_date_range'             => 'period=month&compare=previous_year',
+			'woocommerce_excluded_report_order_statuses' => [ 'pending', 'failed', 'cancelled' ],
+			'woocommerce_actionable_order_statuses'      => [ 'processing', 'on-hold' ],
+			'woocommerce_date_type'                      => 'date_paid',
+		];
+
 		$payload = [];
 		foreach ( $options as $option ) {
-			$payload[ $option ] = get_option( $option );
+			$value              = get_option( $option );
+			$payload[ $option ] = ( false === $value && isset( $defaults[ $option ] ) )
+				? $defaults[ $option ]
+				: $value;
 		}
 
 		return $payload;

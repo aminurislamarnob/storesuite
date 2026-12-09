@@ -106,7 +106,6 @@ class CouponManager {
 			do_action( 'storesuite_new_coupon_created', $coupon_id, $data );
 
 			return $coupon_id;
-
 		} catch ( \Exception $e ) {
 			return new WP_Error( 'coupon_error', $e->getMessage() );
 		}
@@ -166,7 +165,6 @@ class CouponManager {
 			do_action( 'storesuite_coupon_updated', $coupon_id, $data );
 
 			return true;
-
 		} catch ( \Exception $e ) {
 			return new WP_Error( 'coupon_error', $e->getMessage() );
 		}
@@ -193,7 +191,6 @@ class CouponManager {
 			do_action( 'storesuite_coupon_deleted', $coupon_id, $force_delete );
 
 			return true;
-
 		} catch ( \Exception $e ) {
 			return new WP_Error( 'coupon_error', $e->getMessage() );
 		}

@@ -124,6 +124,9 @@ if ( ! function_exists( 'storesuite_uninstall_site' ) ) {
 		delete_option( 'storesuite_db_version' );
 		delete_option( 'storesuite_myshopdashboard_page_id' );
 		delete_option( 'storesuite_notifications_last_id' );
+		delete_option( 'storesuite_endpoints_signature' );
+		delete_option( 'storesuite_allow_tracking' );
+		delete_option( 'storesuite_tracking_last_send' );
 
 		wp_cache_flush();
 	}

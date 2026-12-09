@@ -24,7 +24,9 @@ class Main {
 	public function __construct() {
 		add_filter( 'login_redirect', array( $this, 'filter_login_redirect' ), 1, 3 );
 		add_filter( 'woocommerce_login_redirect', array( $this, 'redirect_after_login' ), 1, 2 );
-		add_action( 'admin_init', array( $this, 'block_admin_access' ) );
+		// Run before WooCommerce's WC_Admin::prevent_admin_access() (priority 10)
+		// so staff users are sent to the StoreSuite dashboard instead of My Account.
+		add_action( 'admin_init', array( $this, 'block_admin_access' ), 5 );
 		add_action( 'template_redirect', array( $this, 'redirect_if_not_logged_in_manager' ), 11 );
 		add_filter( 'show_admin_bar', array( $this, 'hide_admin_bar' ) );
 		add_action( 'woocommerce_account_dashboard', array( $this, 'add_storesuite_dashboard_btn' ), 1 );
@@ -100,30 +102,45 @@ class Main {
 	public function block_admin_access() {
 		global $pagenow, $current_user;
 
-		if ( defined( 'WP_CLI' ) ) {
+		$valid_pages = array( 'admin-ajax.php', 'admin-post.php', 'async-upload.php', 'media-upload.php' );
+		if ( defined( 'WP_CLI' ) || in_array( $pagenow, $valid_pages, true ) || current_user_can( 'manage_options' ) ) {
 			return;
 		}
 
-		$is_prevent_admin_access = storesuite_get_option_by_key( 'storesuite_prevent_admin_access' );
-		$valid_pages = array( 'admin-ajax.php', 'admin-post.php', 'async-upload.php', 'media-upload.php' );
-		$user_role   = reset( $current_user->roles );
+		$user_roles    = isset( $current_user->roles ) ? (array) $current_user->roles : array();
+		$blocked_roles = array();
+
+		if ( 'yes' === storesuite_get_option_by_key( 'storesuite_prevent_admin_access' ) ) {
+			/**
+			 * Filter the roles blocked from wp-admin when "Restrict Admin Area Access" is on.
+			 *
+			 * @param string[] $roles Role slugs to block.
+			 */
+			$blocked_roles = apply_filters( 'storesuite_blocked_admin_roles', array( 'shop_manager', 'customer' ) );
+		}
 
 		/**
-		 * Filter the roles blocked from wp-admin when "prevent admin access" is
-		 * on. A granular-permission module registers its custom staff roles
-		 * here so they are kept out of wp-admin like shop managers.
+		 * Filter roles always blocked from wp-admin regardless of the general
+		 * "Restrict Admin Area Access" setting (e.g. Employee Manager staff roles
+		 * when "Lock employees out of wp-admin" is enabled).
 		 *
 		 * @param string[] $roles Role slugs to block.
 		 */
-		$blocked_roles = apply_filters( 'storesuite_blocked_admin_roles', array( 'shop_manager', 'customer' ) );
-
-		if ( ( 'yes' === $is_prevent_admin_access ) && in_array( $user_role, $blocked_roles, true ) && ( ! in_array( $pagenow, $valid_pages, true ) ) ) {
-			// Managers have somewhere better to be than the shop homepage.
-			$redirect = ( current_user_can( 'manage_woocommerce' ) || current_user_can( 'storesuite_access_dashboard' ) ) ? $this->get_storesuite_dashboard_url() : '';
-
-			wp_safe_redirect( $redirect ? $redirect : home_url() );
-			exit;
+		$always_blocked = apply_filters( 'storesuite_always_blocked_admin_roles', array() );
+		if ( ! empty( $always_blocked ) ) {
+			$blocked_roles = array_values( array_unique( array_merge( (array) $blocked_roles, (array) $always_blocked ) ) );
 		}
+
+		if ( empty( array_intersect( $user_roles, (array) $blocked_roles ) ) ) {
+			return;
+		}
+
+		// Active managers and staff with dashboard access go to the StoreSuite
+		// dashboard; customers and suspended/non-dashboard users fall back to home.
+		$redirect = ( current_user_can( 'manage_woocommerce' ) || storesuite_current_user_can( 'access_dashboard' ) ) ? $this->get_storesuite_dashboard_url() : '';
+
+		wp_safe_redirect( $redirect ? $redirect : home_url() );
+		exit;
 	}
 
 	/**

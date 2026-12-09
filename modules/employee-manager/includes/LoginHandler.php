@@ -37,9 +37,9 @@ class LoginHandler {
 		// Send non-logged-in dashboard visitors to our login page.
 		add_filter( 'storesuite_login_redirect_url', array( $this, 'login_url' ) );
 
-		// Keep staff roles out of wp-admin.
+		// Keep staff roles out of wp-admin regardless of the general setting.
 		if ( (bool) Settings::value( 'lock_wp_admin' ) ) {
-			add_filter( 'storesuite_blocked_admin_roles', array( $this, 'blocked_roles' ) );
+			add_filter( 'storesuite_always_blocked_admin_roles', array( $this, 'blocked_roles' ) );
 		}
 
 		// Handle login + password-setup submissions early (before output).

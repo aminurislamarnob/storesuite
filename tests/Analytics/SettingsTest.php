@@ -99,11 +99,12 @@ class SettingsTest extends WP_UnitTestCase {
 	public function test_preload_options_hydrate_woocommerce_settings() {
 		$this->seed_preload_cache();
 		update_option( 'woocommerce_currency', 'EUR' );
+		delete_option( 'woocommerce_default_date_range' );
 
 		$options = $this->settings->get_settings()['preloadOptions'];
 
 		$this->assertSame( 'EUR', $options['woocommerce_currency'] );
-		$this->assertArrayHasKey( 'woocommerce_default_date_range', $options );
+		$this->assertSame( 'period=month&compare=previous_year', $options['woocommerce_default_date_range'] );
 	}
 
 	public function test_payload_is_filterable_via_storesuite_analytics_settings() {

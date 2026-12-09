@@ -30,7 +30,7 @@ abstract class StoreSuiteAjaxTestCase extends \WP_Ajax_UnitTestCase {
 		// prevent-admin-access setting is on; it must never end a test process.
 		$main = \pluginizelab_storesuite()->storesuite_main;
 		if ( $main ) {
-			remove_action( 'admin_init', array( $main, 'block_admin_access' ) );
+			remove_action( 'admin_init', array( $main, 'block_admin_access' ), 5 );
 		}
 	}
 
