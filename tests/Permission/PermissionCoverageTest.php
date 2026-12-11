@@ -531,7 +531,7 @@ class PermissionCoverageTest extends StoreSuiteAjaxTestCase {
 			case 'endpoint':
 				return $this->page_gets_past( $check['name'], $check['request'] );
 			case 'rest':
-				return $this->rest_gets_past( $check['method'], $check['name'], $check['request'] );
+				return $this->rest_gets_past( $check['method'], $check['name'], $this->resolve( $check['request'] ) );
 			case 'ajax':
 			case 'wc_ajax':
 				return $this->ajax_gets_past( $check['name'], $this->resolve( $check['request'] ) );
@@ -655,6 +655,7 @@ class PermissionCoverageTest extends StoreSuiteAjaxTestCase {
 		$draft->save();
 
 		return array(
+			'@customer_profile' => 'r-' . self::factory()->user->create( array( 'role' => 'customer' ) ),
 			'@order'            => $order->get_id(),
 			'@draft_order'      => $draft->get_id(),
 			'@order_note'       => $order->add_order_note( 'Packed.' ),

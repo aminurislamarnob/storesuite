@@ -106,6 +106,9 @@ function AddressFields( { type, address, onChange, disabled, emailError } ) {
 }
 
 export default function CustomerForm( { customer, onCancel, onSave } ) {
+	const readOnlyEmail = Boolean(
+		customer && ! customer.can_edit_login_email
+	);
 	const [ values, setValues ] = useState( {
 		first_name: customer?.first_name || '',
 		last_name: customer?.last_name || '',
@@ -292,7 +295,8 @@ export default function CustomerForm( { customer, onCancel, onSave } ) {
 									) }
 									type="email"
 									name="email"
-									required
+									readOnly={ readOnlyEmail }
+									required={ ! readOnlyEmail }
 									error={
 										error?.field === 'email'
 											? error.message

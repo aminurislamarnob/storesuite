@@ -168,7 +168,6 @@ class Module extends BaseModule {
 			'GET /' . $base                          => 'customers.view',
 			'POST /' . $base                         => 'customers.create',
 			'GET /' . $profile                       => 'customers.view',
-			'POST,PUT,PATCH /' . $profile            => 'customers.edit',
 			'GET /' . $profile . '/orders'           => 'customers.view',
 			'GET /' . $base . '/export'              => 'customers.export',
 			'GET /' . $profile . '/notes'            => 'customers.view',
@@ -182,6 +181,24 @@ class Module extends BaseModule {
 		foreach ( $routes as $route => $needs ) {
 			$entries[ 'rest:' . $route ] = array( 'needs' => $needs );
 		}
+
+		$entries[ 'rest:POST,PUT,PATCH /' . $profile ] = array(
+			'variants' => array(
+				array(
+					'label' => 'profile',
+					'request' => array(),
+					'needs' => 'customers.edit',
+				),
+				array(
+					'label'   => 'login email change',
+					'request' => array(
+						'id' => '@customer_profile',
+						'email' => 'new-address@example.test',
+					),
+					'needs'   => 'owner',
+				),
+			),
+		);
 
 		return $entries;
 	}
