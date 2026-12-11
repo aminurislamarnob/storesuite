@@ -288,9 +288,6 @@ class Module extends BaseModule {
 		$routes = array(
 			'GET /' . $base                    => 'team.view',
 			'POST /' . $base                   => 'team.create',
-			'POST,PUT,PATCH /' . $employee     => 'team.edit',
-			'DELETE /' . $employee             => 'team.delete',
-			'POST /' . $employee . '/invite'   => 'team.edit',
 			'GET /' . $base . '/roles'         => array( 'any' => array( 'roles.view', 'team.create', 'team.edit' ) ),
 			'POST /' . $base . '/roles'        => 'roles.create',
 			'POST,PUT,PATCH /' . $role         => 'roles.edit',
@@ -300,6 +297,23 @@ class Module extends BaseModule {
 
 		foreach ( $routes as $route => $needs ) {
 			$entries[ 'rest:' . $route ] = array( 'needs' => $needs );
+		}
+
+		$employee_actions = array(
+			'POST,PUT,PATCH /' . $employee   => 'team.edit',
+			'DELETE /' . $employee           => 'team.delete',
+			'POST /' . $employee . '/invite' => 'team.edit',
+		);
+		foreach ( $employee_actions as $route => $action ) {
+			$entries[ 'rest:' . $route ] = array(
+				'variants' => array(
+					array(
+						'label'   => 'target role',
+						'request' => array( 'id' => '@employee' ),
+						'needs'   => array( 'all' => array( $action, 'orders.view' ) ),
+					),
+				),
+			);
 		}
 
 		// Employees sign in and set their first password while signed out.

@@ -212,7 +212,7 @@ class RestControllerTest extends WP_UnitTestCase {
 		$data = $this->dispatch( 'GET', '/employees' )->get_data();
 		$this->assertSame( 2, $data['total'] );
 		$this->assertSame(
-			array( 'id', 'name', 'first_name', 'last_name', 'email', 'role', 'role_label', 'status', 'last_login', 'last_login_display', 'is_current_user' ),
+			array( 'id', 'name', 'first_name', 'last_name', 'email', 'role', 'role_label', 'status', 'last_login', 'last_login_display', 'is_current_user', 'can_manage' ),
 			array_keys( $data['items'][0] )
 		);
 		$this->assertSame( 'Rina Tester', $data['items'][0]['name'] );
@@ -386,6 +386,24 @@ class RestControllerTest extends WP_UnitTestCase {
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertSame( array( 'sent' => true ), $response->get_data() );
 		$this->assertSame( 'rina@example.test', tests_retrieve_phpmailer_instance()->get_recipient( 'to' )->address );
+	}
+
+	public function test_list_marks_only_employees_whose_permissions_are_held_by_the_manager() {
+		$lead_role = Roles::save_custom_role( 'Order lead', array( 'team' => array( 'edit', 'delete' ), 'orders' => array( 'view', 'edit' ) ) );
+		$lead      = $this->add_employee( 'lead@example.test', $lead_role );
+		$junior    = $this->add_employee( 'junior@example.test' );
+		$senior    = $this->add_employee( 'senior@example.test', 'storesuite_shop_manager' );
+
+		wp_set_current_user( $lead );
+		$list  = $this->dispatch( 'GET', '/employees' )->get_data()['items'];
+		$flags = array_column( $list, 'can_manage', 'id' );
+		$this->assertTrue( $flags[ $junior ] );
+		$this->assertFalse( $flags[ $senior ] );
+
+		wp_set_current_user( self::$manager_id );
+		$list  = $this->dispatch( 'GET', '/employees' )->get_data()['items'];
+		$flags = array_column( $list, 'can_manage', 'id' );
+		$this->assertTrue( $flags[ $senior ] );
 	}
 
 	public function test_nobody_can_change_their_own_role_or_status_or_remove_themselves() {

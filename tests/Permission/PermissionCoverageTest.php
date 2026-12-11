@@ -80,10 +80,10 @@ class PermissionCoverageTest extends StoreSuiteAjaxTestCase {
 		parent::set_up();
 		storesuite_tests_select_employee_manager();
 
+		wp_roles()->for_site();
 		$this->fixtures = $this->create_fixtures();
 		add_filter( 'woocommerce_rest_should_lazy_load_namespace', '__return_false' );
 
-		wp_roles()->for_site();
 		$GLOBALS['wp_rest_server'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 
 		foreach ( self::MODULES as $slug ) {
@@ -654,7 +654,12 @@ class PermissionCoverageTest extends StoreSuiteAjaxTestCase {
 		$draft->set_status( 'auto-draft' );
 		$draft->save();
 
+		$role = Roles::save_custom_role( 'Order visibility', array( 'orders' => array( 'view' ) ) );
+		$employee = EmployeeManager::create( array( 'email' => 'permissions-employee@example.test', 'role' => $role ) );
+		$this->assertIsInt( $employee );
+
 		return array(
+			'@employee'        => $employee,
 			'@customer_profile' => 'r-' . self::factory()->user->create( array( 'role' => 'customer' ) ),
 			'@order'            => $order->get_id(),
 			'@draft_order'      => $draft->get_id(),

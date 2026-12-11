@@ -117,7 +117,7 @@ class RestController extends WP_REST_Controller {
 				array(
 					'methods'             => WP_REST_Server::EDITABLE,
 					'callback'            => array( $this, 'update_item' ),
-					'permission_callback' => $this->allow( 'team', 'edit' ),
+					'permission_callback' => $this->allow_manage_employee( 'edit' ),
 					'args'                => array(
 						'first_name' => $name,
 						'last_name'  => $name,
@@ -131,7 +131,7 @@ class RestController extends WP_REST_Controller {
 				array(
 					'methods'             => WP_REST_Server::DELETABLE,
 					'callback'            => array( $this, 'delete_item' ),
-					'permission_callback' => $this->allow( 'team', 'delete' ),
+					'permission_callback' => $this->allow_manage_employee( 'delete' ),
 				),
 			)
 		);
@@ -144,7 +144,7 @@ class RestController extends WP_REST_Controller {
 				array(
 					'methods'             => WP_REST_Server::CREATABLE,
 					'callback'            => array( $this, 'send_invite' ),
-					'permission_callback' => $this->allow( 'team', 'edit' ),
+					'permission_callback' => $this->allow_manage_employee( 'edit' ),
 				),
 			)
 		);
@@ -220,6 +220,27 @@ class RestController extends WP_REST_Controller {
 	private function allow( $area, $action ) {
 		return static function () use ( $area, $action ) {
 			return storesuite_current_user_can( $area, $action );
+		};
+	}
+
+	/**
+	 * Require the Team action and every permission held by the target role.
+	 *
+	 * @param string $action Team action.
+	 * @return callable
+	 */
+	private function allow_manage_employee( $action ) {
+		return function ( $request ) use ( $action ) {
+			if ( ! storesuite_current_user_can( 'team', $action ) ) {
+				return false;
+			}
+
+			$record = EmployeeManager::get_record( (int) $request->get_url_params()['id'] );
+			if ( $record && is_wp_error( $this->check_role_grant( $record['role'] ) ) ) {
+				return new WP_Error( 'storesuite_forbidden', __( 'You can only manage employees whose permissions you hold.', 'storesuite' ), array( 'status' => 403 ) );
+			}
+
+			return true;
 		};
 	}
 
@@ -301,7 +322,7 @@ class RestController extends WP_REST_Controller {
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function update_item( $request ) {
-		$user_id = (int) $request['id'];
+		$user_id = (int) $request->get_url_params()['id'];
 		$current = EmployeeManager::get( $user_id );
 		if ( ! $current ) {
 			return $this->not_found();
@@ -353,7 +374,7 @@ class RestController extends WP_REST_Controller {
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function delete_item( $request ) {
-		$user_id = (int) $request['id'];
+		$user_id = (int) $request->get_url_params()['id'];
 		$current = EmployeeManager::get( $user_id );
 		if ( ! $current ) {
 			return $this->not_found();
@@ -383,7 +404,7 @@ class RestController extends WP_REST_Controller {
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public function send_invite( $request ) {
-		$user_id = (int) $request['id'];
+		$user_id = (int) $request->get_url_params()['id'];
 		if ( ! EmployeeManager::is_employee( $user_id ) ) {
 			return $this->not_found();
 		}
@@ -576,6 +597,7 @@ class RestController extends WP_REST_Controller {
 			'last_login'         => $last_login,
 			'last_login_display' => $last_login ? mysql2date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $last_login ) : '',
 			'is_current_user'    => get_current_user_id() === (int) $row['user_id'],
+			'can_manage'         => true === $this->check_role_grant( $row['role'] ),
 		);
 	}
 
