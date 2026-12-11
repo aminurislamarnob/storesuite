@@ -290,7 +290,7 @@ class ProductController {
 			$data['post_type'] = sanitize_key( wp_unslash( $post_data['post_type'] ) );
 		}
 		if ( isset( $post_data['post_status'] ) ) {
-			$data['post_status'] = sanitize_key( wp_unslash( $post_data['post_status'] ) );
+			$data['post_status'] = is_scalar( $post_data['post_status'] ) ? trim( sanitize_text_field( wp_unslash( (string) $post_data['post_status'] ) ) ) : '';
 		}
 		if ( isset( $post_data['_visibility'] ) ) {
 			$data['_visibility'] = sanitize_key( wp_unslash( $post_data['_visibility'] ) );

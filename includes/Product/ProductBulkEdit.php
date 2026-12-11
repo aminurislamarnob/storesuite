@@ -11,6 +11,37 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class ProductBulkEdit {
 	/**
+	 * WooCommerce bulk-edit request fields offered by the dashboard popup.
+	 */
+	const WC_BULK_FIELDS = array(
+		'woocommerce_bulk_edit',
+		'woocommerce_quick_edit_nonce',
+		'change_regular_price',
+		'_regular_price',
+		'change_sale_price',
+		'_sale_price',
+		'change_cogs_value',
+		'_cogs_value',
+		'_tax_status',
+		'_tax_class',
+		'change_weight',
+		'_weight',
+		'change_dimensions',
+		'_length',
+		'_width',
+		'_height',
+		'_shipping_class',
+		'_visibility',
+		'_featured',
+		'_stock_status',
+		'_manage_stock',
+		'change_stock',
+		'_stock',
+		'_backorders',
+		'_sold_individually',
+	);
+
+	/**
 	 * The constructor.
 	 */
 	public function __construct() {
@@ -36,7 +67,8 @@ class ProductBulkEdit {
 			wp_send_json_error(
 				array(
 					'message' => $result->get_error_message(),
-				)
+				),
+				400
 			);
 		}
 
@@ -124,13 +156,88 @@ class ProductBulkEdit {
 			);
 		}
 
+		$requested_ids = array_values( array_unique( array_filter( array_map( 'absint', $post_data['post'] ) ) ) );
+		if ( empty( $requested_ids ) ) {
+			return new \WP_Error(
+				'storesuite_bulk_no_posts',
+				__( 'No products selected.', 'storesuite' )
+			);
+		}
+
+		$raw_status = isset( $post_data['_status'] ) && is_scalar( $post_data['_status'] )
+			? trim( (string) $post_data['_status'] )
+			: '-1';
+
+		if ( '' === $raw_status || '-1' === $raw_status ) {
+			$status = '-1';
+		} elseif ( ProductManager::is_allowed_status( $raw_status ) ) {
+			$status = $raw_status;
+		} else {
+			return new \WP_Error(
+				'storesuite_invalid_product_status',
+				__( 'Invalid product status.', 'storesuite' )
+			);
+		}
+
+		$product_ids = array();
+		$non_product = array();
+		foreach ( $requested_ids as $candidate_id ) {
+			if ( 'product' === get_post_type( $candidate_id ) ) {
+				$product_ids[] = $candidate_id;
+			} else {
+				$non_product[] = $candidate_id;
+			}
+		}
+
+		if ( empty( $product_ids ) ) {
+			return array(
+				'updated' => array(),
+				'skipped' => $non_product,
+				'locked'  => array(),
+			);
+		}
+
 		require_once ABSPATH . 'wp-admin/includes/post.php';
 
 		if ( ! class_exists( 'WC_Admin_Post_Types', false ) ) {
 			require_once WC()->plugin_path() . '/includes/admin/class-wc-admin-post-types.php';
 		}
 
-		$done = bulk_edit_posts( $post_data );
+		$core_bulk_data = array(
+			'post_type' => 'product',
+			'post'      => $product_ids,
+			'_status'   => $status,
+		);
+
+		foreach ( array( 'comment_status', 'ping_status' ) as $discussion_field ) {
+			if ( isset( $post_data[ $discussion_field ] ) && is_scalar( $post_data[ $discussion_field ] ) ) {
+				$value = (string) $post_data[ $discussion_field ];
+				if ( in_array( $value, array( 'open', 'closed' ), true ) ) {
+					$core_bulk_data[ $discussion_field ] = $value;
+				}
+			}
+		}
+
+		$scoped_request = array(
+			'action' => 'storesuite_bulk_edit_products',
+		);
+		foreach ( self::WC_BULK_FIELDS as $field ) {
+			$scoped_request[ $field ] = isset( $post_data[ $field ] ) && is_scalar( $post_data[ $field ] )
+				? wp_slash( (string) $post_data[ $field ] )
+				: '';
+		}
+
+		$previous_post    = $_POST; // phpcs:ignore WordPress.Security.NonceVerification.Missing
+		$previous_request = $_REQUEST; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$_POST            = $scoped_request;
+		$_REQUEST         = $scoped_request;
+
+		try {
+			$done = bulk_edit_posts( $core_bulk_data );
+		} finally {
+			$_POST    = $previous_post;
+			$_REQUEST = $previous_request;
+		}
 
 		if ( ! is_array( $done ) ) {
 			return new \WP_Error(
@@ -138,6 +245,8 @@ class ProductBulkEdit {
 				__( 'Bulk update could not be completed.', 'storesuite' )
 			);
 		}
+
+		$done['skipped'] = array_merge( $done['skipped'] ?? array(), $non_product );
 
 		return $done;
 	}
