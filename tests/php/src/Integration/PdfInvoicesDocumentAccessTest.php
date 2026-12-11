@@ -42,12 +42,17 @@ class PdfInvoicesDocumentAccessTest extends StoreSuiteTestCase {
 	public function set_up() {
 		parent::set_up();
 
-		$this->integration = new PdfInvoicesIntegration();
+		$this->integration = new class() extends PdfInvoicesIntegration {
+			protected function wpo_invoice_exists( \WC_Order $order ): bool {
+				return (bool) $order->get_meta( '_test_wpo_invoice' );
+			}
+		};
 		$this->order_id    = self::factory()->order->create()->get_id();
 	}
 
 	public function tear_down() {
 		$_REQUEST = array();
+		$_GET     = array();
 		parent::tear_down();
 	}
 
@@ -59,8 +64,8 @@ class PdfInvoicesDocumentAccessTest extends StoreSuiteTestCase {
 	 * @param int[]  $order_ids Requested orders.
 	 * @return bool
 	 */
-	private function wpo_allows( $nonce, array $order_ids ) {
-		$_REQUEST = array( 'access_key' => $nonce );
+	private function wpo_allows( $nonce, array $order_ids, $type = 'packing-slip' ) {
+		$_REQUEST = array( 'access_key' => $nonce, 'document_type' => $type );
 
 		return $this->integration->allow_wpo_document( false, $order_ids );
 	}
@@ -96,6 +101,7 @@ class PdfInvoicesDocumentAccessTest extends StoreSuiteTestCase {
 		global $wp_current_filter;
 
 		$_REQUEST = $request;
+		$_GET     = $request;
 		if ( $printing ) {
 			$wp_current_filter[] = 'init'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 		}
@@ -119,7 +125,7 @@ class PdfInvoicesDocumentAccessTest extends StoreSuiteTestCase {
 		return array(
 			'print_packinglist' => 'true',
 			'post'              => (string) $this->order_id,
-			'type'              => 'print_invoice',
+			'type'              => 'print_packinglist',
 			'_wpnonce'          => $nonce,
 		);
 	}
@@ -141,4 +147,29 @@ class PdfInvoicesDocumentAccessTest extends StoreSuiteTestCase {
 		$this->sign_in_as_staff( 'products.view' );
 		$this->assertSame( $owners, $this->webtoffee_capabilities( $this->print_request( wp_create_nonce( self::WEBTOFFEE_NONCE ) ) ), 'Orders view is required.' );
 	}
+	public function test_view_only_staff_read_existing_invoices_and_cannot_create_new_ones() {
+		$this->sign_in_as_staff( 'orders.view' );
+		$owners             = array( 'manage_options', 'manage_woocommerce' );
+		$request            = $this->print_request( wp_create_nonce( self::WEBTOFFEE_NONCE ) );
+		$request['type']    = 'print_invoice';
+		$nonce              = wp_create_nonce( 'generate_wpo_wcpdf' );
+		$ids                = array( $this->order_id );
+		$this->assertFalse( $this->wpo_allows( $nonce, $ids, 'invoice' ) );
+		$this->assertSame( $owners, $this->webtoffee_capabilities( $request ) );
+
+		$order = wc_get_order( $this->order_id );
+		$order->update_meta_data( '_test_wpo_invoice', '1' );
+		$order->update_meta_data( 'wf_invoice_number', 'INV-1' );
+		$order->save_meta_data();
+		$this->assertTrue( $this->wpo_allows( $nonce, $ids, 'invoice' ) );
+		$this->assertSame( array_merge( $owners, array( 'storesuite_orders_view' ) ), $this->webtoffee_capabilities( $request ) );
+
+		$order->delete_meta_data( '_test_wpo_invoice' );
+		$order->delete_meta_data( 'wf_invoice_number' );
+		$order->save_meta_data();
+		$this->sign_in_as_staff( 'orders.view', 'orders.edit' );
+		$this->assertTrue( $this->wpo_allows( wp_create_nonce( 'generate_wpo_wcpdf' ), $ids, 'invoice' ) );
+		$this->assertSame( array_merge( $owners, array( 'storesuite_orders_view' ) ), $this->webtoffee_capabilities( array_merge( $request, array( '_wpnonce' => wp_create_nonce( self::WEBTOFFEE_NONCE ) ) ) ) );
+	}
+
 }
