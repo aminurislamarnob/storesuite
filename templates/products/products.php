@@ -101,23 +101,33 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 				<?php
 			endif;
 			?>
+			<?php
+			$storesuite_can_edit_products   = storesuite_current_user_can( 'products', 'edit' );
+			$storesuite_can_delete_products = storesuite_current_user_can( 'products', 'delete' );
+			$storesuite_can_export_products = storesuite_current_user_can( 'products', 'export' );
+			$storesuite_has_product_bulk    = $storesuite_can_edit_products || $storesuite_can_delete_products || $storesuite_can_export_products;
+			?>
 			<div class="storesuite-table-header-part">
 				<div class="row align-items-center g-2">
+					<?php if ( $storesuite_has_product_bulk ) : ?>
 					<div class="col-md-auto storesuite-toolbar-bulk">
 						<div class="storesuite-form-group d-flex align-items-center storesuite-bulk-product-actions">
 							<select name="action" id="bulk-action-selector-products" class="storesuite-form-control" form="storesuite-product-bulk-actions" aria-label="<?php esc_attr_e( 'Bulk actions', 'storesuite' ); ?>">
 								<option value="-1"><?php esc_html_e( 'Bulk actions', 'storesuite' ); ?></option>
-								<?php if ( storesuite_current_user_can( 'products', 'edit' ) ) : ?>
+								<?php if ( $storesuite_can_edit_products ) : ?>
 									<option value="edit"><?php esc_html_e( 'Edit', 'storesuite' ); ?></option>
 								<?php endif; ?>
-								<?php if ( storesuite_current_user_can( 'products', 'delete' ) ) : ?>
+								<?php if ( $storesuite_can_delete_products ) : ?>
 									<option value="trash"><?php esc_html_e( 'Move to Trash', 'storesuite' ); ?></option>
 								<?php endif; ?>
-								<option value="export"><?php esc_html_e( 'Export', 'storesuite' ); ?></option>
+								<?php if ( $storesuite_can_export_products ) : ?>
+									<option value="export"><?php esc_html_e( 'Export', 'storesuite' ); ?></option>
+								<?php endif; ?>
 							</select>
 							<button type="submit" id="storesuite-product-doaction" class="my-storesuite-button" form="storesuite-product-bulk-actions" disabled><?php esc_html_e( 'Apply', 'storesuite' ); ?></button>
 						</div>
 					</div>
+					<?php endif; ?>
 					<div class="col-md storesuite-toolbar-search">
 						<form action="" method="get" role="search" class="storesuite-search-form">
 							<?php storesuite_get_template_part( 'shared/list-search-input', '', array( 'label' => __( 'Search Product', 'storesuite' ) ) ); ?>
@@ -149,6 +159,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 								</a>
 							</div>
 							<?php endif; ?>
+							<?php if ( $storesuite_can_export_products ) : ?>
 							<div class="col-auto">
 									<button type="button" class="my-storesuite-button storesuite-export-toggle" id="storesuite-export-toggle" aria-label="<?php esc_attr_e( 'Export', 'storesuite' ); ?>" aria-controls="storesuite-product-export-modal" aria-expanded="false">
 									<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true" focusable="false">
@@ -157,6 +168,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 									<span class="storesuite-button-label"><?php esc_html_e( 'Export', 'storesuite' ); ?></span>
 								</button>
 							</div>
+							<?php endif; ?>
 							<div class="col-auto">
 								<button type="button" class="my-storesuite-button storesuite-filter-toggle" id="storesuite-filter-toggle" aria-label="<?php esc_attr_e( 'Filter', 'storesuite' ); ?>" aria-controls="storesuite-filter-offcanvas" aria-expanded="false">
 									<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
@@ -196,6 +208,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 				<table class="my-storesuite-tbl my-storesuite-product-list-table storesuite-list-table">
 					<thead>
 						<tr>
+							<?php if ( $storesuite_has_product_bulk ) : ?>
 							<th class="check-column">
 								<label class="my-storesuite-checkbox">
 									<input type="checkbox" id="cb-select-all-products" class="my-storesuite-checkbox-input" aria-label="<?php esc_attr_e( 'Select all', 'storesuite' ); ?>">
@@ -207,6 +220,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 									</span>
 								</label>
 							</th>
+							<?php endif; ?>
 							<th><?php esc_html_e( 'Image', 'storesuite' ); ?></th>
 							<th><?php esc_html_e( 'Name', 'storesuite' ); ?></th>
 							<th><?php esc_html_e( 'Category', 'storesuite' ); ?></th>
@@ -272,9 +286,13 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 				?>
 				</div>
 			</form>
-			<?php storesuite_get_template_part( 'products/product-bulk-edit-modal' ); ?>
-			<?php storesuite_get_template_part( 'products/product-quick-edit-modal' ); ?>
-			<?php storesuite_get_template_part( 'products/product-export-modal' ); ?>
+			<?php if ( $storesuite_can_edit_products ) : ?>
+				<?php storesuite_get_template_part( 'products/product-bulk-edit-modal' ); ?>
+				<?php storesuite_get_template_part( 'products/product-quick-edit-modal' ); ?>
+			<?php endif; ?>
+			<?php if ( $storesuite_can_export_products ) : ?>
+				<?php storesuite_get_template_part( 'products/product-export-modal' ); ?>
+			<?php endif; ?>
 		</main>
 		<?php do_action( 'storesuite_dashboard_content_after' ); ?>
 	</div>

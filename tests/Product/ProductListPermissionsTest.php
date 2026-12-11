@@ -56,8 +56,11 @@ class ProductListPermissionsTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Blue Mug', $html );
 		$this->assertStringNotContainsString( 'storesuite-toolbar-add', $html, 'No Add Product button.' );
 		$this->assertStringNotContainsString( 'storesuite-import-link', $html, 'No Import button.' );
-		$this->assertStringContainsString( 'storesuite-export-toggle', $html, 'Export needs only view.' );
-		$this->assertStringContainsString( 'id="storesuite-product-export-modal"', $html, 'The Export button has its dialog to open.' );
+		$this->assertStringNotContainsString( 'storesuite-export-toggle', $html, 'No Export button without export.' );
+		$this->assertStringNotContainsString( 'id="storesuite-product-export-modal"', $html, 'No Export dialog without export.' );
+		$this->assertStringNotContainsString( '<option value="export">', $html, 'No bulk export without export.' );
+		$this->assertStringNotContainsString( 'bulk-action-selector-products', $html, 'No bulk menu without a bulk action.' );
+		$this->assertStringNotContainsString( 'type="checkbox"', $html, 'No row checkboxes without a bulk action.' );
 		$this->assertStringNotContainsString( 'storesuite-item-inline-edit', $html, 'No Quick edit.' );
 		$this->assertStringNotContainsString( 'storesuite-delete-product', $html, 'No Delete.' );
 		$this->assertStringNotContainsString( '<option value="edit">', $html, 'No bulk edit.' );
@@ -89,6 +92,15 @@ class ProductListPermissionsTest extends WP_UnitTestCase {
 		$html = $this->render_list();
 		$this->assertStringContainsString( 'storesuite-toolbar-add', $html );
 		$this->assertStringContainsString( 'storesuite-import-link', $html );
+		$this->assertStringNotContainsString( 'storesuite-export-toggle', $html );
+
+		$this->sign_in_as_staff( 'products.view', 'products.export' );
+		$html = $this->render_list();
+		$this->assertStringContainsString( 'storesuite-export-toggle', $html );
+		$this->assertStringContainsString( 'id="storesuite-product-export-modal"', $html );
+		$this->assertStringContainsString( '<option value="export">', $html );
+		$this->assertStringContainsString( 'cb-select-all-products', $html );
+		$this->assertStringContainsString( 'name="bulk_product_ids[]"', $html );
 	}
 
 	public function test_the_title_add_button_needs_add() {

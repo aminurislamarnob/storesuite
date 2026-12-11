@@ -248,6 +248,7 @@ class PermissionsEnforcer {
 				'create' => array( 'edit_products', 'edit_published_products', 'publish_products', 'assign_product_terms', 'upload_files' ),
 				'edit'   => array( 'edit_products', 'edit_published_products', 'edit_others_products', 'edit_private_products', 'read_private_products', 'publish_products', 'assign_product_terms', 'upload_files' ),
 				'delete' => array( 'delete_products', 'delete_published_products', 'delete_others_products', 'delete_private_products' ),
+				'export' => array( 'read_private_products' ),
 			),
 			'orders'     => array(
 				'view'   => array( 'read_private_shop_orders' ),

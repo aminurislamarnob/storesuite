@@ -267,7 +267,7 @@ class ModuleTest extends WP_UnitTestCase {
 			array(
 				'key'     => 'products',
 				'label'   => 'Products',
-				'actions' => array( 'view', 'create', 'edit', 'delete' ),
+				'actions' => array( 'view', 'create', 'edit', 'delete', 'export' ),
 			),
 			$config['areas'][0]
 		);

@@ -242,28 +242,13 @@
 			this.$form.find( '.storesuite-export-submit' ).prop( 'disabled', false );
 		},
 
-		generateFilename: function () {
-			var now = new Date();
-			return (
-				'storesuite-product-export-' +
-				now.getDate() +
-				'-' +
-				( now.getMonth() + 1 ) +
-				'-' +
-				now.getFullYear() +
-				'-' +
-				now.getTime() +
-				'.csv'
-			);
-		},
-
 		onSubmit: function () {
 			this.$form.find( '.storesuite-export-progress' ).val( 0 );
 			this.$form.find( '.storesuite-export-submit' ).prop( 'disabled', true );
-			this.processStep( 1, '', this.generateFilename() );
+			this.processStep( 1, '' );
 		},
 
-		processStep: function ( step, columns, filename ) {
+		processStep: function ( step, columns ) {
 			var self = this;
 			var config = this.config();
 
@@ -291,7 +276,6 @@
 						self.$form
 							.find( '#storesuite-export-product-ids' )
 							.val() || '',
-					filename: filename,
 				},
 				success: function ( response ) {
 					if ( ! response || ! response.success ) {
@@ -323,8 +307,7 @@
 						.val( data.percentage );
 					self.processStep(
 						parseInt( data.step, 10 ),
-						data.columns,
-						filename
+						data.columns
 					);
 				},
 				error: function ( xhr ) {

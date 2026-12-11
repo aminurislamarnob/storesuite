@@ -154,8 +154,8 @@ class PermissionList {
 			// product form.
 			'storesuite_add_attribute_term'          => 'attributes.create',
 			// Export.
-			'storesuite_product_export'              => 'products.view',
-			'storesuite_download_product_csv'        => 'products.view',
+			'storesuite_product_export'              => 'products.export',
+			'storesuite_download_product_csv'        => 'products.export',
 			// AI on the product form.
 			'storesuite_generate_product_bundle'     => array( 'any' => array( 'products.create', 'products.edit' ) ),
 			'storesuite_generate_product_image'      => array( 'any' => array( 'products.create', 'products.edit' ) ),

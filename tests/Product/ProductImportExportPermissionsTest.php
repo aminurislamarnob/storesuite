@@ -9,12 +9,14 @@ namespace PluginizeLab\StoreSuite\Tests\Product;
 
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Installer;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\PermissionsEnforcer;
+use PluginizeLab\StoreSuite\Modules\EmployeeManager\Roles;
+use PluginizeLab\StoreSuite\Permission\Registry;
 use PluginizeLab\StoreSuite\Product\ProductExportController;
 use PluginizeLab\StoreSuite\Test\StoreSuiteAjaxTestCase;
 
 /**
- * Export needs Products view; import needs Products add, plus edit when it
- * updates existing products.
+ * Export needs Products export and binds generated files to the requesting user;
+ * import needs Products create, plus edit when it updates existing products.
  */
 class ProductImportExportPermissionsTest extends StoreSuiteAjaxTestCase {
 
@@ -32,53 +34,172 @@ class ProductImportExportPermissionsTest extends StoreSuiteAjaxTestCase {
 		parent::set_up();
 		( new PermissionsEnforcer() )->register();
 		$this->create_dashboard_page();
+		$this->create_storesuite_users();
 	}
 
 	/**
 	 * Clear the request.
 	 */
 	public function tear_down() {
-		unset( $_REQUEST['update_existing'], $_GET['update_existing'] );
+		unset( $_REQUEST['update_existing'], $_GET['update_existing'], $_GET['nonce'], $_GET['filename'] );
 		parent::tear_down();
 	}
 
-	public function test_view_only_staff_export_products_without_owner_access() {
+	/**
+	 * Dispatch the GET CSV download action and return either streamed output or wp_die message.
+	 *
+	 * @param array $query_args GET parameters.
+	 * @return array{died:bool,message:string,output:string}
+	 */
+	private function dispatch_download( array $query_args ) {
+		$_POST                = array();
+		$_GET                 = $query_args;
+		$_REQUEST             = $query_args;
+		$this->_last_response = '';
+
+		try {
+			$this->_handleAjax( 'storesuite_download_product_csv' );
+		} catch ( \WPAjaxDieContinueException $e ) {
+			return array(
+				'died'    => false,
+				'message' => '',
+				'output'  => $this->_last_response,
+			);
+		} catch ( \WPAjaxDieStopException $e ) {
+			return array(
+				'died'    => '' !== $e->getMessage(),
+				'message' => $e->getMessage(),
+				'output'  => $this->_last_response,
+			);
+		}
+
+		return array(
+			'died'    => false,
+			'message' => '',
+			'output'  => $this->_last_response,
+		);
+	}
+
+	public function test_products_area_offers_export_and_full_product_roles_receive_it() {
+		$this->assertTrue( Registry::offers( 'products', 'export' ) );
+		$this->assertSame(
+			array( 'view', 'create', 'edit', 'delete', 'export' ),
+			Registry::areas()['products']['actions']
+		);
+
+		wp_roles()->for_site();
+		Roles::install();
+
+		$this->assertTrue( get_role( 'storesuite_shop_manager' )->has_cap( 'storesuite_products_export' ) );
+		$this->assertTrue( get_role( 'storesuite_product_editor' )->has_cap( 'storesuite_products_export' ) );
+		$this->assertFalse( get_role( 'storesuite_read_only' )->has_cap( 'storesuite_products_export' ) );
+		$this->assertFalse( get_role( 'storesuite_order_fulfiller' )->has_cap( 'storesuite_products_export' ) );
+
+		// Existing sites upgrading from role version 4 receive products.export automatically.
+		get_role( 'storesuite_shop_manager' )->remove_cap( 'storesuite_products_export' );
+		get_role( 'storesuite_product_editor' )->remove_cap( 'storesuite_products_export' );
+		update_option( Roles::VERSION_OPTION, '4' );
+		Roles::maybe_upgrade();
+
+		$this->assertTrue( get_role( 'storesuite_shop_manager' )->has_cap( 'storesuite_products_export' ) );
+		$this->assertTrue( get_role( 'storesuite_product_editor' )->has_cap( 'storesuite_products_export' ) );
+	}
+
+	public function test_both_export_requests_refuse_staff_without_products_export() {
+		$this->sign_in_as_staff( 'products.view', 'products.create', 'products.edit', 'products.delete' );
+
+		$batch = $this->do_ajax( 'storesuite_product_export', array(), ProductExportController::EXPORT_NONCE );
+		$this->assertSame( 'storesuite_forbidden', $batch['data']['code'] ?? '' );
+
+		$download = $this->dispatch_download(
+			array(
+				'nonce' => wp_create_nonce( ProductExportController::DOWNLOAD_NONCE ),
+			)
+		);
+		$decoded = json_decode( $download['output'], true );
+		$this->assertSame( 'storesuite_forbidden', $decoded['data']['code'] ?? '' );
+	}
+
+	public function test_export_binds_server_chosen_file_to_requesting_user_and_prevents_cross_user_access() {
 		$product = new \WC_Product_Simple();
 		$product->set_name( 'Blue Mug' );
 		$product->save();
 
-		$this->sign_in_as_staff( 'products.view' );
-		$held = null;
-		add_action(
-			'woocommerce_product_export_rows',
-			function ( $rows ) use ( &$held ) {
-				$held = current_user_can( 'manage_woocommerce' );
-				return $rows;
+		$uploads_dir = trailingslashit( wp_upload_dir()['basedir'] );
+		$decoy_path  = $uploads_dir . 'existing-upload.csv';
+		file_put_contents( $decoy_path, 'KEEP-INTACT' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+
+		try {
+			$staff_a = $this->sign_in_as_staff( 'products.view', 'products.export' );
+			$held    = null;
+			add_action(
+				'woocommerce_product_export_rows',
+				function ( $rows ) use ( &$held ) {
+					$held = current_user_can( 'manage_woocommerce' );
+					return $rows;
+				}
+			);
+
+			$response = $this->do_ajax(
+				'storesuite_product_export',
+				array( 'filename' => 'existing-upload.csv' ),
+				ProductExportController::EXPORT_NONCE
+			);
+
+			$this->assertTrue( $response['success'], wp_json_encode( $response ) );
+			$this->assertSame( 'done', $response['data']['step'] );
+			$this->assertStringNotContainsString( 'filename=', $response['data']['url'], 'Download URL carries no filename.' );
+			$this->assertFalse( $held, 'Export is not lent manage_woocommerce.' );
+			$this->assertSame( 'KEEP-INTACT', file_get_contents( $decoy_path ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+
+			// Second staff user with products.export cannot download or delete Staff A's export or the decoy file.
+			$this->sign_in_as_staff( 'products.view', 'products.export' );
+			$other_attempt = $this->dispatch_download(
+				array(
+					'nonce'    => wp_create_nonce( ProductExportController::DOWNLOAD_NONCE ),
+					'filename' => 'existing-upload.csv',
+				)
+			);
+			$this->assertTrue( $other_attempt['died'], 'User without their own fresh export must be refused.' );
+			$this->assertStringNotContainsString( 'Blue Mug', $other_attempt['output'] );
+			$this->assertStringNotContainsString( 'KEEP-INTACT', $other_attempt['output'] );
+			$this->assertFileExists( $decoy_path );
+
+			// Staff A downloads their own freshly generated export without passing a filename.
+			wp_set_current_user( 0 );
+			wp_set_current_user( $staff_a );
+			$own_download = $this->dispatch_download(
+				array(
+					'nonce' => wp_create_nonce( ProductExportController::DOWNLOAD_NONCE ),
+				)
+			);
+			$this->assertFalse( $own_download['died'], 'Valid owner download should stream CSV: ' . $own_download['message'] );
+			$this->assertStringContainsString( 'Blue Mug', $own_download['output'] );
+
+			// A second download of the same export is refused once consumed.
+			$replay = $this->dispatch_download(
+				array(
+					'nonce' => wp_create_nonce( ProductExportController::DOWNLOAD_NONCE ),
+				)
+			);
+			$this->assertTrue( $replay['died'] );
+
+			// Store owners continue to export and download cleanly.
+			wp_set_current_user( $this->shop_manager_id );
+			$owner_batch = $this->do_ajax( 'storesuite_product_export', array(), ProductExportController::EXPORT_NONCE );
+			$this->assertTrue( $owner_batch['success'] );
+			$owner_dl = $this->dispatch_download(
+				array(
+					'nonce' => wp_create_nonce( ProductExportController::DOWNLOAD_NONCE ),
+				)
+			);
+			$this->assertFalse( $owner_dl['died'] );
+			$this->assertStringContainsString( 'Blue Mug', $owner_dl['output'] );
+		} finally {
+			if ( file_exists( $decoy_path ) ) {
+				wp_delete_file( $decoy_path );
 			}
-		);
-
-		$response = $this->do_ajax(
-			'storesuite_product_export',
-			array( 'filename' => 'staff-export.csv' ),
-			ProductExportController::EXPORT_NONCE
-		);
-
-		$file = trailingslashit( wp_upload_dir()['basedir'] ) . 'staff-export.csv';
-		$csv  = file_exists( $file ) ? file_get_contents( $file ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
-		wp_delete_file( $file );
-
-		$this->assertTrue( $response['success'], wp_json_encode( $response ) );
-		$this->assertSame( 'done', $response['data']['step'] );
-		$this->assertStringContainsString( 'Blue Mug', $csv );
-		$this->assertFalse( $held, 'Export is no longer lent manage_woocommerce.' );
-	}
-
-	public function test_export_needs_view() {
-		$this->sign_in_as_staff( 'orders.view' );
-
-		$response = $this->do_ajax( 'storesuite_product_export', array( 'filename' => 'no.csv' ), ProductExportController::EXPORT_NONCE );
-
-		$this->assertSame( 'storesuite_forbidden', $response['data']['code'] );
+		}
 	}
 
 	public function test_the_import_page_follows_add_and_edit() {

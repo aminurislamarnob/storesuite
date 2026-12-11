@@ -433,7 +433,7 @@ class RestControllerTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'orders' => array( 'view', 'edit' ) ), $roles['storesuite_order_fulfiller'] );
 		$this->assertSame(
 			array(
-				'products'   => $crud,
+				'products'   => array( 'view', 'create', 'edit', 'delete', 'export' ),
 				'categories' => $crud,
 				'tags'       => $crud,
 				'brands'     => $crud,
