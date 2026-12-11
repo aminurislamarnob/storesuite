@@ -921,6 +921,12 @@ class RestControllerTest extends WP_UnitTestCase {
 		$this->assertSame( 0, StockLog::query( array( 'product_id' => $product->get_id() ) )['total'] );
 	}
 
+	public function test_inventory_rejects_page_and_bulk_sizes_over_one_hundred() {
+		$this->assertSame( 400, $this->dispatch( 'GET', '/inventory', array( 'per_page' => 101 ) )->get_status() );
+		$this->assertSame( 400, $this->dispatch( 'GET', '/inventory/log', array( 'per_page' => 101 ) )->get_status() );
+		$this->assertSame( 400, $this->dispatch( 'POST', '/inventory/bulk', array( 'ids' => range( 100001, 100101 ) ) )->get_status() );
+	}
+
 	public function test_set_item_stock_returns_400_for_unknown_products() {
 		$response = $this->dispatch( 'POST', '/inventory/999999/stock', array( 'qty' => 9 ) );
 

@@ -265,4 +265,9 @@ class RestControllerTest extends StoreSuiteTestCase {
 
 		$this->assertSame( '', $row['product']['url'] );
 	}
+	public function test_review_lists_reject_page_sizes_over_one_hundred() {
+		$this->assertSame( 400, $this->dispatch( 'GET', '/reviews', array( 'per_page' => 101 ) )->get_status() );
+		$this->assertSame( 400, $this->dispatch( 'GET', '/reviews/products', array( 'per_page' => 101 ) )->get_status() );
+	}
+
 }
