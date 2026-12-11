@@ -438,7 +438,15 @@ class PermissionList {
 
 		// The orders list filters by customer, so search needs only view.
 		$entries[ 'wc_ajax:' . OrderPermissions::CUSTOMER_SEARCH ]  = array( 'needs' => 'orders.view' );
-		$entries[ 'wc_ajax:' . OrderPermissions::CUSTOMER_DETAILS ] = array( 'needs' => array( 'any' => array( 'orders.create', 'orders.edit' ) ) );
+		$entries[ 'wc_ajax:' . OrderPermissions::CUSTOMER_DETAILS ] = array(
+			'variants' => array(
+				array(
+					'label'   => 'customer account',
+					'request' => array( 'user_id' => '@customer' ),
+					'needs'   => array( 'any' => array( 'orders.create', 'orders.edit' ) ),
+				),
+			),
+		);
 
 		// The orders list bulk actions: a status change edits, the trash deletes.
 		$bulk = static function ( $action ) {

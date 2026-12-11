@@ -659,6 +659,7 @@ class PermissionCoverageTest extends StoreSuiteAjaxTestCase {
 		$this->assertIsInt( $employee );
 
 		return array(
+			'@customer'         => self::factory()->user->create( array( 'role' => 'customer' ) ),
 			'@employee'        => $employee,
 			'@customer_profile' => 'r-' . self::factory()->user->create( array( 'role' => 'customer' ) ),
 			'@order'            => $order->get_id(),

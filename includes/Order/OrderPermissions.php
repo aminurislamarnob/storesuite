@@ -76,6 +76,8 @@ class OrderPermissions {
 		}
 
 		add_filter( 'woocommerce_admin_order_should_render_refunds', array( $this, 'hide_refund_button' ) );
+		add_filter( 'woocommerce_customer_search_customers', array( $this, 'scope_customer_search' ) );
+		add_filter( 'woocommerce_json_search_found_customers', array( $this, 'filter_customer_matches' ), PHP_INT_MAX );
 	}
 
 	/**
@@ -86,6 +88,50 @@ class OrderPermissions {
 	 */
 	public static function is_staff() {
 		return current_user_can( Registry::cap( 'access_dashboard' ) ) && ! current_user_can( 'manage_woocommerce' );
+	}
+
+	/**
+	 * Whether an account can appear in the order customer picker.
+	 *
+	 * @param int $user_id User ID.
+	 * @return bool
+	 */
+	public static function can_lookup_customer( $user_id ) {
+		$user = $user_id ? get_userdata( $user_id ) : false;
+		return $user && ( ! self::is_staff() || (
+			array( 'customer' ) === array_values( $user->roles )
+			&& ! user_can( $user, Registry::cap( 'access_dashboard' ) )
+			&& ! user_can( $user, 'manage_woocommerce' )
+			&& ! user_can( $user, 'manage_options' )
+		) );
+	}
+
+	/**
+	 * Search customer roles before WooCommerce applies its result limit.
+	 *
+	 * @param array $query WP_User_Query arguments.
+	 * @return array
+	 */
+	public function scope_customer_search( $query ) {
+		if ( self::is_staff() && doing_action( 'wp_ajax_' . self::CUSTOMER_SEARCH ) ) {
+			$query['role'] = 'customer';
+		}
+
+		return $query;
+	}
+
+	/**
+	 * Check each search result, including WooCommerce's direct ID match.
+	 *
+	 * @param array $matches Customer labels keyed by user ID.
+	 * @return array
+	 */
+	public function filter_customer_matches( $matches ) {
+		if ( ! self::is_staff() || ! doing_action( 'wp_ajax_' . self::CUSTOMER_SEARCH ) ) {
+			return $matches;
+		}
+
+		return array_filter( $matches, array( self::class, 'can_lookup_customer' ), ARRAY_FILTER_USE_KEY );
 	}
 
 	/**
@@ -268,6 +314,12 @@ class OrderPermissions {
 		}
 
 		if ( ! storesuite_current_user_can( 'orders', 'create' ) && ! storesuite_current_user_can( 'orders', 'edit' ) ) {
+			storesuite_ajax_forbidden();
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Select the permitted customer before WooCommerce checks the nonce.
+		$customer_id = isset( $_POST['user_id'] ) && is_scalar( $_POST['user_id'] ) ? absint( $_POST['user_id'] ) : 0;
+		if ( ! self::can_lookup_customer( $customer_id ) ) {
 			storesuite_ajax_forbidden();
 		}
 	}

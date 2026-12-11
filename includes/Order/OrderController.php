@@ -288,7 +288,11 @@ class OrderController {
 
 			// Set customer id.
 			if ( isset( $_POST['customer_id'] ) ) {
-				$order->set_customer_id( is_numeric( $_POST['customer_id'] ) ? absint( $_POST['customer_id'] ) : 0 );
+				$customer_id = is_numeric( $_POST['customer_id'] ) ? absint( $_POST['customer_id'] ) : 0;
+				if ( $customer_id && OrderPermissions::is_staff() && $order->get_customer_id() !== $customer_id && ! OrderPermissions::can_lookup_customer( $customer_id ) ) {
+					wp_send_json_error( array( 'message' => __( 'Select a customer account for this order.', 'storesuite' ) ), 403 );
+				}
+				$order->set_customer_id( $customer_id );
 			}
 
 			// Handle button actions.

@@ -59,11 +59,9 @@ storesuite_get_template_part(
 				<?php
 				$user_string = '';
 				$user_id     = '';
-
-		        // phpcs:disable WordPress.Security.NonceVerification.Recommended
-				if ( ! empty( $_GET['_customer_user'] ) ) {
-					$user_id = absint( $_GET['_customer_user'] );
-					$user    = get_user_by( 'id', $user_id );
+				if ( \PluginizeLab\StoreSuite\Order\OrderPermissions::can_lookup_customer( $current_customer_user ) ) {
+					$user    = get_userdata( $current_customer_user );
+					$user_id = $user->ID;
 
 					$user_string = sprintf(
 						/* translators: 1: user display name 2: user ID 3: user email */

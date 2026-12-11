@@ -71,7 +71,7 @@ class OrderManager {
 		}
 
 		// Filter by specific customer (WooCommerce-style)
-		if ( $customer_id > 0 ) {
+		if ( $customer_id > 0 && ( ! OrderPermissions::is_staff() || OrderPermissions::can_lookup_customer( $customer_id ) ) ) {
 			$args['customer'] = $customer_id;
 		}
 

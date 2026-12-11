@@ -11,6 +11,7 @@ namespace PluginizeLab\StoreSuite\Tests\Order;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Installer;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\PermissionsEnforcer;
 use PluginizeLab\StoreSuite\Test\StoreSuiteAjaxTestCase;
+use PluginizeLab\StoreSuite\Order\OrderPermissions;
 
 /**
  * Runs the order requests as staff with the Employee Manager's capability
@@ -154,6 +155,18 @@ class OrderPermissionsTest extends StoreSuiteAjaxTestCase {
 		$this->assertTrue( $response['success'], wp_json_encode( $response ) );
 		$this->assertSame( 'completed', wc_get_order( $order->get_id() )->get_status() );
 		$this->assertFalse( $this->owner_cap_at_save );
+	}
+
+	public function test_order_customer_lookup_uses_only_customer_accounts_for_staff() {
+		$customer = self::factory()->user->create( array( 'role' => 'customer' ) );
+		$manager  = self::factory()->user->create( array( 'role' => 'shop_manager' ) );
+		$this->sign_in_as_staff( 'orders.edit' );
+
+		$this->assertTrue( OrderPermissions::can_lookup_customer( $customer ) );
+		$this->assertFalse( OrderPermissions::can_lookup_customer( $manager ) );
+
+		wp_set_current_user( $manager );
+		$this->assertTrue( OrderPermissions::can_lookup_customer( $manager ) );
 	}
 
 	public function test_view_only_staff_search_customers_for_the_orders_filter() {
