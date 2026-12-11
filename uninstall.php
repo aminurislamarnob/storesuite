@@ -122,6 +122,10 @@ if ( ! function_exists( 'storesuite_uninstall_site' ) ) {
 		delete_option( 'storesuite_flush_rewrite_rules' );
 		delete_option( 'storesuite_rewrite_version' );
 		delete_option( 'storesuite_db_version' );
+		delete_option( 'storesuite_sales_recount_cursor' );
+		if ( function_exists( 'as_unschedule_all_actions' ) && did_action( 'action_scheduler_init' ) ) {
+			as_unschedule_all_actions( 'storesuite_recount_product_sales', null, 'storesuite' );
+		}
 		delete_option( 'storesuite_myshopdashboard_page_id' );
 		delete_option( 'storesuite_notifications_last_id' );
 		delete_option( 'storesuite_endpoints_signature' );
