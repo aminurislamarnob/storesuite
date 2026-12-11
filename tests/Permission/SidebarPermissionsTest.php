@@ -25,6 +25,8 @@ class SidebarPermissionsTest extends WP_UnitTestCase {
 	private function sidebar_for( array $caps ) {
 		$user_id = self::factory()->user->create( array( 'role' => '' ) );
 		$user    = get_user_by( 'id', $user_id );
+		storesuite_tests_select_employee_manager();
+
 		foreach ( array_merge( array( 'storesuite_access_dashboard' ), $caps ) as $cap ) {
 			$user->add_cap( $cap );
 		}

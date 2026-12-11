@@ -204,6 +204,7 @@ class ModuleTest extends WP_UnitTestCase {
 	}
 
 	public function test_load_template_checks_the_permission_of_the_requested_view() {
+		storesuite_tests_select_employee_manager();
 		$user = self::factory()->user->create();
 		get_user_by( 'id', $user )->add_cap( 'storesuite_access_dashboard' );
 		get_user_by( 'id', $user )->add_cap( 'storesuite_roles_view' );
@@ -216,6 +217,7 @@ class ModuleTest extends WP_UnitTestCase {
 	}
 
 	public function test_the_app_config_names_the_users_own_team_and_roles_actions() {
+		storesuite_tests_select_employee_manager();
 		$module = $this->make_module();
 		add_filter( 'storesuite_capability_registry', array( $module, 'register_areas' ) );
 
@@ -313,6 +315,7 @@ class ModuleTest extends WP_UnitTestCase {
 	}
 
 	public function test_the_app_config_lists_the_views_the_user_may_switch_to() {
+		storesuite_tests_select_employee_manager();
 		Roles::install();
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'shop_manager' ) ) );
 		$rina = EmployeeManager::create(

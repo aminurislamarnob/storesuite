@@ -9,6 +9,7 @@
 
 namespace PluginizeLab\StoreSuite\Tests\EmployeeManager;
 
+use PluginizeLab\StoreSuite\Module\Manager;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\EmployeeManager;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Installer;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\PermissionsEnforcer;
@@ -34,6 +35,7 @@ class PermissionsEnforcerTest extends WP_UnitTestCase {
 	 */
 	public function set_up() {
 		parent::set_up();
+		storesuite_tests_select_employee_manager();
 		wp_roles()->for_site();
 		Roles::install();
 		( new PermissionsEnforcer() )->register();
@@ -159,6 +161,30 @@ class PermissionsEnforcerTest extends WP_UnitTestCase {
 		$this->assertFalse( storesuite_current_user_can( 'access_dashboard' ) );
 		$this->assertFalse( current_user_can( 'manage_woocommerce' ) );
 		$this->assertFalse( current_user_can( 'edit_products' ) );
+	}
+
+	public function test_switching_employee_manager_off_removes_staff_access_until_reenabled() {
+		$staff_id = $this->sign_in_with( array( 'products' => array( 'view' ) ) );
+		update_option( Manager::ACTIVE_OPTION, array( 'employee-manager' ) );
+		$this->assertTrue( storesuite_current_user_can( 'access_dashboard' ) );
+
+		update_option( Manager::ACTIVE_OPTION, array() );
+		$this->assertFalse( storesuite_current_user_can( 'access_dashboard' ) );
+		$this->assertFalse( storesuite_current_user_can( 'products' ) );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'shop_manager' ) ) );
+		$this->assertTrue( storesuite_current_user_can( 'access_dashboard' ) );
+
+		wp_set_current_user( $staff_id );
+		update_option( Manager::ACTIVE_OPTION, array( 'employee-manager' ) );
+		$this->assertTrue( storesuite_current_user_can( 'products' ) );
+
+		EmployeeManager::set_status( $staff_id, 'suspended' );
+		update_option( Manager::ACTIVE_OPTION, array() );
+		$this->assertFalse( storesuite_current_user_can( 'access_dashboard' ) );
+		update_option( Manager::ACTIVE_OPTION, array( 'employee-manager' ) );
+		$this->assertFalse( storesuite_current_user_can( 'access_dashboard' ) );
+		$this->assertSame( 'suspended', EmployeeManager::get_record( $staff_id )['status'] );
 	}
 
 	public function test_store_owners_are_left_alone() {

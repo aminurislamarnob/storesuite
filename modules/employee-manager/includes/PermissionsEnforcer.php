@@ -102,7 +102,7 @@ class PermissionsEnforcer {
 		}
 
 		$user_id = get_current_user_id();
-		if ( ! $user_id || self::is_suspended( $user_id ) ) {
+		if ( ! $user_id || ! storesuite_staff_access_is_enabled() || self::is_suspended( $user_id ) ) {
 			return $allcaps;
 		}
 

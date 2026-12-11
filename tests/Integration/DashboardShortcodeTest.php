@@ -73,6 +73,7 @@ class DashboardShortcodeTest extends WP_UnitTestCase {
 	}
 
 	public function test_area_denied_by_the_permission_filter_renders_the_no_permission_template() {
+		storesuite_tests_select_employee_manager();
 		// A user who may enter the dashboard but is denied the categories area.
 		// Managers short-circuit storesuite_current_user_can(), so this models
 		// a granular-permission role (e.g. from a permissions module).

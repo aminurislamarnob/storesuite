@@ -147,6 +147,7 @@ class MainTest extends StoreSuiteTestCase {
 	}
 
 	public function test_always_blocked_staff_role_redirects_to_dashboard_even_when_general_setting_is_off() {
+		storesuite_tests_select_employee_manager();
 		$this->create_dashboard_page();
 		$this->set_storesuite_option( 'storesuite_prevent_admin_access', 'no' );
 

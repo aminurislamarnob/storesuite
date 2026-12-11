@@ -175,3 +175,20 @@ add_filter(
 	PHP_INT_MAX,
 	3
 );
+
+
+/**
+ * Select Employee Manager for a test that constructs staff fixtures.
+ *
+ * Tests that need module hooks register them alongside their other fixtures.
+ *
+ * @return void
+ */
+function storesuite_tests_select_employee_manager() {
+	$option = \PluginizeLab\StoreSuite\Module\Manager::ACTIVE_OPTION;
+	$active = (array) get_option( $option, array() );
+	if ( ! in_array( 'employee-manager', $active, true ) ) {
+		$active[] = 'employee-manager';
+		update_option( $option, $active );
+	}
+}

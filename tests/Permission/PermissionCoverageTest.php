@@ -78,6 +78,7 @@ class PermissionCoverageTest extends StoreSuiteAjaxTestCase {
 	 */
 	public function set_up() {
 		parent::set_up();
+		storesuite_tests_select_employee_manager();
 
 		$this->fixtures = $this->create_fixtures();
 		add_filter( 'woocommerce_rest_should_lazy_load_namespace', '__return_false' );

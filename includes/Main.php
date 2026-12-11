@@ -212,7 +212,7 @@ class Main {
 
 		// 2) Non-admins who can manage WooCommerce, or hold a granular
 		// StoreSuite dashboard capability → StoreSuite dashboard.
-		if ( user_can( $user, 'manage_woocommerce' ) || user_can( $user, 'storesuite_access_dashboard' ) ) {
+		if ( user_can( $user, 'manage_woocommerce' ) || ( storesuite_staff_access_is_enabled() && user_can( $user, 'storesuite_access_dashboard' ) ) ) {
 			$dashboard_url = $this->get_storesuite_dashboard_url();
 
 			if ( $dashboard_url ) {

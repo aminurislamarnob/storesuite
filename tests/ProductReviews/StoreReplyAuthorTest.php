@@ -45,6 +45,7 @@ class StoreReplyAuthorTest extends StoreSuiteTestCase {
 	 */
 	public function set_up() {
 		parent::set_up();
+		storesuite_tests_select_employee_manager();
 
 		wp_roles()->for_site();
 		$GLOBALS['wp_rest_server'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited

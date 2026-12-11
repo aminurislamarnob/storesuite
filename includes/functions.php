@@ -494,6 +494,16 @@ function storesuite_permission_cap( $area, $action = 'view' ) {
 }
 
 /**
+ * Whether Employee Manager is enabled for staff dashboard access.
+ *
+ * @return bool
+ */
+function storesuite_staff_access_is_enabled() {
+	$modules = pluginizelab_storesuite()->modules;
+	return $modules && $modules->is_active( 'employee-manager' );
+}
+
+/**
  * Check whether the current user may take an action in a StoreSuite area.
  *
  * Users who can `manage_woocommerce` (store owners: admins and shop managers)
@@ -517,6 +527,10 @@ function storesuite_current_user_can( $area, $action = 'view', $object_id = 0 ) 
 	// Store owners are all-powerful and always pass, regardless of the filter.
 	if ( current_user_can( 'manage_woocommerce' ) ) {
 		return true;
+	}
+
+	if ( ! storesuite_staff_access_is_enabled() ) {
+		return false;
 	}
 
 	$allowed = current_user_can( storesuite_permission_cap( $area, $action ) );

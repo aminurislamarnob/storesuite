@@ -7,6 +7,8 @@ import {
 	Button,
 	Card,
 	CardBody,
+	Flex,
+	Modal,
 	Spinner,
 	ToggleControl,
 } from '@wordpress/components';
@@ -28,6 +30,7 @@ const ModulesSettings = () => {
 	const [ modules, setModules ] = useState( [] );
 	const [ isLoading, setIsLoading ] = useState( true );
 	const [ busySlug, setBusySlug ] = useState( null );
+	const [ moduleToDeactivate, setModuleToDeactivate ] = useState( null );
 	const { createSuccessNotice, createErrorNotice } =
 		useDispatch( noticesStore );
 
@@ -145,6 +148,38 @@ const ModulesSettings = () => {
 
 	return (
 		<div className="storesuite-section" id="storesuite-modules-settings">
+			{ moduleToDeactivate && (
+				<Modal
+					title={ __( 'Deactivate Employee Manager?', 'storesuite' ) }
+					onRequestClose={ () => setModuleToDeactivate( null ) }
+					size="small"
+				>
+					<p>
+						{ __(
+							'Staff will lose access to StoreSuite until you reactivate Employee Manager.',
+							'storesuite'
+						) }
+					</p>
+					<Flex justify="flex-end">
+						<Button
+							variant="tertiary"
+							onClick={ () => setModuleToDeactivate( null ) }
+						>
+							{ __( 'Cancel', 'storesuite' ) }
+						</Button>
+						<Button
+							variant="primary"
+							isDestructive
+							onClick={ () => {
+								setModuleToDeactivate( null );
+								toggle( moduleToDeactivate );
+							} }
+						>
+							{ __( 'Deactivate', 'storesuite' ) }
+						</Button>
+					</Flex>
+				</Modal>
+			) }
 			<Card className="storesuite-form-header-card">
 				<CardBody className="storesuite-form-section-header">
 					<h3 className="storesuite-section-title">
@@ -258,7 +293,19 @@ const ModulesSettings = () => {
 												( isBlocked && ! module.active )
 											}
 											help={ help }
-											onChange={ () => toggle( module ) }
+											onChange={ () => {
+												if (
+													module.active &&
+													'employee-manager' ===
+														module.slug
+												) {
+													setModuleToDeactivate(
+														module
+													);
+												} else {
+													toggle( module );
+												}
+											} }
 											__nextHasNoMarginBottom
 										/>
 										<div className="storesuite-module-card__actions">

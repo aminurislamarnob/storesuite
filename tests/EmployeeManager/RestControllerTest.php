@@ -56,6 +56,7 @@ class RestControllerTest extends WP_UnitTestCase {
 	 */
 	public function set_up() {
 		parent::set_up();
+		storesuite_tests_select_employee_manager();
 
 		// Roles live in an option the test transaction rolls back; reload them
 		// so roles another test added are gone, then add the predefined ones.
