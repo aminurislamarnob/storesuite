@@ -239,6 +239,10 @@ class ProductBulkEditAndStatusTest extends StoreSuiteAjaxTestCase {
 				)
 			);
 
+			$product = wc_get_product( $product_id );
+			$product->set_total_sales( 14 );
+			$product->save();
+
 			$quick = $this->do_ajax(
 				'storesuite_product_quick_edit',
 				array(
@@ -254,6 +258,7 @@ class ProductBulkEditAndStatusTest extends StoreSuiteAjaxTestCase {
 			);
 			$this->assertTrue( $quick['success'], 'Quick edit failed for ' . $status . ': ' . wp_json_encode( $quick ) );
 			$this->assertSame( $status, get_post_status( $product_id ) );
+			$this->assertSame( 14, wc_get_product( $product_id )->get_total_sales() );
 
 			wp_update_post(
 				array(

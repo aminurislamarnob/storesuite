@@ -80,12 +80,16 @@ class ProductPermissionsTest extends StoreSuiteAjaxTestCase {
 		$this->assertTrue( $response['success'], wp_json_encode( $response ) );
 		$this->assertFalse( $this->owner_cap_at_save, 'Products are no longer lent manage_woocommerce.' );
 		$this->assertSame( 'Blue Mug', wc_get_product( $existing->get_id() )->get_name(), 'A posted ID does not turn adding into editing.' );
-		$this->assertCount( 1, wc_get_products( array( 'name' => 'Red Mug' ) ) );
+		$created = wc_get_products( array( 'name' => 'Red Mug' ) );
+		$this->assertCount( 1, $created );
+		$this->assertSame( 0, $created[0]->get_total_sales() );
 	}
 
 	public function test_staff_with_edit_update_an_existing_product_only() {
 		$this->sign_in_as_staff( 'products.view', 'products.edit' );
 		$product = $this->product();
+		$product->set_total_sales( 14 );
+		$product->save();
 
 		$response = $this->do_ajax(
 			'storesuite_edit_product_action',
@@ -100,6 +104,7 @@ class ProductPermissionsTest extends StoreSuiteAjaxTestCase {
 		$this->assertTrue( $response['success'], wp_json_encode( $response ) );
 		$this->assertFalse( $this->owner_cap_at_save );
 		$this->assertSame( 'Blue Mug XL', wc_get_product( $product->get_id() )->get_name() );
+		$this->assertSame( 14, wc_get_product( $product->get_id() )->get_total_sales() );
 
 		$missing = $this->do_ajax(
 			'storesuite_edit_product_action',

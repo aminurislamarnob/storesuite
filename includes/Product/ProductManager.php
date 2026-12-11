@@ -635,8 +635,8 @@ class ProductManager {
 			}
 		}
 
-		// Set total sales for newly created product
-		if ( ! empty( $id ) ) {
+		// Initialize sales on creation. Subsequent saves preserve WooCommerce's count.
+		if ( ! $product->get_id() ) {
 			$product->set_total_sales( 0 );
 		}
 
