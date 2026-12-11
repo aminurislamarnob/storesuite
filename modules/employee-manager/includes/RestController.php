@@ -337,7 +337,10 @@ class RestController extends WP_REST_Controller {
 		}
 
 		if ( $new_status ) {
-			EmployeeManager::set_status( $user_id, $request['status'] );
+			$status = EmployeeManager::set_status( $user_id, $request['status'] );
+			if ( is_wp_error( $status ) ) {
+				return $this->error( $status );
+			}
 		}
 
 		return rest_ensure_response( $this->prepare_employee( EmployeeManager::get( $user_id ) ) );

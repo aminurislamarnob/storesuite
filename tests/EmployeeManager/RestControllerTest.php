@@ -11,6 +11,7 @@ namespace PluginizeLab\StoreSuite\Tests\EmployeeManager;
 
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\EmployeeManager;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Installer;
+use PluginizeLab\StoreSuite\Modules\EmployeeManager\LoginHandler;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\RestController;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Roles;
 use WP_REST_Request;
@@ -293,6 +294,43 @@ class RestControllerTest extends WP_UnitTestCase {
 				)
 			)
 		);
+	}
+
+	public function test_suspension_ends_sessions_and_blocks_authentication_until_reactivated() {
+		( new LoginHandler() )->register();
+		add_filter( 'wp_is_application_passwords_available', '__return_true' );
+		$user_id = $this->add_employee( 'suspended@example.test' );
+		$user    = get_userdata( $user_id );
+		$pass    = 'fixture-password';
+		wp_set_password( $pass, $user_id );
+
+		$this->assertTrue( wp_is_application_passwords_available_for_user( $user ) );
+		$sessions = \WP_Session_Tokens::get_instance( $user_id );
+		$token    = $sessions->create( time() + HOUR_IN_SECONDS );
+		$this->assertIsArray( \WP_Application_Passwords::create_new_application_password( $user_id, array( 'name' => 'Test client' ) ) );
+
+		$response = $this->dispatch( 'PUT', '/employees/' . $user_id, array( 'status' => 'suspended' ) );
+		$this->assertSame( 200, $response->get_status() );
+
+		$result = wp_authenticate( $user->user_login, $pass );
+		$this->assertWPError( $result );
+		$this->assertSame( 'storesuite_employee_suspended', $result->get_error_code() );
+		$this->assertStringContainsString( 'contact the store owner', $result->get_error_message() );
+		$this->assertFalse( $sessions->verify( $token ) );
+		$this->assertSame( array(), \WP_Application_Passwords::get_user_application_passwords( $user_id ) );
+		$this->assertFalse( wp_is_application_passwords_available_for_user( $user ) );
+
+		$this->assertSame( 200, $this->dispatch( 'PUT', '/employees/' . $user_id, array( 'status' => 'active' ) )->get_status() );
+		$this->assertSame( $user_id, wp_authenticate( $user->user_login, $pass )->ID );
+	}
+
+	public function test_non_employees_can_authenticate_normally() {
+		( new LoginHandler() )->register();
+		$pass = 'fixture-password';
+		wp_set_password( $pass, self::$customer_id );
+		$user = get_userdata( self::$customer_id );
+
+		$this->assertSame( $user->ID, wp_authenticate( $user->user_login, $pass )->ID );
 	}
 
 	public function test_updates_name_role_and_status() {
