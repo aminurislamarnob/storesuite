@@ -208,8 +208,14 @@ class PermissionList {
 			),
 		);
 
-		$entries['endpoint:import-products']                   = array( 'variants' => $import );
-		$entries['ajax:woocommerce_do_ajax_product_import']    = array( 'variants' => $import );
+		$server_file = array(
+			'label'   => 'server file',
+			'request' => array( 'file_url' => 'products.csv' ),
+			'needs'   => 'owner',
+		);
+
+		$entries['endpoint:import-products']                   = array( 'variants' => array_merge( $import, array( $server_file ) ) );
+		$entries['ajax:woocommerce_do_ajax_product_import']    = array( 'variants' => array_merge( $import, array( $server_file ) ) );
 		$entries['form:ProductImportController::handle_step_submission'] = array(
 			'page'     => 'import-products',
 			'variants' => array_map(
@@ -221,7 +227,7 @@ class PermissionList {
 					);
 					return $variant;
 				},
-				$import
+				array_merge( $import, array( $server_file ) )
 			),
 		);
 

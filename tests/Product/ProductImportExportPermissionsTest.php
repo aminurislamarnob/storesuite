@@ -12,6 +12,7 @@ use PluginizeLab\StoreSuite\Modules\EmployeeManager\PermissionsEnforcer;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Roles;
 use PluginizeLab\StoreSuite\Permission\Registry;
 use PluginizeLab\StoreSuite\Product\ProductExportController;
+use PluginizeLab\StoreSuite\Product\StaffProductImport;
 use PluginizeLab\StoreSuite\Test\StoreSuiteAjaxTestCase;
 
 /**
@@ -210,6 +211,7 @@ class ProductImportExportPermissionsTest extends StoreSuiteAjaxTestCase {
 		$page = $this->render_import_page();
 		$this->assertStringNotContainsString( 'Permission denied', $page );
 		$this->assertStringContainsString( 'name="import"', $page, 'The upload form shows.' );
+		$this->assertStringNotContainsString( 'name="file_url"', $page );
 		$this->assertStringNotContainsString( 'woocommerce-importer-update-existing', $page, 'Updating existing products needs edit.' );
 
 		$_GET['update_existing']     = '1';
@@ -220,6 +222,32 @@ class ProductImportExportPermissionsTest extends StoreSuiteAjaxTestCase {
 		$this->assertStringNotContainsString( 'Permission denied', $this->render_import_page() );
 		unset( $_GET['update_existing'], $_REQUEST['update_existing'] );
 		$this->assertStringContainsString( 'woocommerce-importer-update-existing', $this->render_import_page() );
+
+		wp_set_current_user( $this->shop_manager_id );
+		$this->assertStringContainsString( 'name="file_url"', $this->render_import_page() );
+	}
+
+	public function test_staff_import_variations_for_products_created_in_the_same_upload() {
+		$this->sign_in_as_staff( 'products.create' );
+		$temporary = wp_tempnam( 'new-products' );
+		$file      = $temporary . '.csv';
+		$this->assertTrue( rename( $temporary, $file ) );
+		try {
+			file_put_contents(
+				$file,
+				"Type,SKU,Name,Parent,Regular price\nvariable,suite-tote,New Tote,,\nvariation,suite-tote-red,Red Tote,suite-tote,12\n"
+			);
+			StaffProductImport::track_upload( $file );
+			$import = new StaffProductImport( $file );
+			$params = array( 'parse' => true, 'mapping' => array( 'from' => array( 'Type', 'SKU', 'Name', 'Parent', 'Regular price' ), 'to' => array( 'type', 'sku', 'name', 'parent_id', 'regular_price' ) ) );
+			list( , $results ) = $import->run( $file, $params );
+			$this->assertCount( 1, $results['imported'], wp_json_encode( $results ) );
+			$this->assertCount( 1, $results['imported_variations'], wp_json_encode( $results ) );
+			$this->assertSame( $results['imported'][0], wc_get_product( $results['imported_variations'][0] )->get_parent_id() );
+			$import->finish();
+		} finally {
+			wp_delete_file( $file );
+		}
 	}
 
 	/**

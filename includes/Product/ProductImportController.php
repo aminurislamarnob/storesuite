@@ -41,6 +41,22 @@ class ProductImportController {
 	}
 
 	/**
+	 * Whether the requested import path can be used for the current step.
+	 *
+	 * @return bool
+	 */
+	private static function can_use_requested_file() {
+		if ( current_user_can( 'manage_woocommerce' ) ) {
+			return true;
+		}
+
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Selects the permission before each step verifies its nonce.
+		$file = isset( $_REQUEST['file'] ) ? wc_clean( wp_unslash( $_REQUEST['file'] ) ) : '';
+		return empty( $_REQUEST['file_url'] ) && ( '' === $file || StaffProductImport::has_upload( $file ) );
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+	}
+
+	/**
 	 * Render the import wizard page inside the dashboard shell.
 	 *
 	 * @param array $query_vars The query variables.
@@ -48,7 +64,7 @@ class ProductImportController {
 	 * @return void
 	 */
 	public function render( $query_vars ) {
-		if ( ! self::current_user_can_import() ) {
+		if ( ! self::current_user_can_import() || ! self::can_use_requested_file() ) {
 			storesuite_get_template_part( 'global/no-permission' );
 			return;
 		}
@@ -80,7 +96,7 @@ class ProductImportController {
 		}
 
 		// Checked before the nonce, like every dashboard form.
-		if ( ! self::current_user_can_import() ) {
+		if ( ! self::current_user_can_import() || ! self::can_use_requested_file() ) {
 			storesuite_form_forbidden();
 		}
 
@@ -107,7 +123,7 @@ class ProductImportController {
 			return;
 		}
 
-		if ( ! self::current_user_can_import() ) {
+		if ( ! self::current_user_can_import() || ! self::can_use_requested_file() ) {
 			storesuite_ajax_forbidden();
 		}
 
@@ -134,12 +150,18 @@ class ProductImportController {
 		// Accumulate the error log across batches (reset on the first batch).
 		$error_log = 0 !== $params['start_pos'] ? array_filter( (array) get_user_option( 'product_import_error_log' ) ) : array();
 
+		$staff_import = null;
 		try {
 			ProductImportWizard::validate_import_file( $file );
 
-			// get_importer() (not `new`) so the woocommerce_product_csv_importer_class/args filters apply.
-			$importer         = ProductImportWizard::get_importer( $file, $params );
-			$results          = $importer->import();
+			// Use WooCommerce's importer factory so its class and argument filters still apply.
+			if ( current_user_can( 'manage_woocommerce' ) ) {
+				$importer = ProductImportWizard::get_importer( $file, $params );
+				$results  = $importer->import();
+			} else {
+				$staff_import = new StaffProductImport( $file );
+				list( $importer, $results ) = $staff_import->run( $file, $params );
+			}
 			$percent_complete = $importer->get_percent_complete();
 		} catch ( \Exception $e ) {
 			wp_send_json_error( array( 'message' => $e->getMessage() ) );
@@ -158,7 +180,11 @@ class ProductImportController {
 		);
 
 		if ( 100 === $percent_complete ) {
-			$this->cleanup_import( $wpdb );
+			if ( $staff_import ) {
+				$staff_import->finish();
+			} else {
+				$this->cleanup_import( $wpdb );
+			}
 
 			// wc-product-import.js appends the accumulated products-imported/updated/failed/skipped counts
 			// to this URL, so we only add the step + nonce here.
