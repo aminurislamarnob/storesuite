@@ -44,12 +44,16 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 							'trash'           => __( 'Move to Trash', 'storesuite' ),
 						)
 					);
-					// Offer only what the user may do: status changes need edit, the trash needs delete.
+					// Offer only what the user may do: status changes need edit (plus refund for mark_refunded), the trash needs delete.
 					$storesuite_order_bulk_actions = array_filter(
 						$storesuite_order_bulk_actions,
 						static function ( $storesuite_action_value ) {
-							$storesuite_needs = \PluginizeLab\StoreSuite\Order\OrderController::bulk_action_needs( $storesuite_action_value );
-							return '' === $storesuite_needs || storesuite_current_user_can( 'orders', $storesuite_needs );
+							foreach ( \PluginizeLab\StoreSuite\Order\OrderController::bulk_action_needs( $storesuite_action_value ) as $storesuite_need ) {
+								if ( ! storesuite_current_user_can( 'orders', $storesuite_need ) ) {
+									return false;
+								}
+							}
+							return true;
 						},
 						ARRAY_FILTER_USE_KEY
 					);

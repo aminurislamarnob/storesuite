@@ -89,6 +89,51 @@ class OrderPermissions {
 	}
 
 	/**
+	 * Normalize a candidate order status (`wc-completed` or `completed`) to
+	 * its unprefixed slug when it is a registered WooCommerce order status,
+	 * or `''` when it is unregistered or internal (`trash`, `auto-draft`).
+	 *
+	 * @param mixed $status Candidate status value.
+	 * @return string Unprefixed registered status slug, or `''`.
+	 */
+	public static function normalize_order_status( $status ) {
+		if ( ! is_string( $status ) ) {
+			return '';
+		}
+
+		$status = trim( $status );
+		if ( '' === $status ) {
+			return '';
+		}
+
+		$slug = 0 === strpos( $status, 'wc-' ) ? substr( $status, 3 ) : $status;
+		if ( '' === $slug || 'trash' === $slug || 'auto-draft' === $slug ) {
+			return '';
+		}
+
+		return wc_is_order_status( 'wc-' . $slug ) ? $slug : '';
+	}
+
+	/**
+	 * Whether the current user may set an order to the given normalized status.
+	 *
+	 * @param string $status Normalized unprefixed status slug.
+	 * @param mixed  $order  Existing order object, if any.
+	 * @return bool
+	 */
+	public static function current_user_can_set_status( $status, $order = null ) {
+		if ( '' === $status ) {
+			return false;
+		}
+
+		if ( 'refunded' === $status && ( ! $order instanceof WC_Order || 'refunded' !== $order->get_status() ) ) {
+			return self::current_user_can_refund();
+		}
+
+		return true;
+	}
+
+	/**
 	 * Hide WooCommerce's Refund button from staff without Orders refund.
 	 *
 	 * @param bool $render Whether WooCommerce would show it.

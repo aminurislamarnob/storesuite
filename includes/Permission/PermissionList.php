@@ -322,7 +322,38 @@ class PermissionList {
 			);
 		};
 
-		foreach ( array( 'storesuite_create_order', 'storesuite_add_shipping_to_order', 'storesuite_add_order_note' ) as $action ) {
+		$entries['ajax:storesuite_create_order'] = array(
+			'variants' => array(
+				array(
+					'label'   => 'new draft',
+					'request' => array( 'order_id' => '@draft_order' ),
+					'needs'   => 'orders.create',
+				),
+				array(
+					'label'   => 'new draft as refunded',
+					'request' => array(
+						'order_id'     => '@draft_order',
+						'order_status' => 'wc-refunded',
+					),
+					'needs'   => array( 'all' => array( 'orders.create', 'orders.refund' ) ),
+				),
+				array(
+					'label'   => 'saved order',
+					'request' => array( 'order_id' => '@order' ),
+					'needs'   => 'orders.edit',
+				),
+				array(
+					'label'   => 'saved order as refunded',
+					'request' => array(
+						'order_id'     => '@order',
+						'order_status' => 'wc-refunded',
+					),
+					'needs'   => array( 'all' => array( 'orders.edit', 'orders.refund' ) ),
+				),
+			),
+		);
+
+		foreach ( array( 'storesuite_add_shipping_to_order', 'storesuite_add_order_note' ) as $action ) {
 			$entries[ 'ajax:' . $action ] = $change( 'order_id', '@draft_order', '@order' );
 		}
 		$entries['ajax:storesuite_delete_order_note'] = $change( 'note_id', '@draft_order_note', '@order_note' );
@@ -357,6 +388,11 @@ class PermissionList {
 					'label'   => 'status change',
 					'request' => $bulk( 'mark_completed' ),
 					'needs'   => 'orders.edit',
+				),
+				array(
+					'label'   => 'mark refunded',
+					'request' => $bulk( 'mark_refunded' ),
+					'needs'   => array( 'all' => array( 'orders.edit', 'orders.refund' ) ),
 				),
 				array(
 					'label'   => 'trash',
