@@ -42,6 +42,15 @@ class OrderPermissions {
 	);
 
 	/**
+	 * Guarded order-item requests that carry existing line or shipping item IDs.
+	 */
+	const ITEM_OWNERSHIP_REQUESTS = array(
+		'woocommerce_remove_order_item',
+		'woocommerce_calc_line_taxes',
+		'woocommerce_save_order_items',
+	);
+
+	/**
 	 * WooCommerce refund requests: issuing and deleting a refund need Orders
 	 * refund.
 	 */
@@ -76,7 +85,7 @@ class OrderPermissions {
 	 * @return bool
 	 */
 	public static function is_staff() {
-		return current_user_can( Registry::cap( 'access_dashboard' ) );
+		return current_user_can( Registry::cap( 'access_dashboard' ) ) && ! current_user_can( 'manage_woocommerce' );
 	}
 
 	/**
@@ -223,10 +232,14 @@ class OrderPermissions {
 
 		// phpcs:disable WordPress.Security.NonceVerification -- Decides the permission only; WooCommerce verifies its nonce next.
 		if ( isset( self::ORDER_REQUESTS[ $action ] ) ) {
-			$field = self::ORDER_REQUESTS[ $action ];
-			$id    = isset( $_REQUEST[ $field ] ) ? absint( wp_unslash( $_REQUEST[ $field ] ) ) : 0;
+			$field   = self::ORDER_REQUESTS[ $action ];
+			$request = $_REQUEST;
+			$id      = isset( $request[ $field ] ) ? absint( wp_unslash( $request[ $field ] ) ) : 0;
 			// phpcs:enable
 			self::require_change( 'note_id' === $field ? self::order_of_note( $id ) : ( $id ? wc_get_order( $id ) : false ) );
+			if ( ! self::request_items_belong_to_order( $action, $id, $request ) ) {
+				storesuite_ajax_forbidden();
+			}
 			return;
 		}
 
@@ -243,5 +256,64 @@ class OrderPermissions {
 		if ( ! storesuite_current_user_can( 'orders', 'create' ) && ! storesuite_current_user_can( 'orders', 'edit' ) ) {
 			storesuite_ajax_forbidden();
 		}
+	}
+
+	/**
+	 * Check that every existing order item ID referenced by an order-item
+	 * request belongs to the order named in the request.
+	 *
+	 * @param string $action   WooCommerce AJAX action.
+	 * @param int    $order_id Order ID named in the request.
+	 * @param array  $request  Raw request parameters.
+	 * @return bool
+	 */
+	private static function request_items_belong_to_order( $action, $order_id, array $request ) {
+		if ( ! in_array( $action, self::ITEM_OWNERSHIP_REQUESTS, true ) ) {
+			return true;
+		}
+
+		$raw_ids = array();
+
+		if ( isset( $request['order_item_ids'] ) && '' !== $request['order_item_ids'] ) {
+			$raw_ids = array_merge( $raw_ids, (array) wp_unslash( $request['order_item_ids'] ) );
+		}
+
+		if ( ! empty( $request['items'] ) ) {
+			$parsed = array();
+			if ( is_string( $request['items'] ) ) {
+				parse_str( wp_unslash( $request['items'] ), $parsed );
+			} elseif ( is_array( $request['items'] ) ) {
+				$parsed = wp_unslash( $request['items'] );
+			} else {
+				return false;
+			}
+
+			foreach ( array( 'order_item_id', 'shipping_method_id' ) as $item_key ) {
+				if ( isset( $parsed[ $item_key ] ) && '' !== $parsed[ $item_key ] ) {
+					$raw_ids = array_merge( $raw_ids, (array) $parsed[ $item_key ] );
+				}
+			}
+		}
+
+		if ( empty( $raw_ids ) ) {
+			return true;
+		}
+
+		if ( ! $order_id ) {
+			return false;
+		}
+
+		foreach ( $raw_ids as $raw_id ) {
+			if ( ! is_scalar( $raw_id ) ) {
+				return false;
+			}
+
+			$item_id = absint( $raw_id );
+			if ( ! $item_id || (int) wc_get_order_id_by_order_item_id( $item_id ) !== (int) $order_id ) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 }
