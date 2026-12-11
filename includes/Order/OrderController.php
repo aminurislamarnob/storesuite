@@ -182,9 +182,8 @@ class OrderController {
 			wp_send_json_error( array( 'error' => __( 'Nonce verification failed', 'storesuite' ) ) );
 		}
 
-		// Only comments that are actual order notes may be deleted through this handler.
-		$note = $note_id > 0 ? get_comment( $note_id ) : null;
-		if ( ! $note || 'order_note' !== $note->comment_type ) {
+		// Only comments that are actual order notes on an order may be deleted through this handler.
+		if ( ! OrderPermissions::order_of_note( $note_id ) ) {
 			wp_send_json_error( array( 'error' => __( 'Invalid order note.', 'storesuite' ) ) );
 		}
 
@@ -524,7 +523,7 @@ class OrderController {
 
 		foreach ( $order_ids as $order_id ) {
 			$order = wc_get_order( $order_id );
-			if ( ! $order ) {
+			if ( ! $order instanceof \WC_Order || 'shop_order' !== $order->get_type() ) {
 				continue;
 			}
 

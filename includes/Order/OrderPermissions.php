@@ -213,8 +213,13 @@ class OrderPermissions {
 	 */
 	public static function order_of_note( $note_id ) {
 		$note = $note_id ? get_comment( $note_id ) : null;
+		if ( ! $note || 'order_note' !== $note->comment_type ) {
+			return false;
+		}
 
-		return $note && 'order_note' === $note->comment_type ? wc_get_order( (int) $note->comment_post_ID ) : false;
+		$order = wc_get_order( (int) $note->comment_post_ID );
+
+		return $order instanceof WC_Order ? $order : false;
 	}
 
 	/**
@@ -236,7 +241,16 @@ class OrderPermissions {
 			$request = $_REQUEST;
 			$id      = isset( $request[ $field ] ) ? absint( wp_unslash( $request[ $field ] ) ) : 0;
 			// phpcs:enable
-			self::require_change( 'note_id' === $field ? self::order_of_note( $id ) : ( $id ? wc_get_order( $id ) : false ) );
+			if ( 'note_id' === $field ) {
+				$order = self::order_of_note( $id );
+				self::require_change( $order );
+				if ( ! $order instanceof WC_Order ) {
+					storesuite_ajax_forbidden();
+				}
+				return;
+			}
+
+			self::require_change( $id ? wc_get_order( $id ) : false );
 			if ( ! self::request_items_belong_to_order( $action, $id, $request ) ) {
 				storesuite_ajax_forbidden();
 			}
