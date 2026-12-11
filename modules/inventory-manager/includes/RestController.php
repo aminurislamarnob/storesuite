@@ -468,7 +468,7 @@ class RestController extends WP_REST_Controller {
 	 */
 	public function set_item_stock( $request ) {
 		$id      = absint( $request->get_param( 'id' ) );
-		$product = wc_get_product( $id );
+		$product = $this->stock_product( $id );
 		if ( ! $product ) {
 			return new \WP_Error( 'storesuite_no_product', __( 'Product not found.', 'storesuite' ), array( 'status' => 400 ) );
 		}
@@ -570,7 +570,7 @@ class RestController extends WP_REST_Controller {
 		$updated = 0;
 		$skipped = 0;
 		foreach ( $ids as $id ) {
-			$product = wc_get_product( $id );
+			$product = $this->stock_product( $id );
 			if ( ! $product ) {
 				continue;
 			}
@@ -679,13 +679,26 @@ class RestController extends WP_REST_Controller {
 	}
 
 	/**
+	 * Resolve an item the current user can update or identify in the log.
+	 *
+	 * @param int $id Product or variation ID.
+	 * @return \WC_Product|false
+	 */
+	private function stock_product( $id ) {
+		$product = wc_get_product( $id );
+		return current_user_can( 'manage_woocommerce' ) || StockRepository::is_listed_product( $product )
+			? $product
+			: false;
+	}
+
+	/**
 	 * The name of a log row's product; a deleted product is named by its ID.
 	 *
 	 * @param int $product_id Product or variation ID.
 	 * @return string
 	 */
 	private function product_name( $product_id ) {
-		$product = wc_get_product( $product_id );
+		$product = $this->stock_product( $product_id );
 
 		return $product ? $product->get_name() : '#' . $product_id;
 	}
@@ -701,7 +714,7 @@ class RestController extends WP_REST_Controller {
 	 * @return string
 	 */
 	private function filter_product_name( $product_id ) {
-		$product = wc_get_product( $product_id );
+		$product = $this->stock_product( $product_id );
 		$public  = $product && 'publish' === get_post_status( $product->get_id() )
 			&& ( ! $product->get_parent_id() || 'publish' === get_post_status( $product->get_parent_id() ) );
 

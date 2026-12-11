@@ -210,6 +210,26 @@ class StockRepository {
 	}
 
 	/**
+	 * Whether WooCommerce would show this product in the unfiltered stock list.
+	 *
+	 * @param \WC_Product|false $product Product or variation.
+	 * @return bool
+	 */
+	public static function is_listed_product( $product ) {
+		if ( ! $product || 'publish' !== get_post_status( $product->get_id() ) ) {
+			return false;
+		}
+		if ( $product->is_type( 'variation' ) ) {
+			$parent = wc_get_product( $product->get_parent_id() );
+			return $parent && 'publish' === get_post_status( $parent->get_id() )
+				&& ( $product->get_manage_stock( 'edit' ) || ! $parent->get_manage_stock( 'edit' ) );
+		}
+
+		return ! $product->is_type( array( 'grouped', 'external' ) )
+			&& ( ! $product->is_type( 'variable' ) || $product->get_manage_stock( 'edit' ) );
+	}
+
+	/**
 	 * The term-taxonomy ID of a product type, or 0 when it does not exist.
 	 *
 	 * @param string $type Product type slug.
