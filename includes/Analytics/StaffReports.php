@@ -70,6 +70,28 @@ class StaffReports {
 	}
 
 	/**
+	 * Filter leaderboard data and preloaded definitions by the same rules.
+	 *
+	 * @param array $boards Leaderboards from WooCommerce.
+	 * @return array
+	 */
+	public static function filter_leaderboards( array $boards ) {
+		$reports = self::available();
+		if ( 'all' === $reports || ! current_user_can( storesuite_permission_cap( 'access_dashboard' ) ) ) {
+			return $boards;
+		}
+
+		return array_values(
+			array_filter(
+				$boards,
+				static function ( $board ) use ( $reports ) {
+					return in_array( ( (array) $board )['id'] ?? '', $reports, true );
+				}
+			)
+		);
+	}
+
+	/**
 	 * Whether a view requires no extra permission, or the user has it.
 	 *
 	 * @param string $area Additional area.
@@ -163,25 +185,17 @@ class StaffReports {
 			return new \WP_Error( 'storesuite_forbidden', __( 'You do not have permission to access this report.', 'storesuite' ), array( 'status' => rest_authorization_required_code() ) );
 		}
 
-		add_filter( 'woocommerce_rest_check_permissions', array( $this, 'grant_read' ), 21, 4 );
+		// Older WooCommerce versions check Settings read for leaderboards.
+		$leaderboard = 0 === strpos( strtolower( $request->get_route() ), '/wc-analytics/leaderboards' );
+		$grant       = static function ( $allowed, $context, $id, $object_type ) use ( $leaderboard ) {
+			return $allowed || ( 'read' === $context && ( 'reports' === $object_type || ( $leaderboard && 'settings' === $object_type ) ) );
+		};
+		add_filter( 'woocommerce_rest_check_permissions', $grant, 21, 4 );
 		try {
 			return call_user_func( $permission, $request );
 		} finally {
-			remove_filter( 'woocommerce_rest_check_permissions', array( $this, 'grant_read' ), 21 );
+			remove_filter( 'woocommerce_rest_check_permissions', $grant, 21 );
 		}
-	}
-
-	/**
-	 * Grant the reports check within an authorized REST permission callback.
-	 *
-	 * @param bool   $allowed Current decision.
-	 * @param string $context WooCommerce request context.
-	 * @param int    $id      Object ID.
-	 * @param string $object_type Object type.
-	 * @return bool
-	 */
-	public function grant_read( $allowed, $context, $id, $object_type ) {
-		return $allowed || ( 'read' === $context && 'reports' === $object_type );
 	}
 
 	/**
@@ -204,7 +218,16 @@ class StaffReports {
 			return self::can_view_area( 'customers' );
 		}
 
-		if ( '/wc-analytics/reports' === $route || preg_match( '~^/wc-analytics/(?:leaderboards(?:/\w+)?|reports/performance-indicators(?:/allowed)?)$~D', $route ) ) {
+		if ( preg_match( '~^/wc-analytics/leaderboards(?:/(\w+))?$~D', $route, $leaderboard ) ) {
+			if ( 'allowed' === ( $leaderboard[1] ?? '' ) ) {
+				return true;
+			}
+			$id = $request->get_param( 'leaderboard' );
+			return ( ! isset( $leaderboard[1] ) || in_array( $leaderboard[1], self::available(), true ) )
+				&& ( null === $id || in_array( $id, self::available(), true ) );
+		}
+
+		if ( '/wc-analytics/reports' === $route || preg_match( '~^/wc-analytics/reports/performance-indicators(?:/allowed)?$~D', $route ) ) {
 			return true;
 		}
 

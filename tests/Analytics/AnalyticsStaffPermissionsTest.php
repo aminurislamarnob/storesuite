@@ -121,6 +121,54 @@ class AnalyticsStaffPermissionsTest extends StoreSuiteTestCase {
 		$this->assertTrue( StaffReportDownloads::owns_export_file( $filename ) );
 	}
 
+	/**
+	 * @dataProvider leaderboard_permissions
+	 *
+	 * @param string[] $permissions Additional view permissions.
+	 * @param string[] $ids Expected leaderboard IDs.
+	 */
+	public function test_leaderboards_follow_data_permissions( $permissions, $ids ) {
+		$this->sign_in_as_staff( 'analytics.view', ...$permissions );
+		$response = rest_do_request( new \WP_REST_Request( 'GET', '/wc-analytics/leaderboards/allowed' ) );
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertSame( $ids, array_column( $response->get_data(), 'id' ) );
+	}
+
+	/**
+	 * Leaderboard visibility by permission.
+	 *
+	 * @return array
+	 */
+	public function leaderboard_permissions() {
+		return array(
+			'aggregate only' => array( array(), array( 'categories', 'products' ) ),
+			'customer data'  => array( array( 'customers.view' ), array( 'customers', 'categories', 'products' ) ),
+			'coupon data'    => array( array( 'coupons.view' ), array( 'coupons', 'categories', 'products' ) ),
+		);
+	}
+
+	public function test_leaderboard_display_strips_unsupported_markup() {
+		$this->sign_in_as_staff( 'analytics.view' );
+		add_filter(
+			'woocommerce_leaderboards',
+			static function ( $boards ) {
+				foreach ( $boards as &$board ) {
+					if ( 'products' === $board['id'] ) {
+						$board['rows'] = array( array( array( 'display' => '<a href="/shop/"><mark>Test product</mark></a>', 'value' => 'Test product' ) ) );
+					}
+				}
+				return $boards;
+			}
+		);
+
+		$request = new \WP_REST_Request( 'GET', '/wc-analytics/leaderboards' );
+		$request->set_query_params( array( 'persisted_query' => '{}' ) );
+		$response = rest_do_request( $request );
+		$this->assertSame( 200, $response->get_status(), wp_json_encode( $response->get_data() ) );
+		$boards = array_column( $response->get_data(), 'rows', 'id' );
+		$this->assertSame( '<a href="/shop/">Test product</a>', $boards['products'][0][0]['display'] );
+	}
+
 	public function test_the_page_and_its_assets_need_analytics_view() {
 		$endpoint = get_option( 'storesuite_myshop_analytics_endpoint', 'analytics' );
 		$render   = function () use ( $endpoint ) {

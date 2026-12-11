@@ -9,6 +9,38 @@ if ( ! defined( 'ABSPATH' ) ) {
 class RestPermissions {
 	public function register_hooks(): void {
 		add_filter( 'woocommerce_rest_check_permissions', [ $this, 'grant_read_access' ], 20, 4 );
+		add_filter( 'woocommerce_leaderboards', [ StaffReports::class, 'filter_leaderboards' ], PHP_INT_MAX );
+		add_filter( 'woocommerce_rest_prepare_leaderboard', [ $this, 'clean_leaderboard' ], PHP_INT_MAX );
+	}
+
+	/**
+	 * Clean display cells while preserving WooCommerce's report and price markup.
+	 *
+	 * @param \WP_REST_Response $response Leaderboard response.
+	 * @return \WP_REST_Response
+	 */
+	public function clean_leaderboard( $response ) {
+		$board = (array) $response->get_data();
+		if ( empty( $board['rows'] ) ) {
+			return $response;
+		}
+
+		$allowed_html = array(
+			'a'    => array( 'href' => true ),
+			'span' => array( 'class' => true ),
+			'bdi'  => array(),
+		);
+		foreach ( $board['rows'] as &$row ) {
+			foreach ( $row as &$cell ) {
+				if ( isset( $cell['display'] ) ) {
+					$cell['display'] = wp_kses( (string) $cell['display'], $allowed_html, array( 'https', 'http' ) );
+				}
+			}
+			unset( $cell );
+		}
+		$response->set_data( $board );
+
+		return $response;
 	}
 
 	/**

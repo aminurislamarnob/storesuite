@@ -277,4 +277,14 @@ test.describe( 'Analytics Only staff', () => {
 			await expect( navigation.locator( `a[href*="report=${ report }"]` ) ).toHaveCount( 0 );
 		}
 	} );
+	test( 'see only aggregate leaderboards on the dashboard and in Analytics', async ( { page } ) => {
+		for ( const url of [ `${ dashboardPath }/`, `${ dashboardPath }/analytics/` ] ) {
+			await page.goto( url );
+			await expect( page.getByRole( 'heading', { name: /Top products - Items sold/i } ) ).toBeVisible();
+			await expect( page.getByRole( 'heading', { name: /Top categories - Items sold/i } ) ).toBeVisible();
+			await expect( page.getByRole( 'heading', { name: /Top customers - Total Spend/i } ) ).toHaveCount( 0 );
+			await expect( page.getByRole( 'heading', { name: /Top coupons - Number of Orders/i } ) ).toHaveCount( 0 );
+		}
+	} );
+
 } );
