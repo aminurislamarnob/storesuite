@@ -12,6 +12,9 @@
 /bin
 /docs
 /build
+/output
+/storesuite-ui-consistency-audit.md
+/.DS_Store
 /.idea
 /.vscode
 /assets/src

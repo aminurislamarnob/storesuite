@@ -157,14 +157,14 @@ class SettingsControllerTest extends StoreSuiteTestCase {
 		$this->assertStringContainsString( 'Write catchy titles', $stored );
 	}
 
-	public function test_color_settings_keep_valid_hex_and_strip_markup() {
+	public function test_color_settings_keep_valid_hex_and_clear_invalid_colors() {
 		wp_set_current_user( $this->admin_id );
 
 		$this->do_rest_request( 'POST', self::ROUTE, array( 'storesuite_color_button_background' => '#ff0000' ) );
 		$this->assertSame( '#ff0000', storesuite_get_option_by_key( 'storesuite_color_button_background' ) );
 
 		$this->do_rest_request( 'POST', self::ROUTE, array( 'storesuite_color_button_background' => '<b>#123456</b>' ) );
-		$this->assertStringNotContainsString( '<', storesuite_get_option_by_key( 'storesuite_color_button_background' ) );
+		$this->assertSame( '', storesuite_get_option_by_key( 'storesuite_color_button_background' ) );
 	}
 
 	public function test_branding_logo_requires_a_real_image_attachment() {

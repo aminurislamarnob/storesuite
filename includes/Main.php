@@ -380,7 +380,7 @@ class Main {
 	/**
 	 * Turn a CSS variable => option key map into `--var: value` declarations.
 	 *
-	 * Options that were never saved are skipped so the stylesheet defaults apply.
+	 * Unset and invalid colors leave the stylesheet defaults in effect.
 	 *
 	 * @param array $css_vars Map of CSS variable name to settings option key.
 	 * @return array List of declarations.
@@ -390,8 +390,9 @@ class Main {
 
 		foreach ( $css_vars as $var_name => $option_key ) {
 			$value = storesuite_get_option_by_key( $option_key );
-			if ( $value !== '' && $value !== null ) {
-				$rules[] = $var_name . ': ' . esc_attr( $value );
+			$color = is_string( $value ) ? sanitize_hex_color( $value ) : '';
+			if ( $color ) {
+				$rules[] = $var_name . ': ' . $color;
 			}
 		}
 
