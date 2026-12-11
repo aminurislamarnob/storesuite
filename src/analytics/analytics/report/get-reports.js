@@ -2,6 +2,7 @@ import { __ } from '@wordpress/i18n';
 import { applyFilters } from '@wordpress/hooks';
 import { lazy } from '@wordpress/element';
 import { getAdminSetting } from '../../utils/admin-settings';
+import { storeSuiteConfig } from '../../config';
 
 const OverviewReport   = lazy( () => import( /* webpackChunkName: "ss-analytics-overview" */   './overview' ) );
 const RevenueReport    = lazy( () => import( /* webpackChunkName: "ss-analytics-revenue" */    './revenue' ) );
@@ -89,5 +90,9 @@ export default () => {
 		? reports
 		: reports.filter( ( { report } ) => 'stock' !== report );
 
-	return applyFilters( REPORTS_FILTER, available );
+	const filtered = applyFilters( REPORTS_FILTER, available );
+	const allowed = storeSuiteConfig.availableReports;
+	return Array.isArray( allowed )
+		? filtered.filter( ( { report } ) => allowed.includes( report ) )
+		: filtered;
 };

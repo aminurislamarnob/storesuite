@@ -59,14 +59,14 @@ class AnalyticsStaffPermissionsTest extends StoreSuiteTestCase {
 		);
 	}
 
-	public function test_analytics_view_reads_reports_and_no_other_records() {
+	public function test_analytics_view_does_not_grant_global_woocommerce_capabilities() {
 		$this->sign_in_as_staff( 'orders.view' );
 		$this->assertFalse( $this->reads()['reports'], 'No reports without Analytics view.' );
 
 		$this->sign_in_as_staff( 'analytics.view' );
 		$this->assertSame(
 			array(
-				'reports'   => true,
+				'reports'   => false,
 				'orders'    => false,
 				'products'  => false,
 				'coupons'   => false,
@@ -76,6 +76,21 @@ class AnalyticsStaffPermissionsTest extends StoreSuiteTestCase {
 			$this->reads()
 		);
 		$this->assertFalse( wc_rest_check_manager_permissions( 'reports', 'edit' ), 'Reads only.' );
+	}
+
+	public function test_analytics_only_staff_can_load_overview_indicators() {
+		$this->sign_in_as_staff( 'analytics.view' );
+		$request = new \WP_REST_Request( 'GET', '/wc-analytics/reports/performance-indicators' );
+		$request->set_query_params(
+			array(
+				'after'  => '2025-01-01T00:00:00',
+				'before' => '2025-01-31T23:59:59',
+				'stats'  => array( 'revenue/total_sales', 'orders/orders_count' ),
+			)
+		);
+		$response = rest_do_request( $request );
+		$this->assertSame( 200, $response->get_status(), wp_json_encode( $response->get_data() ) );
+		$this->assertSame( array( 'revenue/total_sales', 'orders/orders_count' ), array_column( $response->get_data(), 'stat' ) );
 	}
 
 	public function test_the_page_and_its_assets_need_analytics_view() {
@@ -106,9 +121,13 @@ class AnalyticsStaffPermissionsTest extends StoreSuiteTestCase {
 		( new Assets() )->enqueue_scripts();
 		$this->assertTrue( wp_script_is( 'storesuite-analytics', 'enqueued' ) );
 		$this->assertStringContainsString(
-			'"searchTypes":["customers","usernames","emails"]',
+			'"searchTypes":[]',
 			implode( '', (array) wp_scripts()->get_data( 'storesuite-analytics', 'before' ) ),
-			'Staff search only what the reports grant covers.'
+			'Customer search needs Customers view.'
+		);
+		$this->assertStringContainsString(
+			'"availableReports":["overview","revenue","products","categories","variations","taxes","stock"]',
+			implode( '', (array) wp_scripts()->get_data( 'storesuite-analytics', 'before' ) )
 		);
 	}
 }

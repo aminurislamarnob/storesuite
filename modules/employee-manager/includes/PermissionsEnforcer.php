@@ -7,6 +7,7 @@
 
 namespace PluginizeLab\StoreSuite\Modules\EmployeeManager;
 
+use PluginizeLab\StoreSuite\Analytics\StaffReports;
 use PluginizeLab\StoreSuite\Permission\Registry;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -59,34 +60,7 @@ class PermissionsEnforcer {
 	public function register() {
 		add_filter( 'storesuite_user_can', array( $this, 'block_suspended' ), 10, 4 );
 		add_filter( 'user_has_cap', array( $this, 'grant_scoped_caps' ), 10, 3 );
-		add_filter( 'woocommerce_rest_check_permissions', array( $this, 'grant_analytics_rest_read' ), 21, 4 );
-	}
-
-	/**
-	 * Let staff holding Analytics view read WooCommerce's analytics reports,
-	 * which the Analytics React app needs. Only the `reports` object and only
-	 * the read context: staff can't read orders, customers, products or
-	 * coupons through it. Store owners keep the wider list in
-	 * Analytics\RestPermissions.
-	 *
-	 * @param bool   $permission  Current decision.
-	 * @param string $context     Request context (read|create|edit|delete|batch).
-	 * @param int    $object_id   Object ID (unused).
-	 * @param string $object_type Object type, e.g. `reports`.
-	 * @return bool
-	 */
-	public function grant_analytics_rest_read( $permission, $context, $object_id = 0, $object_type = '' ) {
-		unset( $object_id );
-
-		if ( $permission || 'read' !== $context || 'reports' !== $object_type ) {
-			return $permission;
-		}
-
-		if ( current_user_can( Registry::cap( 'analytics' ) ) && ! self::is_suspended( get_current_user_id() ) ) {
-			return true;
-		}
-
-		return $permission;
+		add_filter( 'rest_endpoints', array( new StaffReports(), 'scope_endpoints' ) );
 	}
 
 	/**

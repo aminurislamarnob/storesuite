@@ -225,6 +225,36 @@ class PermissionList {
 			),
 		);
 
+		$entries['rest:GET /wc-analytics/reports'] = array( 'needs' => 'analytics.view' );
+		$analytics = array(
+			'performance-indicators'         => '',
+			'performance-indicators/allowed' => '',
+			'revenue/stats'                  => '',
+			'products'                       => '',
+			'products/stats' => '',
+			'categories'                     => '',
+			'variations'                     => '',
+			'variations/stats' => '',
+			'taxes'                          => '',
+			'taxes/stats' => '',
+			'stock'                          => '',
+			'stock/stats' => '',
+			'customers'                     => 'customers.view',
+			'customers/stats'               => 'customers.view',
+			'orders'                        => 'orders.view',
+			'orders/stats'                  => 'orders.view',
+			'coupons'                       => 'coupons.view',
+			'coupons/stats'                 => 'coupons.view',
+			'downloads'                     => 'orders.view',
+			'downloads/stats'               => 'orders.view',
+		);
+		foreach ( $analytics as $report => $requirement ) {
+			$entries[ 'rest:GET /wc-analytics/reports/' . $report ] = array(
+				'needs' => $requirement ? array( 'all' => array( 'analytics.view', $requirement ) ) : 'analytics.view',
+			);
+		}
+		$entries['rest:GET /wc-analytics/customers'] = array( 'needs' => array( 'all' => array( 'analytics.view', 'customers.view' ) ) );
+
 		// AI text: product fields; integrations add their own fields' variants.
 		$entries['ajax:storesuite_generate_product_field'] = array(
 			'variants' => array(

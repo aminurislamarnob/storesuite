@@ -66,15 +66,18 @@ class Assets {
 		$analytics_url = storesuite_get_navigation_url( 'analytics' );
 		$dashboard_url = storesuite_get_navigation_url();
 
+		$reports = StaffReports::available();
+
 		wp_add_inline_script(
 			'storesuite-analytics',
 			'var storeSuiteAnalyticsConfig = ' . wp_json_encode(
 				[
 					'assetsPath'       => STORESUITE_PLUGIN_ASSET . '/build/',
 					'analyticsUrl'     => $analytics_url,
-					// Searches whose suggestions the user can load: store owners
-					// read everything; staff read WooCommerce's reports only.
-					'searchTypes'      => current_user_can( 'manage_woocommerce' ) ? 'all' : (array) apply_filters( 'storesuite_analytics_staff_search_types', [ 'customers', 'usernames', 'emails' ] ),
+					'availableReports' => $reports,
+					'searchTypes'      => 'all' === $reports ? 'all' : (
+						in_array( 'customers', $reports, true ) ? (array) apply_filters( 'storesuite_analytics_staff_search_types', [ 'customers', 'usernames', 'emails' ] ) : []
+					),
 					'dashboardPath'    => wp_parse_url( $dashboard_url, PHP_URL_PATH ),
 					'reportsPath'      => wp_parse_url( $analytics_url, PHP_URL_PATH ),
 					'orderDetailsPath' => wp_parse_url( storesuite_get_navigation_url( 'order-details' ), PHP_URL_PATH ),

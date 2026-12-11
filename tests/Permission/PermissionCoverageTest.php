@@ -80,6 +80,7 @@ class PermissionCoverageTest extends StoreSuiteAjaxTestCase {
 		parent::set_up();
 
 		$this->fixtures = $this->create_fixtures();
+		add_filter( 'woocommerce_rest_should_lazy_load_namespace', '__return_false' );
 
 		wp_roles()->for_site();
 		$GLOBALS['wp_rest_server'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited

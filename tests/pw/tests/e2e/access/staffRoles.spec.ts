@@ -13,7 +13,7 @@ import { listRow, openRowActions } from '../../../utils/listRows';
  * profile), so it is covered by the sidebar and the denied pages only.
  */
 
-type Role = keyof typeof staff;
+type Role = Exclude<keyof typeof staff, 'analyticsOnly'>;
 
 /** Which list controls a role holds in an area; `false` means no access at all. */
 type Controls = false | { add: boolean; edit: boolean; delete: boolean };
@@ -145,9 +145,12 @@ for ( const [ key, role ] of Object.entries( ROLES ) as [ Role, ( typeof ROLES )
 				await expectShown( row.getByRole( 'button', { name: 'Quick edit', exact: true } ), products.edit );
 				await expectShown( row.getByRole( 'button', { name: 'Delete', exact: true } ), products.delete );
 
-				// Export needs only view, and its button has a dialog to open.
-				await page.getByRole( 'button', { name: 'Export', exact: true } ).click();
-				await expect( page.getByRole( 'dialog', { name: 'Export products to a CSV file' } ) ).toBeVisible();
+				const exportButton = page.getByRole( 'button', { name: 'Export', exact: true } );
+				await expectShown( exportButton, products.edit );
+				if ( products.edit ) {
+					await exportButton.click();
+					await expect( page.getByRole( 'dialog', { name: 'Export products to a CSV file' } ) ).toBeVisible();
+				}
 			}
 
 			const orders = role.orders;
@@ -259,3 +262,19 @@ for ( const [ key, role ] of Object.entries( ROLES ) as [ Role, ( typeof ROLES )
 		} );
 	} );
 }
+
+
+test.describe( 'Analytics Only staff', () => {
+	test.use( { storageState: STAFF_STATES.analyticsOnly } );
+
+	test( 'see only aggregate Analytics tabs', async ( { page } ) => {
+		await page.goto( `${ dashboardPath }/analytics/` );
+		const navigation = page.getByRole( 'navigation', { name: 'Store dashboard navigation' } );
+		await expect( navigation.locator( 'a[href*="report=overview"]' ) ).toHaveCount( 1 );
+		await expect( navigation.locator( 'a[href*="report=revenue"]' ) ).toHaveCount( 1 );
+
+		for ( const report of [ 'customers', 'orders', 'coupons', 'downloads' ] ) {
+			await expect( navigation.locator( `a[href*="report=${ report }"]` ) ).toHaveCount( 0 );
+		}
+	} );
+} );

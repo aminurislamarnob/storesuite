@@ -1,0 +1,172 @@
+<?php
+/**
+ * StoreSuite's report access rules for staff.
+ *
+ * @package StoreSuite
+ */
+
+namespace PluginizeLab\StoreSuite\Analytics;
+
+defined( 'ABSPATH' ) || exit;
+
+class StaffReports {
+
+	/**
+	 * Report tabs and the additional area required to see their records.
+	 *
+	 * @var array<string,string>
+	 */
+	const REPORTS = array(
+		'overview'   => '',
+		'revenue'    => '',
+		'products'   => '',
+		'categories' => '',
+		'variations' => '',
+		'taxes'      => '',
+		'stock'      => '',
+		'customers'  => 'customers',
+		'orders'     => 'orders',
+		'coupons'    => 'coupons',
+		'downloads'  => 'orders',
+	);
+
+	/**
+	 * Whether WooCommerce is building the overview's aggregate indicators.
+	 *
+	 * @var bool
+	 */
+	private $aggregating = false;
+
+	/**
+	 * Return the staff report keys, or 'all' for store owners.
+	 *
+	 * @return string[]|string
+	 */
+	public static function available() {
+		if ( current_user_can( 'manage_woocommerce' ) ) {
+			return 'all';
+		}
+
+		if ( ! storesuite_current_user_can( 'analytics' ) ) {
+			return array();
+		}
+
+		return array_keys( array_filter( self::REPORTS, array( self::class, 'can_view_area' ) ) );
+	}
+
+	/**
+	 * Whether a view requires no extra permission, or the user has it.
+	 *
+	 * @param string $area Additional area.
+	 * @return bool
+	 */
+	private static function can_view_area( $area ) {
+		return '' === $area || storesuite_current_user_can( $area );
+	}
+
+	/**
+	 * Scope WooCommerce's reports capability to individual Analytics endpoints.
+	 *
+	 * @param array $endpoints Registered REST endpoints.
+	 * @return array
+	 */
+	public function scope_endpoints( array $endpoints ) {
+		foreach ( $endpoints as $route => &$handlers ) {
+			if ( ! preg_match( '~^/wc-analytics/(?:reports|customers|leaderboards)(?:/|$)~', $route ) ) {
+				continue;
+			}
+
+			foreach ( $handlers as &$handler ) {
+				if ( ! isset( $handler['permission_callback'] ) ) {
+					continue;
+				}
+
+				$permission                     = $handler['permission_callback'];
+				$handler['permission_callback'] = function ( $request ) use ( $permission ) {
+					return $this->check_permission( $request, $permission );
+				};
+
+				if ( '/wc-analytics/reports/performance-indicators' === $route ) {
+					$callback            = $handler['callback'];
+					$handler['callback'] = function ( $request ) use ( $callback ) {
+						$previous          = $this->aggregating;
+						$this->aggregating = true;
+						try {
+							return call_user_func( $callback, $request );
+						} finally {
+							$this->aggregating = $previous;
+						}
+					};
+				}
+			}
+			unset( $handler );
+		}
+
+		return $endpoints;
+	}
+
+	/**
+	 * Apply report rules only to dashboard staff, then run WooCommerce's check.
+	 *
+	 * @param \WP_REST_Request $request    REST request.
+	 * @param callable         $permission WooCommerce's permission callback.
+	 * @return bool|\WP_Error
+	 */
+	private function check_permission( $request, $permission ) {
+		if ( current_user_can( 'manage_woocommerce' ) || ! current_user_can( storesuite_permission_cap( 'access_dashboard' ) ) ) {
+			return call_user_func( $permission, $request );
+		}
+
+		if ( ! storesuite_current_user_can( 'analytics' ) || ! $this->can_access_route( $request ) ) {
+			return new \WP_Error( 'storesuite_forbidden', __( 'You do not have permission to view this report.', 'storesuite' ), array( 'status' => rest_authorization_required_code() ) );
+		}
+
+		add_filter( 'woocommerce_rest_check_permissions', array( $this, 'grant_read' ), 21, 4 );
+		try {
+			return call_user_func( $permission, $request );
+		} finally {
+			remove_filter( 'woocommerce_rest_check_permissions', array( $this, 'grant_read' ), 21 );
+		}
+	}
+
+	/**
+	 * Grant the reports check within an authorized REST permission callback.
+	 *
+	 * @param bool   $allowed Current decision.
+	 * @param string $context WooCommerce request context.
+	 * @param int    $id      Object ID.
+	 * @param string $object_type Object type.
+	 * @return bool
+	 */
+	public function grant_read( $allowed, $context, $id, $object_type ) {
+		return $allowed || ( 'read' === $context && 'reports' === $object_type );
+	}
+
+	/**
+	 * Authorize only the known report routes and methods.
+	 *
+	 * @param \WP_REST_Request $request REST request.
+	 * @return bool
+	 */
+	private function can_access_route( $request ) {
+		if ( ! in_array( $request->get_method(), array( 'GET', 'HEAD' ), true ) ) {
+			return false;
+		}
+
+		$route = strtolower( $request->get_route() );
+		if ( preg_match( '~^/wc-analytics/customers(?:/[0-9-]+)?$~D', $route ) ) {
+			return self::can_view_area( 'customers' );
+		}
+
+		if ( '/wc-analytics/reports' === $route || preg_match( '~^/wc-analytics/(?:leaderboards(?:/\w+)?|reports/performance-indicators(?:/allowed)?)$~D', $route ) ) {
+			return true;
+		}
+
+		if ( ! preg_match( '~^/wc-analytics/reports/([a-z]+)(/stats|/files)?$~D', $route, $parts ) || ! isset( self::REPORTS[ $parts[1] ] ) ) {
+			return false;
+		}
+
+		$aggregate = $this->aggregating && '/stats' === ( $parts[2] ?? '' ) && in_array( $parts[1], array( 'orders', 'coupons', 'downloads' ), true );
+		return $aggregate || self::can_view_area( self::REPORTS[ $parts[1] ] );
+	}
+}
