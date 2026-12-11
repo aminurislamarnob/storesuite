@@ -10,6 +10,7 @@ namespace PluginizeLab\StoreSuite\Tests\Analytics;
 
 use PluginizeLab\StoreSuite\Analytics\Assets;
 use PluginizeLab\StoreSuite\Analytics\Controller;
+use PluginizeLab\StoreSuite\Analytics\StaffReportDownloads;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Installer;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\PermissionsEnforcer;
 use PluginizeLab\StoreSuite\Test\StoreSuiteTestCase;
@@ -91,6 +92,33 @@ class AnalyticsStaffPermissionsTest extends StoreSuiteTestCase {
 		$response = rest_do_request( $request );
 		$this->assertSame( 200, $response->get_status(), wp_json_encode( $response->get_data() ) );
 		$this->assertSame( array( 'revenue/total_sales', 'orders/orders_count' ), array_column( $response->get_data(), 'stat' ) );
+	}
+
+	public function test_customer_export_permission_reaches_the_export_handler() {
+		$this->sign_in_as_staff( 'analytics.view', 'customers.export' );
+		add_filter(
+			'rest_dispatch_request',
+			static function ( $result, $request ) {
+				return '/wc-analytics/reports/customers/export' === $request->get_route() ? rest_ensure_response( 'export handler' ) : $result;
+			},
+			10,
+			2
+		);
+
+		$response = rest_do_request( new \WP_REST_Request( 'POST', '/wc-analytics/reports/customers/export' ) );
+		$this->assertSame( 'export handler', $response->get_data() );
+	}
+
+	public function test_customer_export_link_is_bound_to_the_staff_member_who_created_it() {
+		$staff_id = $this->sign_in_as_staff( 'analytics.view', 'customers.export' );
+		$filename = 'wc-customers-report-export-' . StaffReportDownloads::sign_export_id();
+		$this->assertTrue( StaffReportDownloads::owns_export_file( $filename ) );
+
+		$this->sign_in_as_staff( 'analytics.view', 'customers.export' );
+		$this->assertFalse( StaffReportDownloads::owns_export_file( $filename ) );
+
+		wp_set_current_user( $staff_id );
+		$this->assertTrue( StaffReportDownloads::owns_export_file( $filename ) );
 	}
 
 	public function test_the_page_and_its_assets_need_analytics_view() {

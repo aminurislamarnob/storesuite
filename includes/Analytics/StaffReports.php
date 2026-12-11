@@ -55,6 +55,21 @@ class StaffReports {
 	}
 
 	/**
+	 * Return the staff report export keys, or 'all' for store owners.
+	 *
+	 * @return string[]|string
+	 */
+	public static function exports() {
+		if ( current_user_can( 'manage_woocommerce' ) ) {
+			return 'all';
+		}
+
+		return storesuite_current_user_can( 'analytics' ) && storesuite_current_user_can( 'customers', 'export' )
+			? array( 'customers' )
+			: array();
+	}
+
+	/**
 	 * Whether a view requires no extra permission, or the user has it.
 	 *
 	 * @param string $area Additional area.
@@ -86,6 +101,11 @@ class StaffReports {
 					return $this->check_permission( $request, $permission );
 				};
 
+				if ( '/wc-analytics/reports/(?P<type>[a-z]+)/export' === $route ) {
+					$callback            = $handler['callback'];
+					$handler['callback'] = $this->staff_export_callback( $callback );
+				}
+
 				if ( '/wc-analytics/reports/performance-indicators' === $route ) {
 					$callback            = $handler['callback'];
 					$handler['callback'] = function ( $request ) use ( $callback ) {
@@ -106,6 +126,28 @@ class StaffReports {
 	}
 
 	/**
+	 * Bind the WooCommerce job ID while an approved staff export is queued.
+	 *
+	 * @param callable $callback WooCommerce export handler.
+	 * @return callable
+	 */
+	private function staff_export_callback( $callback ) {
+		return static function ( $request ) use ( $callback ) {
+			if ( current_user_can( 'manage_woocommerce' ) || ! in_array( 'customers', self::exports(), true ) ) {
+				return call_user_func( $callback, $request );
+			}
+
+			$sign = array( StaffReportDownloads::class, 'sign_export_id' );
+			add_filter( 'woocommerce_admin_export_id', $sign, PHP_INT_MAX, 0 );
+			try {
+				return call_user_func( $callback, $request );
+			} finally {
+				remove_filter( 'woocommerce_admin_export_id', $sign, PHP_INT_MAX );
+			}
+		};
+	}
+
+	/**
 	 * Apply report rules only to dashboard staff, then run WooCommerce's check.
 	 *
 	 * @param \WP_REST_Request $request    REST request.
@@ -118,7 +160,7 @@ class StaffReports {
 		}
 
 		if ( ! storesuite_current_user_can( 'analytics' ) || ! $this->can_access_route( $request ) ) {
-			return new \WP_Error( 'storesuite_forbidden', __( 'You do not have permission to view this report.', 'storesuite' ), array( 'status' => rest_authorization_required_code() ) );
+			return new \WP_Error( 'storesuite_forbidden', __( 'You do not have permission to access this report.', 'storesuite' ), array( 'status' => rest_authorization_required_code() ) );
 		}
 
 		add_filter( 'woocommerce_rest_check_permissions', array( $this, 'grant_read' ), 21, 4 );
@@ -149,11 +191,15 @@ class StaffReports {
 	 * @return bool
 	 */
 	private function can_access_route( $request ) {
+		$route = strtolower( $request->get_route() );
+		if ( preg_match( '~^/wc-analytics/reports/customers/export(?:/[a-z0-9]+/status)?$~D', $route ) ) {
+			return 'customers' === $request->get_param( 'type' ) && in_array( 'customers', self::exports(), true );
+		}
+
 		if ( ! in_array( $request->get_method(), array( 'GET', 'HEAD' ), true ) ) {
 			return false;
 		}
 
-		$route = strtolower( $request->get_route() );
 		if ( preg_match( '~^/wc-analytics/customers(?:/[0-9-]+)?$~D', $route ) ) {
 			return self::can_view_area( 'customers' );
 		}

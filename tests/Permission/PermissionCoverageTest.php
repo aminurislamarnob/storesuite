@@ -689,7 +689,7 @@ class PermissionCoverageTest extends StoreSuiteAjaxTestCase {
 	 * @return bool
 	 */
 	private function rest_gets_past( $method, $route, array $request ) {
-		$request_obj = new WP_REST_Request( $method, $this->sample_path( $route ) );
+		$request_obj = new WP_REST_Request( $method, $this->sample_path( $route, $request ) );
 		foreach ( $request as $key => $value ) {
 			$request_obj->set_param( $key, $value );
 		}
@@ -711,15 +711,16 @@ class PermissionCoverageTest extends StoreSuiteAjaxTestCase {
 	 * A URL path matching a route pattern: each named group gets the first
 	 * sample value it accepts.
 	 *
-	 * @param string $route Route pattern.
+	 * @param string $route   Route pattern.
+	 * @param array  $request Named route parameters and request values.
 	 * @return string
 	 */
-	private function sample_path( $route ) {
+	private function sample_path( $route, array $request ) {
 		return preg_replace_callback(
-			'/\(\?P<\w+>([^()]*)\)/',
-			function ( $group ) use ( $route ) {
-				foreach ( array( '1', 'sample' ) as $sample ) {
-					if ( preg_match( '/^(?:' . $group[1] . ')$/', $sample ) ) {
+			'/\(\?P<(\w+)>([^()]*)\)/',
+			function ( $group ) use ( $route, $request ) {
+				foreach ( array_filter( array( $request[ $group[1] ] ?? null, '1', 'sample' ) ) as $sample ) {
+					if ( preg_match( '/^(?:' . $group[2] . ')$/', $sample ) ) {
 						return $sample;
 					}
 				}

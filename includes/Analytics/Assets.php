@@ -75,6 +75,7 @@ class Assets {
 					'assetsPath'       => STORESUITE_PLUGIN_ASSET . '/build/',
 					'analyticsUrl'     => $analytics_url,
 					'availableReports' => $reports,
+					'exportableReports' => StaffReports::exports(),
 					'searchTypes'      => 'all' === $reports ? 'all' : (
 						in_array( 'customers', $reports, true ) ? (array) apply_filters( 'storesuite_analytics_staff_search_types', [ 'customers', 'usernames', 'emails' ] ) : []
 					),

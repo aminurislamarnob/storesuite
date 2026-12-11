@@ -255,6 +255,21 @@ class PermissionList {
 		}
 		$entries['rest:GET /wc-analytics/customers'] = array( 'needs' => array( 'all' => array( 'analytics.view', 'customers.view' ) ) );
 
+		$export_variants = array(
+			array(
+				'label'   => 'customer report',
+				'request' => array( 'type' => 'customers' ),
+				'needs'   => array( 'all' => array( 'analytics.view', 'customers.export' ) ),
+			),
+			array(
+				'label'   => 'other report',
+				'request' => array( 'type' => 'products' ),
+				'needs'   => 'owner',
+			),
+		);
+		$entries['rest:POST,PUT,PATCH /wc-analytics/reports/(?P<type>[a-z]+)/export'] = array( 'variants' => $export_variants );
+		$entries['rest:GET /wc-analytics/reports/(?P<type>[a-z]+)/export/(?P<export_id>[a-z0-9]+)/status'] = array( 'variants' => $export_variants );
+
 		// AI text: product fields; integrations add their own fields' variants.
 		$entries['ajax:storesuite_generate_product_field'] = array(
 			'variants' => array(

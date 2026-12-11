@@ -8,6 +8,7 @@
 namespace PluginizeLab\StoreSuite\Modules\EmployeeManager;
 
 use PluginizeLab\StoreSuite\Analytics\StaffReports;
+use PluginizeLab\StoreSuite\Analytics\StaffReportDownloads;
 use PluginizeLab\StoreSuite\Permission\Registry;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -61,6 +62,7 @@ class PermissionsEnforcer {
 		add_filter( 'storesuite_user_can', array( $this, 'block_suspended' ), 10, 4 );
 		add_filter( 'user_has_cap', array( $this, 'grant_scoped_caps' ), 10, 3 );
 		add_filter( 'rest_endpoints', array( new StaffReports(), 'scope_endpoints' ) );
+		add_action( 'admin_init', array( StaffReportDownloads::class, 'maybe_download' ), 4 );
 	}
 
 	/**
