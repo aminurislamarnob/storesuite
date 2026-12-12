@@ -245,10 +245,10 @@
 		onSubmit: function () {
 			this.$form.find( '.storesuite-export-progress' ).val( 0 );
 			this.$form.find( '.storesuite-export-submit' ).prop( 'disabled', true );
-			this.processStep( 1, '' );
+			this.processStep( 1, '', '' );
 		},
 
-		processStep: function ( step, columns ) {
+		processStep( step, columns, exportId ) {
 			var self = this;
 			var config = this.config();
 
@@ -260,6 +260,7 @@
 					action: 'storesuite_product_export',
 					security: config.export_nonce,
 					step: step,
+					export_id: exportId,
 					columns: columns,
 					selected_columns:
 						self.$form.find( '.storesuite-export-columns' ).val(),
@@ -307,7 +308,8 @@
 						.val( data.percentage );
 					self.processStep(
 						parseInt( data.step, 10 ),
-						data.columns
+						data.columns,
+						data.export_id
 					);
 				},
 				error: function ( xhr ) {

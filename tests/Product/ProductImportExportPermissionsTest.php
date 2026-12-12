@@ -42,7 +42,7 @@ class ProductImportExportPermissionsTest extends StoreSuiteAjaxTestCase {
 	 * Clear the request.
 	 */
 	public function tear_down() {
-		unset( $_REQUEST['update_existing'], $_GET['update_existing'], $_GET['nonce'], $_GET['filename'] );
+		unset( $_REQUEST['update_existing'], $_GET['update_existing'], $_GET['nonce'], $_GET['filename'], $_GET['export_id'] );
 		parent::tear_down();
 	}
 
@@ -153,47 +153,40 @@ class ProductImportExportPermissionsTest extends StoreSuiteAjaxTestCase {
 			$this->assertFalse( $held, 'Export is not lent manage_woocommerce.' );
 			$this->assertSame( 'KEEP-INTACT', file_get_contents( $decoy_path ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 
-			// Second staff user with products.export cannot download or delete Staff A's export or the decoy file.
+			$download_args = array();
+			wp_parse_str( wp_parse_url( $response['data']['url'], PHP_URL_QUERY ), $download_args );
+
 			$this->sign_in_as_staff( 'products.view', 'products.export' );
 			$other_attempt = $this->dispatch_download(
 				array(
-					'nonce'    => wp_create_nonce( ProductExportController::DOWNLOAD_NONCE ),
-					'filename' => 'existing-upload.csv',
+					'nonce'     => wp_create_nonce( ProductExportController::DOWNLOAD_NONCE ),
+					'export_id' => $download_args['export_id'],
 				)
 			);
-			$this->assertTrue( $other_attempt['died'], 'User without their own fresh export must be refused.' );
+			$this->assertTrue( $other_attempt['died'], 'Another user cannot use this export ID.' );
 			$this->assertStringNotContainsString( 'Blue Mug', $other_attempt['output'] );
-			$this->assertStringNotContainsString( 'KEEP-INTACT', $other_attempt['output'] );
 			$this->assertFileExists( $decoy_path );
 
-			// Staff A downloads their own freshly generated export without passing a filename.
 			wp_set_current_user( 0 );
 			wp_set_current_user( $staff_a );
-			$own_download = $this->dispatch_download(
-				array(
-					'nonce' => wp_create_nonce( ProductExportController::DOWNLOAD_NONCE ),
-				)
-			);
+			$next_export = $this->do_ajax( 'storesuite_product_export', array(), ProductExportController::EXPORT_NONCE );
+			$this->assertTrue( $next_export['success'] );
+			$next_args = array();
+			wp_parse_str( wp_parse_url( $next_export['data']['url'], PHP_URL_QUERY ), $next_args );
+			$this->assertNotSame( $download_args['export_id'], $next_args['export_id'] );
+			$this->assertTrue( $this->dispatch_download( $download_args )['died'], 'An older export link cannot consume the current export.' );
+
+			$own_download = $this->dispatch_download( $next_args );
 			$this->assertFalse( $own_download['died'], 'Valid owner download should stream CSV: ' . $own_download['message'] );
 			$this->assertStringContainsString( 'Blue Mug', $own_download['output'] );
+			$this->assertTrue( $this->dispatch_download( $next_args )['died'], 'An export can only be downloaded once.' );
 
-			// A second download of the same export is refused once consumed.
-			$replay = $this->dispatch_download(
-				array(
-					'nonce' => wp_create_nonce( ProductExportController::DOWNLOAD_NONCE ),
-				)
-			);
-			$this->assertTrue( $replay['died'] );
-
-			// Store owners continue to export and download cleanly.
 			wp_set_current_user( $this->shop_manager_id );
 			$owner_batch = $this->do_ajax( 'storesuite_product_export', array(), ProductExportController::EXPORT_NONCE );
 			$this->assertTrue( $owner_batch['success'] );
-			$owner_dl = $this->dispatch_download(
-				array(
-					'nonce' => wp_create_nonce( ProductExportController::DOWNLOAD_NONCE ),
-				)
-			);
+			$owner_args = array();
+			wp_parse_str( wp_parse_url( $owner_batch['data']['url'], PHP_URL_QUERY ), $owner_args );
+			$owner_dl = $this->dispatch_download( $owner_args );
 			$this->assertFalse( $owner_dl['died'] );
 			$this->assertStringContainsString( 'Blue Mug', $owner_dl['output'] );
 		} finally {

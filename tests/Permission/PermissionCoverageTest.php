@@ -63,6 +63,9 @@ class PermissionCoverageTest extends StoreSuiteAjaxTestCase {
 		\PluginizeLab\StoreSuite\Modules\Customers\Installer::install();
 		\PluginizeLab\StoreSuite\Modules\InventoryManager\Installer::install();
 		\PluginizeLab\StoreSuite\Modules\EmployeeManager\Installer::install();
+		if ( class_exists( '\WC_Advanced_Shipment_Tracking_Install' ) ) {
+			\WC_Advanced_Shipment_Tracking_Install::get_instance()->create_shippment_tracking_table();
+		}
 	}
 
 	/**

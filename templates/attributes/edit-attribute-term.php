@@ -11,10 +11,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 do_action( 'storesuite_dashboard_wrapper_start' );
 
-$taxonomy = isset( $_GET['taxonomy'] ) ? sanitize_text_field( wp_unslash( $_GET['taxonomy'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only.
+$attribute_taxonomy = isset( $_GET['taxonomy'] ) ? sanitize_text_field( wp_unslash( $_GET['taxonomy'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only.
 $term_id  = isset( $_GET['term_id'] ) ? absint( wp_unslash( $_GET['term_id'] ) ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only.
 
-if ( empty( $taxonomy ) || ! taxonomy_exists( $taxonomy ) || ! $term_id ) {
+if ( empty( $attribute_taxonomy ) || ! taxonomy_exists( $attribute_taxonomy ) || ! $term_id ) {
 	echo '<div class="my-storesuite-container"><div class="my-storesuite-wrapper"><main class="my-storesuite-page-content">';
 	wp_kses_post( esc_html_e( 'Invalid term.', 'storesuite' ) );
 	echo '</main></div></div>';
@@ -22,9 +22,9 @@ if ( empty( $taxonomy ) || ! taxonomy_exists( $taxonomy ) || ! $term_id ) {
 	return;
 }
 
-$term = get_term( $term_id, $taxonomy );
+$attribute_term = get_term( $term_id, $attribute_taxonomy );
 
-if ( ! $term || is_wp_error( $term ) ) {
+if ( ! $attribute_term || is_wp_error( $attribute_term ) ) {
 	echo '<div class="my-storesuite-container"><div class="my-storesuite-wrapper"><main class="my-storesuite-page-content">';
 	wp_kses_post( esc_html_e( 'Term not found.', 'storesuite' ) );
 	echo '</main></div></div>';
@@ -55,26 +55,26 @@ if ( ! $term || is_wp_error( $term ) ) {
 										<?php esc_html_e( 'Name', 'storesuite' ); ?>
 										<span class="req">*</span>
 									</label>
-									<input type="text" class="storesuite-form-control" id="term_name" name="term_name" value="<?php echo esc_attr( $term->name ); ?>" placeholder="<?php esc_attr_e( 'Term name (e.g. Blue)', 'storesuite' ); ?>">
+									<input type="text" class="storesuite-form-control" id="term_name" name="term_name" value="<?php echo esc_attr( $attribute_term->name ); ?>" placeholder="<?php esc_attr_e( 'Term name (e.g. Blue)', 'storesuite' ); ?>">
 								</div>
 								<div class="storesuite-form-group">
 									<label for="term_slug"><?php esc_html_e( 'Slug', 'storesuite' ); ?></label>
-									<input type="text" class="storesuite-form-control" id="term_slug" name="term_slug" value="<?php echo esc_attr( $term->slug ); ?>" placeholder="<?php esc_attr_e( 'Term slug (optional)', 'storesuite' ); ?>">
+									<input type="text" class="storesuite-form-control" id="term_slug" name="term_slug" value="<?php echo esc_attr( $attribute_term->slug ); ?>" placeholder="<?php esc_attr_e( 'Term slug (optional)', 'storesuite' ); ?>">
 								</div>
 								<div class="storesuite-form-group">
 									<label for="term_description"><?php esc_html_e( 'Description', 'storesuite' ); ?></label>
-									<textarea class="storesuite-form-control" id="term_description" name="term_description" rows="3" placeholder="<?php esc_attr_e( 'Optional term description.', 'storesuite' ); ?>"><?php echo esc_textarea( $term->description ); ?></textarea>
+									<textarea class="storesuite-form-control" id="term_description" name="term_description" rows="3" placeholder="<?php esc_attr_e( 'Optional term description.', 'storesuite' ); ?>"><?php echo esc_textarea( $attribute_term->description ); ?></textarea>
 								</div>
 								<div class="storesuite-form-submission-group">
 									<?php wp_nonce_field( '_storesuite_edit_attribute_term_', 'storesuite_edit_attribute_term_nonce' ); ?>
 									<input type="hidden" name="action" value="storesuite_edit_attribute_term">
-									<input type="hidden" name="taxonomy" value="<?php echo esc_attr( $taxonomy ); ?>">
+									<input type="hidden" name="taxonomy" value="<?php echo esc_attr( $attribute_taxonomy ); ?>">
 									<input type="hidden" name="term_id" value="<?php echo esc_attr( $term_id ); ?>">
 									<div class="storesuite-button-group">
 										<button class="my-storesuite-button" type="submit">
 											<?php esc_html_e( 'Update term', 'storesuite' ); ?>
 										</button>
-										<a href="<?php echo esc_url( add_query_arg( array( 'taxonomy' => $taxonomy ), storesuite_get_navigation_url( 'attribute-terms' ) ) ); ?>" class="my-storesuite-button my-storesuite-button-light">
+										<a href="<?php echo esc_url( add_query_arg( array( 'taxonomy' => $attribute_taxonomy ), storesuite_get_navigation_url( 'attribute-terms' ) ) ); ?>" class="my-storesuite-button my-storesuite-button-light">
 											<?php esc_html_e( 'Back to terms', 'storesuite' ); ?>
 										</a>
 									</div>
