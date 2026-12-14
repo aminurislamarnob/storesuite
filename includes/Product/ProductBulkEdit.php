@@ -42,6 +42,38 @@ class ProductBulkEdit {
 	);
 
 	/**
+	 * Render WooCommerce extension controls and sign their submitted field names.
+	 *
+	 * @param string $section Start or end of the WooCommerce field group.
+	 */
+	public static function render_extension_fields( $section ) {
+		ob_start();
+		if ( 'start' === $section ) {
+			do_action( 'woocommerce_product_bulk_edit_start' );
+		} else {
+			do_action( 'woocommerce_product_bulk_edit_end' );
+		}
+		$html = ob_get_clean();
+		echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Markup rendered by WooCommerce extension callbacks.
+
+		$tags  = new \WP_HTML_Tag_Processor( $html );
+		$names = array();
+		while ( $tags->next_tag() ) {
+			if ( ! in_array( $tags->get_tag(), array( 'INPUT', 'SELECT', 'TEXTAREA' ), true ) || null !== $tags->get_attribute( 'disabled' ) ) {
+				continue;
+			}
+			$name = $tags->get_attribute( 'name' );
+			if ( is_string( $name ) && preg_match( '/^([a-zA-Z0-9_-]+)(?:\[[^\]]*\])*$/D', $name, $matches ) ) {
+				$names[] = $matches[1];
+			}
+		}
+		if ( $names ) {
+			$list = implode( ',', array_unique( $names ) );
+			printf( '<input type="hidden" name="storesuite_bulk_fields[%1$s]" value="%2$s"><input type="hidden" name="storesuite_bulk_signature[%1$s]" value="%3$s">', esc_attr( $section ), esc_attr( $list ), esc_attr( wp_create_nonce( 'storesuite_bulk_fields_' . $list ) ) );
+		}
+	}
+
+	/**
 	 * The constructor.
 	 */
 	public function __construct() {
@@ -209,8 +241,11 @@ class ProductBulkEdit {
 			'_status'   => $status,
 		);
 
-		foreach ( array( 'comment_status', 'ping_status' ) as $discussion_field ) {
-			if ( isset( $post_data[ $discussion_field ] ) && is_scalar( $post_data[ $discussion_field ] ) ) {
+		foreach ( array(
+			'comment_status' => 'comments',
+			'ping_status' => 'trackbacks',
+		) as $discussion_field => $support ) {
+			if ( post_type_supports( 'product', $support ) && isset( $post_data[ $discussion_field ] ) && is_scalar( $post_data[ $discussion_field ] ) ) {
 				$value = (string) $post_data[ $discussion_field ];
 				if ( in_array( $value, array( 'open', 'closed' ), true ) ) {
 					$core_bulk_data[ $discussion_field ] = $value;
@@ -221,8 +256,36 @@ class ProductBulkEdit {
 		$scoped_request = array(
 			'action' => 'storesuite_bulk_edit_products',
 		);
+		$hidden = array();
+		if ( ! wc_tax_enabled() ) {
+			$hidden = array( '_tax_status', '_tax_class' );
+		}
+		if ( ! wc_product_weight_enabled() ) {
+			$hidden = array_merge( $hidden, array( 'change_weight', '_weight' ) );
+		}
+		if ( ! wc_product_dimensions_enabled() ) {
+			$hidden = array_merge( $hidden, array( 'change_dimensions', '_length', '_width', '_height' ) );
+		}
+		if ( 'yes' !== get_option( 'woocommerce_manage_stock' ) ) {
+			$hidden = array_merge( $hidden, array( '_manage_stock', 'change_stock', '_stock', '_backorders' ) );
+		}
+		if ( ! wc_get_container()->get( \Automattic\WooCommerce\Internal\CostOfGoodsSold\CostOfGoodsSoldController::class )->feature_is_enabled() ) {
+			$hidden = array_merge( $hidden, array( 'change_cogs_value', '_cogs_value' ) );
+		}
+
+		foreach ( array( 'start', 'end' ) as $section ) {
+			$list      = $post_data['storesuite_bulk_fields'][ $section ] ?? '';
+			$signature = $post_data['storesuite_bulk_signature'][ $section ] ?? '';
+			if ( is_string( $list ) && is_string( $signature ) && wp_verify_nonce( $signature, 'storesuite_bulk_fields_' . $list ) ) {
+				foreach ( explode( ',', $list ) as $name ) {
+					if ( isset( $post_data[ $name ] ) && 'action' !== $name ) {
+						$scoped_request[ $name ] = wp_slash( $post_data[ $name ] );
+					}
+				}
+			}
+		}
 		foreach ( self::WC_BULK_FIELDS as $field ) {
-			$scoped_request[ $field ] = isset( $post_data[ $field ] ) && is_scalar( $post_data[ $field ] )
+			$scoped_request[ $field ] = ! in_array( $field, $hidden, true ) && isset( $post_data[ $field ] ) && is_scalar( $post_data[ $field ] )
 				? wp_slash( (string) $post_data[ $field ] )
 				: '';
 		}

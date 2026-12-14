@@ -96,7 +96,7 @@ class ProductExportController {
 		}
 
 		$exporter->set_page( $step );
-		if ( ! $exporter->generate_file() ) {
+		if ( ! $exporter->write_batch() ) {
 			$this->cleanup_pending_export( $user_id, $pending );
 			$this->send_export_error();
 		}

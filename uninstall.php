@@ -123,6 +123,9 @@ if ( ! function_exists( 'storesuite_uninstall_site' ) ) {
 		delete_option( 'storesuite_rewrite_version' );
 		delete_option( 'storesuite_db_version' );
 		delete_option( 'storesuite_sales_recount_cursor' );
+		delete_option( 'storesuite_sales_recount_item_cursor' );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Remove an interrupted sales repair's scratch table.
+		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . 'storesuite_sales_recount_items' ) );
 		if ( function_exists( 'as_unschedule_all_actions' ) && did_action( 'action_scheduler_init' ) ) {
 			as_unschedule_all_actions( 'storesuite_recount_product_sales', null, 'storesuite' );
 		}

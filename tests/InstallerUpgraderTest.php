@@ -258,6 +258,23 @@ class InstallerUpgraderTest extends WP_UnitTestCase {
 		$this->assertSame( 'complete', get_option( 'storesuite_sales_recount_cursor' ) );
 	}
 
+	public function test_sales_repair_resumes_order_item_index_across_jobs() {
+		global $wpdb;
+		$repair = new \PluginizeLab\StoreSuite\Product\SalesRecount();
+		update_option( $repair::CURSOR, '0' );
+		$items = $wpdb->prefix . 'woocommerce_order_items';
+		self::factory()->post->create( array( 'post_type' => 'product' ) );
+		for ( $i = 0; $i < $repair::ITEM_BATCH; ++$i ) {
+			$wpdb->insert( $items, array( 'order_item_name' => 'Fixture', 'order_item_type' => 'line_item', 'order_id' => 1 ) );
+		}
+		$repair->run( 0 );
+		$this->assertGreaterThan( 0, (int) get_option( $repair::ITEM_CURSOR ) );
+		$this->assertSame( '0', get_option( $repair::CURSOR ) );
+		$repair->run( 0 );
+		$this->assertSame( 'complete', get_option( $repair::CURSOR ) );
+		$this->assertFalse( get_option( $repair::ITEM_CURSOR ) );
+	}
+
 	public function test_sales_recount_checkpoints_and_schedules_another_batch() {
 		update_option( Upgrader::DB_VERSION_OPTION, '1.5.1' );
 		delete_option( 'storesuite_sales_recount_cursor' );

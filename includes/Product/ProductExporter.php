@@ -51,6 +51,18 @@ class ProductExporter extends \WC_Product_CSV_Exporter {
 	}
 
 	/**
+	 * Write a batch and verify the files needed for the next step.
+	 *
+	 * Older WooCommerce versions return void after a successful write.
+	 *
+	 * @return bool
+	 */
+	public function write_batch() {
+		return false !== $this->generate_file() && is_readable( $this->get_file_path() )
+			&& ( 100 !== $this->get_percent_complete() || is_readable( $this->get_headers_row_file_path() ) );
+	}
+
+	/**
 	 * Stream the generated CSV file, remove temporary files, and terminate via wp_die().
 	 *
 	 * @param string $download_name Optional browser-facing download filename.

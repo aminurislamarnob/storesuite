@@ -31,6 +31,10 @@ class ProductBulkEditAndStatusTest extends StoreSuiteAjaxTestCase {
 	public function set_up() {
 		parent::set_up();
 		( new PermissionsEnforcer() )->register();
+		// PHPUnit restores hooks between requests while WooCommerce's class remains loaded.
+		if ( class_exists( 'WC_Admin_Post_Types', false ) && ! has_action( 'woocommerce_product_bulk_and_quick_edit' ) ) {
+			new \WC_Admin_Post_Types();
+		}
 	}
 
 	/**
@@ -129,6 +133,55 @@ class ProductBulkEditAndStatusTest extends StoreSuiteAjaxTestCase {
 		$this->assertSame( 14, $updated->get_stock_quantity() );
 		$this->assertSame( 'notify', $updated->get_backorders() );
 		$this->assertTrue( $updated->get_sold_individually() );
+	}
+
+	public function test_bulk_edit_keeps_hidden_fields_and_passes_rendered_extension_controls_to_woocommerce() {
+		$product = $this->create_product_fixture();
+		$this->sign_in_as_staff( 'products.view', 'products.edit' );
+		update_option( 'woocommerce_calc_taxes', 'no' );
+		$supports_pings = post_type_supports( 'product', 'trackbacks' );
+		remove_post_type_support( 'product', 'trackbacks' );
+		wp_update_post( array( 'ID' => $product->get_id(), 'ping_status' => 'open' ) );
+		add_action( 'woocommerce_product_bulk_edit_end', static function () {
+			echo '<input name="fixture_label">';
+		} );
+		add_action( 'woocommerce_product_bulk_edit_save', static function ( $updated ) {
+			if ( isset( $_POST['fixture_label'] ) ) {
+				$updated->update_meta_data( 'fixture_label', sanitize_text_field( wp_unslash( $_POST['fixture_label'] ) ) );
+				$updated->save();
+			}
+		} );
+		ob_start();
+		\PluginizeLab\StoreSuite\Product\ProductBulkEdit::render_extension_fields( 'end' );
+		$fields  = new \WP_HTML_Tag_Processor( ob_get_clean() );
+		$request = array(
+			'post'                         => array( $product->get_id() ),
+			'woocommerce_bulk_edit'        => '1',
+			'woocommerce_quick_edit_nonce' => wp_create_nonce( 'woocommerce_quick_edit_nonce' ),
+			'fixture_label'                => 'Summer',
+			'_tax_status'                  => 'none',
+			'ping_status'                  => 'closed',
+		);
+		while ( $fields->next_tag( 'input' ) ) {
+			$name = $fields->get_attribute( 'name' );
+			if ( preg_match( '/^(storesuite_bulk_fields|storesuite_bulk_signature)\[end\]$/', $name, $match ) ) {
+				$request[ $match[1] ]['end'] = $fields->get_attribute( 'value' );
+			}
+		}
+		$this->assertSame( 'fixture_label', $request['storesuite_bulk_fields']['end'] ?? '' );
+		try {
+			$response = $this->do_ajax( 'storesuite_bulk_edit_products', $request );
+			$this->assertSame( 1, $response['data']['updated'] ?? -1, wp_json_encode( $response ) );
+			$this->assertTrue( $response['success'] );
+			$updated = wc_get_product( $product->get_id() );
+			$this->assertSame( 'Summer', $updated->get_meta( 'fixture_label' ) );
+			$this->assertSame( $product->get_tax_status(), $updated->get_tax_status() );
+			$this->assertSame( 'open', get_post( $product->get_id() )->ping_status );
+		} finally {
+			if ( $supports_pings ) {
+				add_post_type_support( 'product', 'trackbacks' );
+			}
+		}
 	}
 
 	public function test_bulk_edit_ignores_fields_not_offered_by_the_popup() {
