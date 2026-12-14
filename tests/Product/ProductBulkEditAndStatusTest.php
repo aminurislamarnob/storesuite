@@ -143,13 +143,16 @@ class ProductBulkEditAndStatusTest extends StoreSuiteAjaxTestCase {
 		remove_post_type_support( 'product', 'trackbacks' );
 		wp_update_post( array( 'ID' => $product->get_id(), 'ping_status' => 'open' ) );
 		add_action( 'woocommerce_product_bulk_edit_end', static function () {
-			echo '<input name="fixture_label">';
+			echo '<input name="fixture_label"><input name="fixture_conditional" disabled>';
 		} );
 		add_action( 'woocommerce_product_bulk_edit_save', static function ( $updated ) {
 			if ( isset( $_POST['fixture_label'] ) ) {
 				$updated->update_meta_data( 'fixture_label', sanitize_text_field( wp_unslash( $_POST['fixture_label'] ) ) );
-				$updated->save();
 			}
+			if ( isset( $_POST['fixture_conditional'] ) ) {
+				$updated->update_meta_data( 'fixture_conditional', sanitize_text_field( wp_unslash( $_POST['fixture_conditional'] ) ) );
+			}
+			$updated->save();
 		} );
 		ob_start();
 		\PluginizeLab\StoreSuite\Product\ProductBulkEdit::render_extension_fields( 'end' );
@@ -159,6 +162,7 @@ class ProductBulkEditAndStatusTest extends StoreSuiteAjaxTestCase {
 			'woocommerce_bulk_edit'        => '1',
 			'woocommerce_quick_edit_nonce' => wp_create_nonce( 'woocommerce_quick_edit_nonce' ),
 			'fixture_label'                => 'Summer',
+			'fixture_conditional'          => 'EnabledByJs',
 			'_tax_status'                  => 'none',
 			'ping_status'                  => 'closed',
 		);
@@ -168,13 +172,14 @@ class ProductBulkEditAndStatusTest extends StoreSuiteAjaxTestCase {
 				$request[ $match[1] ]['end'] = $fields->get_attribute( 'value' );
 			}
 		}
-		$this->assertSame( 'fixture_label', $request['storesuite_bulk_fields']['end'] ?? '' );
+		$this->assertSame( 'fixture_label,fixture_conditional', $request['storesuite_bulk_fields']['end'] ?? '' );
 		try {
 			$response = $this->do_ajax( 'storesuite_bulk_edit_products', $request );
 			$this->assertSame( 1, $response['data']['updated'] ?? -1, wp_json_encode( $response ) );
 			$this->assertTrue( $response['success'] );
 			$updated = wc_get_product( $product->get_id() );
 			$this->assertSame( 'Summer', $updated->get_meta( 'fixture_label' ) );
+			$this->assertSame( 'EnabledByJs', $updated->get_meta( 'fixture_conditional' ) );
 			$this->assertSame( $product->get_tax_status(), $updated->get_tax_status() );
 			$this->assertSame( 'open', get_post( $product->get_id() )->ping_status );
 		} finally {

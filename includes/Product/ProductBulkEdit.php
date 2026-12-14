@@ -41,12 +41,20 @@ class ProductBulkEdit {
 		'_sold_individually',
 	);
 
+	const EXTENSION_SECTIONS        = array( 'start', 'end' );
+	const EXTENSION_FIELDS_INPUT    = 'storesuite_bulk_fields';
+	const EXTENSION_SIGNATURE_INPUT = 'storesuite_bulk_signature';
+	const EXTENSION_NONCE_PREFIX    = 'storesuite_bulk_fields_';
+
 	/**
 	 * Render WooCommerce extension controls and sign their submitted field names.
 	 *
 	 * @param string $section Start or end of the WooCommerce field group.
 	 */
 	public static function render_extension_fields( $section ) {
+		if ( ! in_array( $section, self::EXTENSION_SECTIONS, true ) ) {
+			return;
+		}
 		ob_start();
 		if ( 'start' === $section ) {
 			do_action( 'woocommerce_product_bulk_edit_start' );
@@ -59,7 +67,7 @@ class ProductBulkEdit {
 		$tags  = new \WP_HTML_Tag_Processor( $html );
 		$names = array();
 		while ( $tags->next_tag() ) {
-			if ( ! in_array( $tags->get_tag(), array( 'INPUT', 'SELECT', 'TEXTAREA' ), true ) || null !== $tags->get_attribute( 'disabled' ) ) {
+			if ( ! in_array( $tags->get_tag(), array( 'INPUT', 'SELECT', 'TEXTAREA' ), true ) ) {
 				continue;
 			}
 			$name = $tags->get_attribute( 'name' );
@@ -69,7 +77,14 @@ class ProductBulkEdit {
 		}
 		if ( $names ) {
 			$list = implode( ',', array_unique( $names ) );
-			printf( '<input type="hidden" name="storesuite_bulk_fields[%1$s]" value="%2$s"><input type="hidden" name="storesuite_bulk_signature[%1$s]" value="%3$s">', esc_attr( $section ), esc_attr( $list ), esc_attr( wp_create_nonce( 'storesuite_bulk_fields_' . $list ) ) );
+			printf(
+				'<input type="hidden" name="%1$s[%2$s]" value="%3$s"><input type="hidden" name="%4$s[%2$s]" value="%5$s">',
+				esc_attr( self::EXTENSION_FIELDS_INPUT ),
+				esc_attr( $section ),
+				esc_attr( $list ),
+				esc_attr( self::EXTENSION_SIGNATURE_INPUT ),
+				esc_attr( wp_create_nonce( self::EXTENSION_NONCE_PREFIX . $list ) )
+			);
 		}
 	}
 
@@ -273,10 +288,10 @@ class ProductBulkEdit {
 			$hidden = array_merge( $hidden, array( 'change_cogs_value', '_cogs_value' ) );
 		}
 
-		foreach ( array( 'start', 'end' ) as $section ) {
-			$list      = $post_data['storesuite_bulk_fields'][ $section ] ?? '';
-			$signature = $post_data['storesuite_bulk_signature'][ $section ] ?? '';
-			if ( is_string( $list ) && is_string( $signature ) && wp_verify_nonce( $signature, 'storesuite_bulk_fields_' . $list ) ) {
+		foreach ( self::EXTENSION_SECTIONS as $section ) {
+			$list      = $post_data[ self::EXTENSION_FIELDS_INPUT ][ $section ] ?? '';
+			$signature = $post_data[ self::EXTENSION_SIGNATURE_INPUT ][ $section ] ?? '';
+			if ( is_string( $list ) && is_string( $signature ) && wp_verify_nonce( $signature, self::EXTENSION_NONCE_PREFIX . $list ) ) {
 				foreach ( explode( ',', $list ) as $name ) {
 					if ( isset( $post_data[ $name ] ) && 'action' !== $name ) {
 						$scoped_request[ $name ] = wp_slash( $post_data[ $name ] );

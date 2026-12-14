@@ -101,4 +101,55 @@ class ProductExporterTest extends WP_UnitTestCase {
 
 		$this->assertStringNotContainsString( 'External Only', $exporter->get_file() );
 	}
+
+	public function test_write_batch_accepts_legacy_null_return_when_output_files_exist() {
+		$exporter = new class() extends ProductExporter {
+			public $simulated_return  = null;
+			public $simulated_percent = 100;
+			public $skip_parent_write = false;
+
+			public function generate_file() {
+				if ( ! $this->skip_parent_write ) {
+					parent::generate_file();
+				}
+				return $this->simulated_return;
+			}
+
+			public function get_percent_complete() {
+				return $this->simulated_percent;
+			}
+
+			public function get_file_path() {
+				return parent::get_file_path();
+			}
+
+			public function get_headers_row_file_path() {
+				return parent::get_headers_row_file_path();
+			}
+		};
+
+		$exporter->set_filename( 'storesuite-write-batch-test-' . wp_generate_password( 8, false ) . '.csv' );
+
+		try {
+			// WooCommerce 10.4.3 returns null/void after writing the files.
+			$this->assertTrue( $exporter->write_batch() );
+
+			// An explicit false from newer WooCommerce must fail even if files exist.
+			$exporter->simulated_return = false;
+			$this->assertFalse( $exporter->write_batch() );
+
+			// Missing headers file at 100% completion must fail under legacy null return.
+			$exporter->simulated_return  = null;
+			$exporter->skip_parent_write = true;
+			wp_delete_file( $exporter->get_headers_row_file_path() );
+			$this->assertFalse( $exporter->write_batch() );
+
+			// Missing data file must also fail.
+			wp_delete_file( $exporter->get_file_path() );
+			$this->assertFalse( $exporter->write_batch() );
+		} finally {
+			wp_delete_file( $exporter->get_file_path() );
+			wp_delete_file( $exporter->get_headers_row_file_path() );
+		}
+	}
 }

@@ -20,6 +20,7 @@ class SalesRecount {
 	const BATCH_SIZE  = 100;
 	const ITEM_BATCH  = 500;
 	const ITEM_CURSOR = 'storesuite_sales_recount_item_cursor';
+	const TABLE       = 'storesuite_sales_recount_items';
 
 	/**
 	 * Set up the repair once for an existing install, and resume failed batches.
@@ -135,7 +136,7 @@ class SalesRecount {
 		if ( count( $ids ) < self::BATCH_SIZE ) {
 			delete_option( self::ITEM_CURSOR );
 			// phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Remove the one-time repair index.
-			$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . 'storesuite_sales_recount_items' ) );
+			$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $wpdb->prefix . self::TABLE ) );
 			$this->check_query();
 			update_option( self::CURSOR, 'complete' );
 			return;
@@ -154,7 +155,7 @@ class SalesRecount {
 	 */
 	private function index_order_items() {
 		global $wpdb;
-		$table = $wpdb->prefix . 'storesuite_sales_recount_items';
+		$table = $wpdb->prefix . self::TABLE;
 		$after = get_option( self::ITEM_CURSOR, false );
 		// phpcs:disable WordPress.DB.DirectDatabaseQuery -- Bounded, resumable migration of authoritative order item metadata.
 		if ( false === $after ) {
@@ -221,7 +222,7 @@ class SalesRecount {
 					GROUP BY items.order_item_id
 				) AS line
 				GROUP BY line.product_id",
-				$wpdb->prefix . 'storesuite_sales_recount_items',
+				$wpdb->prefix . self::TABLE,
 				$wpdb->prefix . 'woocommerce_order_items',
 				$wpdb->prefix . 'woocommerce_order_itemmeta',
 				$first,
