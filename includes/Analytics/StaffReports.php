@@ -235,6 +235,11 @@ class StaffReports {
 			return false;
 		}
 
+		// Grouping stats by coupon labels each group with its coupon code.
+		if ( 'coupon' === $request->get_param( 'segmentby' ) && ! self::can_view_area( 'coupons' ) ) {
+			return false;
+		}
+
 		$aggregate = $this->aggregating && '/stats' === ( $parts[2] ?? '' ) && in_array( $parts[1], array( 'orders', 'coupons', 'downloads' ), true );
 		return $aggregate || self::can_view_area( self::REPORTS[ $parts[1] ] );
 	}

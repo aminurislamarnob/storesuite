@@ -94,6 +94,49 @@ class AnalyticsStaffPermissionsTest extends StoreSuiteTestCase {
 		$this->assertSame( array( 'revenue/total_sales', 'orders/orders_count' ), array_column( $response->get_data(), 'stat' ) );
 	}
 
+	/**
+	 * @dataProvider coupon_segment_requests
+	 *
+	 * @param string   $route       Stats route that can group by coupon.
+	 * @param string[] $permissions Permissions besides Analytics view.
+	 * @param string   $segmentby   Requested grouping.
+	 * @param int      $status      Expected response status.
+	 */
+	public function test_grouping_stats_by_coupon_needs_coupons_view( $route, $permissions, $segmentby, $status ) {
+		$this->sign_in_as_staff( 'analytics.view', ...$permissions );
+		$request = new \WP_REST_Request( 'GET', $route );
+		$request->set_query_params(
+			array(
+				'after'     => '2025-01-01T00:00:00',
+				'before'    => '2025-01-31T23:59:59',
+				'interval'  => 'month',
+				'segmentby' => $segmentby,
+			)
+		);
+
+		$response = rest_do_request( $request );
+		$this->assertSame( $status, $response->get_status(), wp_json_encode( $response->get_data() ) );
+	}
+
+	/**
+	 * Coupon grouping by route and permission.
+	 *
+	 * @return array
+	 */
+	public function coupon_segment_requests() {
+		$revenue = '/wc-analytics/reports/revenue/stats';
+		$orders  = '/wc-analytics/reports/orders/stats';
+
+		return array(
+			'revenue by coupon'                  => array( $revenue, array(), 'coupon', 403 ),
+			'revenue by coupon with Coupons'     => array( $revenue, array( 'coupons.view' ), 'coupon', 200 ),
+			'revenue by product'                 => array( $revenue, array(), 'product', 200 ),
+			'orders by coupon'                   => array( $orders, array( 'orders.view' ), 'coupon', 403 ),
+			'orders by coupon with Coupons'      => array( $orders, array( 'orders.view', 'coupons.view' ), 'coupon', 200 ),
+			'orders by product'                  => array( $orders, array( 'orders.view' ), 'product', 200 ),
+		);
+	}
+
 	public function test_customer_export_permission_reaches_the_export_handler() {
 		$this->sign_in_as_staff( 'analytics.view', 'customers.export' );
 		add_filter(
