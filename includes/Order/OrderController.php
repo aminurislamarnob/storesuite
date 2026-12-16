@@ -270,6 +270,12 @@ class OrderController {
 			storesuite_ajax_require( 'orders', 'refund' );
 		}
 
+		// Staff give an order to customer accounts only, or leave it as it is.
+		$customer_id = isset( $_POST['customer_id'] ) && is_numeric( $_POST['customer_id'] ) ? absint( $_POST['customer_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Decides the permission; the nonce is verified next.
+		if ( $order && $customer_id && OrderPermissions::is_staff() && $order->get_customer_id() !== $customer_id && ! OrderPermissions::can_lookup_customer( $customer_id ) ) {
+			storesuite_ajax_forbidden( __( 'Select a customer account for this order.', 'storesuite' ) );
+		}
+
 		// Verify nonce
 		check_ajax_referer( 'order-item', 'security' );
 
@@ -288,10 +294,6 @@ class OrderController {
 
 			// Set customer id.
 			if ( isset( $_POST['customer_id'] ) ) {
-				$customer_id = is_numeric( $_POST['customer_id'] ) ? absint( $_POST['customer_id'] ) : 0;
-				if ( $customer_id && OrderPermissions::is_staff() && $order->get_customer_id() !== $customer_id && ! OrderPermissions::can_lookup_customer( $customer_id ) ) {
-					wp_send_json_error( array( 'message' => __( 'Select a customer account for this order.', 'storesuite' ) ), 403 );
-				}
 				$order->set_customer_id( $customer_id );
 			}
 

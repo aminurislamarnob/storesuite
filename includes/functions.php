@@ -558,10 +558,11 @@ function storesuite_current_user_can( $area, $action = 'view', $object_id = 0 ) 
  * permission coverage test) can tell a refusal from other errors. Handlers
  * check the permission before the nonce, so a refused request does nothing.
  *
+ * @param string $message Optional. What to tell the user instead of the general message.
  * @return void
  */
-function storesuite_ajax_forbidden() {
-	$message = __( 'You do not have permission to perform this action.', 'storesuite' );
+function storesuite_ajax_forbidden( $message = '' ) {
+	$message = '' !== $message ? $message : __( 'You do not have permission to perform this action.', 'storesuite' );
 
 	wp_send_json_error(
 		array(

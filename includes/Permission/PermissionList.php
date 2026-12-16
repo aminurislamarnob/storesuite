@@ -44,7 +44,10 @@ defined( 'ABSPATH' ) || exit;
  * pages, params for AJAX, REST and forms). Values that need a real object
  * name a fixture the coverage test creates: `@order` (a saved order),
  * `@draft_order` (a new, never saved order), `@order_note` and
- * `@draft_order_note` (a note on each). A requirement is one of:
+ * `@draft_order_note` (a note on each), `@customer` (a customer's user ID),
+ * `@customer_profile` (the same kind of account as the Customers routes name
+ * it, `r-{ID}`) and `@employee` (a staff member's user ID). A requirement is
+ * one of:
  *
  * - `'products.view'`                                   one area and action;
  * - `array( 'any' => array( 'products.create', ... ) )`  any of several;
@@ -395,7 +398,9 @@ class PermissionList {
 			);
 		};
 
-		$entries['ajax:storesuite_create_order'] = array(
+		// Requests that send the order form's status also need Orders refund
+		// when it is "refunded".
+		$change_with_status = array(
 			'variants' => array(
 				array(
 					'label'   => 'new draft',
@@ -426,10 +431,10 @@ class PermissionList {
 			),
 		);
 
-		foreach ( array( 'storesuite_add_shipping_to_order', 'storesuite_add_order_note' ) as $action ) {
-			$entries[ 'ajax:' . $action ] = $change( 'order_id', '@draft_order', '@order' );
-		}
-		$entries['ajax:storesuite_delete_order_note'] = $change( 'note_id', '@draft_order_note', '@order_note' );
+		$entries['ajax:storesuite_create_order']          = $change_with_status;
+		$entries['ajax:storesuite_add_shipping_to_order'] = $change_with_status;
+		$entries['ajax:storesuite_add_order_note']        = $change( 'order_id', '@draft_order', '@order' );
+		$entries['ajax:storesuite_delete_order_note']     = $change( 'note_id', '@draft_order_note', '@order_note' );
 
 		foreach ( OrderPermissions::ORDER_REQUESTS as $action => $field ) {
 			$entries[ 'wc_ajax:' . $action ] = 'note_id' === $field

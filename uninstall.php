@@ -116,6 +116,17 @@ if ( ! function_exists( 'storesuite_uninstall_site' ) ) {
 		delete_metadata( 'post', 0, '_storesuite_stock_notice', '', true );
 		delete_metadata( 'user', 0, 'storesuite_profile_picture_id', '', true );
 
+		// Remove product exports that were started but never downloaded: the
+		// record on the user, and the CSV file it names in the uploads folder.
+		delete_metadata( 'user', 0, '_storesuite_pending_product_export', '', true );
+		$storesuite_exports = glob( trailingslashit( wp_upload_dir()['basedir'] ) . 'storesuite-product-export-*' );
+		foreach ( $storesuite_exports ? $storesuite_exports : array() as $storesuite_export ) {
+			// `{user ID}-{24 random characters}`, so a downloaded export (named by date) is kept.
+			if ( preg_match( '/^storesuite-product-export-\d+-[A-Za-z0-9]{24}\.csv(\.headers)?$/D', basename( $storesuite_export ) ) ) {
+				wp_delete_file( $storesuite_export );
+			}
+		}
+
 		// Remove core and module-system options.
 		delete_option( 'storesuite_settings' );
 		delete_option( 'storesuite_active_modules' );
