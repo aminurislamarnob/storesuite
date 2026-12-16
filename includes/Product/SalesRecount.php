@@ -9,6 +9,7 @@ namespace PluginizeLab\StoreSuite\Product;
 
 use Automattic\WooCommerce\Internal\DataStores\Orders\OrdersTableDataStore;
 use Automattic\WooCommerce\Utilities\OrderUtil;
+use PluginizeLab\StoreSuite\Upgrader;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -23,17 +24,36 @@ class SalesRecount {
 	const TABLE       = 'storesuite_sales_recount_items';
 
 	/**
-	 * Set up the repair once for an existing install, and resume failed batches.
+	 * Mark the repair done when StoreSuite is activated on a site it has never
+	 * run on. Every StoreSuite version creates the dashboard page and settings
+	 * on activation, so a site without them never had the bug. Call this
+	 * before activation creates them.
 	 *
-	 * @param bool $existing_install Whether a previous database version exists.
 	 * @return void
 	 */
-	public function maybe_schedule( $existing_install ) {
+	public static function skip_on_new_install() {
+		foreach ( array( Upgrader::DB_VERSION_OPTION, 'storesuite_settings', 'storesuite_myshopdashboard_page_id' ) as $option ) {
+			if ( false !== get_option( $option ) ) {
+				return;
+			}
+		}
+
+		add_option( self::CURSOR, 'complete' );
+	}
+
+	/**
+	 * Set up the repair once, and resume failed batches.
+	 *
+	 * Runs on every site not marked as a new install, including 1.0.x sites
+	 * updated in place, which stored no database version.
+	 *
+	 * @return void
+	 */
+	public function maybe_schedule() {
 		add_action( self::HOOK, array( $this, 'run' ) );
 		$cursor = get_option( self::CURSOR );
 		if ( false === $cursor ) {
-			$cursor = $existing_install ? '0' : 'complete';
-			add_option( self::CURSOR, $cursor );
+			add_option( self::CURSOR, '0' );
 			$cursor = get_option( self::CURSOR );
 		}
 

@@ -35,7 +35,7 @@ class Upgrader {
 
 		// This repair also reaches existing installs whose stored schema version
 		// already matches the plugin. Its own checkpoint controls scheduling.
-		( new Product\SalesRecount() )->maybe_schedule( '0' !== $stored );
+		( new Product\SalesRecount() )->maybe_schedule();
 
 		if ( version_compare( $stored, $current, '>=' ) ) {
 			return;

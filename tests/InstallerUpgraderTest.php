@@ -219,6 +219,39 @@ class InstallerUpgraderTest extends WP_UnitTestCase {
 		$this->assertSame( 'complete', get_option( 'storesuite_sales_recount_cursor' ) );
 	}
 
+	public function test_sales_recount_runs_for_a_1_0_install_that_stored_no_version() {
+		// 1.0.x created the dashboard page and settings but stored no DB version.
+		Installer::create_plugin_page();
+		delete_option( 'storesuite_sales_recount_cursor' );
+
+		( new Upgrader() )->maybe_upgrade();
+
+		$this->assertSame( '0', get_option( 'storesuite_sales_recount_cursor' ) );
+		$this->assertTrue( as_has_scheduled_action( 'storesuite_recount_product_sales', array( 0 ), 'storesuite' ) );
+	}
+
+	public function test_sales_recount_is_skipped_on_a_first_activation() {
+		delete_option( 'storesuite_sales_recount_cursor' );
+		as_unschedule_all_actions( 'storesuite_recount_product_sales', null, 'storesuite' );
+
+		pluginizelab_storesuite()->activate();
+		( new Upgrader() )->maybe_upgrade();
+
+		$this->assertSame( 'complete', get_option( 'storesuite_sales_recount_cursor' ) );
+		$this->assertFalse( as_has_scheduled_action( 'storesuite_recount_product_sales', null, 'storesuite' ) );
+	}
+
+	public function test_sales_recount_runs_when_an_earlier_install_is_activated_again() {
+		Installer::create_plugin_page();
+		delete_option( 'storesuite_sales_recount_cursor' );
+
+		pluginizelab_storesuite()->activate();
+		( new Upgrader() )->maybe_upgrade();
+
+		$this->assertSame( '0', get_option( 'storesuite_sales_recount_cursor' ) );
+		$this->assertTrue( as_has_scheduled_action( 'storesuite_recount_product_sales', array( 0 ), 'storesuite' ) );
+	}
+
 	public function test_sales_recount_retries_when_woocommerce_updates_the_count() {
 		add_filter( 'pre_option_woocommerce_custom_orders_table_enabled', '__return_empty_string' );
 		update_option( Upgrader::DB_VERSION_OPTION, '1.5.1' );
