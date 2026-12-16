@@ -421,19 +421,29 @@ class StaffProductImport {
 	/**
 	 * Remove global attributes that do not exist yet from a product row, as
 	 * WooCommerce would create them. A row left with no attributes keeps the
-	 * product's current ones. Variation rows never create one, so they are
-	 * left as they are.
+	 * product's current ones.
+	 *
+	 * A variation row can only use its parent's attributes, so there the
+	 * attribute is read as the parent's own instead. Newer WooCommerce does
+	 * the same; older versions, such as 10.4, would create it.
 	 *
 	 * @param array $data Parsed row.
 	 * @return array
 	 */
 	public function drop_new_attributes( $data ) {
-		if ( ! is_array( $data ) || empty( $data['raw_attributes'] ) || self::is_variation_row( $data ) ) {
+		if ( ! is_array( $data ) || empty( $data['raw_attributes'] ) ) {
 			return $data;
 		}
 
+		$is_variation = self::is_variation_row( $data );
+
 		foreach ( $data['raw_attributes'] as $index => $attribute ) {
 			if ( empty( $attribute['taxonomy'] ) || ! isset( $attribute['name'] ) || self::global_attribute_exists( (string) $attribute['name'] ) ) {
+				continue;
+			}
+
+			if ( $is_variation ) {
+				$data['raw_attributes'][ $index ]['taxonomy'] = false;
 				continue;
 			}
 

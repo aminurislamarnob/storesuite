@@ -247,5 +247,6 @@ class ProductPermissionsTest extends StoreSuiteAjaxTestCase {
 		$this->assertFalse( get_term_by( 'name', 'Smuggled', 'product_cat' ) );
 
 		wc_delete_attribute( $attribute_id );
+		unregister_taxonomy( 'pa_colour' );
 	}
 }
