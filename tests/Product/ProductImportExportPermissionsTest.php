@@ -278,6 +278,7 @@ class ProductImportExportPermissionsTest extends StoreSuiteAjaxTestCase {
 				'Categories'          => 'category_ids',
 				'Tags'                => 'tag_ids',
 				'Brands'              => 'brand_ids',
+				'Shipping class'      => 'shipping_class_id',
 				'Attribute 1 name'    => 'attributes:name1',
 				'Attribute 1 value(s)' => 'attributes:value1',
 				'Attribute 1 global'  => 'attributes:taxonomy1',
@@ -683,6 +684,68 @@ class ProductImportExportPermissionsTest extends StoreSuiteAjaxTestCase {
 		$this->assertSame( array( 'Tents' ), $this->term_names( $results['imported'][0], 'product_cat' ) );
 		$this->assertNotNull( term_exists( 'Outdoor', 'product_cat' ) );
 		$this->assertSame( array(), $this->left_out_messages( $results ) );
+	}
+
+	public function test_staff_import_assigns_existing_shipping_classes_and_never_adds_one() {
+		$heavy   = wp_insert_term( 'Heavy', 'product_shipping_class' );
+		$product = wc_get_product( self::factory()->product->create( array( 'name' => 'Anvil', 'sku' => 'suite-anvil' ) ) );
+		$product->set_shipping_class_id( $heavy['term_id'] );
+		$product->save();
+
+		// Shipping classes are store settings, so no staff permission adds one.
+		$this->sign_in_as_staff( 'products.create', 'products.edit', 'categories.create', 'tags.create', 'brands.create', 'attributes.create' );
+		$results = $this->staff_import(
+			"Type,SKU,Name,Shipping class\n" .
+			"simple,suite-anvil,Anvil,Oversized\n",
+			true
+		);
+
+		$this->assertSame( array( $product->get_id() ), $results['updated'], wp_json_encode( $results ) );
+		$this->assertNull( term_exists( 'Oversized', 'product_shipping_class' ) );
+		$this->assertSame( array( 'Heavy' ), $this->term_names( $product->get_id(), 'product_shipping_class' ), 'The product keeps its class.' );
+		$this->assertStringContainsString( 'Shipping class: Oversized', implode( $this->left_out_messages( $results ) ) );
+
+		$results = $this->staff_import(
+			"Type,SKU,Name,Shipping class\n" .
+			"simple,suite-hammer,Hammer,Heavy\n" .
+			"simple,suite-crate,Crate,Oversized\n"
+		);
+
+		$this->assertCount( 2, $results['imported'], wp_json_encode( $results ) );
+		$this->assertSame( array( 'Heavy' ), $this->term_names( $results['imported'][0], 'product_shipping_class' ) );
+		$this->assertSame( array(), $this->term_names( $results['imported'][1], 'product_shipping_class' ) );
+
+		$this->staff_import( "Type,SKU,Name,Shipping class\nsimple,suite-anvil,Anvil,\n", true );
+		$this->assertSame( array(), $this->term_names( $product->get_id(), 'product_shipping_class' ), 'An empty cell still clears the class.' );
+	}
+
+	public function test_store_owner_import_still_adds_every_kind_of_term() {
+		$this->load_brand_import();
+		wp_set_current_user( $this->shop_manager_id );
+		$file = trailingslashit( wp_upload_dir()['basedir'] ) . 'owner-import.csv';
+		try {
+			file_put_contents( $file, "Type,SKU,Name,Categories,Tags,Brands,Shipping class\nsimple,suite-owner,Tent,Outdoor > Tents,Clearance,Newcomer,Oversized\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+			$response = $this->do_ajax(
+				'woocommerce_do_ajax_product_import',
+				array(
+					'file'    => $file,
+					'mapping' => array(
+						'from' => array( 'Type', 'SKU', 'Name', 'Categories', 'Tags', 'Brands', 'Shipping class' ),
+						'to'   => array( 'type', 'sku', 'name', 'category_ids', 'tag_ids', 'brand_ids', 'shipping_class_id' ),
+					),
+				),
+				'wc-product-import',
+				'security'
+			);
+		} finally {
+			wp_delete_file( $file );
+		}
+
+		$this->assertTrue( $response['success'], wp_json_encode( $response ) );
+		$product_id = wc_get_product_id_by_sku( 'suite-owner' );
+		foreach ( array( 'product_cat' => 'Tents', 'product_tag' => 'Clearance', 'product_brand' => 'Newcomer', 'product_shipping_class' => 'Oversized' ) as $taxonomy => $name ) {
+			$this->assertSame( array( $name ), $this->term_names( $product_id, $taxonomy ) );
+		}
 	}
 
 	/**

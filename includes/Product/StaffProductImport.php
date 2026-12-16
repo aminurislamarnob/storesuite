@@ -2,7 +2,7 @@
 /**
  * Restrict staff CSV imports to their own uploads, new parent products and
  * the categories, tags, brands, attributes and attribute values they may
- * create.
+ * create, and to existing shipping classes.
  *
  * @package StoreSuite
  */
@@ -19,9 +19,10 @@ class StaffProductImport {
 
 	/** Parsed row field each limited taxonomy is read into. */
 	const TERM_FIELDS = array(
-		'product_cat'   => 'category_ids',
-		'product_tag'   => 'tag_ids',
-		'product_brand' => 'brand_ids',
+		'product_cat'            => 'category_ids',
+		'product_tag'            => 'tag_ids',
+		'product_brand'          => 'brand_ids',
+		'product_shipping_class' => 'shipping_class_id',
 	);
 
 	/** @var string Transient key for the uploaded file and user. */
@@ -142,10 +143,7 @@ class StaffProductImport {
 			$this->can_create[ $area ] = storesuite_current_user_can( $area, 'create' );
 		}
 		$this->left_out = array();
-		$limit_terms    = in_array( false, $this->can_create, true );
-		if ( $limit_terms ) {
-			$this->add_term_limits();
-		}
+		$this->add_term_limits();
 
 		try {
 			$importer = ProductImportWizard::get_importer( $file, $params );
@@ -153,9 +151,7 @@ class StaffProductImport {
 		} finally {
 			remove_action( 'woocommerce_new_product', array( $this, 'track_product' ) );
 			remove_filter( 'woocommerce_product_import_get_product_object', array( $this, 'check_parent' ), PHP_INT_MAX );
-			if ( $limit_terms ) {
-				$this->remove_term_limits();
-			}
+			$this->remove_term_limits();
 			set_transient( $this->key, $this->new_products, DAY_IN_SECONDS );
 		}
 
@@ -174,9 +170,10 @@ class StaffProductImport {
 	/**
 	 * Hook the checks that keep new terms and attributes out.
 	 *
-	 * WooCommerce creates categories, tags and brands while it reads the
-	 * rows, a missing global attribute while it sets a product's data, and
-	 * missing attribute values when it looks them up to save the product.
+	 * WooCommerce creates categories, tags, brands and shipping classes while
+	 * it reads the rows, a missing global attribute while it sets a product's
+	 * data, and missing attribute values when it looks them up to save the
+	 * product.
 	 *
 	 * @return void
 	 */
@@ -391,7 +388,8 @@ class StaffProductImport {
 	}
 
 	/**
-	 * Refuse a new tag or attribute value the user may not create.
+	 * Refuse a new tag or attribute value the user may not create, and any
+	 * new shipping class: those are store settings, which staff never manage.
 	 *
 	 * @param string|\WP_Error $term     Term name.
 	 * @param string           $taxonomy Taxonomy.
@@ -405,6 +403,9 @@ class StaffProductImport {
 		if ( 'product_tag' === $taxonomy && ! $this->can_create['tags'] ) {
 			/* translators: %s: tag name. */
 			$item = sprintf( __( 'Tag: %s', 'storesuite' ), $term );
+		} elseif ( 'product_shipping_class' === $taxonomy ) {
+			/* translators: %s: shipping class name. */
+			$item = sprintf( __( 'Shipping class: %s', 'storesuite' ), $term );
 		} elseif ( 0 === strpos( (string) $taxonomy, 'pa_' ) && ! $this->can_create['attributes'] ) {
 			$item = wc_attribute_label( $taxonomy ) . ': ' . $term;
 		} else {

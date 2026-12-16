@@ -93,7 +93,7 @@ Big files take a while. It's a good moment to leave it running and go do somethi
 
 If everything went through cleanly you'll see *"Your products are ready to review."* If some rows had trouble, the message changes to *"some rows need your attention"* and a **View import log** button appears. Open it for a table of every problem row — the **Row** and the **Details** — so you can fix those lines in your spreadsheet and import just them again.
 
-**Importing as a staff member?** Your import can only add new categories, tags, brands or attributes to the store if your role lets you create them. Otherwise the product still imports with the ones that already exist, and the log lists what was left out. When you update a product and none of the values in a cell exist yet, the product keeps the ones it has.
+**Importing as a staff member?** Your import can only add new categories, tags, brands or attributes to the store if your role lets you create them, and never new shipping classes, which only store owners add. Otherwise the product still imports with the ones that already exist, and the log lists what was left out. When you update a product and none of the values in a cell exist yet, the product keeps the ones it has.
 
 From here, **View Products** takes you to your catalog to check the results, and **Import Another File** starts the wizard over.
 
