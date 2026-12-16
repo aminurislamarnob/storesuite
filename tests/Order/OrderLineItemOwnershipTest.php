@@ -198,6 +198,86 @@ class OrderLineItemOwnershipTest extends StoreSuiteAjaxTestCase {
 		$this->assertSame( '10', $reloaded_shipping->get_total() );
 	}
 
+	/**
+	 * WooCommerce saves a posted `items` payload before it adds the new item.
+	 */
+	public function test_adding_an_item_cannot_change_or_remove_items_of_another_order() {
+		$saved   = $this->create_order_with_items( 'processing', '20', 2 );
+		$product = $this->create_product( 'Pencil', '3' );
+		$draft   = new \WC_Order();
+		$draft->set_status( 'auto-draft' );
+		$draft->save();
+
+		$this->sign_in_as_staff( 'orders.view', 'orders.create' );
+
+		foreach ( array( 9, 0 ) as $qty ) {
+			$attempt = $this->do_ajax(
+				'woocommerce_add_order_item',
+				array(
+					'order_id' => $draft->get_id(),
+					'items'    => $this->encode_items_payload(
+						array(
+							$saved['line_id'] => array(
+								'name'  => 'Altered Item',
+								'qty'   => $qty,
+								'total' => '1',
+							),
+						)
+					),
+					'data'     => array(
+						array(
+							'id'  => $product->get_id(),
+							'qty' => 1,
+						),
+					),
+				),
+				'order-item'
+			);
+			$this->assertSame( 'storesuite_forbidden', $attempt['data']['code'] ?? '', "Quantity {$qty}." );
+		}
+
+		$line = \WC_Order_Factory::get_order_item( $saved['line_id'] );
+		$this->assertNotFalse( $line );
+		$this->assertSame( 2, $line->get_quantity() );
+		$this->assertSame( '40', $line->get_total() );
+		$this->assertCount( 0, wc_get_order( $draft->get_id() )->get_items() );
+	}
+
+	public function test_adding_an_item_still_saves_unsaved_edits_of_the_same_order() {
+		$order   = $this->create_order_with_items( 'pending', '15', 1 );
+		$product = $this->create_product( 'Pencil', '3' );
+
+		$this->sign_in_as_staff( 'orders.view', 'orders.edit' );
+
+		$added = $this->do_ajax(
+			'woocommerce_add_order_item',
+			array(
+				'order_id' => $order['order']->get_id(),
+				'items'    => $this->encode_items_payload(
+					array(
+						$order['line_id'] => array(
+							'name'  => 'Item 15',
+							'qty'   => 4,
+							'total' => '60',
+						),
+					),
+					array( $order['shipping_id'] => '10' )
+				),
+				'data'     => array(
+					array(
+						'id'  => $product->get_id(),
+						'qty' => 1,
+					),
+				),
+			),
+			'order-item'
+		);
+
+		$this->assertTrue( $added['success'], wp_json_encode( $added ) );
+		$this->assertSame( 4, \WC_Order_Factory::get_order_item( $order['line_id'] )->get_quantity() );
+		$this->assertCount( 2, wc_get_order( $order['order']->get_id() )->get_items() );
+	}
+
 	public function test_requests_mixing_items_from_two_orders_are_refused_as_a_whole() {
 		$first  = $this->create_order_with_items( 'pending', '15', 1 );
 		$second = $this->create_order_with_items( 'pending', '30', 1 );

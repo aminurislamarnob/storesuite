@@ -43,8 +43,10 @@ class OrderPermissions {
 
 	/**
 	 * Guarded order-item requests that carry existing line or shipping item IDs.
+	 * Adding an item saves the posted `items` first, so it is one of them.
 	 */
 	const ITEM_OWNERSHIP_REQUESTS = array(
+		'woocommerce_add_order_item',
 		'woocommerce_remove_order_item',
 		'woocommerce_calc_line_taxes',
 		'woocommerce_save_order_items',
