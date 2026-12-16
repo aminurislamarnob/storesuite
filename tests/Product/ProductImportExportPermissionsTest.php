@@ -44,7 +44,7 @@ class ProductImportExportPermissionsTest extends StoreSuiteAjaxTestCase {
 	public function tear_down() {
 		unset( $_REQUEST['update_existing'], $_GET['update_existing'], $_GET['nonce'], $_GET['filename'], $_GET['export_id'] );
 		// WooCommerce refuses to create an attribute whose taxonomy is still registered.
-		foreach ( array( 'pa_shade', 'pa_weave', 'pa_tint', 'pa_knit', 'pa_fit' ) as $taxonomy ) {
+		foreach ( array( 'pa_shade', 'pa_weave', 'pa_tint', 'pa_knit', 'pa_fit', 'pa_hue', 'pa_grain', 'pa_finish', 'pa_tone', 'pa_dye' ) as $taxonomy ) {
 			if ( taxonomy_exists( $taxonomy ) ) {
 				unregister_taxonomy( $taxonomy );
 			}
@@ -253,10 +253,11 @@ class ProductImportExportPermissionsTest extends StoreSuiteAjaxTestCase {
 	/**
 	 * Import one CSV file as the current user, through the staff import.
 	 *
-	 * @param string $csv CSV contents.
+	 * @param string $csv             CSV contents.
+	 * @param bool   $update_existing Whether rows update existing products.
 	 * @return array Import results.
 	 */
-	private function staff_import( $csv ) {
+	private function staff_import( $csv, $update_existing = false ) {
 		$temporary = wp_tempnam( 'staff-import' );
 		$file      = $temporary . '.csv';
 		$this->assertTrue( rename( $temporary, $file ) );
@@ -266,6 +267,7 @@ class ProductImportExportPermissionsTest extends StoreSuiteAjaxTestCase {
 			$import = new StaffProductImport( $file );
 			$header = str_getcsv( strtok( $csv, "\n" ) );
 			$map    = array(
+				'ID'                  => 'id',
 				'Type'                => 'type',
 				'SKU'                 => 'sku',
 				'Name'                => 'name',
@@ -275,13 +277,15 @@ class ProductImportExportPermissionsTest extends StoreSuiteAjaxTestCase {
 				'Attribute 1 name'    => 'attributes:name1',
 				'Attribute 1 value(s)' => 'attributes:value1',
 				'Attribute 1 global'  => 'attributes:taxonomy1',
+				'Attribute 1 default' => 'attributes:default1',
 				'Attribute 2 name'    => 'attributes:name2',
 				'Attribute 2 value(s)' => 'attributes:value2',
 				'Attribute 2 global'  => 'attributes:taxonomy2',
 			);
 			$params = array(
-				'parse'   => true,
-				'mapping' => array(
+				'parse'           => true,
+				'update_existing' => $update_existing,
+				'mapping'         => array(
 					'from' => $header,
 					'to'   => array_map(
 						static function ( $column ) use ( $map ) {
@@ -386,6 +390,174 @@ class ProductImportExportPermissionsTest extends StoreSuiteAjaxTestCase {
 		$this->assertCount( 1, $results['imported_variations'], wp_json_encode( $results ) );
 		$this->assertSame( 0, wc_attribute_taxonomy_id_by_name( 'fit' ) );
 		$this->assertSame( array( 'Tee, SKU suite-tee' ), array_keys( $this->left_out_messages( $results ) ) );
+	}
+
+	/**
+	 * Term names of a product, as stored now.
+	 *
+	 * @param int    $product_id Product ID.
+	 * @param string $taxonomy   Taxonomy.
+	 * @return string[]
+	 */
+	private function term_names( $product_id, $taxonomy ) {
+		clean_object_term_cache( $product_id, 'product' );
+		return wp_get_object_terms( $product_id, $taxonomy, array( 'fields' => 'names' ) );
+	}
+
+	/**
+	 * Build a product's global attribute from existing values.
+	 *
+	 * @param string   $taxonomy            Attribute taxonomy.
+	 * @param string[] $values              Attribute values.
+	 * @param bool     $used_for_variations Whether variations use it.
+	 * @return \WC_Product_Attribute
+	 */
+	private function product_attribute( $taxonomy, array $values, $used_for_variations = false ) {
+		$attribute = new \WC_Product_Attribute();
+		$attribute->set_id( wc_attribute_taxonomy_id_by_name( $taxonomy ) );
+		$attribute->set_name( $taxonomy );
+		$attribute->set_options(
+			array_map(
+				static function ( $value ) use ( $taxonomy ) {
+					return (int) get_term_by( 'name', $value, $taxonomy )->term_id;
+				},
+				$values
+			)
+		);
+		$attribute->set_visible( true );
+		$attribute->set_variation( $used_for_variations );
+
+		return $attribute;
+	}
+
+	public function test_staff_update_keeps_current_tags_and_values_when_every_new_one_is_left_out() {
+		$hue = $this->create_global_attribute( 'Hue' );
+		wp_insert_term( 'Red', $hue );
+		$tag     = wp_insert_term( 'Summer', 'product_tag' );
+		$product = wc_get_product( self::factory()->product->create( array( 'name' => 'Scarf', 'sku' => 'suite-keep' ) ) );
+		$product->set_tag_ids( array( $tag['term_id'] ) );
+		$product->set_attributes( array( $this->product_attribute( $hue, array( 'Red' ) ) ) );
+		$product->save();
+
+		$this->sign_in_as_staff( 'products.create', 'products.edit' );
+		$results = $this->staff_import(
+			"Type,SKU,Name,Regular price,Tags,Attribute 1 name,Attribute 1 value(s),Attribute 1 global\n" .
+			"simple,suite-keep,Scarf,12,Clearance,Hue,Neon Pink,1\n",
+			true
+		);
+
+		$this->assertSame( array( $product->get_id() ), $results['updated'], wp_json_encode( $results ) );
+		$this->assertSame( '12', wc_get_product( $product->get_id() )->get_regular_price() );
+		$this->assertSame( array( 'Summer' ), $this->term_names( $product->get_id(), 'product_tag' ) );
+		$this->assertSame( array( 'Red' ), $this->term_names( $product->get_id(), $hue ) );
+		$this->assertSame( 'Red', wc_get_product( $product->get_id() )->get_attribute( $hue ) );
+
+		$message = implode( ' ', $this->left_out_messages( $results ) );
+		$this->assertStringContainsString( 'Tag: Clearance', $message );
+		$this->assertStringContainsString( 'Hue: Neon Pink', $message );
+	}
+
+	public function test_staff_update_replaces_current_tags_and_values_with_the_existing_ones_in_the_row() {
+		$grain = $this->create_global_attribute( 'Grain' );
+		wp_insert_term( 'Oak', $grain );
+		wp_insert_term( 'Pine', $grain );
+		$tag = wp_insert_term( 'Summer', 'product_tag' );
+		wp_insert_term( 'Winter', 'product_tag' );
+		$product = wc_get_product( self::factory()->product->create( array( 'name' => 'Bowl', 'sku' => 'suite-replace' ) ) );
+		$product->set_tag_ids( array( $tag['term_id'] ) );
+		$product->set_attributes( array( $this->product_attribute( $grain, array( 'Oak' ) ) ) );
+		$product->save();
+		$columns = 'Type,SKU,Name,Tags,Attribute 1 name,Attribute 1 value(s),Attribute 1 global';
+
+		$this->sign_in_as_staff( 'products.create', 'products.edit' );
+		$results = $this->staff_import( "$columns\nsimple,suite-replace,Bowl,\"Winter, Clearance\",Grain,\"Pine, Neon\",1\n", true );
+
+		$this->assertSame( array( $product->get_id() ), $results['updated'], wp_json_encode( $results ) );
+		$this->assertSame( array( 'Winter' ), $this->term_names( $product->get_id(), 'product_tag' ) );
+		$this->assertSame( array( 'Pine' ), $this->term_names( $product->get_id(), $grain ) );
+
+		$results = $this->staff_import( "$columns\nsimple,suite-replace,Bowl,,Grain,,1\n", true );
+
+		$this->assertSame( array(), $this->term_names( $product->get_id(), 'product_tag' ), 'An empty cell still clears the tags.' );
+		$this->assertSame( array(), $this->term_names( $product->get_id(), $grain ), 'An empty cell still clears the values.' );
+		$this->assertSame( array(), $results['left_out'] );
+	}
+
+	public function test_staff_update_keeps_current_attributes_when_the_row_names_only_new_ones() {
+		$finish = $this->create_global_attribute( 'Finish' );
+		wp_insert_term( 'Matte', $finish );
+		$product = wc_get_product( self::factory()->product->create( array( 'name' => 'Plate', 'sku' => 'suite-only-new' ) ) );
+		$product->set_attributes( array( $this->product_attribute( $finish, array( 'Matte' ) ) ) );
+		$product->save();
+
+		$this->sign_in_as_staff( 'products.create', 'products.edit' );
+		$results = $this->staff_import(
+			"Type,SKU,Name,Attribute 1 name,Attribute 1 value(s),Attribute 1 global\n" .
+			"simple,suite-only-new,Plate,Weave,Twill,1\n",
+			true
+		);
+
+		$this->assertSame( array( $product->get_id() ), $results['updated'], wp_json_encode( $results ) );
+		$this->assertSame( array( $finish ), array_keys( wc_get_product( $product->get_id() )->get_attributes() ) );
+		$this->assertSame( array( 'Matte' ), $this->term_names( $product->get_id(), $finish ) );
+	}
+
+	public function test_staff_update_keeps_the_default_and_variation_value_when_the_new_one_is_left_out() {
+		$tone = $this->create_global_attribute( 'Tone' );
+		wp_insert_term( 'Warm', $tone );
+		$parent = new \WC_Product_Variable();
+		$parent->set_name( 'Lamp' );
+		$parent->set_sku( 'suite-lamp' );
+		$parent->set_attributes( array( $this->product_attribute( $tone, array( 'Warm' ), true ) ) );
+		$parent->set_default_attributes( array( $tone => 'warm' ) );
+		$parent->save();
+		$variation = new \WC_Product_Variation();
+		$variation->set_parent_id( $parent->get_id() );
+		$variation->set_sku( 'suite-lamp-warm' );
+		$variation->set_attributes( array( $tone => 'warm' ) );
+		$variation->set_regular_price( '20' );
+		$variation->save();
+
+		$this->sign_in_as_staff( 'products.create', 'products.edit' );
+		$results = $this->staff_import(
+			"Type,SKU,Name,Parent,Regular price,Attribute 1 name,Attribute 1 value(s),Attribute 1 global,Attribute 1 default\n" .
+			"variable,suite-lamp,Lamp,,,Tone,Neon,1,Neon\n" .
+			"variation,suite-lamp-warm,Lamp Warm,suite-lamp,25,Tone,Neon,1,\n",
+			true
+		);
+
+		$this->assertCount( 2, $results['updated'], wp_json_encode( $results ) );
+		$saved = wc_get_product( $parent->get_id() );
+		$this->assertSame( array( 'Warm' ), $this->term_names( $parent->get_id(), $tone ) );
+		$this->assertTrue( $saved->get_attributes()[ $tone ]->get_variation() );
+		$this->assertSame( array( $tone => 'warm' ), $saved->get_default_attributes() );
+
+		$saved = wc_get_product( $variation->get_id() );
+		$this->assertSame( '25', $saved->get_regular_price() );
+		$this->assertSame( array( $tone => 'warm' ), $saved->get_attributes() );
+		$this->assertCount( 2, $this->left_out_messages( $results ), 'The product and the variation are both named.' );
+
+		$this->staff_import(
+			"Type,SKU,Name,Attribute 1 name,Attribute 1 value(s),Attribute 1 global,Attribute 1 default\n" .
+			"variable,suite-lamp,Lamp,Tone,\"Warm, Neon\",1,Neon\n",
+			true
+		);
+		$this->assertSame( array( $tone => 'warm' ), wc_get_product( $parent->get_id() )->get_default_attributes(), 'A new default is left out too.' );
+	}
+
+	public function test_staff_import_reports_left_out_values_only_for_rows_it_saved() {
+		self::factory()->product->create( array( 'name' => 'Mug', 'sku' => 'suite-taken' ) );
+
+		$this->sign_in_as_staff( 'products.create' );
+		$results = $this->staff_import(
+			"Type,SKU,Name,Tags\n" .
+			"simple,suite-taken,Mug,Clearance\n" .
+			"simple,suite-free,Cup,Clearance\n"
+		);
+
+		$this->assertCount( 1, $results['skipped'], wp_json_encode( $results ) );
+		$this->assertCount( 1, $results['imported'], wp_json_encode( $results ) );
+		$this->assertSame( array( 'Cup, SKU suite-free' ), array_keys( $this->left_out_messages( $results ) ) );
 	}
 
 	/**

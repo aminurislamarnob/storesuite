@@ -16,6 +16,11 @@ class StaffProductImport {
 
 	const VALUES_LEFT_OUT = 'storesuite_import_values_left_out';
 
+	/** Parsed row field each limited taxonomy is read into. */
+	const TERM_FIELDS = array(
+		'product_tag' => 'tag_ids',
+	);
+
 	/** @var string Transient key for the uploaded file and user. */
 	private $key;
 
@@ -28,17 +33,17 @@ class StaffProductImport {
 		'attributes' => true,
 	);
 
-	/** @var array<int,array{row:string,items:string[]}> Values left out, by row. */
+	/** @var \WP_Error[] One import log note per saved row with values left out. */
 	private $left_out = array();
 
-	/** @var string|null Row being imported; null while rows are being read. */
-	private $row;
+	/** @var string Import log name of the row being imported. */
+	private $row_label = '';
 
-	/** @var int|null Index in $left_out of the row being imported. */
-	private $row_entry;
+	/** @var string[] Values left out of the row being read or imported. */
+	private $row_items = array();
 
-	/** @var string[] Values left out of the row being read. */
-	private $pending = array();
+	/** @var array<string,bool> Taxonomies with a value left out of the row being read. */
+	private $row_taxonomies = array();
 
 	/**
 	 * Open the current user's import session.
@@ -157,7 +162,7 @@ class StaffProductImport {
 			}
 		}
 
-		$results['left_out'] = $this->left_out_notes();
+		$results['left_out'] = $this->left_out;
 
 		return array( $importer, $results );
 	}
@@ -167,7 +172,7 @@ class StaffProductImport {
 	 *
 	 * WooCommerce creates tags while it reads the rows, a missing global
 	 * attribute while it sets a product's data, and missing attribute values
-	 * when it saves the product.
+	 * when it looks them up to save the product.
 	 *
 	 * @return void
 	 */
@@ -175,9 +180,11 @@ class StaffProductImport {
 		add_action( 'woocommerce_product_importer_before_set_parsed_data', array( $this, 'start_reading_row' ) );
 		add_filter( 'woocommerce_product_importer_parsed_data', array( $this, 'finish_reading_row' ) );
 		add_action( 'woocommerce_product_import_before_process_item', array( $this, 'start_importing_row' ) );
+		add_action( 'woocommerce_product_import_inserted_product_object', array( $this, 'finish_importing_row' ) );
 		add_filter( 'pre_insert_term', array( $this, 'refuse_new_term' ), PHP_INT_MAX, 2 );
 		if ( ! $this->can_create['attributes'] ) {
 			add_filter( 'woocommerce_product_import_process_item_data', array( $this, 'drop_new_attributes' ), PHP_INT_MAX );
+			add_filter( 'woocommerce_product_import_pre_insert_product_object', array( $this, 'keep_current_attributes' ), PHP_INT_MAX, 2 );
 		}
 	}
 
@@ -190,10 +197,10 @@ class StaffProductImport {
 		remove_action( 'woocommerce_product_importer_before_set_parsed_data', array( $this, 'start_reading_row' ) );
 		remove_filter( 'woocommerce_product_importer_parsed_data', array( $this, 'finish_reading_row' ) );
 		remove_action( 'woocommerce_product_import_before_process_item', array( $this, 'start_importing_row' ) );
+		remove_action( 'woocommerce_product_import_inserted_product_object', array( $this, 'finish_importing_row' ) );
 		remove_filter( 'pre_insert_term', array( $this, 'refuse_new_term' ), PHP_INT_MAX );
 		remove_filter( 'woocommerce_product_import_process_item_data', array( $this, 'drop_new_attributes' ), PHP_INT_MAX );
-		$this->row       = null;
-		$this->row_entry = null;
+		remove_filter( 'woocommerce_product_import_pre_insert_product_object', array( $this, 'keep_current_attributes' ), PHP_INT_MAX );
 	}
 
 	/**
@@ -202,37 +209,63 @@ class StaffProductImport {
 	 * @return void
 	 */
 	public function start_reading_row() {
-		$this->row     = null;
-		$this->pending = array();
+		$this->row_items      = array();
+		$this->row_taxonomies = array();
 	}
 
 	/**
-	 * Record what was left out of a row once WooCommerce has read it.
+	 * Take a field out of the row when every value in its cell was left out,
+	 * so an update keeps the product's current terms instead of clearing
+	 * them. What was left out stays with the row until it is imported.
 	 *
 	 * @param array $data Parsed row.
 	 * @return array
 	 */
 	public function finish_reading_row( $data ) {
-		if ( $this->pending ) {
-			$this->left_out[] = array(
-				'row'   => self::row_label( (array) $data ),
-				'items' => $this->pending,
-			);
-			$this->pending    = array();
+		if ( ! $this->row_items || ! is_array( $data ) ) {
+			return $data;
 		}
+
+		foreach ( array_intersect_key( self::TERM_FIELDS, $this->row_taxonomies ) as $field ) {
+			if ( empty( $data[ $field ] ) ) {
+				unset( $data[ $field ] );
+			}
+		}
+
+		$data[ self::VALUES_LEFT_OUT ] = $this->row_items;
 
 		return $data;
 	}
 
 	/**
-	 * Note the row WooCommerce starts importing.
+	 * Pick up what was left out of a row when WooCommerce starts importing it.
 	 *
 	 * @param array $data Parsed row.
 	 * @return void
 	 */
 	public function start_importing_row( $data ) {
-		$this->row       = self::row_label( (array) $data );
-		$this->row_entry = null;
+		$this->row_label = self::row_label( (array) $data );
+		$this->row_items = (array) ( $data[ self::VALUES_LEFT_OUT ] ?? array() );
+	}
+
+	/**
+	 * Add the import log note of a saved row. Rows WooCommerce skips or fails
+	 * to import have their own.
+	 *
+	 * @return void
+	 */
+	public function finish_importing_row() {
+		if ( ! $this->row_items ) {
+			return;
+		}
+
+		$this->left_out[] = new \WP_Error(
+			self::VALUES_LEFT_OUT,
+			/* translators: %s: semicolon-separated list such as "Tag: Sale; Color: Neon Pink". */
+			sprintf( __( 'Imported without %s, because you do not have permission to add new tags, attributes or attribute values.', 'storesuite' ), implode( '; ', array_unique( $this->row_items ) ) ),
+			array( 'row' => $this->row_label )
+		);
+		$this->row_items = array();
 	}
 
 	/**
@@ -256,15 +289,17 @@ class StaffProductImport {
 			return $term;
 		}
 
-		$this->note( $item );
+		$this->row_items[]                 = $item;
+		$this->row_taxonomies[ $taxonomy ] = true;
 
 		return new \WP_Error( self::VALUES_LEFT_OUT, __( 'You do not have permission to add this value.', 'storesuite' ) );
 	}
 
 	/**
 	 * Remove global attributes that do not exist yet from a product row, as
-	 * WooCommerce would create them. Variation rows never create one, so
-	 * they are left as they are.
+	 * WooCommerce would create them. A row left with no attributes keeps the
+	 * product's current ones. Variation rows never create one, so they are
+	 * left as they are.
 	 *
 	 * @param array $data Parsed row.
 	 * @return array
@@ -280,61 +315,124 @@ class StaffProductImport {
 			}
 
 			/* translators: %s: attribute name. */
-			$this->note( sprintf( __( 'Attribute: %s', 'storesuite' ), $attribute['name'] ) );
+			$this->row_items[] = sprintf( __( 'Attribute: %s', 'storesuite' ), $attribute['name'] );
 			unset( $data['raw_attributes'][ $index ] );
 		}
 
-		$data['raw_attributes'] = array_values( $data['raw_attributes'] );
+		if ( $data['raw_attributes'] ) {
+			$data['raw_attributes'] = array_values( $data['raw_attributes'] );
+		} else {
+			unset( $data['raw_attributes'] );
+		}
 
 		return $data;
 	}
 
 	/**
-	 * Record a value left out of the current row.
+	 * Keep a product's current values of an attribute, and its default, when
+	 * the row only names new ones, which are left out.
 	 *
-	 * @param string $item Description of the value.
-	 * @return void
+	 * @param \WC_Product $product Product about to be saved.
+	 * @param array       $data    Parsed row.
+	 * @return \WC_Product
 	 */
-	private function note( $item ) {
-		if ( null === $this->row ) {
-			$this->pending[] = $item;
-			return;
+	public function keep_current_attributes( $product, $data ) {
+		if ( ! $product instanceof \WC_Product || empty( $data['raw_attributes'] ) ) {
+			return $product;
 		}
 
-		if ( null === $this->row_entry ) {
-			$this->left_out[] = array(
-				'row'   => $this->row,
-				'items' => array(),
-			);
-			$this->row_entry  = count( $this->left_out ) - 1;
+		if ( $product->is_type( 'variation' ) ) {
+			$this->keep_current_variation_values( $product, $data['raw_attributes'] );
+			return $product;
 		}
 
-		$this->left_out[ $this->row_entry ]['items'][] = $item;
+		$saved      = $product->get_data();
+		$defaults   = $product->get_default_attributes( 'edit' );
+		$attributes = array();
+		$has_values = false;
+		$has_empty  = false;
+
+		// WooCommerce holds null for the attributes the row removes.
+		foreach ( array_filter( $product->get_attributes( 'edit' ) ) as $key => $attribute ) {
+			if ( ! $attribute->is_taxonomy() || ! taxonomy_exists( $attribute->get_name() ) ) {
+				$attributes[] = $attribute;
+				$has_values   = true;
+				continue;
+			}
+
+			// Looking the values up refuses, and records, the new ones.
+			$term_ids = wp_list_pluck( $attribute->get_terms(), 'term_id' );
+			$current  = $saved['attributes'][ $key ] ?? null;
+			$use_old  = ! $term_ids && $current;
+			if ( $use_old ) {
+				$term_ids = $current->get_options();
+			}
+
+			$attribute->set_options( array_values( array_unique( $term_ids ) ) );
+			$has_values = $has_values || $term_ids;
+			$has_empty  = $has_empty || ! $term_ids;
+
+			// Variations may still name the value, so only they need the attribute without one.
+			if ( $term_ids || $product->is_type( 'variable' ) ) {
+				$attributes[] = $attribute;
+			}
+
+			$name    = $attribute->get_name();
+			$default = $defaults[ $name ] ?? '';
+			$slugs   = $attribute->get_slugs();
+			if ( $use_old || ( '' !== $default && ! in_array( $default, $slugs, true ) ) ) {
+				unset( $defaults[ $name ] );
+				$default = $saved['default_attributes'][ $name ] ?? '';
+				if ( in_array( $default, $slugs, true ) ) {
+					$defaults[ $name ] = $default;
+				}
+			}
+		}
+
+		// No value in the row could be used, so leave all the attributes alone.
+		if ( $has_empty && ! $has_values && $saved['attributes'] ) {
+			$attributes = $saved['attributes'];
+			$defaults   = $saved['default_attributes'];
+		}
+
+		$product->set_attributes( $attributes );
+		if ( $product->is_type( 'variable' ) ) {
+			$product->set_default_attributes( $defaults );
+		}
+
+		return $product;
 	}
 
 	/**
-	 * One import log note per row with values left out.
+	 * Keep a variation's current attribute value when the row's value does
+	 * not exist: WooCommerce would store it without creating it, and nobody
+	 * could pick the variation.
 	 *
-	 * @return \WP_Error[]
+	 * @param \WC_Product $variation      Variation about to be saved.
+	 * @param array       $raw_attributes Attributes in the row.
+	 * @return void
 	 */
-	private function left_out_notes() {
-		// Tags are left out while a row is read, attributes while it is imported.
-		$rows = array();
-		foreach ( $this->left_out as $entry ) {
-			$rows[ $entry['row'] ] = array_merge( $rows[ $entry['row'] ] ?? array(), $entry['items'] );
+	private function keep_current_variation_values( $variation, array $raw_attributes ) {
+		$saved  = $variation->get_data()['attributes'];
+		$values = $variation->get_attributes( 'edit' );
+
+		foreach ( $values as $taxonomy => $slug ) {
+			if ( '' === (string) $slug || ! isset( $saved[ $taxonomy ] ) || $saved[ $taxonomy ] === $slug || ! taxonomy_exists( $taxonomy ) || get_term_by( 'slug', $slug, $taxonomy ) ) {
+				continue;
+			}
+
+			$values[ $taxonomy ] = $saved[ $taxonomy ];
+			foreach ( $raw_attributes as $attribute ) {
+				$name = current( (array) ( $attribute['value'] ?? array() ) );
+				if ( is_string( $name ) && sanitize_title( $name ) === $slug ) {
+					$slug = $name;
+					break;
+				}
+			}
+			$this->row_items[] = wc_attribute_label( $taxonomy ) . ': ' . $slug;
 		}
 
-		$notes = array();
-		foreach ( $rows as $row => $items ) {
-			$notes[] = new \WP_Error(
-				self::VALUES_LEFT_OUT,
-				/* translators: %s: semicolon-separated list such as "Tag: Sale; Color: Neon Pink". */
-				sprintf( __( 'Imported without %s, because you do not have permission to add new tags, attributes or attribute values.', 'storesuite' ), implode( '; ', array_unique( $items ) ) ),
-				array( 'row' => (string) $row )
-			);
-		}
-
-		return $notes;
+		$variation->set_attributes( $values );
 	}
 
 	/**
