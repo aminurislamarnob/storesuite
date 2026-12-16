@@ -43,6 +43,13 @@ class ProductImportExportPermissionsTest extends StoreSuiteAjaxTestCase {
 	 */
 	public function tear_down() {
 		unset( $_REQUEST['update_existing'], $_GET['update_existing'], $_GET['nonce'], $_GET['filename'], $_GET['export_id'] );
+		// WooCommerce refuses to create an attribute whose taxonomy is still registered.
+		foreach ( array( 'pa_shade', 'pa_weave', 'pa_tint', 'pa_knit', 'pa_fit' ) as $taxonomy ) {
+			if ( taxonomy_exists( $taxonomy ) ) {
+				unregister_taxonomy( $taxonomy );
+			}
+			unset( $GLOBALS['wc_product_attributes'][ $taxonomy ] );
+		}
 		parent::tear_down();
 	}
 
@@ -241,6 +248,144 @@ class ProductImportExportPermissionsTest extends StoreSuiteAjaxTestCase {
 		} finally {
 			wp_delete_file( $file );
 		}
+	}
+
+	/**
+	 * Import one CSV file as the current user, through the staff import.
+	 *
+	 * @param string $csv CSV contents.
+	 * @return array Import results.
+	 */
+	private function staff_import( $csv ) {
+		$temporary = wp_tempnam( 'staff-import' );
+		$file      = $temporary . '.csv';
+		$this->assertTrue( rename( $temporary, $file ) );
+		try {
+			file_put_contents( $file, $csv ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+			StaffProductImport::track_upload( $file );
+			$import = new StaffProductImport( $file );
+			$header = str_getcsv( strtok( $csv, "\n" ) );
+			$map    = array(
+				'Type'                => 'type',
+				'SKU'                 => 'sku',
+				'Name'                => 'name',
+				'Parent'              => 'parent_id',
+				'Regular price'       => 'regular_price',
+				'Tags'                => 'tag_ids',
+				'Attribute 1 name'    => 'attributes:name1',
+				'Attribute 1 value(s)' => 'attributes:value1',
+				'Attribute 1 global'  => 'attributes:taxonomy1',
+				'Attribute 2 name'    => 'attributes:name2',
+				'Attribute 2 value(s)' => 'attributes:value2',
+				'Attribute 2 global'  => 'attributes:taxonomy2',
+			);
+			$params = array(
+				'parse'   => true,
+				'mapping' => array(
+					'from' => $header,
+					'to'   => array_map(
+						static function ( $column ) use ( $map ) {
+							return $map[ $column ];
+						},
+						$header
+					),
+				),
+			);
+			list( , $results ) = $import->run( $file, $params );
+			$import->finish();
+			return $results;
+		} finally {
+			wp_delete_file( $file );
+		}
+	}
+
+	/**
+	 * Create a global attribute and register it as WooCommerce does on `init`.
+	 *
+	 * @param string $name Attribute name.
+	 * @return string Attribute taxonomy.
+	 */
+	private function create_global_attribute( $name ) {
+		$id       = wc_create_attribute( array( 'name' => $name ) );
+		$taxonomy = wc_attribute_taxonomy_name( $name );
+		register_taxonomy( $taxonomy, 'product' );
+		$GLOBALS['wc_product_attributes'][ $taxonomy ] = wc_get_attribute( $id );
+
+		return $taxonomy;
+	}
+
+	/**
+	 * Messages of the left-out notes, by row.
+	 *
+	 * @param array $results Import results.
+	 * @return array<string,string>
+	 */
+	private function left_out_messages( array $results ) {
+		$messages = array();
+		foreach ( $results['left_out'] ?? array() as $error ) {
+			$this->assertInstanceOf( \WP_Error::class, $error );
+			$messages[ $error->get_error_data()['row'] ] = $error->get_error_message();
+		}
+		return $messages;
+	}
+
+	public function test_staff_import_leaves_out_new_attributes_values_and_tags_they_cannot_create() {
+		$this->create_global_attribute( 'Shade' );
+		$red = wp_insert_term( 'Red', 'pa_shade' );
+		$tag = wp_insert_term( 'Summer', 'product_tag' );
+
+		$this->sign_in_as_staff( 'products.create' );
+		$results = $this->staff_import(
+			"Type,SKU,Name,Regular price,Tags,Attribute 1 name,Attribute 1 value(s),Attribute 1 global,Attribute 2 name,Attribute 2 value(s),Attribute 2 global\n" .
+			"simple,suite-scarf,Scarf,9,\"Summer, Clearance\",Shade,\"Red, Neon Pink\",1,Weave,Twill,1\n"
+		);
+
+		$this->assertCount( 1, $results['imported'], wp_json_encode( $results ) );
+		$this->assertSame( array(), $results['failed'] );
+		$this->assertSame( array(), $results['skipped'], 'The product itself is imported.' );
+
+		$product_id = $results['imported'][0];
+		$this->assertSame( array( $red['term_id'] ), wp_get_object_terms( $product_id, 'pa_shade', array( 'fields' => 'ids' ) ) );
+		$this->assertSame( array( $tag['term_id'] ), wp_get_object_terms( $product_id, 'product_tag', array( 'fields' => 'ids' ) ) );
+		$this->assertNull( term_exists( 'Neon Pink', 'pa_shade' ) );
+		$this->assertNull( term_exists( 'Clearance', 'product_tag' ) );
+		$this->assertSame( 0, wc_attribute_taxonomy_id_by_name( 'weave' ) );
+
+		$messages = $this->left_out_messages( $results );
+		$this->assertSame( array( 'Scarf, SKU suite-scarf' ), array_keys( $messages ) );
+		foreach ( array( 'Tag: Clearance', 'Shade: Neon Pink', 'Attribute: Weave' ) as $item ) {
+			$this->assertStringContainsString( $item, $messages['Scarf, SKU suite-scarf'] );
+		}
+	}
+
+	public function test_staff_import_creates_attributes_values_and_tags_with_create_permissions() {
+		$this->create_global_attribute( 'Tint' );
+
+		$this->sign_in_as_staff( 'products.create', 'attributes.create', 'tags.create' );
+		$results = $this->staff_import(
+			"Type,SKU,Name,Regular price,Tags,Attribute 1 name,Attribute 1 value(s),Attribute 1 global,Attribute 2 name,Attribute 2 value(s),Attribute 2 global\n" .
+			"simple,suite-cap,Cap,9,Clearance,Tint,Neon Pink,1,Knit,Rib,1\n"
+		);
+
+		$this->assertCount( 1, $results['imported'], wp_json_encode( $results ) );
+		$this->assertSame( array(), $this->left_out_messages( $results ) );
+		$this->assertNotNull( term_exists( 'Neon Pink', 'pa_tint' ) );
+		$this->assertNotNull( term_exists( 'Clearance', 'product_tag' ) );
+		$this->assertGreaterThan( 0, wc_attribute_taxonomy_id_by_name( 'knit' ) );
+	}
+
+	public function test_staff_import_reports_a_left_out_attribute_once_for_a_variable_product() {
+		$this->sign_in_as_staff( 'products.create' );
+		$results = $this->staff_import(
+			"Type,SKU,Name,Parent,Regular price,Attribute 1 name,Attribute 1 value(s),Attribute 1 global\n" .
+			"variable,suite-tee,Tee,,,Fit,\"Slim, Loose\",1\n" .
+			"variation,suite-tee-slim,Tee Slim,suite-tee,12,Fit,Slim,1\n"
+		);
+
+		$this->assertCount( 1, $results['imported'], wp_json_encode( $results ) );
+		$this->assertCount( 1, $results['imported_variations'], wp_json_encode( $results ) );
+		$this->assertSame( 0, wc_attribute_taxonomy_id_by_name( 'fit' ) );
+		$this->assertSame( array( 'Tee, SKU suite-tee' ), array_keys( $this->left_out_messages( $results ) ) );
 	}
 
 	/**

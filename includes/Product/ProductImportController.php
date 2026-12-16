@@ -167,7 +167,7 @@ class ProductImportController {
 			wp_send_json_error( array( 'message' => $e->getMessage() ) );
 		}
 
-		$error_log = array_merge( $error_log, $results['failed'], $results['skipped'] );
+		$error_log = array_merge( $error_log, $results['failed'], $results['skipped'], $results['left_out'] ?? array() );
 
 		update_user_option( get_current_user_id(), 'product_import_error_log', $error_log );
 
