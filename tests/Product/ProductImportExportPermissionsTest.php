@@ -261,6 +261,8 @@ class ProductImportExportPermissionsTest extends StoreSuiteAjaxTestCase {
 		$temporary = wp_tempnam( 'staff-import' );
 		$file      = $temporary . '.csv';
 		$this->assertTrue( rename( $temporary, $file ) );
+		// Staff hold WooCommerce's capabilities only during the import request.
+		$_REQUEST['action'] = 'woocommerce_do_ajax_product_import';
 		try {
 			file_put_contents( $file, $csv ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 			StaffProductImport::track_upload( $file );
@@ -273,7 +275,9 @@ class ProductImportExportPermissionsTest extends StoreSuiteAjaxTestCase {
 				'Name'                => 'name',
 				'Parent'              => 'parent_id',
 				'Regular price'       => 'regular_price',
+				'Categories'          => 'category_ids',
 				'Tags'                => 'tag_ids',
+				'Brands'              => 'brand_ids',
 				'Attribute 1 name'    => 'attributes:name1',
 				'Attribute 1 value(s)' => 'attributes:value1',
 				'Attribute 1 global'  => 'attributes:taxonomy1',
@@ -299,6 +303,7 @@ class ProductImportExportPermissionsTest extends StoreSuiteAjaxTestCase {
 			$import->finish();
 			return $results;
 		} finally {
+			unset( $_REQUEST['action'] );
 			wp_delete_file( $file );
 		}
 	}
@@ -558,6 +563,126 @@ class ProductImportExportPermissionsTest extends StoreSuiteAjaxTestCase {
 		$this->assertCount( 1, $results['skipped'], wp_json_encode( $results ) );
 		$this->assertCount( 1, $results['imported'], wp_json_encode( $results ) );
 		$this->assertSame( array( 'Cup, SKU suite-free' ), array_keys( $this->left_out_messages( $results ) ) );
+	}
+
+	/**
+	 * Load WooCommerce's brand import, as admin-ajax.php requests have it.
+	 */
+	private function load_brand_import() {
+		if ( class_exists( 'WC_Brands_Admin', false ) ) {
+			new \WC_Brands_Admin();
+		} else {
+			include_once WC_ABSPATH . 'includes/admin/class-wc-admin-brands.php';
+		}
+	}
+
+	/**
+	 * Names of every term of a taxonomy, in order.
+	 *
+	 * @param string $taxonomy Taxonomy.
+	 * @return string[]
+	 */
+	private function all_terms( $taxonomy ) {
+		return get_terms(
+			array(
+				'taxonomy'   => $taxonomy,
+				'hide_empty' => false,
+				'fields'     => 'names',
+				'exclude'    => array( (int) get_option( 'default_product_cat' ) ),
+			)
+		);
+	}
+
+	/**
+	 * Staff without Categories or Brands create, with and without the
+	 * permission of another term area, which shares WooCommerce's capability.
+	 *
+	 * @return array<string,array{string[]}>
+	 */
+	public function staff_without_category_and_brand_create() {
+		return array(
+			'products only'     => array( array( 'products.create', 'products.edit' ) ),
+			'with tags create'  => array( array( 'products.create', 'products.edit', 'tags.create' ) ),
+			'with edit instead' => array( array( 'products.create', 'products.edit', 'categories.edit', 'brands.edit' ) ),
+		);
+	}
+
+	/**
+	 * @dataProvider staff_without_category_and_brand_create
+	 *
+	 * @param string[] $permissions Staff permissions.
+	 */
+	public function test_staff_import_assigns_existing_categories_and_brands_and_leaves_out_new_ones( array $permissions ) {
+		$this->load_brand_import();
+		$home = wp_insert_term( 'Home & Garden', 'product_cat' );
+		wp_insert_term( "Men's", 'product_cat', array( 'parent' => $home['term_id'] ) );
+		wp_insert_term( 'Bags, Cases', 'product_cat' );
+		wp_insert_term( 'T-Shirts', 'product_cat' );
+		wp_insert_term( 'Acme', 'product_brand' );
+		$categories = $this->all_terms( 'product_cat' );
+
+		$this->sign_in_as_staff( ...$permissions );
+		$results = $this->staff_import(
+			"Type,SKU,Name,Categories,Brands\n" .
+			"simple,suite-known,Known,\"Home & Garden > Men's, Bags\\, Cases\",Acme\n" .
+			"simple,suite-mixed,Mixed,\"home & garden, Home & Garden > Hoodies, T Shirts, Men's\",\"Acme, Newcomer\"\n"
+		);
+
+		$this->assertCount( 2, $results['imported'], wp_json_encode( $results ) );
+		list( $known, $mixed ) = $results['imported'];
+		$this->assertEqualsCanonicalizing( array( 'Men&#039;s', 'Bags, Cases' ), array_map( 'esc_html', $this->term_names( $known, 'product_cat' ) ) );
+		$this->assertSame( array( 'Acme' ), $this->term_names( $known, 'product_brand' ) );
+		$this->assertSame( array( 'Home &amp; Garden' ), $this->term_names( $mixed, 'product_cat' ) );
+		$this->assertSame( array( 'Acme' ), $this->term_names( $mixed, 'product_brand' ) );
+
+		$this->assertSame( $categories, $this->all_terms( 'product_cat' ), 'No category is added.' );
+		$this->assertSame( array( 'Acme' ), $this->all_terms( 'product_brand' ), 'No brand is added.' );
+
+		$messages = $this->left_out_messages( $results );
+		$this->assertSame( array( 'Mixed, SKU suite-mixed' ), array_keys( $messages ) );
+		foreach ( array( 'Category: Home & Garden > Hoodies', 'Category: T Shirts', "Category: Men's", 'Brand: Newcomer' ) as $item ) {
+			$this->assertStringContainsString( $item, $messages['Mixed, SKU suite-mixed'] );
+		}
+	}
+
+	public function test_staff_update_keeps_current_categories_and_brands_when_every_new_one_is_left_out() {
+		$this->load_brand_import();
+		$category = wp_insert_term( 'Clothing', 'product_cat' );
+		$brand    = wp_insert_term( 'Acme', 'product_brand' );
+		$product  = wc_get_product( self::factory()->product->create( array( 'name' => 'Shirt', 'sku' => 'suite-shirt' ) ) );
+		$product->set_category_ids( array( $category['term_id'] ) );
+		$product->save();
+		wp_set_object_terms( $product->get_id(), array( $brand['term_id'] ), 'product_brand' );
+
+		$this->sign_in_as_staff( 'products.create', 'products.edit' );
+		foreach ( array( 'Clothing,Acme' => 0, 'Gadgets,Newcomer' => 1 ) as $cells => $notes ) {
+			$results = $this->staff_import( "Type,SKU,Name,Categories,Brands\nsimple,suite-shirt,Shirt,$cells\n", true );
+
+			$this->assertSame( array( $product->get_id() ), $results['updated'], wp_json_encode( $results ) );
+			$this->assertSame( array( 'Clothing' ), $this->term_names( $product->get_id(), 'product_cat' ), $cells );
+			$this->assertSame( array( 'Acme' ), $this->term_names( $product->get_id(), 'product_brand' ), $cells );
+			$this->assertCount( $notes, $this->left_out_messages( $results ), $cells );
+		}
+
+		$this->staff_import( "Type,SKU,Name,Categories\nsimple,suite-shirt,Shirt,\n", true );
+		$this->assertNotContains( 'Clothing', $this->term_names( $product->get_id(), 'product_cat' ), 'An empty cell still clears the categories.' );
+	}
+
+	public function test_staff_import_creates_only_the_categories_or_brands_they_have_create_for() {
+		$this->load_brand_import();
+		$csv = "Type,SKU,Name,Categories,Brands\nsimple,%s,New,Outdoor > Tents,Newcomer\n";
+
+		$this->sign_in_as_staff( 'products.create', 'brands.create' );
+		$results = $this->staff_import( sprintf( $csv, 'suite-brands' ) );
+		$this->assertSame( array(), $this->all_terms( 'product_cat' ) );
+		$this->assertSame( array( 'Newcomer' ), $this->term_names( $results['imported'][0], 'product_brand' ) );
+		$this->assertStringNotContainsString( 'Brand:', implode( $this->left_out_messages( $results ) ) );
+
+		$this->sign_in_as_staff( 'products.create', 'categories.create' );
+		$results = $this->staff_import( sprintf( $csv, 'suite-categories' ) );
+		$this->assertSame( array( 'Tents' ), $this->term_names( $results['imported'][0], 'product_cat' ) );
+		$this->assertNotNull( term_exists( 'Outdoor', 'product_cat' ) );
+		$this->assertSame( array(), $this->left_out_messages( $results ) );
 	}
 
 	/**

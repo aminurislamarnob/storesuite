@@ -1,7 +1,8 @@
 <?php
 /**
  * Restrict staff CSV imports to their own uploads, new parent products and
- * the tags, attributes and attribute values they may create.
+ * the categories, tags, brands, attributes and attribute values they may
+ * create.
  *
  * @package StoreSuite
  */
@@ -18,7 +19,9 @@ class StaffProductImport {
 
 	/** Parsed row field each limited taxonomy is read into. */
 	const TERM_FIELDS = array(
-		'product_tag' => 'tag_ids',
+		'product_cat'   => 'category_ids',
+		'product_tag'   => 'tag_ids',
+		'product_brand' => 'brand_ids',
 	);
 
 	/** @var string Transient key for the uploaded file and user. */
@@ -27,9 +30,11 @@ class StaffProductImport {
 	/** @var array<int,bool> Products created by prior batches of this file. */
 	private $new_products;
 
-	/** @var array{tags:bool,attributes:bool} Whether the user may create tags and attributes. */
+	/** @var array<string,bool> Whether the user may create terms, by permission area. */
 	private $can_create = array(
+		'categories' => true,
 		'tags'       => true,
+		'brands'     => true,
 		'attributes' => true,
 	);
 
@@ -133,12 +138,11 @@ class StaffProductImport {
 			add_filter( 'woocommerce_product_import_get_product_object', array( $this, 'check_parent' ), PHP_INT_MAX, 2 );
 		}
 
-		$this->can_create = array(
-			'tags'       => storesuite_current_user_can( 'tags', 'create' ),
-			'attributes' => storesuite_current_user_can( 'attributes', 'create' ),
-		);
-		$this->left_out   = array();
-		$limit_terms      = in_array( false, $this->can_create, true );
+		foreach ( array_keys( $this->can_create ) as $area ) {
+			$this->can_create[ $area ] = storesuite_current_user_can( $area, 'create' );
+		}
+		$this->left_out = array();
+		$limit_terms    = in_array( false, $this->can_create, true );
 		if ( $limit_terms ) {
 			$this->add_term_limits();
 		}
@@ -168,15 +172,16 @@ class StaffProductImport {
 	}
 
 	/**
-	 * Hook the checks that keep new tags, attributes and attribute values out.
+	 * Hook the checks that keep new terms and attributes out.
 	 *
-	 * WooCommerce creates tags while it reads the rows, a missing global
-	 * attribute while it sets a product's data, and missing attribute values
-	 * when it looks them up to save the product.
+	 * WooCommerce creates categories, tags and brands while it reads the
+	 * rows, a missing global attribute while it sets a product's data, and
+	 * missing attribute values when it looks them up to save the product.
 	 *
 	 * @return void
 	 */
 	private function add_term_limits() {
+		add_filter( 'woocommerce_product_importer_formatting_callbacks', array( $this, 'look_up_terms' ), PHP_INT_MAX, 2 );
 		add_action( 'woocommerce_product_importer_before_set_parsed_data', array( $this, 'start_reading_row' ) );
 		add_filter( 'woocommerce_product_importer_parsed_data', array( $this, 'finish_reading_row' ) );
 		add_action( 'woocommerce_product_import_before_process_item', array( $this, 'start_importing_row' ) );
@@ -194,6 +199,7 @@ class StaffProductImport {
 	 * @return void
 	 */
 	private function remove_term_limits() {
+		remove_filter( 'woocommerce_product_importer_formatting_callbacks', array( $this, 'look_up_terms' ), PHP_INT_MAX );
 		remove_action( 'woocommerce_product_importer_before_set_parsed_data', array( $this, 'start_reading_row' ) );
 		remove_filter( 'woocommerce_product_importer_parsed_data', array( $this, 'finish_reading_row' ) );
 		remove_action( 'woocommerce_product_import_before_process_item', array( $this, 'start_importing_row' ) );
@@ -262,10 +268,126 @@ class StaffProductImport {
 		$this->left_out[] = new \WP_Error(
 			self::VALUES_LEFT_OUT,
 			/* translators: %s: semicolon-separated list such as "Tag: Sale; Color: Neon Pink". */
-			sprintf( __( 'Imported without %s, because you do not have permission to add new tags, attributes or attribute values.', 'storesuite' ), implode( '; ', array_unique( $this->row_items ) ) ),
+			sprintf( __( 'Imported without %s, because you do not have permission to add them to the store.', 'storesuite' ), implode( '; ', array_unique( $this->row_items ) ) ),
 			array( 'row' => $this->row_label )
 		);
 		$this->row_items = array();
+	}
+
+	/**
+	 * Only look categories and brands up when the user may not create them.
+	 *
+	 * WooCommerce's own parsers create the missing ones for anyone with
+	 * `manage_product_terms`, which staff hold through any term area, and
+	 * assign none at all to anyone without it.
+	 *
+	 * @param callable[]               $callbacks Parser of each CSV column.
+	 * @param \WC_Product_CSV_Importer $importer  Importer.
+	 * @return callable[]
+	 */
+	public function look_up_terms( $callbacks, $importer ) {
+		foreach ( $importer->get_mapped_keys() as $index => $field ) {
+			if ( 'category_ids' === $field && ! $this->can_create['categories'] ) {
+				$callbacks[ $index ] = array( $this, 'find_categories' );
+			} elseif ( 'brand_ids' === $field && ! $this->can_create['brands'] ) {
+				$callbacks[ $index ] = array( $this, 'find_brands' );
+			}
+		}
+
+		return $callbacks;
+	}
+
+	/**
+	 * IDs of the existing categories in a CSV cell.
+	 *
+	 * @param string $value Cell value.
+	 * @return int[]
+	 */
+	public function find_categories( $value ) {
+		/* translators: %s: category name or path, such as "Clothing > Hoodies". */
+		return $this->find_terms( $value, 'product_cat', __( 'Category: %s', 'storesuite' ) );
+	}
+
+	/**
+	 * IDs of the existing brands in a CSV cell.
+	 *
+	 * @param string $value Cell value.
+	 * @return int[]
+	 */
+	public function find_brands( $value ) {
+		/* translators: %s: brand name or path. */
+		return $this->find_terms( $value, 'product_brand', __( 'Brand: %s', 'storesuite' ) );
+	}
+
+	/**
+	 * Look up a cell's comma-separated "Parent > Child" paths, and record the
+	 * ones that do not exist as left out.
+	 *
+	 * @param string $value    Cell value; a comma in a name is escaped with a backslash.
+	 * @param string $taxonomy Taxonomy.
+	 * @param string $label    Import log text for a left-out path.
+	 * @return int[]
+	 */
+	private function find_terms( $value, $taxonomy, $label ) {
+		$term_ids = array();
+
+		foreach ( preg_split( '/(?<!\\\\),/', (string) $value ) as $path ) {
+			$path = trim( str_replace( '\\,', ',', $path ) );
+			if ( '' === $path ) {
+				continue;
+			}
+
+			$term_id = 0;
+			foreach ( explode( '>', $path ) as $name ) {
+				$term_id = self::find_term( trim( $name ), $taxonomy, $term_id );
+				if ( ! $term_id ) {
+					break;
+				}
+			}
+
+			if ( $term_id ) {
+				$term_ids[] = $term_id;
+			} else {
+				$this->row_items[]                 = sprintf( $label, $path );
+				$this->row_taxonomies[ $taxonomy ] = true;
+			}
+		}
+
+		return $term_ids;
+	}
+
+	/**
+	 * Find a term by name under a parent. Names are compared the way
+	 * wp_insert_term() does before it calls a term a duplicate; slugs are
+	 * not, as "T Shirts" is a new name next to "T-Shirts".
+	 *
+	 * @param string $name      Term name.
+	 * @param string $taxonomy  Taxonomy.
+	 * @param int    $parent_id Parent term ID; 0 for the top level.
+	 * @return int Term ID, or 0 if there is none.
+	 */
+	private static function find_term( $name, $taxonomy, $parent_id ) {
+		if ( '' === $name || ! taxonomy_exists( $taxonomy ) ) {
+			return 0;
+		}
+
+		$terms = get_terms(
+			array(
+				'taxonomy'   => $taxonomy,
+				'name'       => $name,
+				'parent'     => $parent_id,
+				'hide_empty' => false,
+			)
+		);
+		$name  = strtolower( wp_unslash( sanitize_term_field( 'name', $name, 0, $taxonomy, 'db' ) ) );
+
+		foreach ( is_array( $terms ) ? $terms : array() as $term ) {
+			if ( strtolower( $term->name ) === $name ) {
+				return $term->term_id;
+			}
+		}
+
+		return 0;
 	}
 
 	/**
