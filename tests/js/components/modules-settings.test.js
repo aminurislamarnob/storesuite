@@ -24,16 +24,25 @@ jest.mock(
 	{ virtual: true }
 );
 
-it( 'asks before deactivating Employee Manager and respects cancellation', async () => {
+it( 'asks before deactivating a module that warns and respects cancellation', async () => {
 	apiFetch.mockResolvedValueOnce( [
-		{ slug: 'employee-manager', name: 'Employee Manager', active: true },
+		{
+			slug: 'customer-crm',
+			name: 'Customer CRM',
+			active: true,
+			deactivation_warning:
+				'Customer notes stay saved but are hidden until you reactivate Customer CRM.',
+		},
 	] );
 	const user = userEvent.setup();
 	render( <ModulesSettings /> );
 
 	const toggle = await screen.findByRole( 'checkbox', { name: 'Active' } );
 	await user.click( toggle );
-	expect( screen.getByText( /staff will lose access/i ) ).toBeVisible();
+	expect(
+		screen.getByRole( 'dialog', { name: 'Deactivate Customer CRM?' } )
+	).toBeVisible();
+	expect( screen.getByText( /customer notes stay saved/i ) ).toBeVisible();
 	await user.click( screen.getByRole( 'button', { name: 'Cancel' } ) );
 	expect( toggle ).toBeChecked();
 	expect( apiFetch ).toHaveBeenCalledTimes( 1 );
@@ -43,6 +52,29 @@ it( 'asks before deactivating Employee Manager and respects cancellation', async
 	await user.click( screen.getByRole( 'button', { name: 'Deactivate' } ) );
 	expect( apiFetch ).toHaveBeenLastCalledWith( {
 		method: 'POST',
-		path: '/storesuite/v1/modules/employee-manager/deactivate',
+		path: '/storesuite/v1/modules/customer-crm/deactivate',
+	} );
+} );
+
+it( 'deactivates a module without a warning straight away', async () => {
+	apiFetch.mockResolvedValueOnce( [
+		{
+			slug: 'inventory-manager',
+			name: 'Inventory Manager',
+			active: true,
+			deactivation_warning: '',
+		},
+	] );
+	const user = userEvent.setup();
+	render( <ModulesSettings /> );
+
+	apiFetch.mockResolvedValueOnce( { active: false } );
+	await user.click(
+		await screen.findByRole( 'checkbox', { name: 'Active' } )
+	);
+	expect( screen.queryByRole( 'dialog' ) ).not.toBeInTheDocument();
+	expect( apiFetch ).toHaveBeenLastCalledWith( {
+		method: 'POST',
+		path: '/storesuite/v1/modules/inventory-manager/deactivate',
 	} );
 } );

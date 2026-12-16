@@ -270,6 +270,39 @@ class ManagerTest extends WP_UnitTestCase {
 		$this->assertSame( 1, $all_loaded );
 	}
 
+	public function test_boot_active_runs_the_always_on_hooks_of_every_module() {
+		$active   = new FixtureModule( 'active-mod' );
+		$inactive = new FixtureModule( 'inactive-mod' );
+		$blocked  = new FixtureModule( 'blocked-mod', array( 'missing-plugin/missing-plugin.php' ) );
+		$manager  = $this->make_manager( array( $active, $inactive, $blocked ) );
+		$manager->activate( 'active-mod' );
+
+		$manager->boot_active();
+
+		$this->assertSame( 1, $active->boot_always_calls );
+		$this->assertSame( 1, $inactive->boot_always_calls );
+		$this->assertSame( 1, $blocked->boot_always_calls );
+		$this->assertSame( 0, $inactive->boot_calls );
+	}
+
+	public function test_staff_access_needs_an_active_module_that_grants_it() {
+		$staff                      = new FixtureModule( 'staff-mod' );
+		$staff->grants_staff_access = true;
+		$other                      = new FixtureModule( 'other-mod' );
+		$manager                    = $this->make_manager( array( $staff, $other ) );
+
+		$this->assertFalse( $manager->grants_staff_access(), 'Nothing is active.' );
+
+		$manager->activate( 'other-mod' );
+		$this->assertFalse( $manager->grants_staff_access(), 'The active module does not grant it.' );
+
+		$manager->activate( 'staff-mod' );
+		$this->assertTrue( $manager->grants_staff_access() );
+
+		$manager->deactivate( 'staff-mod' );
+		$this->assertFalse( $manager->grants_staff_access() );
+	}
+
 	/*
 	|-----------------------------------------------------------------------
 	| Registry / active-option hygiene

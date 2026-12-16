@@ -14,6 +14,7 @@ use PluginizeLab\StoreSuite\Modules\EmployeeManager\ActivityLogger;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Assets;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\EmployeeManager;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Installer;
+use PluginizeLab\StoreSuite\Modules\EmployeeManager\LoginHandler;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Module;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Roles;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Settings;
@@ -65,6 +66,27 @@ class ModuleTest extends WP_UnitTestCase {
 		$this->assertSame( 'Team', $section['label'] );
 		$this->assertSame( 'Team Settings', $section['title'] );
 		$this->assertArrayNotHasKey( 'icon', $section, 'The section inherits the module icon.' );
+	}
+
+	public function test_grants_staff_access_and_warns_before_deactivation() {
+		$module = $this->make_module();
+
+		$this->assertTrue( $module->grants_staff_access() );
+		$this->assertStringContainsString( 'Staff will lose access', $module->get_deactivation_warning() );
+	}
+
+	public function test_suspended_employees_stay_signed_out_while_the_module_is_off() {
+		$refuse = array( LoginHandler::class, 'refuse_suspended_employee' );
+		$module = $this->make_module();
+
+		delete_option( Installer::SCHEMA_VERSION_OPTION );
+		$module->boot_always();
+		$this->assertFalse( has_filter( 'authenticate', $refuse ), 'Nothing to enforce before the module was ever installed.' );
+
+		update_option( Installer::SCHEMA_VERSION_OPTION, Installer::SCHEMA_VERSION );
+		$module->boot_always();
+		$this->assertSame( PHP_INT_MAX, has_filter( 'authenticate', $refuse ) );
+		$this->assertSame( PHP_INT_MAX, has_filter( 'wp_is_application_passwords_available_for_user', array( LoginHandler::class, 'allow_application_passwords' ) ) );
 	}
 
 	public function test_employees_endpoint_is_gated_on_the_permission_of_its_view() {

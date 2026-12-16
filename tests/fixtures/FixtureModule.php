@@ -58,6 +58,27 @@ class FixtureModule extends Module {
 	public $uninstall_calls = 0;
 
 	/**
+	 * Number of times boot_always() ran.
+	 *
+	 * @var int
+	 */
+	public $boot_always_calls = 0;
+
+	/**
+	 * Whether the module lets staff into the dashboard.
+	 *
+	 * @var bool
+	 */
+	public $grants_staff_access = false;
+
+	/**
+	 * Warning returned by get_deactivation_warning().
+	 *
+	 * @var string
+	 */
+	public $deactivation_warning = '';
+
+	/**
 	 * Admin tabs returned by get_admin_tabs(). Tests assign raw (possibly
 	 * malformed) shapes here to exercise REST-boundary sanitization.
 	 *
@@ -146,6 +167,27 @@ class FixtureModule extends Module {
 	 */
 	public function boot() {
 		++$this->boot_calls;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function boot_always() {
+		++$this->boot_always_calls;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function grants_staff_access() {
+		return $this->grants_staff_access;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function get_deactivation_warning() {
+		return $this->deactivation_warning;
 	}
 
 	/**

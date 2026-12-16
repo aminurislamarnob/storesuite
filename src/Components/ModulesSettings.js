@@ -150,16 +150,15 @@ const ModulesSettings = () => {
 		<div className="storesuite-section" id="storesuite-modules-settings">
 			{ moduleToDeactivate && (
 				<Modal
-					title={ __( 'Deactivate Employee Manager?', 'storesuite' ) }
+					title={ sprintf(
+						// translators: %s is the module name.
+						__( 'Deactivate %s?', 'storesuite' ),
+						moduleToDeactivate.name
+					) }
 					onRequestClose={ () => setModuleToDeactivate( null ) }
 					size="small"
 				>
-					<p>
-						{ __(
-							'Staff will lose access to StoreSuite until you reactivate Employee Manager.',
-							'storesuite'
-						) }
-					</p>
+					<p>{ moduleToDeactivate.deactivation_warning }</p>
 					<Flex justify="flex-end">
 						<Button
 							variant="tertiary"
@@ -296,8 +295,7 @@ const ModulesSettings = () => {
 											onChange={ () => {
 												if (
 													module.active &&
-													'employee-manager' ===
-														module.slug
+													module.deactivation_warning
 												) {
 													setModuleToDeactivate(
 														module

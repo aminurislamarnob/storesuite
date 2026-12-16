@@ -144,6 +144,7 @@ class ModulesController extends WP_REST_Controller {
 			'has_settings'         => (bool) $module->has_settings(),
 			'settings_route'       => SettingsRegistry::get_module_settings_route( $module, $missing ),
 			'admin_tabs'           => $missing ? array() : $this->sanitize_admin_tabs( $module->get_admin_tabs() ),
+			'deactivation_warning' => (string) $module->get_deactivation_warning(),
 		);
 	}
 

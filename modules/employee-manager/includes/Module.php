@@ -107,6 +107,34 @@ class Module extends BaseModule {
 	}
 
 	/**
+	 * Keep suspended employees signed out while the module is off, once it
+	 * has been set up.
+	 *
+	 * @return void
+	 */
+	public function boot_always() {
+		if ( get_option( Installer::SCHEMA_VERSION_OPTION ) ) {
+			LoginHandler::register_authentication();
+		}
+	}
+
+	/**
+	 * Staff accounts reach the dashboard only while this module is active.
+	 *
+	 * @return bool
+	 */
+	public function grants_staff_access() {
+		return true;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function get_deactivation_warning() {
+		return __( 'Staff will lose access to StoreSuite until you reactivate Employee Manager.', 'storesuite' );
+	}
+
+	/**
 	 * One-shot teardown when the module is deactivated (non-destructive: keeps
 	 * data and roles, clears the scheduled log purge only).
 	 *

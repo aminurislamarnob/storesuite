@@ -494,13 +494,14 @@ function storesuite_permission_cap( $area, $action = 'view' ) {
 }
 
 /**
- * Whether Employee Manager is enabled for staff dashboard access.
+ * Whether an active module lets staff accounts into the dashboard (Employee
+ * Manager does). Without one, only store owners get in.
  *
  * @return bool
  */
 function storesuite_staff_access_is_enabled() {
 	$modules = pluginizelab_storesuite()->modules;
-	return $modules && $modules->is_active( 'employee-manager' );
+	return $modules && $modules->grants_staff_access();
 }
 
 /**

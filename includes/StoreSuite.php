@@ -234,12 +234,6 @@ final class StoreSuite {
 		$this->container['modules'] = new Module\Manager();
 
 		do_action( 'storesuite_loaded' );
-
-		// Module discovery loads Employee Manager's authentication class even
-		// when its dashboard screens and permission grants are switched off.
-		if ( class_exists( Modules\EmployeeManager\LoginHandler::class ) && get_option( Modules\EmployeeManager\Installer::SCHEMA_VERSION_OPTION ) ) {
-			Modules\EmployeeManager\LoginHandler::register_authentication();
-		}
 	}
 
 	/**
