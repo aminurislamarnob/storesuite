@@ -64,6 +64,10 @@ $cogs_value            = '';
 $visible_in_pos        = true;
 $is_pos_supported      = true;
 
+// Cost of Goods Sold feature availability. WooCommerce warns when a cost is read while the feature is off.
+$cogs_controller = wc_get_container()->get( CostOfGoodsSoldController::class );
+$cogs_is_enabled = $cogs_controller->feature_is_enabled();
+
 // Check if this is edit mode.
 if ( array_key_exists( 'edit-product', $query_vars ) && ! empty( $query_vars['edit-product'] ) ) {
 	$product_id   = absint( $query_vars['edit-product'] );
@@ -151,7 +155,7 @@ if ( array_key_exists( 'edit-product', $query_vars ) && ! empty( $query_vars['ed
 		}
 
 		// Cost of Goods Sold value.
-		if ( method_exists( $product, 'get_cogs_value' ) ) {
+		if ( $cogs_is_enabled && method_exists( $product, 'get_cogs_value' ) ) {
 			$cogs_value = $product->get_cogs_value();
 		}
 
@@ -164,9 +168,6 @@ $product_types    = apply_filters( 'storesuite_product_types', array( 'simple' =
 $product_statuses = apply_filters( 'storesuite_product_statuses', array( 'publish' => __( 'Simple', 'storesuite' ) ) );
 $product_brands   = pluginizelab_storesuite()->storesuite_product_brands->get_product_brands();
 
-// Cost of Goods Sold feature availability.
-$cogs_controller      = wc_get_container()->get( CostOfGoodsSoldController::class );
-$cogs_is_enabled      = $cogs_controller->feature_is_enabled();
 $pricing_card_classes = 'show_if_simple show_if_external';
 if ( $cogs_is_enabled ) {
 	$pricing_card_classes .= ' show_if_variable';
