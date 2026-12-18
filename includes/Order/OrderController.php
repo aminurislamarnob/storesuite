@@ -182,9 +182,8 @@ class OrderController {
 			wp_send_json_error( array( 'error' => __( 'Nonce verification failed', 'storesuite' ) ) );
 		}
 
-		// Only comments that are actual order notes may be deleted through this handler.
-		$note = $note_id > 0 ? get_comment( $note_id ) : null;
-		if ( ! $note || 'order_note' !== $note->comment_type ) {
+		// Only comments that are actual order notes on an order may be deleted through this handler.
+		if ( ! OrderPermissions::order_of_note( $note_id ) ) {
 			wp_send_json_error( array( 'error' => __( 'Invalid order note.', 'storesuite' ) ) );
 		}
 
@@ -201,9 +200,17 @@ class OrderController {
 	 * Add shipping to order
 	 */
 	public function storesuite_add_shipping_to_order() {
-		$order_id = isset( $_POST['order_id'] ) ? absint( $_POST['order_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Decides the permission; the nonce is verified next.
-		$order    = $order_id ? wc_get_order( $order_id ) : false;
+		$order_id     = isset( $_POST['order_id'] ) ? absint( $_POST['order_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Decides the permission; the nonce is verified next.
+		$order        = $order_id ? wc_get_order( $order_id ) : false;
+		$raw_status   = isset( $_POST['order_status'] ) && is_scalar( $_POST['order_status'] )
+			? sanitize_text_field( wp_unslash( (string) $_POST['order_status'] ) ) // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Decides the permission; the nonce is verified next.
+			: 'wc-pending';
+		$clean_status = OrderPermissions::normalize_order_status( $raw_status );
+
 		OrderPermissions::require_change( $order );
+		if ( 'refunded' === $clean_status && ! OrderPermissions::current_user_can_set_status( $clean_status, $order ) ) {
+			storesuite_ajax_require( 'orders', 'refund' );
+		}
 
 		// Verify nonce
 		check_ajax_referer( 'order-item', 'security' );
@@ -213,6 +220,10 @@ class OrderController {
 		try {
 			if ( ! $order ) {
 				throw new \Exception( __( 'Invalid order', 'storesuite' ) );
+			}
+
+			if ( '' === $clean_status ) {
+				throw new \Exception( __( 'Invalid order status.', 'storesuite' ), 400 );
 			}
 
 			$shipping_method_title = isset( $_POST['shipping_method_title'] ) ? sanitize_text_field( wp_unslash( $_POST['shipping_method_title'] ) ) : __( 'Shipping', 'storesuite' );
@@ -247,9 +258,23 @@ class OrderController {
 	public function storesuite_create_order() {
 		// Serves the add and edit forms: saving a new draft needs Orders
 		// add, saving a saved order needs Orders edit.
-		$order_id = isset( $_POST['order_id'] ) ? absint( $_POST['order_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Decides the permission; the nonce is verified next.
-		$order    = $order_id ? wc_get_order( $order_id ) : false;
+		$order_id     = isset( $_POST['order_id'] ) ? absint( $_POST['order_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Decides the permission; the nonce is verified next.
+		$order        = $order_id ? wc_get_order( $order_id ) : false;
+		$raw_status   = isset( $_POST['order_status'] ) && is_scalar( $_POST['order_status'] )
+			? sanitize_text_field( wp_unslash( (string) $_POST['order_status'] ) ) // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Decides the permission; the nonce is verified next.
+			: 'wc-pending';
+		$clean_status = OrderPermissions::normalize_order_status( $raw_status );
+
 		OrderPermissions::require_change( $order );
+		if ( 'refunded' === $clean_status && ! OrderPermissions::current_user_can_set_status( $clean_status, $order ) ) {
+			storesuite_ajax_require( 'orders', 'refund' );
+		}
+
+		// Staff give an order to customer accounts only, or leave it as it is.
+		$customer_id = isset( $_POST['customer_id'] ) && is_numeric( $_POST['customer_id'] ) ? absint( $_POST['customer_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Decides the permission; the nonce is verified next.
+		if ( $order && $customer_id && OrderPermissions::is_staff() && $order->get_customer_id() !== $customer_id && ! OrderPermissions::can_lookup_customer( $customer_id ) ) {
+			storesuite_ajax_forbidden( __( 'Select a customer account for this order.', 'storesuite' ) );
+		}
 
 		// Verify nonce
 		check_ajax_referer( 'order-item', 'security' );
@@ -261,11 +286,15 @@ class OrderController {
 				throw new \Exception( __( 'Invalid order', 'storesuite' ) );
 			}
 
+			if ( '' === $clean_status ) {
+				throw new \Exception( __( 'Invalid order status.', 'storesuite' ), 400 );
+			}
+
 			$is_new = OrderPermissions::is_new_draft( $order );
 
 			// Set customer id.
 			if ( isset( $_POST['customer_id'] ) ) {
-				$order->set_customer_id( is_numeric( $_POST['customer_id'] ) ? absint( $_POST['customer_id'] ) : 0 );
+				$order->set_customer_id( $customer_id );
 			}
 
 			// Handle button actions.
@@ -324,8 +353,6 @@ class OrderController {
 				// phpcs:ignore WordPress.Security.ValidatedSanitizedInput
 				$date = gmdate( 'Y-m-d H:i:s', strtotime( sanitize_text_field( wp_unslash( $_POST['order_date'] ) ) . ' ' . absint( $_POST['order_date_hour'] ) . ':' . absint( $_POST['order_date_minute'] ) . ':' . absint( $_POST['order_date_second'] ) ) );
 			}
-
-			$order_status = isset( $_POST['order_status'] ) ? sanitize_text_field( wp_unslash( $_POST['order_status'] ) ) : 'wc-pending';
 
 			// Map and set billing address
 			$billing_fields = array(
@@ -395,7 +422,7 @@ class OrderController {
 
 			// Set to order
 			$order->set_date_created( $date );
-			$order->set_status( $order_status );
+			$order->set_status( $clean_status );
 			// $order->calculate_totals();
 			$order->save();
 
@@ -443,18 +470,27 @@ class OrderController {
 	}
 
 	/**
-	 * The Orders action a bulk action needs: delete to move orders to the
-	 * trash, edit to change their status.
+	 * The Orders actions a bulk action needs: delete to move orders to the
+	 * trash, edit to change their status, and edit + refund to mark orders as
+	 * refunded.
 	 *
 	 * @param string $action Bulk action value.
-	 * @return string Orders action, or '' for an unknown bulk action.
+	 * @return string[] Orders actions, or empty array for an unknown bulk action.
 	 */
 	public static function bulk_action_needs( $action ) {
 		if ( 'trash' === $action ) {
-			return 'delete';
+			return array( 'delete' );
 		}
 
-		return 0 === strpos( (string) $action, 'mark_' ) ? 'edit' : '';
+		if ( 0 !== strpos( (string) $action, 'mark_' ) ) {
+			return array();
+		}
+
+		if ( 'refunded' === OrderPermissions::normalize_order_status( substr( (string) $action, 5 ) ) ) {
+			return array( 'edit', 'refund' );
+		}
+
+		return array( 'edit' );
 	}
 
 	/**
@@ -467,11 +503,11 @@ class OrderController {
 		}
 
 		// Moving to the trash needs Orders delete; a status change needs
-		// Orders edit. Checked before the nonce.
+		// Orders edit (plus Orders refund for mark_refunded). Checked before the nonce.
 		$action = isset( $_POST['action'] ) ? sanitize_text_field( wp_unslash( $_POST['action'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$needs  = self::bulk_action_needs( $action );
-		if ( $needs ) {
-			storesuite_form_require( 'orders', $needs );
+		foreach ( $needs as $need ) {
+			storesuite_form_require( 'orders', $need );
 		}
 
 		if ( ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['storesuite_bulk_action_nonce'] ) ), 'storesuite_order_bulk_action' ) ) {
@@ -484,7 +520,7 @@ class OrderController {
 			exit;
 		}
 
-		if ( ! $needs ) {
+		if ( empty( $needs ) ) {
 			wp_safe_redirect( storesuite_get_navigation_url( 'orders' ) );
 			exit;
 		}
@@ -493,7 +529,7 @@ class OrderController {
 
 		foreach ( $order_ids as $order_id ) {
 			$order = wc_get_order( $order_id );
-			if ( ! $order ) {
+			if ( ! $order instanceof \WC_Order || 'shop_order' !== $order->get_type() ) {
 				continue;
 			}
 
@@ -510,8 +546,8 @@ class OrderController {
 				// Generic "mark_{status}" handling: valid for any registered
 				// order status, so custom statuses (e.g. from an order-status
 				// module) work without extending this switch.
-				$status = substr( $action, 5 );
-				if ( array_key_exists( 'wc-' . $status, wc_get_order_statuses() ) ) {
+				$status = OrderPermissions::normalize_order_status( substr( $action, 5 ) );
+				if ( '' !== $status && OrderPermissions::current_user_can_set_status( $status, $order ) ) {
 					$order->update_status( $status );
 				}
 			}

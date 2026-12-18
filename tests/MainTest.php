@@ -26,6 +26,7 @@ class MainTest extends WP_UnitTestCase {
 	 */
 	public function set_up() {
 		parent::set_up();
+		storesuite_tests_select_employee_manager();
 
 		delete_option( 'storesuite_settings' );
 	}

@@ -272,8 +272,8 @@ class SettingsController extends WP_REST_Controller {
 
 		foreach ( array_merge( $color_keys, $dark_color_keys ) as $key ) {
 			if ( $request->has_param( $key ) ) {
-				$sanitized_hex               = sanitize_hex_color( $request->get_param( $key ) );
-				$storesuite_settings[ $key ] = $sanitized_hex ? $sanitized_hex : sanitize_text_field( $request->get_param( $key ) );
+				$value                       = $request->get_param( $key );
+				$storesuite_settings[ $key ] = is_string( $value ) ? ( sanitize_hex_color( $value ) ?? '' ) : '';
 			}
 		}
 

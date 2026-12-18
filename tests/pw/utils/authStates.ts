@@ -17,5 +17,6 @@ export const STAFF_STATES = {
 	shopManager: path.join( AUTH_DIR, 'staff-shop-manager.json' ),
 	productEditor: path.join( AUTH_DIR, 'staff-product-editor.json' ),
 	orderFulfiller: path.join( AUTH_DIR, 'staff-order-fulfiller.json' ),
+	analyticsOnly: path.join( AUTH_DIR, 'staff-analytics-only.json' ),
 	readOnly: path.join( AUTH_DIR, 'staff-read-only.json' ),
 };

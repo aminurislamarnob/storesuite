@@ -450,6 +450,11 @@ class DashboardMenu {
 			unset( $reports['stock'] );
 		}
 
+		$available = Analytics\StaffReports::available();
+		if ( is_array( $available ) ) {
+			$reports = array_intersect_key( $reports, array_flip( $available ) );
+		}
+
 		$items = array();
 		foreach ( $reports as $report => $title ) {
 			$items[ $report ] = array(

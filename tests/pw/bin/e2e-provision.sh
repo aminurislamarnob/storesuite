@@ -125,11 +125,15 @@ $WP_CLI user create customer customer@example.com --role=customer --user_pass=pa
 # and password back.
 $WP_CLI eval '
 $employees = "\\PluginizeLab\\StoreSuite\\Modules\\EmployeeManager\\EmployeeManager";
+$roles     = "\\PluginizeLab\\StoreSuite\\Modules\\EmployeeManager\\Roles";
+$analytics = $roles::CUSTOM_ROLE_PREFIX . "analytics_only";
+$roles::upsert_role( $analytics, "Analytics Only", [ "analytics" => [ "view" ] ] );
 $staff     = [
 	"shop-manager"    => "storesuite_shop_manager",
 	"product-editor"  => "storesuite_product_editor",
 	"order-fulfiller" => "storesuite_order_fulfiller",
 	"read-only"       => "storesuite_read_only",
+	"analytics-only"  => $analytics,
 ];
 foreach ( $staff as $name => $role ) {
 	$email = "e2e-{$name}@example.com";
@@ -254,7 +258,7 @@ foreach ( $reviews as $r ) {
 }
 // The rating data WooCommerce stores on the product counts the ratings only
 // once they are saved.
-WC_Comments::clear_transients( $product_id );
+wp_update_comment_count_now( $product_id );
 \PluginizeLab\StoreSuite\Modules\EmployeeManager\Settings::update( [ "enable_activity_log" => true ] );
 echo "Reviews seeded.\n";
 '

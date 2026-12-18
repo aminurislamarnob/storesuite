@@ -82,6 +82,8 @@ trait StoreSuiteFixtures {
 	 * @return int User ID.
 	 */
 	protected function sign_in_as_staff( ...$permissions ) {
+		storesuite_tests_select_employee_manager();
+
 		$user_id = static::factory()->user->create( array( 'role' => '' ) );
 		$user    = get_user_by( 'id', $user_id );
 		$user->add_cap( 'storesuite_access_dashboard' );

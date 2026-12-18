@@ -81,6 +81,11 @@ abstract class StoreSuiteAjaxTestCase extends \WP_Ajax_UnitTestCase {
 			while ( ob_get_level() > $buffers ) {
 				$this->_last_response .= ob_get_clean();
 			}
+
+			// A second reply (see below) closes one buffer too many.
+			while ( ob_get_level() < $buffers ) {
+				ob_start();
+			}
 		}
 
 		// Strip any debug output printed before or after the JSON payload.
@@ -89,6 +94,14 @@ abstract class StoreSuiteAjaxTestCase extends \WP_Ajax_UnitTestCase {
 		$end   = strrpos( $raw, '}' );
 		if ( false !== $start && false !== $end && $end >= $start ) {
 			$raw = substr( $raw, $start, $end - $start + 1 );
+		}
+
+		// Some handlers in older WooCommerce (10.4) reply inside a try block.
+		// There it catches the exception that stands in for the end of the
+		// request, and replies a second time with its empty message.
+		$second = '{"success":false,"data":{"error":""}}';
+		if ( strlen( $raw ) > strlen( $second ) && substr( $raw, -strlen( $second ) ) === $second ) {
+			$raw = substr( $raw, 0, -strlen( $second ) );
 		}
 
 		$decoded = json_decode( $raw, true );

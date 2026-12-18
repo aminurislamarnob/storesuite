@@ -89,6 +89,7 @@ class AccountAjaxTest extends StoreSuiteAjaxTestCase {
 	}
 
 	public function test_staff_save_their_own_account_details_whatever_their_role() {
+		storesuite_tests_select_employee_manager();
 		Roles::install();
 		$roles = array_keys( Roles::predefined() );
 		// A role with no permission at all: dashboard access only.

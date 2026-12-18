@@ -19,6 +19,13 @@ use WP_UnitTestCase;
 class InstallerUpgraderTest extends WP_UnitTestCase {
 
 	/**
+	 * Create WooCommerce's HPOS tables before PHPUnit starts its transaction.
+	 */
+	public static function wpSetUpBeforeClass() {
+		wc_get_container()->get( \Automattic\WooCommerce\Internal\DataStores\Orders\DataSynchronizer::class )->create_database_tables();
+	}
+
+	/**
 	 * Clean the options the installer/upgrader write.
 	 */
 	public function set_up() {
@@ -154,4 +161,179 @@ class InstallerUpgraderTest extends WP_UnitTestCase {
 		$this->assertNotFalse( get_option( 'storesuite_flush_rewrite_rules' ) );
 		$this->assertSame( STORESUITE_PLUGIN_VERSION, get_option( Upgrader::DB_VERSION_OPTION ) );
 	}
+	/**
+	 * Recount sales in both WooCommerce order stores.
+	 *
+	 * @dataProvider order_storage_modes
+	 * @param string $hpos Whether HPOS is authoritative.
+	 */
+	public function test_sales_recount_restores_only_missing_recorded_sales( $hpos ) {
+		add_filter( 'pre_option_woocommerce_custom_orders_table_enabled', '__return_empty_string' );
+		update_option( Upgrader::DB_VERSION_OPTION, '1.5.1' );
+		delete_option( 'storesuite_sales_recount_cursor' );
+
+		$restored = new \WC_Product_Simple();
+		$restored->set_name( 'Restore these sales' );
+		$restored->save();
+		$retained = new \WC_Product_Simple();
+		$retained->set_name( 'Keep these sales' );
+		$retained->save();
+
+		$order = wc_create_order();
+		$order->add_product( $restored, 5 );
+		$order->add_product( $retained, 2 );
+		$order->update_status( 'processing' );
+		$this->assertSame( 5, wc_get_product( $restored->get_id() )->get_total_sales() );
+
+		$pending = wc_create_order();
+		$pending->add_product( $restored, 7 );
+		$pending->save();
+
+		$products = \WC_Data_Store::load( 'product' );
+		$products->update_product_sales( $restored->get_id(), 0 );
+		$products->update_product_sales( $retained->get_id(), 10 );
+
+		// Use WooCommerce's normal writes for the fixtures. MySQL cannot reopen
+		// the temporary HPOS address table twice in the order CRUD queries.
+		if ( 'yes' === $hpos ) {
+			global $wpdb;
+			$wpdb->insert( $wpdb->prefix . 'wc_orders', array( 'id' => $order->get_id(), 'type' => 'shop_order' ) );
+			$wpdb->insert( $wpdb->prefix . 'wc_order_operational_data', array( 'order_id' => $order->get_id(), 'recorded_sales' => 1 ) );
+			remove_filter( 'pre_option_woocommerce_custom_orders_table_enabled', '__return_empty_string' );
+			add_filter( 'pre_option_woocommerce_custom_orders_table_enabled', static function () {
+				return 'yes';
+			} );
+		}
+
+		( new Upgrader() )->maybe_upgrade();
+		$hook = 'storesuite_recount_product_sales';
+		$this->assertTrue( as_has_scheduled_action( $hook, array( 0 ), 'storesuite' ) );
+		$this->assertSame( 0, wc_get_product( $restored->get_id() )->get_total_sales() );
+
+		do_action( $hook, 0 );
+		$this->assertSame( 5, wc_get_product( $restored->get_id() )->get_total_sales() );
+		$this->assertSame( 10, wc_get_product( $retained->get_id() )->get_total_sales() );
+
+		do_action( $hook, 0 );
+		$this->assertSame( 5, wc_get_product( $restored->get_id() )->get_total_sales() );
+		$this->assertSame( 'complete', get_option( 'storesuite_sales_recount_cursor' ) );
+	}
+
+	public function test_sales_recount_runs_for_a_1_0_install_that_stored_no_version() {
+		// 1.0.x created the dashboard page and settings but stored no DB version.
+		Installer::create_plugin_page();
+		delete_option( 'storesuite_sales_recount_cursor' );
+
+		( new Upgrader() )->maybe_upgrade();
+
+		$this->assertSame( '0', get_option( 'storesuite_sales_recount_cursor' ) );
+		$this->assertTrue( as_has_scheduled_action( 'storesuite_recount_product_sales', array( 0 ), 'storesuite' ) );
+	}
+
+	public function test_sales_recount_is_skipped_on_a_first_activation() {
+		delete_option( 'storesuite_sales_recount_cursor' );
+		as_unschedule_all_actions( 'storesuite_recount_product_sales', null, 'storesuite' );
+
+		pluginizelab_storesuite()->activate();
+		( new Upgrader() )->maybe_upgrade();
+
+		$this->assertSame( 'complete', get_option( 'storesuite_sales_recount_cursor' ) );
+		$this->assertFalse( as_has_scheduled_action( 'storesuite_recount_product_sales', null, 'storesuite' ) );
+	}
+
+	public function test_sales_recount_runs_when_an_earlier_install_is_activated_again() {
+		Installer::create_plugin_page();
+		delete_option( 'storesuite_sales_recount_cursor' );
+
+		pluginizelab_storesuite()->activate();
+		( new Upgrader() )->maybe_upgrade();
+
+		$this->assertSame( '0', get_option( 'storesuite_sales_recount_cursor' ) );
+		$this->assertTrue( as_has_scheduled_action( 'storesuite_recount_product_sales', array( 0 ), 'storesuite' ) );
+	}
+
+	public function test_sales_recount_retries_when_woocommerce_updates_the_count() {
+		add_filter( 'pre_option_woocommerce_custom_orders_table_enabled', '__return_empty_string' );
+		update_option( Upgrader::DB_VERSION_OPTION, '1.5.1' );
+		delete_option( 'storesuite_sales_recount_cursor' );
+
+		$product = new \WC_Product_Simple();
+		$product->set_name( 'Sales update during repair' );
+		$product->save();
+		$order = wc_create_order();
+		$order->add_product( $product, 5 );
+		$order->update_status( 'processing' );
+
+		$product_id = $product->get_id();
+		$store      = \WC_Data_Store::load( 'product' );
+		$store->update_product_sales( $product_id, 0 );
+		( new Upgrader() )->maybe_upgrade();
+
+		$record_sale = static function ( $query ) use ( $product_id, $store ) {
+			if ( false !== strpos( $query, "post_id = {$product_id} AND meta_key = 'total_sales' AND meta_value + 0 = 0" ) ) {
+				$store->update_product_sales( $product_id, 6 );
+			}
+			return $query;
+		};
+		add_filter( 'query', $record_sale );
+		try {
+			( new \PluginizeLab\StoreSuite\Product\SalesRecount() )->run( 0 );
+			$this->fail( 'The sales repair must retry when WooCommerce has already updated the total.' );
+		} catch ( \RuntimeException $e ) {
+			$this->assertStringContainsString( 'Product sales changed', $e->getMessage() );
+		} finally {
+			remove_filter( 'query', $record_sale );
+		}
+
+		$this->assertSame( '0', get_option( 'storesuite_sales_recount_cursor' ) );
+		( new \PluginizeLab\StoreSuite\Product\SalesRecount() )->run( 0 );
+		$this->assertSame( 6, wc_get_product( $product_id )->get_total_sales() );
+		$this->assertSame( 'complete', get_option( 'storesuite_sales_recount_cursor' ) );
+	}
+
+	public function test_sales_repair_resumes_order_item_index_across_jobs() {
+		global $wpdb;
+		$repair = new \PluginizeLab\StoreSuite\Product\SalesRecount();
+		update_option( $repair::CURSOR, '0' );
+		$items = $wpdb->prefix . 'woocommerce_order_items';
+		self::factory()->post->create( array( 'post_type' => 'product' ) );
+		for ( $i = 0; $i < $repair::ITEM_BATCH; ++$i ) {
+			$wpdb->insert( $items, array( 'order_item_name' => 'Fixture', 'order_item_type' => 'line_item', 'order_id' => 1 ) );
+		}
+		$repair->run( 0 );
+		$this->assertGreaterThan( 0, (int) get_option( $repair::ITEM_CURSOR ) );
+		$this->assertSame( '0', get_option( $repair::CURSOR ) );
+		$repair->run( 0 );
+		$this->assertSame( 'complete', get_option( $repair::CURSOR ) );
+		$this->assertFalse( get_option( $repair::ITEM_CURSOR ) );
+	}
+
+	public function test_sales_recount_checkpoints_and_schedules_another_batch() {
+		update_option( Upgrader::DB_VERSION_OPTION, '1.5.1' );
+		delete_option( 'storesuite_sales_recount_cursor' );
+		$ids = self::factory()->post->create_many( 100, array( 'post_type' => 'product' ) );
+
+		( new Upgrader() )->maybe_upgrade();
+		do_action( 'storesuite_recount_product_sales', 0 );
+
+		$last_id = (int) end( $ids );
+		$this->assertSame( (string) $last_id, get_option( 'storesuite_sales_recount_cursor' ) );
+		$this->assertTrue( as_has_scheduled_action( 'storesuite_recount_product_sales', array( $last_id ), 'storesuite' ) );
+
+		do_action( 'storesuite_recount_product_sales', $last_id );
+		$this->assertSame( 'complete', get_option( 'storesuite_sales_recount_cursor' ) );
+	}
+
+	/**
+	 * WooCommerce order store fixtures.
+	 *
+	 * @return array
+	 */
+	public function order_storage_modes() {
+		return array(
+			'legacy orders' => array( 'no' ),
+			'HPOS orders'   => array( 'yes' ),
+		);
+	}
+
 }

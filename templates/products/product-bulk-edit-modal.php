@@ -9,19 +9,18 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-$post_type_object = get_post_type_object( 'product' );
-if ( ! $post_type_object ) {
+$storesuite_product_post_type = get_post_type_object( 'product' );
+if ( ! $storesuite_product_post_type ) {
 	return;
 }
 
-$can_publish = current_user_can( $post_type_object->cap->publish_posts );
+$can_publish = current_user_can( $storesuite_product_post_type->cap->publish_posts );
 
 $inline_edit_statuses = array(
 	'-1' => __( '— No change —', 'storesuite' ),
 );
 if ( $can_publish ) {
 	$inline_edit_statuses['publish'] = __( 'Published', 'storesuite' );
-	$inline_edit_statuses['future']  = __( 'Scheduled', 'storesuite' );
 	$inline_edit_statuses['private'] = __( 'Private', 'storesuite' );
 }
 $inline_edit_statuses['pending'] = __( 'Pending Review', 'storesuite' );

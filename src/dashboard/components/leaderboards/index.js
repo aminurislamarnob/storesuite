@@ -33,9 +33,9 @@ function rewriteLeaderboardLinks( html ) {
 	if ( ! html || ! html.includes( 'admin.php' ) ) {
 		return html;
 	}
-	const div = document.createElement( 'div' );
-	div.innerHTML = html;
-	div.querySelectorAll( 'a[href]' ).forEach( ( a ) => {
+	const template = document.createElement( 'template' );
+	template.innerHTML = html;
+	template.content.querySelectorAll( 'a[href]' ).forEach( ( a ) => {
 		try {
 			const absolute = new URL(
 				a.getAttribute( 'href' ),
@@ -44,7 +44,7 @@ function rewriteLeaderboardLinks( html ) {
 			a.setAttribute( 'href', mapToAnalyticsRoute( absolute ) );
 		} catch {}
 	} );
-	return div.innerHTML;
+	return template.innerHTML;
 }
 
 function handleLeaderboardLinkClick( e ) {
@@ -175,27 +175,22 @@ export default function DashboardLeaderboards( { query } ) {
 	const allLeaderboards =
 		getAdminSetting( 'dataEndpoints', { leaderboards: [] } ).leaderboards ||
 		[];
-	const [ rowsPerTable, setRowsPerTableState ] = useState( () =>
-		parseInt( lsGet( LEADERBOARD_ROWS_KEY, '5' ), 7 )
+	const [ rowsPerTable ] = useState( () =>
+		parseInt( lsGet( LEADERBOARD_ROWS_KEY, '5' ), 10 )
 	);
-
-	const productsLeaderboard = allLeaderboards.find(
-		( l ) => l.id === 'products'
-	);
-
-	if ( ! productsLeaderboard ) {
-		return null;
-	}
 
 	return (
 		<Fragment>
-			<ConnectedLeaderboardTable
-				id={ productsLeaderboard.id }
-				title={ productsLeaderboard.label }
-				headers={ productsLeaderboard.headers }
-				query={ query }
-				totalRows={ rowsPerTable }
-			/>
+			{ allLeaderboards.map( ( leaderboard ) => (
+				<ConnectedLeaderboardTable
+					key={ leaderboard.id }
+					id={ leaderboard.id }
+					title={ leaderboard.label }
+					headers={ leaderboard.headers }
+					query={ query }
+					totalRows={ rowsPerTable }
+				/>
+			) ) }
 		</Fragment>
 	);
 }

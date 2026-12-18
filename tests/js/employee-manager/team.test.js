@@ -1,3 +1,5 @@
+/* global afterEach, beforeEach, describe, expect, it, jest */
+
 /**
  * Employee Manager Team app: the employees list, the roles editor and the
  * activity log, against a mocked REST client.
@@ -163,6 +165,7 @@ const employee = ( fields ) => ( {
 	last_login: null,
 	last_login_display: '',
 	is_current_user: false,
+	can_manage: true,
 	...fields,
 } );
 
@@ -462,6 +465,24 @@ describe( 'EmployeeList without every Team action', () => {
 		expect(
 			screen.queryByRole( 'button', { name: 'Add employee' } )
 		).not.toBeInTheDocument();
+	} );
+
+	it( 'keeps only activity available for an employee the user cannot manage', async () => {
+		const user = userEvent.setup();
+		api.fetchEmployees.mockResolvedValue( {
+			items: [ employee( { can_manage: false } ) ],
+			total: 1,
+		} );
+		render( <EmployeeList /> );
+
+		const row = await rowFor( 'Rina Islam' );
+		await user.click(
+			within( row ).getByRole( 'button', {
+				name: 'Actions for Rina Islam',
+			} )
+		);
+
+		expect( menuItems( row ) ).toEqual( [ 'View activity' ] );
 	} );
 
 	it( 'offers Remove alone to users holding Team delete only', async () => {

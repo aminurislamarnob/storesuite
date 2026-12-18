@@ -67,7 +67,7 @@ class Registry {
 		return array(
 			'products'   => array(
 				'label'   => __( 'Products', 'storesuite' ),
-				'actions' => $crud,
+				'actions' => array( 'view', 'create', 'edit', 'delete', 'export' ),
 				'order'   => 10,
 			),
 			'orders'     => array(

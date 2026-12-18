@@ -33,6 +33,10 @@ class Upgrader {
 		$stored  = get_option( self::DB_VERSION_OPTION, '0' );
 		$current = STORESUITE_PLUGIN_VERSION;
 
+		// This repair also reaches existing installs whose stored schema version
+		// already matches the plugin. Its own checkpoint controls scheduling.
+		( new Product\SalesRecount() )->maybe_schedule();
+
 		if ( version_compare( $stored, $current, '>=' ) ) {
 			return;
 		}

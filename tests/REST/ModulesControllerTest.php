@@ -75,6 +75,17 @@ class ModulesControllerTest extends ModuleRestTestCase {
 		$this->assertSame( array(), $by_slug['active-mod']['admin_tabs'] );
 	}
 
+	public function test_get_items_reports_each_module_deactivation_warning() {
+		$staff                       = new FixtureModule( 'staff-mod' );
+		$staff->deactivation_warning = 'Staff will lose access.';
+		$this->install_fixtures( array( $staff, new FixtureModule( 'plain' ) ) );
+
+		$by_slug = array_column( $this->dispatch( 'GET', '/modules' )->get_data(), null, 'slug' );
+
+		$this->assertSame( 'Staff will lose access.', $by_slug['staff-mod']['deactivation_warning'] );
+		$this->assertSame( '', $by_slug['plain']['deactivation_warning'] );
+	}
+
 	public function test_get_items_reports_each_module_icon() {
 		$crm         = new FixtureModule( 'crm' );
 		$crm->icon   = 'users';

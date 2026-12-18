@@ -132,6 +132,37 @@ abstract class Module {
 	abstract public function boot();
 
 	/**
+	 * Register the hooks that must stay in force while the module is off,
+	 * such as keeping suspended staff signed out. The Manager runs this for
+	 * every discovered module, active or not, before it boots the active
+	 * ones. Keep it to what must outlive deactivation; the module decides
+	 * whether it was ever set up.
+	 *
+	 * @return void
+	 */
+	public function boot_always() {}
+
+	/**
+	 * Does this module let staff accounts into the dashboard while it is
+	 * active? With no active module that does, only store owners get in.
+	 *
+	 * @return bool
+	 */
+	public function grants_staff_access() {
+		return false;
+	}
+
+	/**
+	 * What the Modules screen tells the administrator before deactivating
+	 * this module. An empty string deactivates it without asking.
+	 *
+	 * @return string
+	 */
+	public function get_deactivation_warning() {
+		return '';
+	}
+
+	/**
 	 * One-shot setup work (create tables, seed options, schedule cron).
 	 * Called when the user activates the module from the admin screen.
 	 *

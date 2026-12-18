@@ -12,6 +12,7 @@ use PluginizeLab\StoreSuite\Modules\InventoryManager\Installer;
 use PluginizeLab\StoreSuite\Modules\InventoryManager\RestController;
 use PluginizeLab\StoreSuite\Modules\InventoryManager\Settings;
 use PluginizeLab\StoreSuite\Modules\InventoryManager\StockLog;
+use PluginizeLab\StoreSuite\Modules\InventoryManager\StockRepository;
 use WC_Product_Simple;
 use WC_Product_Variable;
 use WC_Product_Variation;
@@ -316,7 +317,7 @@ class RestControllerTest extends WP_UnitTestCase {
 
 	public function test_list_leaves_out_unpublished_products_and_types_without_stock() {
 		$listed = $this->create_unmanaged_product( 'Listed' );
-		$this->create_unmanaged_product( 'Draft', 'instock', array( 'status' => 'draft' ) );
+		$draft = $this->create_unmanaged_product( 'Draft', 'instock', array( 'status' => 'draft' ) );
 		$this->create_unmanaged_product( 'Private', 'outofstock', array( 'status' => 'private' ) );
 		$draft_parent = $this->create_variable_product( 'Draft Variable', null, array( 'status' => 'draft' ) );
 		$this->create_variation( $draft_parent, 4 );
@@ -332,6 +333,9 @@ class RestControllerTest extends WP_UnitTestCase {
 		$external->save();
 
 		$this->assertSame( array( $listed->get_id() ), $this->listed_ids() );
+		$this->assertTrue( StockRepository::is_listed_product( $listed ) );
+		$this->assertFalse( StockRepository::is_listed_product( $draft ) );
+		$this->assertFalse( StockRepository::is_listed_product( $external ) );
 	}
 
 	public function test_low_total_and_low_only_count_stock_managed_items_only() {
@@ -917,11 +921,34 @@ class RestControllerTest extends WP_UnitTestCase {
 		$this->assertSame( 0, StockLog::query( array( 'product_id' => $product->get_id() ) )['total'] );
 	}
 
+	public function test_inventory_rejects_page_and_bulk_sizes_over_one_hundred() {
+		$this->assertSame( 400, $this->dispatch( 'GET', '/inventory', array( 'per_page' => 101 ) )->get_status() );
+		$this->assertSame( 400, $this->dispatch( 'GET', '/inventory/log', array( 'per_page' => 101 ) )->get_status() );
+		$this->assertSame( 400, $this->dispatch( 'POST', '/inventory/bulk', array( 'ids' => range( 100001, 100101 ) ) )->get_status() );
+	}
+
 	public function test_set_item_stock_returns_400_for_unknown_products() {
 		$response = $this->dispatch( 'POST', '/inventory/999999/stock', array( 'qty' => 9 ) );
 
 		$this->assertSame( 400, $response->get_status() );
 		$this->assertSame( 'storesuite_no_product', $response->as_error()->get_error_code() );
+	}
+
+	public function test_staff_receive_the_same_stock_response_for_hidden_and_missing_products() {
+		$hidden = $this->create_product( 'Hidden Item', 4 );
+		$hidden->set_status( 'draft' );
+		$hidden->save();
+
+		storesuite_tests_select_employee_manager();
+		$staff = self::factory()->user->create_and_get( array( 'role' => '' ) );
+		$staff->add_cap( 'storesuite_access_dashboard' );
+		$staff->add_cap( storesuite_permission_cap( 'inventory', 'edit' ) );
+		wp_set_current_user( $staff->ID );
+
+		$missing = $this->dispatch( 'POST', '/inventory/999999/stock', array( 'qty' => 8 ) );
+		$denied  = $this->dispatch( 'POST', '/inventory/' . $hidden->get_id() . '/stock', array( 'qty' => 8 ) );
+		$this->assertSame( $missing->get_data(), $denied->get_data() );
+		$this->assertSame( 4, wc_get_product( $hidden->get_id() )->get_stock_quantity() );
 	}
 
 	/*

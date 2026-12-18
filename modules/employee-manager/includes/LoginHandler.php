@@ -33,6 +33,7 @@ class LoginHandler {
 	 */
 	public function register() {
 		add_shortcode( 'storesuite_employee_login', array( $this, 'render' ) );
+		self::register_authentication();
 
 		// Send non-logged-in dashboard visitors to our login page.
 		add_filter( 'storesuite_login_redirect_url', array( $this, 'login_url' ) );
@@ -45,6 +46,50 @@ class LoginHandler {
 		// Handle login + password-setup submissions early (before output).
 		add_action( 'template_redirect', array( $this, 'maybe_handle_login' ) );
 		add_action( 'template_redirect', array( $this, 'maybe_handle_password_setup' ) );
+	}
+
+	/**
+	 * Keep account-level suspension in force even while the module is off.
+	 *
+	 * @return void
+	 */
+	public static function register_authentication() {
+		add_filter( 'authenticate', array( self::class, 'refuse_suspended_employee' ), PHP_INT_MAX );
+		add_filter( 'wp_is_application_passwords_available_for_user', array( self::class, 'allow_application_passwords' ), PHP_INT_MAX, 2 );
+	}
+
+	/**
+	 * Refuse sign-in after the account's credentials have been verified.
+	 *
+	 * @param \WP_User|\WP_Error|null $user Authentication result.
+	 * @return \WP_User|\WP_Error|null
+	 */
+	public static function refuse_suspended_employee( $user ) {
+		if ( $user instanceof \WP_User && ! self::allow_application_passwords( true, $user ) ) {
+			return new \WP_Error( 'storesuite_employee_suspended', self::suspension_message() );
+		}
+
+		return $user;
+	}
+
+	/**
+	 * Disable application passwords for suspended employees.
+	 *
+	 * @param bool     $allowed Current availability.
+	 * @param \WP_User $user    Account being authenticated.
+	 * @return bool
+	 */
+	public static function allow_application_passwords( $allowed, $user ) {
+		return $allowed && ( ! PermissionsEnforcer::is_suspended( $user->ID ) || user_can( $user, 'manage_woocommerce' ) );
+	}
+
+	/**
+	 * Message shown when an employee tries to sign in during suspension.
+	 *
+	 * @return string
+	 */
+	public static function suspension_message() {
+		return __( 'Your account is suspended. Please contact the store owner.', 'storesuite' );
 	}
 
 	/**
@@ -87,6 +132,10 @@ class LoginHandler {
 		);
 
 		if ( is_wp_error( $user ) ) {
+			if ( 'storesuite_employee_suspended' === $user->get_error_code() ) {
+				wp_safe_redirect( add_query_arg( 'login', 'suspended', $this->login_url() ) );
+				exit;
+			}
 			$attempts = (int) get_transient( $throttle );
 			set_transient( $throttle, $attempts + 1, self::THROTTLE_BLOCK );
 			wp_safe_redirect( add_query_arg( 'login', 'failed', $this->login_url() ) );
