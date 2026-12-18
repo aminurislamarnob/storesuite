@@ -77,6 +77,18 @@ if ( ! function_exists( 'storesuite_get_template_part' ) ) {
 	return;
 }
 
+// Shared templates render only the controls the user holds, so render them as a store owner.
+$storesuite_reference_owner = get_users(
+	array(
+		'role'   => 'administrator',
+		'number' => 1,
+		'fields' => 'ID',
+	)
+);
+if ( $storesuite_reference_owner ) {
+	wp_set_current_user( (int) $storesuite_reference_owner[0] );
+}
+
 // Always render the templates and assets from this checkout, including in a worktree.
 add_filter(
 	'storesuite_get_template_part',
