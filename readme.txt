@@ -3,9 +3,9 @@ Contributors: aminurislam01, pluginizelab
 Donate link: https://www.buymeacoffee.com/aiarnob
 Tags: woocommerce frontend dashboard, woocommerce order management, woocommerce product management, shop manager, woocommerce ai
 Requires at least: 6.9
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.5.1
+Stable tag: 1.6.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -13,7 +13,7 @@ Frontend shop manager dashboard for WooCommerce. Manage products, orders, coupon
 
 == Description ==
 
-StoreSuite is a free frontend shop manager for WooCommerce that puts complete store management in one fast dashboard. Manage products (simple, variable, grouped, and external), orders, coupons, categories, tags, brands, and attributes — without opening wp-admin. Generate product titles, descriptions, and images with AI, export products to CSV, and track sales with a full analytics suite that matches WooCommerce admin reports: Revenue, Orders, Products, Customers, and more. Fully responsive on mobile and tablet, and 100% free with no feature gates, trials, or upsells.
+StoreSuite is a free frontend shop manager for WooCommerce that puts complete store management in one fast dashboard. Manage products (simple, variable, grouped, and external), orders, coupons, categories, tags, brands, and attributes — without opening wp-admin. Generate product titles, descriptions, and images with AI, export products to CSV, and track sales with a full analytics suite that matches WooCommerce admin reports: Revenue, Orders, Products, Customers, and more. Switch on optional modules for staff accounts, customers, inventory, and product reviews. Fully responsive on mobile and tablet, and 100% free with no feature gates, trials, or upsells.
 
 ✨ **[All Features](https://storesuite.dev/features/)** | 📖 **[Documentation](https://storesuite.dev/docs/)** | 🆘 **[Support](https://wordpress.org/support/plugin/storesuite/#new-post)**
 
@@ -54,12 +54,21 @@ No feature gates. No trial limits. No upsell.
 * 📊 **Real-time dashboard analytics** – Sales KPIs, net sales chart, top products, recent orders, and quick actions
 * 📈 **Analytics reports** – A full analytics suite with WooCommerce-admin parity: Revenue, Orders, Products, Variations, Categories, Coupons, Taxes, Downloads, Stock, and Customers reports, each with summary KPIs, an interactive line/bar chart, sortable and paginated data tables, advanced filters, date-range comparison, and CSV export
 * 🌗 **Dark and light mode** – A header toggle switches the whole dashboard between light and dark; the choice is remembered per user and the operating system preference is honoured on the first visit
-* 🔔 **Dashboard notifications** – A bell in the header surfaces new orders, customer registrations, and product reviews in realtime, with a full notifications page and per-event settings
+* 🔔 **Dashboard notifications** – A bell in the header surfaces new orders, customer registrations, product reviews, and low or out-of-stock products in realtime, with a full notifications page and per-event settings
 * 🧾 **PDF invoice support** – Invoice, packing slip, and delivery note actions appear on the order list and order details when PDF Invoices & Packing Slips for WooCommerce or the WebToffee WooCommerce PDF Invoices plugin is active (see *StoreSuite Compatible Plugins* below)
 * 🧱 **Advanced Custom Fields support** – ACF field groups assigned to products appear on the frontend add/edit product form, with values saved through ACF so wp-admin stays in sync (see *StoreSuite Compatible Plugins* below)
 * 📱 **Fully responsive** – The entire frontend dashboard and analytics reports adapt to mobile and desktop screens with an off-canvas sidebar, stacked cards, and touch-friendly controls
 * 🔑 **Bring your own AI** – Built on the WordPress 7.0 central AI connector; generation runs on the provider and keys you configure in WordPress
 * ⚡ **Built for WooCommerce HPOS** – Fully compatible with High-Performance Order Storage
+
+= 🧩 Optional Modules =
+
+Switch these on in **WooCommerce → StoreSuite → Modules**. Each adds its own dashboard pages and settings, and can be switched off again at any time.
+
+* 👥 **Employee Manager** – Staff accounts with ready-made or custom roles, permissions per area and action, a frontend login page, and an activity log
+* 🧑‍💼 **Customer CRM** – A searchable list of registered and guest customers, with a profile for each: lifetime figures, orders, internal notes, and tags
+* 📦 **Inventory Manager** – One stock list for products and variations with inline and bulk updates, a stock movement log, CSV export, and low-stock email alerts
+* ⭐ **Product Reviews** – Moderate, edit, reply to, and delete product reviews, with a rating summary and ratings by product
 
 = 🔌 StoreSuite Compatible Plugins =
 
@@ -132,7 +141,7 @@ Yes. StoreSuite requires WooCommerce to be installed and activated.
 
 = Who can access the StoreSuite dashboard? =
 
-Users with the `manage_woocommerce` capability (e.g. Administrators and Shop Managers) can access the dashboard when they visit the page that contains the `[storesuite_dashboard]` shortcode.
+Users with the `manage_woocommerce` capability (e.g. Administrators and Shop Managers) can access the dashboard when they visit the page that contains the `[storesuite_dashboard]` shortcode. With the Employee Manager module on, staff accounts you add can use it too, limited to the areas and actions their role allows.
 
 = Is it mandatory to update permalinks after installing the plugin? =
 
@@ -158,9 +167,23 @@ Learn more about how [Appsero collects and uses this data](https://appsero.com/p
 
 == Changelog ==
 
-= Unreleased =
-* Keep product sales counts when editing products and restore missing counts after an update.
+= 1.6.0 =
+* Add **Modules**: optional features you switch on in **WooCommerce → StoreSuite → Modules**. Four ship with this release.
+* New **Employee Manager** module: give staff their own dashboard accounts. Pick a ready-made role (Shop Manager, Order Fulfiller, Product Editor, Read Only) or build your own, choosing per area what staff can view, create, edit, delete, refund or export. Staff sign in on a frontend login page, can be invited, suspended and reactivated, and the **Activity log** records their sign-ins and changes.
+* New **Customer CRM** module: a searchable list of registered and guest customers with filters and CSV export, a profile for each customer with lifetime figures, orders, internal notes and tags, and forms to add and edit customers.
+* New **Inventory Manager** module: one stock list for products and variations with inline and bulk updates, low-stock and stock-status filters, CSV export, a stock movement log and low-stock email alerts.
+* New **Product Reviews** module: moderate, edit, reply to and delete product reviews from the dashboard, with bulk actions, a rating summary, a ratings-by-product view and a count of reviews waiting for approval in the sidebar.
+* The notification bell now tells you when a product runs low on stock or sells out.
+* **Settings** is now one screen with a section sidebar, and active modules add their own sections to it.
+* Lists and forms are easier to use: row actions work from the keyboard, the product, order and coupon forms keep Save and Discard in view, and toolbars and tables fit phones and tablets.
 * Strengthen staff permission checks across the dashboard.
+* Keep product sales counts when editing products and restore missing counts after an update.
+* Fix: staff who can view orders can open invoices and packing slips again with PDF Invoices & Packing Slips 6.
+* Fix: staff with Analytics view and Customers export can export the Customers report on WooCommerce 11.4.
+* Fix: on a product form with ACF fields, the "Unsaved changes" bar now goes away when an edit is undone.
+* Fix: a row menu near the bottom of a small screen ran off the screen; it now opens on the side with more room.
+* Fix: debug notices from Inventory Manager, the product form's cost of goods field and Analytics on WooCommerce 11.1 or later.
+* Tested with WordPress 7.2 and WooCommerce 11.4.
 
 = 1.5.1 =
 * Add **Yoast SEO support** to the product add/edit form. When Yoast SEO is active, a new **SEO (Yoast)** card lets shop managers set the focus keyphrase, SEO title, meta description and cornerstone flag, with Yoast-style **Insert variable** suggestions and a live mobile/desktop **Google preview** with length indicators.
