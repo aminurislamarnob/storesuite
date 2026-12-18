@@ -132,10 +132,15 @@
 	}
 
 	$( function () {
-		document
-			.querySelectorAll(
-				'form[data-storesuite-dirty-form], form#storesuite-add-product'
-			)
-			.forEach( setupForm );
+		// Take each form's starting state once every script's ready handler
+		// has run, since some change fields on load (ACF conditional logic
+		// disables the hidden fields).
+		window.setTimeout( function () {
+			document
+				.querySelectorAll(
+					'form[data-storesuite-dirty-form], form#storesuite-add-product'
+				)
+				.forEach( setupForm );
+		} );
 	} );
 } )( jQuery );
