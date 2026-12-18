@@ -90,6 +90,26 @@ class PdfInvoicesDocumentAccessTest extends StoreSuiteTestCase {
 		$this->assertTrue( $this->integration->allow_wpo_document( true, array( $this->order_id ) ), "The plugin's own yes stands." );
 	}
 
+	public function test_wpo_6_links_are_checked_against_their_own_document() {
+		// PDF Invoices 6 signs each link for its document type, orders, output and context.
+		$integration = new class() extends PdfInvoicesIntegration {
+			protected function get_wpo_nonce_action( string $type, array $order_ids ): string {
+				return 'generate_wpo_wcpdf_' . $type . '_' . implode( 'x', $order_ids ) . '_pdf_';
+			}
+		};
+		$this->sign_in_as_staff( 'orders.view' );
+		$allows = function ( $nonce, $type = 'packing-slip' ) use ( $integration ) {
+			$_REQUEST = array( 'access_key' => $nonce, 'document_type' => $type );
+
+			return $integration->allow_wpo_document( false, array( $this->order_id ) );
+		};
+
+		$this->assertTrue( $allows( wp_create_nonce( 'generate_wpo_wcpdf_packing-slip_' . $this->order_id . '_pdf_' ) ) );
+		$this->assertFalse( $allows( wp_create_nonce( 'generate_wpo_wcpdf' ) ), 'A version 5 nonce does not open a version 6 link.' );
+		$this->assertFalse( $allows( wp_create_nonce( 'generate_wpo_wcpdf_invoice_' . $this->order_id . '_pdf_' ) ), "Another document's nonce is refused." );
+		$this->assertFalse( $allows( wp_create_nonce( 'generate_wpo_wcpdf_packing-slip_999999_pdf_' ) ), "Another order's nonce is refused." );
+	}
+
 	/**
 	 * Ask the WebToffee print-access filter.
 	 *
