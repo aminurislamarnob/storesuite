@@ -102,6 +102,7 @@ class ProductHooks {
 			'publish' => __( 'Publish', 'storesuite' ),
 			'draft'   => __( 'Draft', 'storesuite' ),
 			'pending' => __( 'Pending Review', 'storesuite' ),
+			'private' => __( 'Private', 'storesuite' ),
 		);
 		return $product_statuses;
 	}

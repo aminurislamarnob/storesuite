@@ -59,12 +59,12 @@ $product_attributes   = $product ? $product->get_attributes( 'edit' ) : array();
 		<?php
 		// Global attributes not already added to this product.
 		$available_global_attributes = array();
-		foreach ( $attribute_taxonomies as $tax ) {
-			$tax_name = wc_attribute_taxonomy_name( $tax->attribute_name );
+		foreach ( $attribute_taxonomies as $attribute_taxonomy ) {
+			$tax_name = wc_attribute_taxonomy_name( $attribute_taxonomy->attribute_name );
 			if ( isset( $product_attributes[ $tax_name ] ) ) {
 				continue;
 			}
-			$available_global_attributes[ $tax_name ] = $tax->attribute_label;
+			$available_global_attributes[ $tax_name ] = $attribute_taxonomy->attribute_label;
 		}
 		?>
 		<?php if ( ! empty( $available_global_attributes ) ) : ?>

@@ -178,19 +178,24 @@ class SettingsControllerTest extends WP_UnitTestCase {
 		$this->assertSame( $attachment_id, get_option( 'storesuite_settings' )['storesuite_dashboard_sidebar_logo_id'] );
 	}
 
-	public function test_color_values_accept_hex_and_fall_back_to_plain_text() {
+	public function test_color_values_accept_picker_hex_and_clear_invalid_values() {
 		$this->dispatch(
 			'POST',
 			'/settings',
 			array(
 				'storesuite_color_button_text'       => '#ff0000',
-				'storesuite_color_button_background' => 'not-a-hex<script>',
+				'storesuite_dark_text_color'         => '#abc',
+				'storesuite_color_palette_mode'      => 'predefined',
+				'storesuite_color_palette_name'      => 'ocean',
+				'storesuite_color_button_background' => 'invalid color',
 			)
 		);
 
 		$stored = get_option( 'storesuite_settings' );
 		$this->assertSame( '#ff0000', $stored['storesuite_color_button_text'] );
-		$this->assertSame( 'not-a-hex', $stored['storesuite_color_button_background'], 'Non-hex values are stripped by sanitize_text_field.' );
+		$this->assertSame( '#abc', $stored['storesuite_dark_text_color'] );
+		$this->assertSame( 'predefined', $stored['storesuite_color_palette_mode'] );
+		$this->assertSame( '', $stored['storesuite_color_button_background'] );
 	}
 
 	public function test_delete_data_on_uninstall_setting_validates_and_persists() {

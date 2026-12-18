@@ -20,6 +20,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class RestController extends WP_REST_Controller {
 
+	const MAX_ITEMS = 100;
+
 	/**
 	 * Constructor.
 	 */
@@ -203,7 +205,7 @@ class RestController extends WP_REST_Controller {
 							'type'     => 'array',
 							'items'    => array( 'type' => 'integer' ),
 							'minItems' => 1,
-							'maxItems' => 100,
+							'maxItems' => self::MAX_ITEMS,
 							'required' => true,
 						),
 					),
@@ -265,7 +267,8 @@ class RestController extends WP_REST_Controller {
 			'per_page' => array(
 				'type'              => 'integer',
 				'minimum'           => 1,
-				'maximum'           => 100,
+				'maximum'           => self::MAX_ITEMS,
+				'validate_callback' => 'rest_validate_request_arg',
 				'sanitize_callback' => 'absint',
 			),
 			// A status tab; `all` is pending plus approved.
@@ -310,7 +313,8 @@ class RestController extends WP_REST_Controller {
 			'per_page' => array(
 				'type'              => 'integer',
 				'minimum'           => 1,
-				'maximum'           => 100,
+				'maximum'           => self::MAX_ITEMS,
+				'validate_callback' => 'rest_validate_request_arg',
 				'sanitize_callback' => 'absint',
 			),
 			// Most reviews first by default.
@@ -384,7 +388,7 @@ class RestController extends WP_REST_Controller {
 		$result = ProductRatings::query(
 			array(
 				'page'     => (int) $request->get_param( 'page' ),
-				'per_page' => $per_page > 0 ? $per_page : Settings::per_page(),
+				'per_page' => min( self::MAX_ITEMS, $per_page > 0 ? $per_page : Settings::per_page() ),
 				'orderby'  => (string) $request->get_param( 'orderby' ),
 				'order'    => (string) $request->get_param( 'order' ),
 			)
@@ -409,7 +413,7 @@ class RestController extends WP_REST_Controller {
 		$result = ReviewRepository::query(
 			array(
 				'page'     => (int) $request->get_param( 'page' ),
-				'per_page' => $per_page > 0 ? $per_page : Settings::per_page(),
+				'per_page' => min( self::MAX_ITEMS, $per_page > 0 ? $per_page : Settings::per_page() ),
 				'status'   => (string) $request->get_param( 'status' ),
 				'rating'     => (int) $request->get_param( 'rating' ),
 				'product_id' => (int) $request->get_param( 'product_id' ),
@@ -799,11 +803,15 @@ class RestController extends WP_REST_Controller {
 	 * failed. Replies are never changed here.
 	 *
 	 * @param \WP_REST_Request $request Request.
-	 * @return \WP_REST_Response
+	 * @return \WP_REST_Response|WP_Error
 	 */
 	public function bulk_change_status( $request ) {
+		$ids = (array) $request->get_param( 'ids' );
+		if ( count( $ids ) > self::MAX_ITEMS ) {
+			return new WP_Error( 'storesuite_bulk_limit', __( 'Select at most 100 reviews.', 'storesuite' ), array( 'status' => 400 ) );
+		}
 		$action  = (string) $request->get_param( 'action' );
-		$ids     = array_unique( array_map( 'intval', (array) $request->get_param( 'ids' ) ) );
+		$ids     = array_unique( array_map( 'intval', $ids ) );
 		$results = array();
 
 		foreach ( $ids as $id ) {

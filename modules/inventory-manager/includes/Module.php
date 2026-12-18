@@ -408,8 +408,8 @@ class Module extends BaseModule {
 			'nonce'      => wp_create_nonce( 'wp_rest' ),
 			'baseUrl'    => esc_url_raw( storesuite_get_navigation_url( self::ENDPOINT ) ),
 			'views'      => $views,
-			'perPage'    => (int) apply_filters( 'storesuite_inventory_per_page', 20 ),
-			'logPerPage' => (int) apply_filters( 'storesuite_stock_log_per_page', 30 ),
+			'perPage'    => max( 1, min( RestController::MAX_ITEMS, (int) apply_filters( 'storesuite_inventory_per_page', 20 ) ) ),
+			'logPerPage' => max( 1, min( RestController::MAX_ITEMS, (int) apply_filters( 'storesuite_stock_log_per_page', 30 ) ) ),
 			'logTypes'   => $log_types,
 			// The Inventory actions the user holds; without edit the list is read-only.
 			'can'        => Registry::current_user_actions( self::AREA ),

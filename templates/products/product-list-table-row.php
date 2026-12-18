@@ -14,6 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 $storesuite_can_edit   = storesuite_current_user_can( 'products', 'edit', $product_id );
 $storesuite_can_delete = storesuite_current_user_can( 'products', 'delete', $product_id );
+$storesuite_has_bulk   = $storesuite_can_edit || $storesuite_can_delete || storesuite_current_user_can( 'products', 'export' );
 
 // Staff who can't edit the product open its storefront page instead.
 $storesuite_name_url = $storesuite_can_edit ? storesuite_get_navigation_url( 'edit-product' ) . $product_id : get_permalink( $product_id );
@@ -24,6 +25,7 @@ if ( empty( $storesuite_wfm_thumb ) ) {
 }
 ?>
 <tr class="single-product-item storesuite-list-row" id="product-row-<?php echo esc_attr( (string) $product_id ); ?>">
+	<?php if ( $storesuite_has_bulk ) : ?>
 	<td class="check-column">
 		<label class="my-storesuite-checkbox">
 			<input type="checkbox" name="bulk_product_ids[]" id="cb-select-<?php echo esc_attr( (string) $product_id ); ?>" value="<?php echo esc_attr( (string) $product_id ); ?>" class="my-storesuite-checkbox-input" aria-label="<?php esc_attr_e( 'Select item', 'storesuite' ); ?>">
@@ -35,6 +37,7 @@ if ( empty( $storesuite_wfm_thumb ) ) {
 			</span>
 		</label>
 	</td>
+	<?php endif; ?>
 	<td data-title="<?php esc_attr_e( 'Image', 'storesuite' ); ?>">
 		<img src="<?php echo esc_url( $storesuite_wfm_thumb ); ?>" class="my-storesuite-thumb" alt="<?php echo esc_attr( get_the_title( $product_id ) ); ?>">
 	</td>

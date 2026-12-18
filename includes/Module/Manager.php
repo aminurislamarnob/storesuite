@@ -172,12 +172,17 @@ class Manager {
 	}
 
 	/**
-	 * Boot every active module. Fires a per-module action so other code can
-	 * hang behavior on a specific module being loaded.
+	 * Run every discovered module's always-on hooks, then boot every active
+	 * module. Fires a per-module action so other code can hang behavior on a
+	 * specific module being loaded.
 	 *
 	 * @return void
 	 */
 	public function boot_active() {
+		foreach ( $this->get_all() as $module ) {
+			$module->boot_always();
+		}
+
 		foreach ( $this->get_runnable() as $module ) {
 			$module->boot();
 
@@ -247,6 +252,21 @@ class Manager {
 	 */
 	public function get_active_slugs() {
 		return array_values( array_intersect( $this->get_saved_slugs(), array_keys( $this->get_all() ) ) );
+	}
+
+	/**
+	 * Does an active module let staff accounts into the dashboard?
+	 *
+	 * @return bool
+	 */
+	public function grants_staff_access() {
+		foreach ( $this->get_active() as $module ) {
+			if ( $module->grants_staff_access() ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**

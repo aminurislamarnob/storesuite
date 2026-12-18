@@ -147,6 +147,7 @@ class MainTest extends StoreSuiteTestCase {
 	}
 
 	public function test_always_blocked_staff_role_redirects_to_dashboard_even_when_general_setting_is_off() {
+		storesuite_tests_select_employee_manager();
 		$this->create_dashboard_page();
 		$this->set_storesuite_option( 'storesuite_prevent_admin_access', 'no' );
 
@@ -207,4 +208,20 @@ class MainTest extends StoreSuiteTestCase {
 		wp_set_current_user( $user_id );
 		$GLOBALS['pagenow'] = 'index.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Simulating an admin screen request.
 	}
+	public function test_invalid_saved_colors_do_not_reach_the_dashboard_stylesheet() {
+		$page_id = $this->create_dashboard_page();
+		wp_set_current_user( $this->shop_manager_id );
+		$this->go_to( get_permalink( $page_id ) );
+		storesuite_is_dashboard_page( true );
+		$this->set_storesuite_option( 'storesuite_color_button_background', '#1a2b3c' );
+		$this->set_storesuite_option( 'storesuite_dark_color_surface_bg', 'invalid color' );
+		wp_deregister_style( 'storesuite-css-variables' );
+
+		$this->main()->add_storesuite_css_variables();
+		$css = implode( '', wp_styles()->get_data( 'storesuite-css-variables', 'after' ) );
+		$this->assertStringContainsString( '--storesuite-primary-bg: #1a2b3c', $css );
+		$this->assertStringNotContainsString( 'invalid color', $css );
+		wp_deregister_style( 'storesuite-css-variables' );
+	}
+
 }

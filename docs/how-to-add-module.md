@@ -698,6 +698,14 @@ PHP actions and filters the module commonly hooks:
 | `storesuite_settings_sections` | filter | Add a Settings section for an integration that is not a module. A section with an `option` key stores its fields' values in that option. See `docs/module-system-architecture.md` → `SettingsRegistry`. |
 | `storesuite_settings_fields` | filter | Add `array( 'module_slug' => owner, 'key' => …, 'field' => schema )` entries to a built-in or added section. |
 
+Optional `Module` methods for behaviour that core asks every module about, so core never names a module:
+
+| Method | Use it when |
+|---|---|
+| `boot_always()` | A hook must stay in force while the module is off. Runs for every discovered module before active ones boot. |
+| `grants_staff_access()` | Staff accounts may use the dashboard only while your module is active. |
+| `get_deactivation_warning()` | Deactivating has a consequence the administrator should confirm. The Modules screen shows this text in a confirmation dialog. |
+
 Module abstract methods to override (all optional unless noted):
 
 | Method | Default | Purpose |

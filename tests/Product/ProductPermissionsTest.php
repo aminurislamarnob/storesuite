@@ -80,12 +80,16 @@ class ProductPermissionsTest extends StoreSuiteAjaxTestCase {
 		$this->assertTrue( $response['success'], wp_json_encode( $response ) );
 		$this->assertFalse( $this->owner_cap_at_save, 'Products are no longer lent manage_woocommerce.' );
 		$this->assertSame( 'Blue Mug', wc_get_product( $existing->get_id() )->get_name(), 'A posted ID does not turn adding into editing.' );
-		$this->assertCount( 1, wc_get_products( array( 'name' => 'Red Mug' ) ) );
+		$created = wc_get_products( array( 'name' => 'Red Mug' ) );
+		$this->assertCount( 1, $created );
+		$this->assertSame( 0, $created[0]->get_total_sales() );
 	}
 
 	public function test_staff_with_edit_update_an_existing_product_only() {
 		$this->sign_in_as_staff( 'products.view', 'products.edit' );
 		$product = $this->product();
+		$product->set_total_sales( 14 );
+		$product->save();
 
 		$response = $this->do_ajax(
 			'storesuite_edit_product_action',
@@ -100,6 +104,7 @@ class ProductPermissionsTest extends StoreSuiteAjaxTestCase {
 		$this->assertTrue( $response['success'], wp_json_encode( $response ) );
 		$this->assertFalse( $this->owner_cap_at_save );
 		$this->assertSame( 'Blue Mug XL', wc_get_product( $product->get_id() )->get_name() );
+		$this->assertSame( 14, wc_get_product( $product->get_id() )->get_total_sales() );
 
 		$missing = $this->do_ajax(
 			'storesuite_edit_product_action',
@@ -152,6 +157,61 @@ class ProductPermissionsTest extends StoreSuiteAjaxTestCase {
 		$this->assertTrue( $response['success'], wp_json_encode( $response ) );
 	}
 
+	public function test_a_product_save_reports_skipped_attribute_values() {
+		wc_create_attribute( array( 'name' => 'Finish', 'slug' => 'finish' ) );
+		register_taxonomy( 'pa_finish', 'product' );
+		$matte = wp_insert_term( 'Matte', 'pa_finish' );
+		$this->sign_in_as_staff( 'products.edit' );
+		$product = $this->product();
+
+		$response = $this->do_ajax(
+			'storesuite_edit_product_action',
+			array(
+				'product_id'                      => $product->get_id(),
+				'product_title'                   => 'Updated Mug',
+				'storesuite_attributes_submitted'  => '1',
+				'attribute_names'                 => array( 'pa_finish' ),
+				'attribute_values'                => array( array( $matte['term_id'] ) ),
+				'attribute_position'              => array( 0 ),
+			),
+			'_storesuite_edit_product_',
+			'storesuite_edit_product_nonce'
+		);
+
+		$this->assertTrue( $response['success'], wp_json_encode( $response ) );
+		$this->assertArrayHasKey( 'skipped_attribute_values', $response['data'] );
+		$this->assertSame( array(), $response['data']['skipped_attribute_values'] );
+	}
+
+	public function test_product_edit_skips_new_global_values_without_attributes_create() {
+		wc_create_attribute( array( 'name' => 'Material', 'slug' => 'material' ) );
+		register_taxonomy( 'pa_material', 'product' );
+		$existing = wp_insert_term( 'Clay', 'pa_material' );
+		$this->sign_in_as_staff( 'products.edit' );
+		$product  = $this->product();
+		$data     = array(
+			'product_id'                     => $product->get_id(),
+			'product_title'                   => 'Updated Mug',
+			'storesuite_attributes_submitted' => '1',
+			'attribute_names'                 => array( ' pa_material ' ),
+			'attribute_values'                => array( 'Clay | Porcelain | Stoneware' ),
+			'attribute_position'              => array( 0 ),
+		);
+
+		$response = $this->do_ajax( 'storesuite_edit_product_action', $data, '_storesuite_edit_product_', 'storesuite_edit_product_nonce' );
+		$this->assertTrue( $response['success'], wp_json_encode( $response ) );
+		$this->assertSame( array( 'Porcelain', 'Stoneware' ), $response['data']['skipped_attribute_values'] );
+		$this->assertStringContainsString( 'permission to create attribute terms', $response['data']['message'] );
+		$this->assertNull( term_exists( 'Porcelain', 'pa_material' ) );
+		$this->assertSame( array( $existing['term_id'] ), wp_get_object_terms( $product->get_id(), 'pa_material', array( 'fields' => 'ids' ) ) );
+
+		$this->sign_in_as_staff( 'products.edit', 'attributes.create' );
+		$response = $this->do_ajax( 'storesuite_edit_product_action', $data, '_storesuite_edit_product_', 'storesuite_edit_product_nonce' );
+		$this->assertTrue( $response['success'], wp_json_encode( $response ) );
+		$this->assertSame( array(), $response['data']['skipped_attribute_values'] );
+		$this->assertNotNull( term_exists( 'Porcelain', 'pa_material' ) );
+	}
+
 	public function test_attribute_terms_are_added_only_to_product_attributes() {
 		$attribute_id = wc_create_attribute(
 			array(
@@ -187,5 +247,6 @@ class ProductPermissionsTest extends StoreSuiteAjaxTestCase {
 		$this->assertFalse( get_term_by( 'name', 'Smuggled', 'product_cat' ) );
 
 		wc_delete_attribute( $attribute_id );
+		unregister_taxonomy( 'pa_colour' );
 	}
 }

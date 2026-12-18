@@ -12,7 +12,6 @@ use PluginizeLab\StoreSuite\Modules\EmployeeManager\EmployeeManager;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Installer;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Roles;
 use PluginizeLab\StoreSuite\Test\StoreSuiteTestCase;
-use WC_Comments;
 use WP_REST_Request;
 
 /**
@@ -45,6 +44,7 @@ class StoreReplyAuthorTest extends StoreSuiteTestCase {
 	 */
 	public function set_up() {
 		parent::set_up();
+		storesuite_tests_select_employee_manager();
 
 		wp_roles()->for_site();
 		$GLOBALS['wp_rest_server'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
@@ -65,7 +65,7 @@ class StoreReplyAuthorTest extends StoreSuiteTestCase {
 			)
 		);
 		update_comment_meta( $this->review, 'rating', 4 );
-		WC_Comments::clear_transients( $product->get_id() );
+		wp_update_comment_count_now( $product->get_id() );
 	}
 
 	/**

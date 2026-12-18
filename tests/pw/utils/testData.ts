@@ -24,6 +24,7 @@ export const staff = {
 	shopManager: { role: 'Shop Manager', username: 'e2e-shop-manager@example.com', password: 'password' },
 	productEditor: { role: 'Product Editor', username: 'e2e-product-editor@example.com', password: 'password' },
 	orderFulfiller: { role: 'Order Fulfiller', username: 'e2e-order-fulfiller@example.com', password: 'password' },
+	analyticsOnly: { role: 'Analytics Only', username: 'e2e-analytics-only@example.com', password: 'password' },
 	readOnly: { role: 'Read Only', username: 'e2e-read-only@example.com', password: 'password' },
 };
 

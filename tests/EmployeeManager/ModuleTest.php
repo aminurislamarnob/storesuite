@@ -14,6 +14,7 @@ use PluginizeLab\StoreSuite\Modules\EmployeeManager\ActivityLogger;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Assets;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\EmployeeManager;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Installer;
+use PluginizeLab\StoreSuite\Modules\EmployeeManager\LoginHandler;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Module;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Roles;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Settings;
@@ -65,6 +66,27 @@ class ModuleTest extends WP_UnitTestCase {
 		$this->assertSame( 'Team', $section['label'] );
 		$this->assertSame( 'Team Settings', $section['title'] );
 		$this->assertArrayNotHasKey( 'icon', $section, 'The section inherits the module icon.' );
+	}
+
+	public function test_grants_staff_access_and_warns_before_deactivation() {
+		$module = $this->make_module();
+
+		$this->assertTrue( $module->grants_staff_access() );
+		$this->assertStringContainsString( 'Staff will lose access', $module->get_deactivation_warning() );
+	}
+
+	public function test_suspended_employees_stay_signed_out_while_the_module_is_off() {
+		$refuse = array( LoginHandler::class, 'refuse_suspended_employee' );
+		$module = $this->make_module();
+
+		delete_option( Installer::SCHEMA_VERSION_OPTION );
+		$module->boot_always();
+		$this->assertFalse( has_filter( 'authenticate', $refuse ), 'Nothing to enforce before the module was ever installed.' );
+
+		update_option( Installer::SCHEMA_VERSION_OPTION, Installer::SCHEMA_VERSION );
+		$module->boot_always();
+		$this->assertSame( PHP_INT_MAX, has_filter( 'authenticate', $refuse ) );
+		$this->assertSame( PHP_INT_MAX, has_filter( 'wp_is_application_passwords_available_for_user', array( LoginHandler::class, 'allow_application_passwords' ) ) );
 	}
 
 	public function test_employees_endpoint_is_gated_on_the_permission_of_its_view() {
@@ -204,6 +226,7 @@ class ModuleTest extends WP_UnitTestCase {
 	}
 
 	public function test_load_template_checks_the_permission_of_the_requested_view() {
+		storesuite_tests_select_employee_manager();
 		$user = self::factory()->user->create();
 		get_user_by( 'id', $user )->add_cap( 'storesuite_access_dashboard' );
 		get_user_by( 'id', $user )->add_cap( 'storesuite_roles_view' );
@@ -216,6 +239,7 @@ class ModuleTest extends WP_UnitTestCase {
 	}
 
 	public function test_the_app_config_names_the_users_own_team_and_roles_actions() {
+		storesuite_tests_select_employee_manager();
 		$module = $this->make_module();
 		add_filter( 'storesuite_capability_registry', array( $module, 'register_areas' ) );
 
@@ -267,7 +291,7 @@ class ModuleTest extends WP_UnitTestCase {
 			array(
 				'key'     => 'products',
 				'label'   => 'Products',
-				'actions' => array( 'view', 'create', 'edit', 'delete' ),
+				'actions' => array( 'view', 'create', 'edit', 'delete', 'export' ),
 			),
 			$config['areas'][0]
 		);
@@ -313,6 +337,7 @@ class ModuleTest extends WP_UnitTestCase {
 	}
 
 	public function test_the_app_config_lists_the_views_the_user_may_switch_to() {
+		storesuite_tests_select_employee_manager();
 		Roles::install();
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'shop_manager' ) ) );
 		$rina = EmployeeManager::create(

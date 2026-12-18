@@ -109,6 +109,9 @@ final class StoreSuite {
 	 */
 	public function activate() {
 
+		// Before anything below is created: a site StoreSuite never ran on needs no sales repair.
+		Product\SalesRecount::skip_on_new_install();
+
 		// Schedule flush on next request (after our rules are registered on init).
 		update_option( 'storesuite_flush_rewrite_rules', 1 );
 

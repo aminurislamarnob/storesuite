@@ -158,6 +158,10 @@ Learn more about how [Appsero collects and uses this data](https://appsero.com/p
 
 == Changelog ==
 
+= Unreleased =
+* Keep product sales counts when editing products and restore missing counts after an update.
+* Strengthen staff permission checks across the dashboard.
+
 = 1.5.1 =
 * Add **Yoast SEO support** to the product add/edit form. When Yoast SEO is active, a new **SEO (Yoast)** card lets shop managers set the focus keyphrase, SEO title, meta description and cornerstone flag, with Yoast-style **Insert variable** suggestions and a live mobile/desktop **Google preview** with length indicators.
 * The card's **Social** tab sets the social media and X image, title and description — with Insert variable — following the networks enabled in Yoast.

@@ -159,6 +159,7 @@ class RoutingMenuTest extends WP_UnitTestCase {
 	}
 
 	public function test_analytics_stock_report_follows_the_stock_management_option() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'shop_manager' ) ) );
 		update_option( 'woocommerce_manage_stock', 'yes' );
 		$menus = ( new DashboardMenu() )->get_dashboard_menus();
 		$this->assertArrayHasKey( 'stock', $menus['analytics']['submenu'] );

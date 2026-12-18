@@ -116,6 +116,7 @@ class Manager {
 	 * @param bool   $default     Enabled state when the email was never saved.
 	 * @return bool
 	 */
+	// phpcs:ignore Universal.NamingConventions.NoReservedKeywordParameterNames.defaultFound -- Preserve the public parameter name.
 	public static function is_email_enabled( $option_name, $default = false ) {
 		$settings = get_option( $option_name, array() );
 

@@ -57,6 +57,9 @@ tabs, or enqueue their own React bundles.
 | `get_name()` | ✅ | Modules screen card title. |
 | `get_requires()` | optional | Used by the Manager to check required plugins by plugin basename, such as `woocommerce/woocommerce.php`. |
 | `boot()` | ✅ | On `storesuite_loaded` for runnable modules. |
+| `boot_always()` | optional | On `storesuite_loaded` for every discovered module, active or not, before `boot()`. Only for hooks that must stay in force while the module is off (Employee Manager keeps suspended staff signed out). |
+| `grants_staff_access()` | optional | `Manager::grants_staff_access()`, behind `storesuite_staff_access_is_enabled()`. Return `true` if staff may use the dashboard while the module is active. |
+| `get_deactivation_warning()` | optional | `ModulesController::prepare_module()` sends it as `deactivation_warning`; the Modules screen asks for confirmation with it before deactivating. Empty means no confirmation. |
 | `activate()` / `deactivate()` | optional | After the Manager saves a changed selection. Use for schema setup, option seeding, or runtime cleanup. |
 | `has_settings()`, `get_settings_schema()`, `get_settings()`, `update_settings()` | optional | `SettingsRegistry` reads them for runnable modules to build the Settings screen (`GET /settings/sections`) and to save `module_values` (`POST /settings`). The legacy `/modules/{slug}/settings` routes use them too. |
 | `get_settings_section()` | optional | `SettingsRegistry` reads it for the sidebar entry of the module's own Settings section: `label`, `title`, `description`, `icon`, `priority`. |
@@ -108,6 +111,8 @@ and activation and deactivation side effects.
 | `get_active()`, `get_active_slugs()`, `is_active( $slug )` | Read saved selections for currently registered modules. |
 | `get_missing_requirements( $slug )` | Lists inactive plugin dependencies for activation checks, runtime eligibility, and the Modules screen. |
 | `get_runnable()` | Shared runtime query for `Manager::boot_active()` and `Assets::enqueue_active_module_assets()`. |
+| `boot_active()` | Runs `boot_always()` on every discovered module, then `boot()` on runnable ones (on `storesuite_loaded`). |
+| `grants_staff_access()` | Whether an active module lets staff into the dashboard (`storesuite_staff_access_is_enabled()`). |
 | `activate( $slug )` / `deactivate( $slug )` | `ModulesController::activate_item()` / `deactivate_item()`. |
 | `deactivate_all()` | Runs non-destructive `deactivate()` on every discovered module (called by `StoreSuite::deactivate()` and default `uninstall.php` to clear schedules while keeping data). |
 | `uninstall_all()` | Runs destructive `uninstall()` on every discovered module during opt-in `uninstall.php`. |
@@ -162,7 +167,7 @@ can read state, activate/deactivate, and read/write per-module settings.
 
 | Verb | Path | Handler | Returns |
 |---|---|---|---|
-| GET | `/storesuite/v1/modules` | `get_items()` | Registered modules with `{slug, name, description, version, active, missing_requirements, has_settings, settings_route, admin_tabs}`. |
+| GET | `/storesuite/v1/modules` | `get_items()` | Registered modules with `{slug, name, description, version, active, missing_requirements, has_settings, settings_route, admin_tabs, deactivation_warning}`. |
 | POST | `/storesuite/v1/modules/{slug}/activate` | `activate_item()` | Updated module entry. 404 for an unknown slug. 400 for missing requirements or a failed selection write. |
 | POST | `/storesuite/v1/modules/{slug}/deactivate` | `deactivate_item()` | Updated module entry. 404 for an unknown slug. 400 for a failed selection write. |
 | GET | `/storesuite/v1/modules/{slug}/settings` | `get_settings()` | `{schema, values}`. 400 if module exists but `has_settings()` returns false. Legacy: the admin app now uses `/settings/sections`. |

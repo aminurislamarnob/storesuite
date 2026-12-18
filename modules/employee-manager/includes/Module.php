@@ -107,6 +107,34 @@ class Module extends BaseModule {
 	}
 
 	/**
+	 * Keep suspended employees signed out while the module is off, once it
+	 * has been set up.
+	 *
+	 * @return void
+	 */
+	public function boot_always() {
+		if ( get_option( Installer::SCHEMA_VERSION_OPTION ) ) {
+			LoginHandler::register_authentication();
+		}
+	}
+
+	/**
+	 * Staff accounts reach the dashboard only while this module is active.
+	 *
+	 * @return bool
+	 */
+	public function grants_staff_access() {
+		return true;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function get_deactivation_warning() {
+		return __( 'Staff will lose access to StoreSuite until you reactivate Employee Manager.', 'storesuite' );
+	}
+
+	/**
 	 * One-shot teardown when the module is deactivated (non-destructive: keeps
 	 * data and roles, clears the scheduled log purge only).
 	 *
@@ -288,9 +316,6 @@ class Module extends BaseModule {
 		$routes = array(
 			'GET /' . $base                    => 'team.view',
 			'POST /' . $base                   => 'team.create',
-			'POST,PUT,PATCH /' . $employee     => 'team.edit',
-			'DELETE /' . $employee             => 'team.delete',
-			'POST /' . $employee . '/invite'   => 'team.edit',
 			'GET /' . $base . '/roles'         => array( 'any' => array( 'roles.view', 'team.create', 'team.edit' ) ),
 			'POST /' . $base . '/roles'        => 'roles.create',
 			'POST,PUT,PATCH /' . $role         => 'roles.edit',
@@ -300,6 +325,23 @@ class Module extends BaseModule {
 
 		foreach ( $routes as $route => $needs ) {
 			$entries[ 'rest:' . $route ] = array( 'needs' => $needs );
+		}
+
+		$employee_actions = array(
+			'POST,PUT,PATCH /' . $employee   => 'team.edit',
+			'DELETE /' . $employee           => 'team.delete',
+			'POST /' . $employee . '/invite' => 'team.edit',
+		);
+		foreach ( $employee_actions as $route => $action ) {
+			$entries[ 'rest:' . $route ] = array(
+				'variants' => array(
+					array(
+						'label'   => 'target role',
+						'request' => array( 'id' => '@employee' ),
+						'needs'   => array( 'all' => array( $action, 'orders.view' ) ),
+					),
+				),
+			);
 		}
 
 		// Employees sign in and set their first password while signed out.
