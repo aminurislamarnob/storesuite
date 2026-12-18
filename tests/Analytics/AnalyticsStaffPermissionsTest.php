@@ -8,6 +8,7 @@
 
 namespace PluginizeLab\StoreSuite\Tests\Analytics;
 
+use Automattic\WooCommerce\Admin\API\Reports\Customers\DataStore as CustomersDataStore;
 use PluginizeLab\StoreSuite\Analytics\Assets;
 use PluginizeLab\StoreSuite\Analytics\Controller;
 use PluginizeLab\StoreSuite\Analytics\StaffReportDownloads;
@@ -150,6 +151,18 @@ class AnalyticsStaffPermissionsTest extends StoreSuiteTestCase {
 
 		$response = rest_do_request( new \WP_REST_Request( 'POST', '/wc-analytics/reports/customers/export' ) );
 		$this->assertSame( 'export handler', $response->get_data() );
+	}
+
+	public function test_a_staff_customer_export_is_queued_under_an_id_bound_to_the_staff_member() {
+		$customer_id = self::factory()->user->create( array( 'role' => 'customer' ) );
+		CustomersDataStore::update_registered_customer( $customer_id );
+		$this->sign_in_as_staff( 'analytics.view', 'customers.export' );
+
+		$response  = rest_do_request( new \WP_REST_Request( 'POST', '/wc-analytics/reports/customers/export' ) );
+		$export_id = $response->get_data()['export_id'] ?? '';
+
+		$this->assertNotSame( '', $export_id );
+		$this->assertTrue( StaffReportDownloads::owns_export_file( 'wc-customers-report-export-' . $export_id ) );
 	}
 
 	public function test_customer_export_link_is_bound_to_the_staff_member_who_created_it() {

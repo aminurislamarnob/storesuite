@@ -276,8 +276,10 @@ class PermissionList {
 				'needs'   => 'owner',
 			),
 		);
-		$entries['rest:POST,PUT,PATCH /wc-analytics/reports/(?P<type>[a-z]+)/export'] = array( 'variants' => $export_variants );
-		$entries['rest:GET /wc-analytics/reports/(?P<type>[a-z]+)/export/(?P<export_id>[a-z0-9]+)/status'] = array( 'variants' => $export_variants );
+		// WooCommerce 11.4 lets report types contain hyphens.
+		$export = '/wc-analytics/reports/' . ( version_compare( WC_VERSION, '11.4.0', '>=' ) ? '(?P<type>[a-z-]+)' : '(?P<type>[a-z]+)' ) . '/export';
+		$entries[ 'rest:POST,PUT,PATCH ' . $export ] = array( 'variants' => $export_variants );
+		$entries[ 'rest:GET ' . $export . '/(?P<export_id>[a-z0-9]+)/status' ] = array( 'variants' => $export_variants );
 
 		$entries['rest:GET /wc-analytics/leaderboards']         = array( 'needs' => 'analytics.view' );
 		$entries['rest:GET /wc-analytics/leaderboards/allowed'] = array( 'needs' => 'analytics.view' );

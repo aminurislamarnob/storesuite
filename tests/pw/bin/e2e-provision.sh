@@ -258,7 +258,7 @@ foreach ( $reviews as $r ) {
 }
 // The rating data WooCommerce stores on the product counts the ratings only
 // once they are saved.
-WC_Comments::clear_transients( $product_id );
+wp_update_comment_count_now( $product_id );
 \PluginizeLab\StoreSuite\Modules\EmployeeManager\Settings::update( [ "enable_activity_log" => true ] );
 echo "Reviews seeded.\n";
 '

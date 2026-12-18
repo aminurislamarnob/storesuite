@@ -123,7 +123,7 @@ class StaffReports {
 					return $this->check_permission( $request, $permission );
 				};
 
-				if ( '/wc-analytics/reports/(?P<type>[a-z]+)/export' === $route ) {
+				if ( self::is_export_route( $route ) ) {
 					$callback            = $handler['callback'];
 					$handler['callback'] = $this->staff_export_callback( $callback );
 				}
@@ -145,6 +145,17 @@ class StaffReports {
 		}
 
 		return $endpoints;
+	}
+
+	/**
+	 * Whether a registered route is WooCommerce's report export route, whatever
+	 * its type pattern (WooCommerce 11.4 added hyphens to it).
+	 *
+	 * @param string $route Registered route pattern.
+	 * @return bool
+	 */
+	private static function is_export_route( $route ) {
+		return (bool) preg_match( '~^/wc-analytics/reports/\(\?P<type>[^)]+\)/export$~D', $route );
 	}
 
 	/**
