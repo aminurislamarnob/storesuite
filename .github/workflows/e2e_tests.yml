@@ -71,6 +71,10 @@ jobs:
                       package-lock.json
                       tests/pw/package-lock.json
 
+            # The lock files are written by npm 11; Node 22 ships npm 10, whose `npm ci` rejects them.
+            - name: Use npm 11
+              run: npm install -g npm@11
+
             - name: Build the plugin
               run: |
                   composer install --no-dev --prefer-dist --no-progress

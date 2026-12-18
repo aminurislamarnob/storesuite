@@ -21,7 +21,15 @@ seed_e2e_image() {
 }
 
 $WP_CLI plugin activate woocommerce
+# WooCommerce sends the first wp-admin load after its activation to its setup
+# wizard and exits. WP-CLI 3 loads `wp plugin` commands as wp-admin, so that
+# exit would silently end the next command; clear the redirect first.
+$WP_CLI transient delete _wc_activation_redirect --context=cli
 $WP_CLI plugin activate storesuite
+if ! $WP_CLI plugin is-active storesuite --context=cli; then
+	echo "StoreSuite did not activate." >&2
+	exit 1
+fi
 $WP_CLI eval 'if ( ! pluginizelab_storesuite()->modules->activate( "inventory-manager" ) ) { WP_CLI::error( "Inventory Manager could not be activated." ); }'
 $WP_CLI eval 'if ( ! pluginizelab_storesuite()->modules->activate( "customers" ) ) { WP_CLI::error( "Customer CRM could not be activated." ); }'
 $WP_CLI eval 'if ( ! pluginizelab_storesuite()->modules->activate( "employee-manager" ) ) { WP_CLI::error( "Employee Manager could not be activated." ); }'
