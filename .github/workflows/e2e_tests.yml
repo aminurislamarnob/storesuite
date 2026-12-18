@@ -138,7 +138,10 @@ jobs:
             - name: Start the web server
               run: |
                   cp tests/pw/bin/router.php "$WP_DIR/router.php"
-                  ( cd "$WP_DIR" && nohup php -S 127.0.0.1:9999 router.php > /tmp/php-server.log 2>&1 & )
+                  # PHP's built-in server sometimes crashes on the runners. Restart it, so a
+                  # crash fails the request in flight instead of every later test, and log
+                  # each exit for the "Report test server restarts" step.
+                  ( cd "$WP_DIR" && nohup bash -c 'while true; do php -S 127.0.0.1:9999 router.php; echo "STORESUITE_SERVER_EXIT code=$? at $(date -u +%H:%M:%S)"; sleep 1; done' > /tmp/php-server.log 2>&1 & )
                   for i in $(seq 1 30); do
                       code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE_URL/" || true)
                       [ "$code" = "200" ] && exit 0
@@ -155,6 +158,15 @@ jobs:
             - name: Run Playwright tests
               working-directory: tests/pw
               run: npx playwright test
+
+            # A restart keeps the run going, so say so even when every test passes.
+            - name: Report test server restarts
+              if: always()
+              run: |
+                  grep -s "STORESUITE_SERVER_EXIT" /tmp/php-server.log | while read -r line; do
+                      echo "::warning title=Test server restarted::PHP's built-in server stopped and was restarted (${line#STORESUITE_SERVER_EXIT })."
+                  done
+                  grep -s -B 8 "STORESUITE_SERVER_EXIT" /tmp/php-server.log || echo "The test server did not stop."
 
             - name: Upload artifacts
               if: failure()
