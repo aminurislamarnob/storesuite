@@ -357,6 +357,13 @@ fi
 # Tracking fills its carrier table from a remote sync, so the spec uses its own
 # row; it is stored as a custom carrier so that sync never removes it.
 if $WP_CLI plugin is-active woo-advanced-shipment-tracking 2>/dev/null; then
+	# The plugin finishes its upgrade on the first wp-admin load and then syncs
+	# its carriers in a scheduled action; both download carrier logos with no
+	# timeout. Run them here, as WP-CLI has no time limit: on the test server a
+	# request past 30 seconds makes PHP stop the whole server.
+	$WP_CLI eval --context=cli --exec='define( "WP_ADMIN", true );' \
+		'echo "Advanced Shipment Tracking data version ", get_option( "wc_advanced_shipment_tracking" ), ".\n";'
+	$WP_CLI action-scheduler run --hooks=ast_insert_shipping_provider --context=cli
 	$WP_CLI eval '
 global $wpdb;
 WC_Advanced_Shipment_Tracking_Install::get_instance()->create_shippment_tracking_table();
