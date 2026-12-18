@@ -21,6 +21,17 @@ class Settings {
 	const OPTION_KEY = 'storesuite_inventory_manager_settings';
 
 	/**
+	 * Defaults without the translated schema, so the module can read its
+	 * settings while it boots, before `init`.
+	 */
+	const DEFAULTS = array(
+		'enable_low_stock_alert_email'    => true,
+		'enable_daily_stock_digest_email' => false,
+		'enable_stock_log'                => true,
+		'log_retention_days'              => 180,
+	);
+
+	/**
 	 * Virtual fields mirroring the enabled flag of the module's WooCommerce
 	 * emails. They render as toggles on the module settings screen but are
 	 * stored in the emails' own `woocommerce_{email_id}_settings` options
@@ -32,11 +43,11 @@ class Settings {
 		return array(
 			'enable_low_stock_alert_email'   => array(
 				'option'  => Emails\Manager::ALERT_SETTINGS_OPTION,
-				'default' => true,
+				'default' => self::DEFAULTS['enable_low_stock_alert_email'],
 			),
 			'enable_daily_stock_digest_email' => array(
 				'option'  => Emails\Manager::DIGEST_SETTINGS_OPTION,
-				'default' => false,
+				'default' => self::DEFAULTS['enable_daily_stock_digest_email'],
 			),
 		);
 	}
@@ -53,7 +64,7 @@ class Settings {
 				'type'        => 'toggle',
 				'label'       => __( 'Immediate low-stock alert email', 'storesuite' ),
 				'description' => __( 'Email a notification the moment a product drops to or below its low-stock threshold or runs out of stock.', 'storesuite' ),
-				'default'     => true,
+				'default'     => self::DEFAULTS['enable_low_stock_alert_email'],
 				'link'        => array(
 					'url'   => admin_url( Emails\Manager::ALERT_SETTINGS_URL ),
 					'label' => __( 'Configure this email in WooCommerce →', 'storesuite' ),
@@ -63,7 +74,7 @@ class Settings {
 				'type'        => 'toggle',
 				'label'       => __( 'Daily stock digest email', 'storesuite' ),
 				'description' => __( 'Send one daily email listing every product that went low on stock or out of stock since the previous digest.', 'storesuite' ),
-				'default'     => false,
+				'default'     => self::DEFAULTS['enable_daily_stock_digest_email'],
 				'link'        => array(
 					'url'   => admin_url( Emails\Manager::DIGEST_SETTINGS_URL ),
 					'label' => __( 'Configure this email in WooCommerce →', 'storesuite' ),
@@ -73,13 +84,13 @@ class Settings {
 				'type'        => 'toggle',
 				'label'       => __( 'Record stock movement log', 'storesuite' ),
 				'description' => __( 'Log every stock change with quantity, reason and who made it.', 'storesuite' ),
-				'default'     => true,
+				'default'     => self::DEFAULTS['enable_stock_log'],
 			),
 			'log_retention_days'          => array(
 				'type'        => 'number',
 				'label'       => __( 'Stock log retention (days)', 'storesuite' ),
 				'description' => __( 'Older movement entries are purged daily. Use 0 to keep forever.', 'storesuite' ),
-				'default'     => 180,
+				'default'     => self::DEFAULTS['log_retention_days'],
 				'min'         => 0,
 				'max'         => 3650,
 			),
@@ -90,11 +101,7 @@ class Settings {
 	 * @return array
 	 */
 	public static function get_defaults() {
-		$defaults = array();
-		foreach ( self::get_schema() as $key => $field ) {
-			$defaults[ $key ] = $field['default'] ?? '';
-		}
-		return $defaults;
+		return self::DEFAULTS;
 	}
 
 	/**
