@@ -1,9 +1,18 @@
+import type { Page } from '@playwright/test';
 import { test, expect } from '../../../utils/test';
 import { adminAuth, apiContext, parseJson } from '../../../utils/apiUtils';
 import { ADMIN_STATE } from '../../../utils/authStates';
 import { dashboardPath } from '../../../utils/testData';
 
 test.use( { storageState: ADMIN_STATE } );
+
+/** The seeded ACF fixture is required. Fill it when the product form shows it. */
+async function fillRequiredAcf( page: Page ) {
+	const field = page.locator( 'input[name="storesuite_acf[field_e2e_text]"]:not([type="hidden"])' );
+	if ( ( await field.count() ) > 0 ) {
+		await field.fill( 'Cotton' );
+	}
+}
 
 /**
  * The floating "Unsaved Changes" bar of the product form. Its wrapper spans
@@ -82,6 +91,7 @@ test.describe( 'product form sticky save bar', () => {
 				await route.continue();
 			} );
 
+			await fillRequiredAcf( page );
 			await price.fill( '12' );
 			await save.click();
 			const dialog = page.getByRole( 'dialog' );
@@ -134,6 +144,7 @@ test.describe( 'product form sticky save bar', () => {
 			await title.clear();
 			await expect( save ).toBeHidden();
 			await title.fill( name );
+			await fillRequiredAcf( page );
 			await save.click();
 			const confirmation = page.getByRole( 'dialog' );
 			await expect( confirmation ).toContainText( /success/i );

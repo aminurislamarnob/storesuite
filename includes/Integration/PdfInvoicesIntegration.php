@@ -84,11 +84,44 @@ class PdfInvoicesIntegration {
 		}
 		// phpcs:enable WordPress.Security.NonceVerification.Recommended
 
-		if ( ! wp_verify_nonce( $key, 'generate_wpo_wcpdf' ) ) {
+		if ( ! wp_verify_nonce( $key, $this->get_wpo_nonce_action( $type, (array) $order_ids ) ) ) {
 			return false;
 		}
 
 		return $this->current_user_can_view_orders( (array) $order_ids );
+	}
+
+	/**
+	 * The nonce action of the WPO document link in this request.
+	 *
+	 * Version 6 binds each link's nonce to its document type, orders, output
+	 * and context; earlier versions use one action for every link.
+	 *
+	 * @param string $type      Requested document type.
+	 * @param int[]  $order_ids Order IDs the plugin passed to its filter.
+	 * @return string
+	 */
+	protected function get_wpo_nonce_action( string $type, array $order_ids ): string {
+		$endpoint = function_exists( 'WPO_WCPDF' ) ? WPO_WCPDF()->endpoint : null;
+		if ( ! is_object( $endpoint ) || ! method_exists( $endpoint, 'get_document_nonce_action' ) ) {
+			return 'generate_wpo_wcpdf';
+		}
+
+		// Read the link's own values: the plugin may reorder the IDs before its filter runs.
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Builds the action the nonce is verified against.
+		if ( isset( $_REQUEST['order_ids'] ) && is_string( $_REQUEST['order_ids'] ) ) {
+			$order_ids = array_map( 'absint', explode( 'x', sanitize_text_field( wp_unslash( $_REQUEST['order_ids'] ) ) ) );
+		}
+		$output  = isset( $_REQUEST['output'] ) && is_string( $_REQUEST['output'] ) ? sanitize_key( wp_unslash( $_REQUEST['output'] ) ) : '';
+		$context = '';
+		if ( isset( $_REQUEST['my-account'] ) ) {
+			$context = 'my-account';
+		} elseif ( isset( $_REQUEST['shortcode'] ) ) {
+			$context = 'shortcode';
+		}
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		return $endpoint->get_document_nonce_action( $type, $order_ids, '' === $output ? 'pdf' : $output, $context );
 	}
 
 	/**

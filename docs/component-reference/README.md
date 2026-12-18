@@ -19,7 +19,7 @@ STORESUITE_COMPONENT_REFERENCE_WP_PATH=/path/to/wordpress \
   php -S 127.0.0.1:8777 -t docs/component-reference docs/component-reference/router.php
 ```
 
-`router.php` loads `storesuite_get_template_part()` from WordPress while forcing every template part and `/assets/frontend/*` file to resolve from the current checkout.
+`router.php` loads `storesuite_get_template_part()` from WordPress while forcing every template part and `/assets/frontend/*` file to resolve from the current checkout. It renders as the site's first administrator, because shared templates show only the controls the current user holds.
 
 ## Verify through visible controls
 

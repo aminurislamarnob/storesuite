@@ -87,7 +87,23 @@ class InstallerSettingsTest extends WP_UnitTestCase {
 	|-----------------------------------------------------------------------
 	*/
 
-	public function test_defaults_come_from_the_schema() {
+	public function test_settings_are_read_without_translating_the_schema() {
+		$translated = 0;
+		$count      = static function ( $translation, $text, $domain ) use ( &$translated ) {
+			$translated += 'storesuite' === $domain ? 1 : 0;
+			return $translation;
+		};
+		add_filter( 'gettext', $count, 10, 3 );
+		Settings::get();
+		Settings::value( 'enable_stock_log' );
+		remove_filter( 'gettext', $count, 10 );
+
+		// The module reads its settings while it boots, before translations may load.
+		$this->assertSame( 0, $translated );
+		$this->assertSame( Settings::get_defaults(), wp_list_pluck( Settings::get_schema(), 'default' ) );
+	}
+
+	public function test_unsaved_settings_use_the_defaults() {
 		$settings = Settings::get();
 
 		$this->assertTrue( $settings['enable_stock_log'] );

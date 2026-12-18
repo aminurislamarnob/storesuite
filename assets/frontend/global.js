@@ -435,12 +435,21 @@
 		const margin = 8;
 		let floating = false;
 
+		function unclamp() {
+			[ 'max-height', 'overflow-y', 'box-sizing' ].forEach(
+				function ( property ) {
+					menu.style.removeProperty( property );
+				}
+			);
+		}
+
 		function clear() {
 			[ 'position', 'top', 'left', 'right', 'bottom' ].forEach(
 				function ( property ) {
 					menu.style.removeProperty( property );
 				}
 			);
+			unclamp();
 			floating = false;
 		}
 
@@ -450,15 +459,29 @@
 				return;
 			}
 
+			unclamp();
 			const anchor = trigger.getBoundingClientRect();
 			const height = menu.offsetHeight;
-			const below = anchor.bottom + gap;
-			const above = anchor.top - gap - height;
-			const fitsBelow = below + height <= window.innerHeight - margin;
+			const roomBelow = window.innerHeight - margin - anchor.bottom - gap;
+			const roomAbove = anchor.top - gap - margin;
+			// Below when it fits there; otherwise on the side with more room.
+			const below =
+				height <= roomBelow ||
+				( height > roomAbove && roomBelow >= roomAbove );
+			const room = Math.max( 0, below ? roomBelow : roomAbove );
+
+			// A menu taller than the window allows scrolls, so every item stays reachable.
+			if ( height > room ) {
+				menu.style.boxSizing = 'border-box';
+				menu.style.maxHeight = room + 'px';
+				menu.style.overflowY = 'auto';
+			}
 
 			menu.style.position = 'fixed';
 			menu.style.top =
-				( fitsBelow || above < margin ? below : above ) + 'px';
+				( below
+					? anchor.bottom + gap
+					: anchor.top - gap - Math.min( height, room ) ) + 'px';
 			menu.style.left =
 				Math.max( margin, anchor.right - menu.offsetWidth ) + 'px';
 			menu.style.right = 'auto';
