@@ -89,9 +89,10 @@ class Settings {
 	 * @return array{enabled:bool,mode:string}
 	 */
 	private function get_scheduled_import_config(): array {
+		// WooCommerce 11.1 retired the flag: the feature is always on, and checking it logs a deprecation.
 		$features_class = '\Automattic\WooCommerce\Admin\Features\Features';
-		$enabled        = class_exists( $features_class )
-			&& $features_class::is_enabled( 'analytics-scheduled-import' );
+		$enabled        = version_compare( WC_VERSION, '11.1.0', '>=' )
+			|| ( class_exists( $features_class ) && $features_class::is_enabled( 'analytics-scheduled-import' ) );
 
 		return [
 			'enabled' => $enabled,

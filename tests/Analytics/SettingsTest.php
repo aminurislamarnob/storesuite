@@ -66,6 +66,23 @@ class SettingsTest extends WP_UnitTestCase {
 		set_transient( $this->cache_key(), $payload, 300 );
 	}
 
+	public function test_the_scheduled_import_check_logs_no_deprecation() {
+		$this->seed_preload_cache();
+		$deprecated = array();
+		$record     = static function ( $function_name ) use ( &$deprecated ) {
+			$deprecated[] = $function_name;
+		};
+		add_action( 'deprecated_function_run', $record );
+
+		$scheduled_import = $this->settings->get_settings()['scheduledImport'];
+		remove_action( 'deprecated_function_run', $record );
+
+		$this->assertSame( array(), preg_grep( '/analytics-scheduled-import/', $deprecated ) );
+		if ( version_compare( WC_VERSION, '11.1.0', '>=' ) ) {
+			$this->assertTrue( $scheduled_import['enabled'], 'WooCommerce 11.1 always has scheduled import.' );
+		}
+	}
+
 	public function test_order_statuses_are_exposed_without_the_wc_prefix() {
 		$this->seed_preload_cache();
 
