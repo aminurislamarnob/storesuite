@@ -21,7 +21,15 @@ seed_e2e_image() {
 }
 
 $WP_CLI plugin activate woocommerce
+# WooCommerce sends the first wp-admin load after its activation to its setup
+# wizard and exits. WP-CLI 3 loads `wp plugin` commands as wp-admin, so that
+# exit would silently end the next command; clear the redirect first.
+$WP_CLI transient delete _wc_activation_redirect --context=cli
 $WP_CLI plugin activate storesuite
+if ! $WP_CLI plugin is-active storesuite --context=cli; then
+	echo "StoreSuite did not activate." >&2
+	exit 1
+fi
 # Optional: the ACF integration spec skips itself when the plugin is absent.
 $WP_CLI plugin activate advanced-custom-fields || echo "ACF not installed; skipping."
 # Optional: the shipment tracking spec skips itself when the plugin is absent.
