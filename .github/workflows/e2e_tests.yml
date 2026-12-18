@@ -84,27 +84,27 @@ jobs:
             - name: Download WordPress (${{ matrix.wp }})
               run: |
                   if [ "${{ matrix.wp }}" = "latest" ]; then
-                      curl -sL https://wordpress.org/latest.tar.gz | tar -xz -C /tmp
+                      curl -fsSL --retry 5 --retry-all-errors --retry-delay 15 https://wordpress.org/latest.tar.gz | tar -xz -C /tmp
                   else
-                      curl -sL "https://wordpress.org/wordpress-${{ matrix.wp }}.tar.gz" | tar -xz -C /tmp
+                      curl -fsSL --retry 5 --retry-all-errors --retry-delay 15 "https://wordpress.org/wordpress-${{ matrix.wp }}.tar.gz" | tar -xz -C /tmp
                   fi
                   mv /tmp/wordpress "$WP_DIR"
 
             - name: Download WooCommerce (${{ matrix.wc }})
               run: |
-                  curl -sL "https://downloads.wordpress.org/plugin/woocommerce.${{ matrix.wc }}.zip" -o /tmp/woocommerce.zip
+                  curl -fsSL --retry 5 --retry-all-errors --retry-delay 15 "https://downloads.wordpress.org/plugin/woocommerce.${{ matrix.wc }}.zip" -o /tmp/woocommerce.zip
                   unzip -q /tmp/woocommerce.zip -d "$WP_DIR/wp-content/plugins"
 
             # ACF is not pinned: the integration targets the current free release on both lanes.
             - name: Download Advanced Custom Fields
               run: |
-                  curl -sL https://downloads.wordpress.org/plugin/advanced-custom-fields.latest-stable.zip -o /tmp/acf.zip
+                  curl -fsSL --retry 5 --retry-all-errors --retry-delay 15 https://downloads.wordpress.org/plugin/advanced-custom-fields.latest-stable.zip -o /tmp/acf.zip
                   unzip -q /tmp/acf.zip -d "$WP_DIR/wp-content/plugins"
 
             # Not pinned either: the integration targets the current free release on both lanes.
             - name: Download Advanced Shipment Tracking
               run: |
-                  curl -sL https://downloads.wordpress.org/plugin/woo-advanced-shipment-tracking.latest-stable.zip -o /tmp/ast.zip
+                  curl -fsSL --retry 5 --retry-all-errors --retry-delay 15 https://downloads.wordpress.org/plugin/woo-advanced-shipment-tracking.latest-stable.zip -o /tmp/ast.zip
                   unzip -q /tmp/ast.zip -d "$WP_DIR/wp-content/plugins"
 
             - name: Install the site
