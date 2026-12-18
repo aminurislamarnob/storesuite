@@ -57,11 +57,11 @@ jobs:
               run: composer install --prefer-dist --no-progress
 
             - name: Download WordPress core
-              run: curl -sL https://wordpress.org/latest.tar.gz | tar -xz -C /tmp
+              run: curl -fsSL --retry 5 --retry-all-errors --retry-delay 15 https://wordpress.org/latest.tar.gz | tar -xz -C /tmp
 
             - name: Download WooCommerce
               run: |
-                  curl -sL https://downloads.wordpress.org/plugin/woocommerce.latest-stable.zip -o /tmp/woocommerce.zip
+                  curl -fsSL --retry 5 --retry-all-errors --retry-delay 15 https://downloads.wordpress.org/plugin/woocommerce.latest-stable.zip -o /tmp/woocommerce.zip
                   unzip -q /tmp/woocommerce.zip -d /tmp/wordpress/wp-content/plugins
 
             # The suite (and StoreSuite's own URL/path helpers) assume the plugin
@@ -71,12 +71,12 @@ jobs:
 
             - name: Download Advanced Custom Fields
               run: |
-                  curl -sL https://downloads.wordpress.org/plugin/advanced-custom-fields.latest-stable.zip -o /tmp/advanced-custom-fields.zip
+                  curl -fsSL --retry 5 --retry-all-errors --retry-delay 15 https://downloads.wordpress.org/plugin/advanced-custom-fields.latest-stable.zip -o /tmp/advanced-custom-fields.zip
                   unzip -q /tmp/advanced-custom-fields.zip -d /tmp
 
             - name: Download Advanced Shipment Tracking
               run: |
-                  curl -sL https://downloads.wordpress.org/plugin/woo-advanced-shipment-tracking.latest-stable.zip -o /tmp/woo-advanced-shipment-tracking.zip
+                  curl -fsSL --retry 5 --retry-all-errors --retry-delay 15 https://downloads.wordpress.org/plugin/woo-advanced-shipment-tracking.latest-stable.zip -o /tmp/woo-advanced-shipment-tracking.zip
                   unzip -q /tmp/woo-advanced-shipment-tracking.zip -d /tmp
 
             - name: Run PHPUnit
