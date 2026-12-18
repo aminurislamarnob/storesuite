@@ -202,6 +202,9 @@ class Settings {
 		}
 
 		$data_endpoints = array_intersect_key( $cached, array_flip( $needed ) );
+		if ( isset( $data_endpoints['leaderboards'] ) && is_array( $data_endpoints['leaderboards'] ) ) {
+			$data_endpoints['leaderboards'] = StaffReports::filter_leaderboards( $data_endpoints['leaderboards'] );
+		}
 
 		return [ 'dataEndpoints' => $data_endpoints ];
 	}

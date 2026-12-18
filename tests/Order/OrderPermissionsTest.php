@@ -11,6 +11,7 @@ namespace PluginizeLab\StoreSuite\Tests\Order;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Installer;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\PermissionsEnforcer;
 use PluginizeLab\StoreSuite\Test\StoreSuiteAjaxTestCase;
+use PluginizeLab\StoreSuite\Order\OrderPermissions;
 
 /**
  * Runs the order requests as staff with the Employee Manager's capability
@@ -154,6 +155,67 @@ class OrderPermissionsTest extends StoreSuiteAjaxTestCase {
 		$this->assertTrue( $response['success'], wp_json_encode( $response ) );
 		$this->assertSame( 'completed', wc_get_order( $order->get_id() )->get_status() );
 		$this->assertFalse( $this->owner_cap_at_save );
+	}
+
+	public function test_order_customer_lookup_uses_only_customer_accounts_for_staff() {
+		$customer = self::factory()->user->create( array( 'role' => 'customer' ) );
+		$manager  = self::factory()->user->create( array( 'role' => 'shop_manager' ) );
+		$this->sign_in_as_staff( 'orders.edit' );
+
+		$this->assertTrue( OrderPermissions::can_lookup_customer( $customer ) );
+		$this->assertFalse( OrderPermissions::can_lookup_customer( $manager ) );
+
+		wp_set_current_user( $manager );
+		$this->assertTrue( OrderPermissions::can_lookup_customer( $manager ) );
+	}
+
+	public function test_staff_giving_an_order_to_a_non_customer_are_refused_in_the_standard_format() {
+		$manager = self::factory()->user->create( array( 'role' => 'shop_manager' ) );
+		$order   = wc_create_order();
+		$order->set_status( 'processing' );
+		$order->save();
+		$request = array(
+			'order_id'     => $order->get_id(),
+			'customer_id'  => $manager,
+			'order_status' => 'wc-completed',
+			'context'      => 'edit',
+		);
+
+		$this->sign_in_as_staff( 'orders.view', 'orders.edit' );
+		$refused = $this->do_ajax( 'storesuite_create_order', $request, 'order-item' );
+
+		$this->assertFalse( $refused['success'] );
+		$this->assertSame( 'storesuite_forbidden', $refused['data']['code'] );
+		$this->assertSame( 'Select a customer account for this order.', $refused['data']['error'], 'The order form shows `error`.' );
+		$this->assertSame( $refused['data']['error'], $refused['data']['message'] );
+		$this->assertSame( 0, wc_get_order( $order->get_id() )->get_customer_id() );
+		$this->assertSame( 'processing', wc_get_order( $order->get_id() )->get_status(), 'A refused save changes nothing.' );
+
+		// An order a store owner already gave to that account can still be saved.
+		$order->set_customer_id( $manager );
+		$order->save();
+		$this->sign_in_as_staff( 'orders.view', 'orders.edit' );
+		$saved = $this->do_ajax( 'storesuite_create_order', $request, 'order-item' );
+
+		$this->assertTrue( $saved['success'], wp_json_encode( $saved ) );
+		$this->assertSame( $manager, wc_get_order( $order->get_id() )->get_customer_id() );
+	}
+
+	public function test_the_customer_refusal_comes_before_the_nonce_check() {
+		$manager = self::factory()->user->create( array( 'role' => 'shop_manager' ) );
+		$order   = wc_create_order();
+		$this->sign_in_as_staff( 'orders.view', 'orders.edit' );
+
+		$refused = $this->do_ajax(
+			'storesuite_create_order',
+			array(
+				'order_id'    => $order->get_id(),
+				'customer_id' => $manager,
+				'security'    => 'not-a-nonce',
+			)
+		);
+
+		$this->assertSame( 'storesuite_forbidden', $refused['data']['code'] ?? '' );
 	}
 
 	public function test_view_only_staff_search_customers_for_the_orders_filter() {

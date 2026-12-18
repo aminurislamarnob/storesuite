@@ -10,7 +10,6 @@ namespace PluginizeLab\StoreSuite\Tests\ProductReviews;
 use PluginizeLab\StoreSuite\Modules\ProductReviews\RestController;
 use PluginizeLab\StoreSuite\Modules\ProductReviews\ReviewRepository;
 use PluginizeLab\StoreSuite\Test\StoreSuiteTestCase;
-use WC_Comments;
 use WP_REST_Request;
 
 /**
@@ -72,7 +71,7 @@ class DeleteReviewTest extends StoreSuiteTestCase {
 			)
 		);
 		update_comment_meta( $id, 'rating', 4 );
-		WC_Comments::clear_transients( $product->get_id() );
+		wp_update_comment_count_now( $product->get_id() );
 
 		return $id;
 	}

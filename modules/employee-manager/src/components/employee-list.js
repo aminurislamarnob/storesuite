@@ -155,8 +155,9 @@ export default function EmployeeList() {
 			},
 		];
 		const others = ! employee.is_current_user;
+		const canManage = employee.can_manage;
 
-		if ( canEdit ) {
+		if ( canEdit && canManage ) {
 			actions.push(
 				{
 					label: __( 'Edit', 'storesuite' ),
@@ -177,7 +178,7 @@ export default function EmployeeList() {
 			);
 		}
 
-		if ( canEdit && others ) {
+		if ( canEdit && canManage && others ) {
 			actions.push(
 				employee.status === 'suspended'
 					? {
@@ -192,7 +193,7 @@ export default function EmployeeList() {
 			);
 		}
 
-		if ( canRemove && others ) {
+		if ( canRemove && canManage && others ) {
 			actions.push( {
 				label: __( 'Remove', 'storesuite' ),
 				onSelect: () => setConfirm( { kind: 'remove', employee } ),

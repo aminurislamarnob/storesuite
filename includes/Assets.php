@@ -814,25 +814,27 @@ class Assets {
                 )
             );
 
-			wp_enqueue_script( 'storesuite_product_export_script' );
-			wp_localize_script(
-				'storesuite_product_export_script',
-				'StoreSuite_ProductExport',
-				array(
-					'ajax_url'     => admin_url( 'admin-ajax.php' ),
-					'export_nonce' => wp_create_nonce( 'storesuite_product_export' ),
-					'i18n'         => array(
-						'error_title'             => __( 'Error!', 'storesuite' ),
-						'ok_button'               => __( 'OK', 'storesuite' ),
-						'unexpected_error'        => __( 'An unexpected error occurred. Please try again.', 'storesuite' ),
-						'select_products_title'   => __( 'Select products', 'storesuite' ),
-						'select_products_message' => __( 'Choose at least one product to export.', 'storesuite' ),
-						/* translators: %1$s: number of products, %2$s: "clear your selection" link. */
-						'bulk_export_notice'      => __( 'You are about to export %1$s products. To export all products, %2$s.', 'storesuite' ),
-						'clear_selection'         => __( 'clear your selection', 'storesuite' ),
-					),
-				)
-			);
+			if ( storesuite_current_user_can( 'products', 'export' ) ) {
+				wp_enqueue_script( 'storesuite_product_export_script' );
+				wp_localize_script(
+					'storesuite_product_export_script',
+					'StoreSuite_ProductExport',
+					array(
+						'ajax_url'     => admin_url( 'admin-ajax.php' ),
+						'export_nonce' => wp_create_nonce( 'storesuite_product_export' ),
+						'i18n'         => array(
+							'error_title'             => __( 'Error!', 'storesuite' ),
+							'ok_button'               => __( 'OK', 'storesuite' ),
+							'unexpected_error'        => __( 'An unexpected error occurred. Please try again.', 'storesuite' ),
+							'select_products_title'   => __( 'Select products', 'storesuite' ),
+							'select_products_message' => __( 'Choose at least one product to export.', 'storesuite' ),
+							/* translators: %1$s: number of products, %2$s: "clear your selection" link. */
+							'bulk_export_notice'      => __( 'You are about to export %1$s products. To export all products, %2$s.', 'storesuite' ),
+							'clear_selection'         => __( 'clear your selection', 'storesuite' ),
+						),
+					)
+				);
+			}
 		}
 	}
 

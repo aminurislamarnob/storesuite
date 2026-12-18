@@ -308,9 +308,11 @@
 		 * ------------------------------------------------------------- */
 
 		stripTags( html ) {
-			const el = document.createElement( 'div' );
-			el.innerHTML = html;
-			return ( el.textContent || '' ).replace( /\s+/g, ' ' ).trim();
+			const template = document.createElement( 'template' );
+			template.innerHTML = html;
+			return ( template.content.textContent || '' )
+				.replace( /\s+/g, ' ' )
+				.trim();
 		},
 
 		slugify( text ) {

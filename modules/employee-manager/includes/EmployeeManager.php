@@ -318,7 +318,7 @@ class EmployeeManager {
 
 	/**
 	 * Suspend or reactivate an employee. A suspended employee keeps their WP
-	 * account but is denied dashboard access.
+	 * account, but cannot sign in and loses existing credentials.
 	 *
 	 * @param int    $user_id Target user.
 	 * @param string $status  active|suspended.
@@ -334,7 +334,7 @@ class EmployeeManager {
 
 		global $wpdb;
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-		$wpdb->update(
+		$updated = $wpdb->update(
 			Installer::employees_table(),
 			array(
 				'status'     => $status,
@@ -345,9 +345,19 @@ class EmployeeManager {
 			array( '%d' )
 		);
 
+		if ( false === $updated ) {
+			return new \WP_Error( 'storesuite_employee_status_failed', __( 'The employee status could not be saved.', 'storesuite' ), array( 'status' => 500 ) );
+		}
+
+		$revoked = true;
+		if ( 'suspended' === $status && ! user_can( $user_id, 'manage_woocommerce' ) ) {
+			\WP_Session_Tokens::get_instance( $user_id )->destroy_all();
+			$revoked = \WP_Application_Passwords::delete_all_application_passwords( $user_id );
+		}
+
 		do_action( 'storesuite_employee_status_changed', $user_id, $status );
 
-		return true;
+		return is_wp_error( $revoked ) ? $revoked : true;
 	}
 
 	/**

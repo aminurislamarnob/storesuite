@@ -20,6 +20,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class RestController extends WP_REST_Controller {
 
+	const MAX_ITEMS = 100;
+
 	/**
 	 * The fields the single-item route writes, each with whether it needs
 	 * stock management on (true) or off (false). A field sent for an item it
@@ -109,6 +111,7 @@ class RestController extends WP_REST_Controller {
 							'required' => true,
 							'type'     => 'array',
 							'items'    => array( 'type' => 'integer' ),
+							'maxItems' => self::MAX_ITEMS,
 						),
 						'op'  => array(
 							'type'    => 'string',
@@ -153,6 +156,8 @@ class RestController extends WP_REST_Controller {
 						'per_page' => array(
 							'type'              => 'integer',
 							'default'           => 30,
+							'maximum'           => self::MAX_ITEMS,
+							'validate_callback' => 'rest_validate_request_arg',
 							'sanitize_callback' => 'absint',
 						),
 					),
@@ -178,6 +183,8 @@ class RestController extends WP_REST_Controller {
 				'per_page' => array(
 					'type'              => 'integer',
 					'default'           => 20,
+					'maximum'           => self::MAX_ITEMS,
+					'validate_callback' => 'rest_validate_request_arg',
 					'sanitize_callback' => 'absint',
 				),
 			)
@@ -315,7 +322,7 @@ class RestController extends WP_REST_Controller {
 		$result = StockRepository::get_paginated(
 			$query + array(
 				'paged'    => max( 1, (int) $request->get_param( 'page' ) ),
-				'per_page' => max( 1, (int) $request->get_param( 'per_page' ) ),
+				'per_page' => max( 1, min( self::MAX_ITEMS, (int) $request->get_param( 'per_page' ) ) ),
 			)
 		);
 
@@ -468,7 +475,7 @@ class RestController extends WP_REST_Controller {
 	 */
 	public function set_item_stock( $request ) {
 		$id      = absint( $request->get_param( 'id' ) );
-		$product = wc_get_product( $id );
+		$product = $this->stock_product( $id );
 		if ( ! $product ) {
 			return new \WP_Error( 'storesuite_no_product', __( 'Product not found.', 'storesuite' ), array( 'status' => 400 ) );
 		}
@@ -554,8 +561,12 @@ class RestController extends WP_REST_Controller {
 	 * @return \WP_REST_Response|\WP_Error
 	 */
 	public function bulk_update( $request ) {
-		$ids = array_map( 'absint', (array) $request->get_param( 'ids' ) );
-		$ids = array_filter( $ids );
+		$ids = (array) $request->get_param( 'ids' );
+		if ( count( $ids ) > self::MAX_ITEMS ) {
+			return new \WP_Error( 'storesuite_bulk_limit', __( 'Select at most 100 inventory items.', 'storesuite' ), array( 'status' => 400 ) );
+		}
+
+		$ids = array_filter( array_map( 'absint', $ids ) );
 		$op  = (string) $request->get_param( 'op' );
 		$qty = (int) $request->get_param( 'qty' );
 
@@ -570,7 +581,7 @@ class RestController extends WP_REST_Controller {
 		$updated = 0;
 		$skipped = 0;
 		foreach ( $ids as $id ) {
-			$product = wc_get_product( $id );
+			$product = $this->stock_product( $id );
 			if ( ! $product ) {
 				continue;
 			}
@@ -632,7 +643,7 @@ class RestController extends WP_REST_Controller {
 				'product_id' => $product_id,
 				'type'       => (string) $request->get_param( 'type' ),
 				'paged'      => max( 1, (int) $request->get_param( 'page' ) ),
-				'per_page'   => max( 1, (int) $request->get_param( 'per_page' ) ),
+				'per_page'   => max( 1, min( self::MAX_ITEMS, (int) $request->get_param( 'per_page' ) ) ),
 			)
 		);
 
@@ -679,13 +690,26 @@ class RestController extends WP_REST_Controller {
 	}
 
 	/**
+	 * Resolve an item the current user can update or identify in the log.
+	 *
+	 * @param int $id Product or variation ID.
+	 * @return \WC_Product|false
+	 */
+	private function stock_product( $id ) {
+		$product = wc_get_product( $id );
+		return current_user_can( 'manage_woocommerce' ) || StockRepository::is_listed_product( $product )
+			? $product
+			: false;
+	}
+
+	/**
 	 * The name of a log row's product; a deleted product is named by its ID.
 	 *
 	 * @param int $product_id Product or variation ID.
 	 * @return string
 	 */
 	private function product_name( $product_id ) {
-		$product = wc_get_product( $product_id );
+		$product = $this->stock_product( $product_id );
 
 		return $product ? $product->get_name() : '#' . $product_id;
 	}
@@ -701,7 +725,7 @@ class RestController extends WP_REST_Controller {
 	 * @return string
 	 */
 	private function filter_product_name( $product_id ) {
-		$product = wc_get_product( $product_id );
+		$product = $this->stock_product( $product_id );
 		$public  = $product && 'publish' === get_post_status( $product->get_id() )
 			&& ( ! $product->get_parent_id() || 'publish' === get_post_status( $product->get_parent_id() ) );
 

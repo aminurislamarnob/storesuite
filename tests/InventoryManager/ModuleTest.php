@@ -113,6 +113,14 @@ class ModuleTest extends WP_UnitTestCase {
 		unset( $_GET['view'] );
 	}
 
+	public function test_filtered_page_sizes_stay_within_rest_bounds() {
+		add_filter( 'storesuite_inventory_per_page', static function () { return 150; } );
+		add_filter( 'storesuite_stock_log_per_page', '__return_zero' );
+		$config = $this->make_module()->get_app_config();
+		$this->assertSame( 100, $config['perPage'] );
+		$this->assertSame( 1, $config['logPerPage'] );
+	}
+
 	public function test_the_app_config_names_both_views_for_switching_in_place() {
 		wp_set_current_user( self::factory()->user->create( array( 'role' => 'shop_manager' ) ) );
 

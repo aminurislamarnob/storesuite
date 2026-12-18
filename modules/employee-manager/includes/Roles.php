@@ -36,7 +36,7 @@ class Roles {
 	 * Version of the predefined roles' definitions. Bump it whenever
 	 * predefined() changes, so existing sites rebuild the roles.
 	 */
-	const DEFINITION_VERSION = '4';
+	const DEFINITION_VERSION = '5';
 
 	/**
 	 * Option holding the definition version the predefined roles were built from.
@@ -53,14 +53,15 @@ class Roles {
 	 * @return array<string,array{label:string,permissions:array<string,string[]>}>
 	 */
 	public static function predefined() {
-		$crud = array( 'view', 'create', 'edit', 'delete' );
-		$view = array( 'view' );
+		$crud          = array( 'view', 'create', 'edit', 'delete' );
+		$products_full = array( 'view', 'create', 'edit', 'delete', 'export' );
+		$view          = array( 'view' );
 
 		return array(
 			'storesuite_shop_manager'    => array(
 				'label'       => __( 'Shop Manager', 'storesuite' ),
 				'permissions' => array(
-					'products'   => $crud,
+					'products'   => $products_full,
 					'orders'     => array( 'view', 'create', 'edit', 'delete', 'refund' ),
 					'coupons'    => $crud,
 					'categories' => $crud,
@@ -84,7 +85,7 @@ class Roles {
 			'storesuite_product_editor'  => array(
 				'label'       => __( 'Product Editor', 'storesuite' ),
 				'permissions' => array(
-					'products'   => $crud,
+					'products'   => $products_full,
 					'categories' => $crud,
 					'tags'       => $crud,
 					'brands'     => $crud,

@@ -541,6 +541,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 							<select class="storesuite-form-control" id="order_status" name="order_status">
 								<?php
 									$statuses = wc_get_order_statuses();
+								if ( ! \PluginizeLab\StoreSuite\Order\OrderPermissions::current_user_can_refund() && 'refunded' !== $order->get_status() ) {
+									unset( $statuses['wc-refunded'] );
+								}
 								foreach ( $statuses as $status_key => $status_name ) {
 									echo '<option value="' . esc_attr( $status_key ) . '" ' . selected( $status_key, 'wc-' . $order->get_status(), false ) . '>' . esc_html( $status_name ) . '</option>';
 								}

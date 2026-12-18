@@ -53,7 +53,9 @@
     <rule ref="WordPress.WP.I18n">
         <properties>
             <!-- Value: replace the text domain used. -->
-            <property name="text_domain" type="array" value="storesuite"/>
+            <property name="text_domain" type="array">
+                <element value="storesuite"/>
+            </property>
         </properties>
     </rule>
     <!-- The StoreSuite Pro companion example is a separate plugin with its own `storesuite-pro` text domain. -->

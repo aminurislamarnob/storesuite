@@ -17,7 +17,6 @@ use PluginizeLab\StoreSuite\Modules\EmployeeManager\Roles;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Settings;
 use PluginizeLab\StoreSuite\Modules\ProductReviews\RestController as ReviewsRestController;
 use PluginizeLab\StoreSuite\Test\StoreSuiteAjaxTestCase;
-use WC_Comments;
 use WP_REST_Request;
 
 /**
@@ -130,7 +129,7 @@ class ActivityLoggerTest extends StoreSuiteAjaxTestCase {
 			)
 		);
 		update_comment_meta( $id, 'rating', 4 );
-		WC_Comments::clear_transients( $product_id );
+		wp_update_comment_count_now( $product_id );
 
 		return $id;
 	}

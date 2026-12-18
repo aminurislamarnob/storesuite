@@ -63,6 +63,9 @@ class PermissionCoverageTest extends StoreSuiteAjaxTestCase {
 		\PluginizeLab\StoreSuite\Modules\Customers\Installer::install();
 		\PluginizeLab\StoreSuite\Modules\InventoryManager\Installer::install();
 		\PluginizeLab\StoreSuite\Modules\EmployeeManager\Installer::install();
+		if ( class_exists( '\WC_Advanced_Shipment_Tracking_Install' ) ) {
+			\WC_Advanced_Shipment_Tracking_Install::get_instance()->create_shippment_tracking_table();
+		}
 	}
 
 	/**
@@ -78,10 +81,12 @@ class PermissionCoverageTest extends StoreSuiteAjaxTestCase {
 	 */
 	public function set_up() {
 		parent::set_up();
-
-		$this->fixtures = $this->create_fixtures();
+		storesuite_tests_select_employee_manager();
 
 		wp_roles()->for_site();
+		$this->fixtures = $this->create_fixtures();
+		add_filter( 'woocommerce_rest_should_lazy_load_namespace', '__return_false' );
+
 		$GLOBALS['wp_rest_server'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 
 		foreach ( self::MODULES as $slug ) {
@@ -529,7 +534,7 @@ class PermissionCoverageTest extends StoreSuiteAjaxTestCase {
 			case 'endpoint':
 				return $this->page_gets_past( $check['name'], $check['request'] );
 			case 'rest':
-				return $this->rest_gets_past( $check['method'], $check['name'], $check['request'] );
+				return $this->rest_gets_past( $check['method'], $check['name'], $this->resolve( $check['request'] ) );
 			case 'ajax':
 			case 'wc_ajax':
 				return $this->ajax_gets_past( $check['name'], $this->resolve( $check['request'] ) );
@@ -652,7 +657,14 @@ class PermissionCoverageTest extends StoreSuiteAjaxTestCase {
 		$draft->set_status( 'auto-draft' );
 		$draft->save();
 
+		$role = Roles::save_custom_role( 'Order visibility', array( 'orders' => array( 'view' ) ) );
+		$employee = EmployeeManager::create( array( 'email' => 'permissions-employee@example.test', 'role' => $role ) );
+		$this->assertIsInt( $employee );
+
 		return array(
+			'@customer'         => self::factory()->user->create( array( 'role' => 'customer' ) ),
+			'@employee'        => $employee,
+			'@customer_profile' => 'r-' . self::factory()->user->create( array( 'role' => 'customer' ) ),
 			'@order'            => $order->get_id(),
 			'@draft_order'      => $draft->get_id(),
 			'@order_note'       => $order->add_order_note( 'Packed.' ),
@@ -688,7 +700,7 @@ class PermissionCoverageTest extends StoreSuiteAjaxTestCase {
 	 * @return bool
 	 */
 	private function rest_gets_past( $method, $route, array $request ) {
-		$request_obj = new WP_REST_Request( $method, $this->sample_path( $route ) );
+		$request_obj = new WP_REST_Request( $method, $this->sample_path( $route, $request ) );
 		foreach ( $request as $key => $value ) {
 			$request_obj->set_param( $key, $value );
 		}
@@ -710,15 +722,16 @@ class PermissionCoverageTest extends StoreSuiteAjaxTestCase {
 	 * A URL path matching a route pattern: each named group gets the first
 	 * sample value it accepts.
 	 *
-	 * @param string $route Route pattern.
+	 * @param string $route   Route pattern.
+	 * @param array  $request Named route parameters and request values.
 	 * @return string
 	 */
-	private function sample_path( $route ) {
+	private function sample_path( $route, array $request ) {
 		return preg_replace_callback(
-			'/\(\?P<\w+>([^()]*)\)/',
-			function ( $group ) use ( $route ) {
-				foreach ( array( '1', 'sample' ) as $sample ) {
-					if ( preg_match( '/^(?:' . $group[1] . ')$/', $sample ) ) {
+			'/\(\?P<(\w+)>([^()]*)\)/',
+			function ( $group ) use ( $route, $request ) {
+				foreach ( array_filter( array( $request[ $group[1] ] ?? null, '1', 'sample' ) ) as $sample ) {
+					if ( preg_match( '/^(?:' . $group[2] . ')$/', $sample ) ) {
 						return $sample;
 					}
 				}

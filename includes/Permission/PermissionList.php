@@ -44,7 +44,10 @@ defined( 'ABSPATH' ) || exit;
  * pages, params for AJAX, REST and forms). Values that need a real object
  * name a fixture the coverage test creates: `@order` (a saved order),
  * `@draft_order` (a new, never saved order), `@order_note` and
- * `@draft_order_note` (a note on each). A requirement is one of:
+ * `@draft_order_note` (a note on each), `@customer` (a customer's user ID),
+ * `@customer_profile` (the same kind of account as the Customers routes name
+ * it, `r-{ID}`) and `@employee` (a staff member's user ID). A requirement is
+ * one of:
  *
  * - `'products.view'`                                   one area and action;
  * - `array( 'any' => array( 'products.create', ... ) )`  any of several;
@@ -154,8 +157,8 @@ class PermissionList {
 			// product form.
 			'storesuite_add_attribute_term'          => 'attributes.create',
 			// Export.
-			'storesuite_product_export'              => 'products.view',
-			'storesuite_download_product_csv'        => 'products.view',
+			'storesuite_product_export'              => 'products.export',
+			'storesuite_download_product_csv'        => 'products.export',
 			// AI on the product form.
 			'storesuite_generate_product_bundle'     => array( 'any' => array( 'products.create', 'products.edit' ) ),
 			'storesuite_generate_product_image'      => array( 'any' => array( 'products.create', 'products.edit' ) ),
@@ -208,8 +211,14 @@ class PermissionList {
 			),
 		);
 
-		$entries['endpoint:import-products']                   = array( 'variants' => $import );
-		$entries['ajax:woocommerce_do_ajax_product_import']    = array( 'variants' => $import );
+		$server_file = array(
+			'label'   => 'server file',
+			'request' => array( 'file_url' => 'products.csv' ),
+			'needs'   => 'owner',
+		);
+
+		$entries['endpoint:import-products']                   = array( 'variants' => array_merge( $import, array( $server_file ) ) );
+		$entries['ajax:woocommerce_do_ajax_product_import']    = array( 'variants' => array_merge( $import, array( $server_file ) ) );
 		$entries['form:ProductImportController::handle_step_submission'] = array(
 			'page'     => 'import-products',
 			'variants' => array_map(
@@ -221,7 +230,76 @@ class PermissionList {
 					);
 					return $variant;
 				},
-				$import
+				array_merge( $import, array( $server_file ) )
+			),
+		);
+
+		$entries['rest:GET /wc-analytics/reports'] = array( 'needs' => 'analytics.view' );
+		$analytics = array(
+			'performance-indicators'         => '',
+			'performance-indicators/allowed' => '',
+			'revenue/stats'                  => '',
+			'products'                       => '',
+			'products/stats' => '',
+			'categories'                     => '',
+			'variations'                     => '',
+			'variations/stats' => '',
+			'taxes'                          => '',
+			'taxes/stats' => '',
+			'stock'                          => '',
+			'stock/stats' => '',
+			'customers'                     => 'customers.view',
+			'customers/stats'               => 'customers.view',
+			'orders'                        => 'orders.view',
+			'orders/stats'                  => 'orders.view',
+			'coupons'                       => 'coupons.view',
+			'coupons/stats'                 => 'coupons.view',
+			'downloads'                     => 'orders.view',
+			'downloads/stats'               => 'orders.view',
+		);
+		foreach ( $analytics as $report => $requirement ) {
+			$entries[ 'rest:GET /wc-analytics/reports/' . $report ] = array(
+				'needs' => $requirement ? array( 'all' => array( 'analytics.view', $requirement ) ) : 'analytics.view',
+			);
+		}
+		$entries['rest:GET /wc-analytics/customers'] = array( 'needs' => array( 'all' => array( 'analytics.view', 'customers.view' ) ) );
+
+		$export_variants = array(
+			array(
+				'label'   => 'customer report',
+				'request' => array( 'type' => 'customers' ),
+				'needs'   => array( 'all' => array( 'analytics.view', 'customers.export' ) ),
+			),
+			array(
+				'label'   => 'other report',
+				'request' => array( 'type' => 'products' ),
+				'needs'   => 'owner',
+			),
+		);
+		// WooCommerce 11.4 lets report types contain hyphens.
+		$export = '/wc-analytics/reports/' . ( version_compare( WC_VERSION, '11.4.0', '>=' ) ? '(?P<type>[a-z-]+)' : '(?P<type>[a-z]+)' ) . '/export';
+		$entries[ 'rest:POST,PUT,PATCH ' . $export ] = array( 'variants' => $export_variants );
+		$entries[ 'rest:GET ' . $export . '/(?P<export_id>[a-z0-9]+)/status' ] = array( 'variants' => $export_variants );
+
+		$entries['rest:GET /wc-analytics/leaderboards']         = array( 'needs' => 'analytics.view' );
+		$entries['rest:GET /wc-analytics/leaderboards/allowed'] = array( 'needs' => 'analytics.view' );
+		$entries['rest:GET /wc-analytics/leaderboards/(?P<leaderboard>\w+)'] = array(
+			'variants' => array(
+				array(
+					'label' => 'aggregate',
+					'request' => array( 'leaderboard' => 'products' ),
+					'needs' => 'analytics.view',
+				),
+				array(
+					'label' => 'customers',
+					'request' => array( 'leaderboard' => 'customers' ),
+					'needs' => array( 'all' => array( 'analytics.view', 'customers.view' ) ),
+				),
+				array(
+					'label' => 'coupons',
+					'request' => array( 'leaderboard' => 'coupons' ),
+					'needs' => array( 'all' => array( 'analytics.view', 'coupons.view' ) ),
+				),
 			),
 		);
 
@@ -322,10 +400,43 @@ class PermissionList {
 			);
 		};
 
-		foreach ( array( 'storesuite_create_order', 'storesuite_add_shipping_to_order', 'storesuite_add_order_note' ) as $action ) {
-			$entries[ 'ajax:' . $action ] = $change( 'order_id', '@draft_order', '@order' );
-		}
-		$entries['ajax:storesuite_delete_order_note'] = $change( 'note_id', '@draft_order_note', '@order_note' );
+		// Requests that send the order form's status also need Orders refund
+		// when it is "refunded".
+		$change_with_status = array(
+			'variants' => array(
+				array(
+					'label'   => 'new draft',
+					'request' => array( 'order_id' => '@draft_order' ),
+					'needs'   => 'orders.create',
+				),
+				array(
+					'label'   => 'new draft as refunded',
+					'request' => array(
+						'order_id'     => '@draft_order',
+						'order_status' => 'wc-refunded',
+					),
+					'needs'   => array( 'all' => array( 'orders.create', 'orders.refund' ) ),
+				),
+				array(
+					'label'   => 'saved order',
+					'request' => array( 'order_id' => '@order' ),
+					'needs'   => 'orders.edit',
+				),
+				array(
+					'label'   => 'saved order as refunded',
+					'request' => array(
+						'order_id'     => '@order',
+						'order_status' => 'wc-refunded',
+					),
+					'needs'   => array( 'all' => array( 'orders.edit', 'orders.refund' ) ),
+				),
+			),
+		);
+
+		$entries['ajax:storesuite_create_order']          = $change_with_status;
+		$entries['ajax:storesuite_add_shipping_to_order'] = $change_with_status;
+		$entries['ajax:storesuite_add_order_note']        = $change( 'order_id', '@draft_order', '@order' );
+		$entries['ajax:storesuite_delete_order_note']     = $change( 'note_id', '@draft_order_note', '@order_note' );
 
 		foreach ( OrderPermissions::ORDER_REQUESTS as $action => $field ) {
 			$entries[ 'wc_ajax:' . $action ] = 'note_id' === $field
@@ -340,7 +451,15 @@ class PermissionList {
 
 		// The orders list filters by customer, so search needs only view.
 		$entries[ 'wc_ajax:' . OrderPermissions::CUSTOMER_SEARCH ]  = array( 'needs' => 'orders.view' );
-		$entries[ 'wc_ajax:' . OrderPermissions::CUSTOMER_DETAILS ] = array( 'needs' => array( 'any' => array( 'orders.create', 'orders.edit' ) ) );
+		$entries[ 'wc_ajax:' . OrderPermissions::CUSTOMER_DETAILS ] = array(
+			'variants' => array(
+				array(
+					'label'   => 'customer account',
+					'request' => array( 'user_id' => '@customer' ),
+					'needs'   => array( 'any' => array( 'orders.create', 'orders.edit' ) ),
+				),
+			),
+		);
 
 		// The orders list bulk actions: a status change edits, the trash deletes.
 		$bulk = static function ( $action ) {
@@ -357,6 +476,11 @@ class PermissionList {
 					'label'   => 'status change',
 					'request' => $bulk( 'mark_completed' ),
 					'needs'   => 'orders.edit',
+				),
+				array(
+					'label'   => 'mark refunded',
+					'request' => $bulk( 'mark_refunded' ),
+					'needs'   => array( 'all' => array( 'orders.edit', 'orders.refund' ) ),
 				),
 				array(
 					'label'   => 'trash',

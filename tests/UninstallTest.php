@@ -25,6 +25,7 @@ use PluginizeLab\StoreSuite\Modules\ProductReviews\ReviewRepository;
 use PluginizeLab\StoreSuite\Modules\ProductReviews\Settings as ReviewSettings;
 use PluginizeLab\StoreSuite\Notification\NotificationHooks;
 use PluginizeLab\StoreSuite\Notification\NotificationInstaller;
+use PluginizeLab\StoreSuite\Product\ProductExportController;
 use WP_UnitTestCase;
 
 /**
@@ -200,6 +201,16 @@ class UninstallTest extends WP_UnitTestCase {
 		set_transient( 'storesuite_ai_img_abc', array( 'mime' => 'image/png' ), HOUR_IN_SECONDS );
 		update_post_meta( $product_id, '_storesuite_stock_notice', 'low' );
 		update_user_meta( $user_id, 'storesuite_profile_picture_id', 99 );
+
+		// An export that was started but never downloaded, beside a file the
+		// store owner put there.
+		$uploads     = trailingslashit( wp_upload_dir()['basedir'] );
+		$export_file = $uploads . 'storesuite-product-export-' . $user_id . '-' . str_repeat( 'aB3', 8 ) . '.csv';
+		$owner_file  = $uploads . 'storesuite-product-export-2026-12-16.csv';
+		foreach ( array( $export_file, $export_file . '.headers', $owner_file ) as $file ) {
+			file_put_contents( $file, 'ID,Name' );
+		}
+		update_user_meta( $user_id, ProductExportController::PENDING_EXPORT_META, array( 'filename' => basename( $export_file ) ) );
 		update_comment_meta( $comment_id, ReviewRepository::STORE_REPLY_META, '1' );
 		$this->seed_all_schedules();
 
@@ -248,8 +259,13 @@ class UninstallTest extends WP_UnitTestCase {
 			$this->assertFalse( get_transient( 'storesuite_ai_img_abc' ) );
 			$this->assertSame( '', get_post_meta( $product_id, '_storesuite_stock_notice', true ) );
 			$this->assertSame( '', get_user_meta( $user_id, 'storesuite_profile_picture_id', true ) );
+			$this->assertSame( '', get_user_meta( $user_id, ProductExportController::PENDING_EXPORT_META, true ) );
+			$this->assertFileDoesNotExist( $export_file );
+			$this->assertFileDoesNotExist( $export_file . '.headers' );
+			$this->assertFileExists( $owner_file );
 			$this->assertSame( '', get_comment_meta( $comment_id, ReviewRepository::STORE_REPLY_META, true ) );
 		} finally {
+			array_map( 'wp_delete_file', array( $export_file, $export_file . '.headers', $owner_file ) );
 			delete_option( 'storesuiteXmyshop_keep' );
 			delete_option( 'unrelated_plugin_option' );
 			delete_option( 'storesuite_settings' );

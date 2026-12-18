@@ -113,6 +113,25 @@ class ProductImportWizard extends \WC_Product_CSV_Importer_Controller {
 	}
 
 	/**
+	 * Staff may upload a file for their own import. Server paths are owner-only.
+	 *
+	 * @return string|\WP_Error
+	 */
+	public function handle_upload() {
+		$owner = current_user_can( 'manage_woocommerce' );
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce verifies the nonce before calling this method.
+		if ( ! $owner && ! empty( $_POST['file_url'] ) ) {
+			return new \WP_Error( 'storesuite_forbidden', __( 'Only the store owner can import a file from the server.', 'storesuite' ) );
+		}
+
+		$file = parent::handle_upload();
+		if ( ! $owner && is_string( $file ) && ! StaffProductImport::track_upload( $file ) ) {
+			return new \WP_Error( 'storesuite_import_session_failed', __( 'The upload could not be saved for this import. Please try again.', 'storesuite' ) );
+		}
+		return $file;
+	}
+
+	/**
 	 * Column mapping step.
 	 *
 	 * Reuses WooCommerce's importer data prep (headers, auto-mapping, sample row, mapping options) but
@@ -123,7 +142,7 @@ class ProductImportWizard extends \WC_Product_CSV_Importer_Controller {
 	 */
 	protected function mapping_form() {
 		check_admin_referer( 'woocommerce-csv-importer' );
-		self::validate_file_path( $this->file );
+		self::validate_import_file( $this->file );
 
 		$args = array(
 			'lines'              => 1,
@@ -228,7 +247,7 @@ class ProductImportWizard extends \WC_Product_CSV_Importer_Controller {
 	public function import() {
 		// Displaying this page triggers the Ajax import with a valid nonce, so it needs nonce protection too.
 		check_admin_referer( 'woocommerce-csv-importer' );
-		self::validate_file_path( $this->file );
+		self::validate_import_file( $this->file );
 
 		if ( empty( $_POST['map_from'] ) || empty( $_POST['map_to'] ) ) {
 			wp_safe_redirect( esc_url_raw( $this->get_next_step_link( 'upload' ) ) );
@@ -370,6 +389,9 @@ class ProductImportWizard extends \WC_Product_CSV_Importer_Controller {
 	 * @return void
 	 */
 	public static function validate_import_file( $path ) {
+		if ( ! current_user_can( 'manage_woocommerce' ) && ! StaffProductImport::has_upload( $path ) ) {
+			throw new \RuntimeException( esc_html__( 'Upload a CSV file to start a product import.', 'storesuite' ) );
+		}
 		self::validate_file_path( $path );
 	}
 }

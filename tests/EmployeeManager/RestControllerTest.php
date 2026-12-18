@@ -11,6 +11,7 @@ namespace PluginizeLab\StoreSuite\Tests\EmployeeManager;
 
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\EmployeeManager;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Installer;
+use PluginizeLab\StoreSuite\Modules\EmployeeManager\LoginHandler;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\RestController;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Roles;
 use WP_REST_Request;
@@ -55,6 +56,7 @@ class RestControllerTest extends WP_UnitTestCase {
 	 */
 	public function set_up() {
 		parent::set_up();
+		storesuite_tests_select_employee_manager();
 
 		// Roles live in an option the test transaction rolls back; reload them
 		// so roles another test added are gone, then add the predefined ones.
@@ -210,7 +212,7 @@ class RestControllerTest extends WP_UnitTestCase {
 		$data = $this->dispatch( 'GET', '/employees' )->get_data();
 		$this->assertSame( 2, $data['total'] );
 		$this->assertSame(
-			array( 'id', 'name', 'first_name', 'last_name', 'email', 'role', 'role_label', 'status', 'last_login', 'last_login_display', 'is_current_user' ),
+			array( 'id', 'name', 'first_name', 'last_name', 'email', 'role', 'role_label', 'status', 'last_login', 'last_login_display', 'is_current_user', 'can_manage' ),
 			array_keys( $data['items'][0] )
 		);
 		$this->assertSame( 'Rina Tester', $data['items'][0]['name'] );
@@ -295,6 +297,43 @@ class RestControllerTest extends WP_UnitTestCase {
 		);
 	}
 
+	public function test_suspension_ends_sessions_and_blocks_authentication_until_reactivated() {
+		( new LoginHandler() )->register();
+		add_filter( 'wp_is_application_passwords_available', '__return_true' );
+		$user_id = $this->add_employee( 'suspended@example.test' );
+		$user    = get_userdata( $user_id );
+		$pass    = 'fixture-password';
+		wp_set_password( $pass, $user_id );
+
+		$this->assertTrue( wp_is_application_passwords_available_for_user( $user ) );
+		$sessions = \WP_Session_Tokens::get_instance( $user_id );
+		$token    = $sessions->create( time() + HOUR_IN_SECONDS );
+		$this->assertIsArray( \WP_Application_Passwords::create_new_application_password( $user_id, array( 'name' => 'Test client' ) ) );
+
+		$response = $this->dispatch( 'PUT', '/employees/' . $user_id, array( 'status' => 'suspended' ) );
+		$this->assertSame( 200, $response->get_status() );
+
+		$result = wp_authenticate( $user->user_login, $pass );
+		$this->assertWPError( $result );
+		$this->assertSame( 'storesuite_employee_suspended', $result->get_error_code() );
+		$this->assertStringContainsString( 'contact the store owner', $result->get_error_message() );
+		$this->assertFalse( $sessions->verify( $token ) );
+		$this->assertSame( array(), \WP_Application_Passwords::get_user_application_passwords( $user_id ) );
+		$this->assertFalse( wp_is_application_passwords_available_for_user( $user ) );
+
+		$this->assertSame( 200, $this->dispatch( 'PUT', '/employees/' . $user_id, array( 'status' => 'active' ) )->get_status() );
+		$this->assertSame( $user_id, wp_authenticate( $user->user_login, $pass )->ID );
+	}
+
+	public function test_non_employees_can_authenticate_normally() {
+		( new LoginHandler() )->register();
+		$pass = 'fixture-password';
+		wp_set_password( $pass, self::$customer_id );
+		$user = get_userdata( self::$customer_id );
+
+		$this->assertSame( $user->ID, wp_authenticate( $user->user_login, $pass )->ID );
+	}
+
 	public function test_updates_name_role_and_status() {
 		$user_id = $this->add_employee( 'rina@example.test' );
 
@@ -347,6 +386,24 @@ class RestControllerTest extends WP_UnitTestCase {
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertSame( array( 'sent' => true ), $response->get_data() );
 		$this->assertSame( 'rina@example.test', tests_retrieve_phpmailer_instance()->get_recipient( 'to' )->address );
+	}
+
+	public function test_list_marks_only_employees_whose_permissions_are_held_by_the_manager() {
+		$lead_role = Roles::save_custom_role( 'Order lead', array( 'team' => array( 'edit', 'delete' ), 'orders' => array( 'view', 'edit' ) ) );
+		$lead      = $this->add_employee( 'lead@example.test', $lead_role );
+		$junior    = $this->add_employee( 'junior@example.test' );
+		$senior    = $this->add_employee( 'senior@example.test', 'storesuite_shop_manager' );
+
+		wp_set_current_user( $lead );
+		$list  = $this->dispatch( 'GET', '/employees' )->get_data()['items'];
+		$flags = array_column( $list, 'can_manage', 'id' );
+		$this->assertTrue( $flags[ $junior ] );
+		$this->assertFalse( $flags[ $senior ] );
+
+		wp_set_current_user( self::$manager_id );
+		$list  = $this->dispatch( 'GET', '/employees' )->get_data()['items'];
+		$flags = array_column( $list, 'can_manage', 'id' );
+		$this->assertTrue( $flags[ $senior ] );
 	}
 
 	public function test_nobody_can_change_their_own_role_or_status_or_remove_themselves() {
@@ -433,7 +490,7 @@ class RestControllerTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'orders' => array( 'view', 'edit' ) ), $roles['storesuite_order_fulfiller'] );
 		$this->assertSame(
 			array(
-				'products'   => $crud,
+				'products'   => array( 'view', 'create', 'edit', 'delete', 'export' ),
 				'categories' => $crud,
 				'tags'       => $crud,
 				'brands'     => $crud,

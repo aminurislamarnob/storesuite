@@ -494,6 +494,17 @@ function storesuite_permission_cap( $area, $action = 'view' ) {
 }
 
 /**
+ * Whether an active module lets staff accounts into the dashboard (Employee
+ * Manager does). Without one, only store owners get in.
+ *
+ * @return bool
+ */
+function storesuite_staff_access_is_enabled() {
+	$modules = pluginizelab_storesuite()->modules;
+	return $modules && $modules->grants_staff_access();
+}
+
+/**
  * Check whether the current user may take an action in a StoreSuite area.
  *
  * Users who can `manage_woocommerce` (store owners: admins and shop managers)
@@ -517,6 +528,10 @@ function storesuite_current_user_can( $area, $action = 'view', $object_id = 0 ) 
 	// Store owners are all-powerful and always pass, regardless of the filter.
 	if ( current_user_can( 'manage_woocommerce' ) ) {
 		return true;
+	}
+
+	if ( ! storesuite_staff_access_is_enabled() ) {
+		return false;
 	}
 
 	$allowed = current_user_can( storesuite_permission_cap( $area, $action ) );
@@ -543,10 +558,11 @@ function storesuite_current_user_can( $area, $action = 'view', $object_id = 0 ) 
  * permission coverage test) can tell a refusal from other errors. Handlers
  * check the permission before the nonce, so a refused request does nothing.
  *
+ * @param string $message Optional. What to tell the user instead of the general message.
  * @return void
  */
-function storesuite_ajax_forbidden() {
-	$message = __( 'You do not have permission to perform this action.', 'storesuite' );
+function storesuite_ajax_forbidden( $message = '' ) {
+	$message = '' !== $message ? $message : __( 'You do not have permission to perform this action.', 'storesuite' );
 
 	wp_send_json_error(
 		array(

@@ -71,12 +71,9 @@ class OrderManager {
 		}
 
 		// Filter by specific customer (WooCommerce-style)
-		if ( $customer_id > 0 ) {
+		if ( $customer_id > 0 && ( ! OrderPermissions::is_staff() || OrderPermissions::can_lookup_customer( $customer_id ) ) ) {
 			$args['customer'] = $customer_id;
 		}
-
-		// Initialize meta_query array if we need to add filters
-		$meta_query = isset( $args['meta_query'] ) ? $args['meta_query'] : array();
 
 		// Filter by month (WooCommerce-style "m" param: YYYYMM)
 		if ( ! empty( $order_month ) ) {
@@ -96,11 +93,6 @@ class OrderManager {
 		if ( ! empty( $order_channel ) ) {
 			$created_via         = array_map( 'trim', explode( ',', sanitize_text_field( wp_unslash( $order_channel ) ) ) );
 			$args['created_via'] = $created_via;
-		}
-
-		// Set meta_query if we have any
-		if ( ! empty( $meta_query ) ) {
-			$args['meta_query'] = $meta_query;
 		}
 
 		$orders = wc_get_orders( $args );

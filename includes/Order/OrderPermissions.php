@@ -42,6 +42,17 @@ class OrderPermissions {
 	);
 
 	/**
+	 * Guarded order-item requests that carry existing line or shipping item IDs.
+	 * Adding an item saves the posted `items` first, so it is one of them.
+	 */
+	const ITEM_OWNERSHIP_REQUESTS = array(
+		'woocommerce_add_order_item',
+		'woocommerce_remove_order_item',
+		'woocommerce_calc_line_taxes',
+		'woocommerce_save_order_items',
+	);
+
+	/**
 	 * WooCommerce refund requests: issuing and deleting a refund need Orders
 	 * refund.
 	 */
@@ -67,6 +78,8 @@ class OrderPermissions {
 		}
 
 		add_filter( 'woocommerce_admin_order_should_render_refunds', array( $this, 'hide_refund_button' ) );
+		add_filter( 'woocommerce_customer_search_customers', array( $this, 'scope_customer_search' ) );
+		add_filter( 'woocommerce_json_search_found_customers', array( $this, 'filter_customer_matches' ), PHP_INT_MAX );
 	}
 
 	/**
@@ -76,7 +89,51 @@ class OrderPermissions {
 	 * @return bool
 	 */
 	public static function is_staff() {
-		return current_user_can( Registry::cap( 'access_dashboard' ) );
+		return current_user_can( Registry::cap( 'access_dashboard' ) ) && ! current_user_can( 'manage_woocommerce' );
+	}
+
+	/**
+	 * Whether an account can appear in the order customer picker.
+	 *
+	 * @param int $user_id User ID.
+	 * @return bool
+	 */
+	public static function can_lookup_customer( $user_id ) {
+		$user = $user_id ? get_userdata( $user_id ) : false;
+		return $user && ( ! self::is_staff() || (
+			array( 'customer' ) === array_values( $user->roles )
+			&& ! user_can( $user, Registry::cap( 'access_dashboard' ) )
+			&& ! user_can( $user, 'manage_woocommerce' )
+			&& ! user_can( $user, 'manage_options' )
+		) );
+	}
+
+	/**
+	 * Search customer roles before WooCommerce applies its result limit.
+	 *
+	 * @param array $query WP_User_Query arguments.
+	 * @return array
+	 */
+	public function scope_customer_search( $query ) {
+		if ( self::is_staff() && doing_action( 'wp_ajax_' . self::CUSTOMER_SEARCH ) ) {
+			$query['role'] = 'customer';
+		}
+
+		return $query;
+	}
+
+	/**
+	 * Check each search result, including WooCommerce's direct ID match.
+	 *
+	 * @param array $matches Customer labels keyed by user ID.
+	 * @return array
+	 */
+	public function filter_customer_matches( $matches ) {
+		if ( ! self::is_staff() || ! doing_action( 'wp_ajax_' . self::CUSTOMER_SEARCH ) ) {
+			return $matches;
+		}
+
+		return array_filter( $matches, array( self::class, 'can_lookup_customer' ), ARRAY_FILTER_USE_KEY );
 	}
 
 	/**
@@ -86,6 +143,51 @@ class OrderPermissions {
 	 */
 	public static function current_user_can_refund() {
 		return ! self::is_staff() || storesuite_current_user_can( 'orders', 'refund' );
+	}
+
+	/**
+	 * Normalize a candidate order status (`wc-completed` or `completed`) to
+	 * its unprefixed slug when it is a registered WooCommerce order status,
+	 * or `''` when it is unregistered or internal (`trash`, `auto-draft`).
+	 *
+	 * @param mixed $status Candidate status value.
+	 * @return string Unprefixed registered status slug, or `''`.
+	 */
+	public static function normalize_order_status( $status ) {
+		if ( ! is_string( $status ) ) {
+			return '';
+		}
+
+		$status = trim( $status );
+		if ( '' === $status ) {
+			return '';
+		}
+
+		$slug = 0 === strpos( $status, 'wc-' ) ? substr( $status, 3 ) : $status;
+		if ( '' === $slug || 'trash' === $slug || 'auto-draft' === $slug ) {
+			return '';
+		}
+
+		return wc_is_order_status( 'wc-' . $slug ) ? $slug : '';
+	}
+
+	/**
+	 * Whether the current user may set an order to the given normalized status.
+	 *
+	 * @param string $status Normalized unprefixed status slug.
+	 * @param mixed  $order  Existing order object, if any.
+	 * @return bool
+	 */
+	public static function current_user_can_set_status( $status, $order = null ) {
+		if ( '' === $status ) {
+			return false;
+		}
+
+		if ( 'refunded' === $status && ( ! $order instanceof WC_Order || 'refunded' !== $order->get_status() ) ) {
+			return self::current_user_can_refund();
+		}
+
+		return true;
 	}
 
 	/**
@@ -159,8 +261,13 @@ class OrderPermissions {
 	 */
 	public static function order_of_note( $note_id ) {
 		$note = $note_id ? get_comment( $note_id ) : null;
+		if ( ! $note || 'order_note' !== $note->comment_type ) {
+			return false;
+		}
 
-		return $note && 'order_note' === $note->comment_type ? wc_get_order( (int) $note->comment_post_ID ) : false;
+		$order = wc_get_order( (int) $note->comment_post_ID );
+
+		return $order instanceof WC_Order ? $order : false;
 	}
 
 	/**
@@ -178,10 +285,23 @@ class OrderPermissions {
 
 		// phpcs:disable WordPress.Security.NonceVerification -- Decides the permission only; WooCommerce verifies its nonce next.
 		if ( isset( self::ORDER_REQUESTS[ $action ] ) ) {
-			$field = self::ORDER_REQUESTS[ $action ];
-			$id    = isset( $_REQUEST[ $field ] ) ? absint( wp_unslash( $_REQUEST[ $field ] ) ) : 0;
+			$field   = self::ORDER_REQUESTS[ $action ];
+			$request = $_REQUEST;
+			$id      = isset( $request[ $field ] ) ? absint( wp_unslash( $request[ $field ] ) ) : 0;
 			// phpcs:enable
-			self::require_change( 'note_id' === $field ? self::order_of_note( $id ) : ( $id ? wc_get_order( $id ) : false ) );
+			if ( 'note_id' === $field ) {
+				$order = self::order_of_note( $id );
+				self::require_change( $order );
+				if ( ! $order instanceof WC_Order ) {
+					storesuite_ajax_forbidden();
+				}
+				return;
+			}
+
+			self::require_change( $id ? wc_get_order( $id ) : false );
+			if ( ! self::request_items_belong_to_order( $action, $id, $request ) ) {
+				storesuite_ajax_forbidden();
+			}
 			return;
 		}
 
@@ -198,5 +318,70 @@ class OrderPermissions {
 		if ( ! storesuite_current_user_can( 'orders', 'create' ) && ! storesuite_current_user_can( 'orders', 'edit' ) ) {
 			storesuite_ajax_forbidden();
 		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Select the permitted customer before WooCommerce checks the nonce.
+		$customer_id = isset( $_POST['user_id'] ) && is_scalar( $_POST['user_id'] ) ? absint( $_POST['user_id'] ) : 0;
+		if ( ! self::can_lookup_customer( $customer_id ) ) {
+			storesuite_ajax_forbidden();
+		}
+	}
+
+	/**
+	 * Check that every existing order item ID referenced by an order-item
+	 * request belongs to the order named in the request.
+	 *
+	 * @param string $action   WooCommerce AJAX action.
+	 * @param int    $order_id Order ID named in the request.
+	 * @param array  $request  Raw request parameters.
+	 * @return bool
+	 */
+	private static function request_items_belong_to_order( $action, $order_id, array $request ) {
+		if ( ! in_array( $action, self::ITEM_OWNERSHIP_REQUESTS, true ) ) {
+			return true;
+		}
+
+		$raw_ids = array();
+
+		if ( isset( $request['order_item_ids'] ) && '' !== $request['order_item_ids'] ) {
+			$raw_ids = array_merge( $raw_ids, (array) wp_unslash( $request['order_item_ids'] ) );
+		}
+
+		if ( ! empty( $request['items'] ) ) {
+			$parsed = array();
+			if ( is_string( $request['items'] ) ) {
+				parse_str( wp_unslash( $request['items'] ), $parsed );
+			} elseif ( is_array( $request['items'] ) ) {
+				$parsed = wp_unslash( $request['items'] );
+			} else {
+				return false;
+			}
+
+			foreach ( array( 'order_item_id', 'shipping_method_id' ) as $item_key ) {
+				if ( isset( $parsed[ $item_key ] ) && '' !== $parsed[ $item_key ] ) {
+					$raw_ids = array_merge( $raw_ids, (array) $parsed[ $item_key ] );
+				}
+			}
+		}
+
+		if ( empty( $raw_ids ) ) {
+			return true;
+		}
+
+		if ( ! $order_id ) {
+			return false;
+		}
+
+		foreach ( $raw_ids as $raw_id ) {
+			if ( ! is_scalar( $raw_id ) ) {
+				return false;
+			}
+
+			$item_id = absint( $raw_id );
+			if ( ! $item_id || (int) wc_get_order_id_by_order_item_id( $item_id ) !== (int) $order_id ) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 }

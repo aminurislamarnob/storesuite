@@ -117,7 +117,12 @@ class CustomerController extends WP_REST_Controller {
 		register_rest_route(
 			$this->namespace, $profile, array(
 				$this->route( WP_REST_Server::READABLE, 'get_item', 'view' ),
-				$this->route( WP_REST_Server::EDITABLE, 'update_item', 'edit', $update ),
+				array(
+					'methods'             => WP_REST_Server::EDITABLE,
+					'callback'            => array( $this, 'update_item' ),
+					'permission_callback' => array( $this, 'update_item_permissions_check' ),
+					'args'                => $update,
+				),
 			)
 		);
 		register_rest_route( $this->namespace, $profile . '/orders', $this->route( WP_REST_Server::READABLE, 'get_orders', 'view', $pagination ) );
@@ -245,6 +250,29 @@ class CustomerController extends WP_REST_Controller {
 	}
 
 	/**
+	 * Require Customers edit and limit login email changes to store owners.
+	 *
+	 * @param \WP_REST_Request $request REST request.
+	 * @return bool|WP_Error
+	 */
+	public function update_item_permissions_check( $request ) {
+		if ( ! storesuite_current_user_can( Module::AREA, 'edit' ) ) {
+			return false;
+		}
+		if ( ! $request->has_param( 'email' ) || current_user_can( 'manage_woocommerce' ) ) {
+			return true;
+		}
+
+		$record = $this->directory->find( $request->get_url_params()['id'] );
+		$customer = ! empty( $record['user_id'] ) ? get_userdata( $record['user_id'] ) : false;
+		if ( $customer && $request['email'] !== $customer->user_email ) {
+			return new WP_Error( 'storesuite_forbidden', __( 'Only the store owner can change a customer’s login email.', 'storesuite' ), array( 'status' => 403 ) );
+		}
+
+		return true;
+	}
+
+	/**
 	 * Save registered account details and future checkout defaults.
 	 *
 	 * @param \WP_REST_Request $request REST request.
@@ -260,13 +288,16 @@ class CustomerController extends WP_REST_Controller {
 		}
 
 		$customer = new WC_Customer( $record['user_id'] );
-		$email    = $request['email'];
+		$email    = current_user_can( 'manage_woocommerce' ) ? $request['email'] : null;
 		$owner    = $email ? (int) email_exists( $email ) : 0;
 		if ( $owner && $owner !== $customer->get_id() ) {
 			return self::duplicate_email();
 		}
 
-		$props = array_intersect_key( $request->get_params(), array_flip( array( 'first_name', 'last_name', 'email' ) ) );
+		$props = array_intersect_key( $request->get_params(), array_flip( array( 'first_name', 'last_name' ) ) );
+		if ( null !== $email ) {
+			$props['email'] = $email;
+		}
 		foreach ( array( 'billing', 'shipping' ) as $type ) {
 			$address = $request[ $type ];
 			if ( null === $address ) {
@@ -385,6 +416,7 @@ class CustomerController extends WP_REST_Controller {
 		if ( $record['user_id'] ) {
 			$customer = new WC_Customer( $record['user_id'] );
 			$profile['can_edit']   = storesuite_current_user_can( Module::AREA, 'edit' ) && self::can_edit_account( $record['user_id'] );
+			$profile['can_edit_login_email'] = $profile['can_edit'] && current_user_can( 'manage_woocommerce' );
 			$profile['first_name'] = $customer->get_first_name();
 			$profile['last_name']  = $customer->get_last_name();
 			$profile['billing']    = $customer->get_billing( 'edit' );

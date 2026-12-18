@@ -81,10 +81,12 @@ $upload_error = ! empty( $upload_dir['error'] ) ? $upload_dir['error'] : '';
 			<div class="storesuite-card storesuite-card-with-header storesuite-import-card storesuite-mb-24">
 				<h3 class="storesuite-card-title"><?php esc_html_e( 'Advanced options', 'storesuite' ); ?></h3>
 				<div class="storesuite-card-content">
-					<div class="storesuite-form-group">
-						<label for="woocommerce-importer-file-url"><?php esc_html_e( 'CSV file on your server', 'storesuite' ); ?></label>
-						<input type="text" class="storesuite-form-control" id="woocommerce-importer-file-url" name="file_url" placeholder="<?php echo esc_attr( trailingslashit( ABSPATH ) ); ?>" />
-					</div>
+					<?php if ( current_user_can( 'manage_woocommerce' ) ) : ?>
+						<div class="storesuite-form-group">
+							<label for="woocommerce-importer-file-url"><?php esc_html_e( 'CSV file on your server', 'storesuite' ); ?></label>
+							<input type="text" class="storesuite-form-control" id="woocommerce-importer-file-url" name="file_url" placeholder="<?php echo esc_attr( trailingslashit( ABSPATH ) ); ?>" />
+						</div>
+					<?php endif; ?>
 
 					<div class="row">
 						<div class="col-md-6">

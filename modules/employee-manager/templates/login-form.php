@@ -76,6 +76,8 @@ $storesuite_setup_login  = 'setup' === $storesuite_view && isset( $_GET['login']
 				<?php endif; ?>
 				<?php if ( 'failed' === $storesuite_login_status ) : ?>
 					<p class="storesuite-field-error"><?php esc_html_e( 'Invalid username or password.', 'storesuite' ); ?></p>
+				<?php elseif ( 'suspended' === $storesuite_login_status ) : ?>
+					<p class="storesuite-field-error"><?php echo esc_html( $login_handler::suspension_message() ); ?></p>
 				<?php elseif ( 'throttled' === $storesuite_login_status ) : ?>
 					<p class="storesuite-field-error"><?php esc_html_e( 'Too many attempts. Please try again later.', 'storesuite' ); ?></p>
 				<?php endif; ?>
