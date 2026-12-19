@@ -334,6 +334,44 @@ class RestControllerTest extends WP_UnitTestCase {
 		$this->assertSame( $user->ID, wp_authenticate( $user->user_login, $pass )->ID );
 	}
 
+	public function test_application_password_sign_in_of_a_suspended_employee_does_not_loop() {
+		LoginHandler::register_authentication();
+		add_filter( 'wp_is_application_passwords_available', '__return_true' );
+		add_filter( 'application_password_is_api_request', '__return_true' );
+		$user_id = $this->add_employee( 'suspended-api@example.test' );
+		\WP_Application_Passwords::create_new_application_password( $user_id, array( 'name' => 'Test client' ) );
+		EmployeeManager::set_status( $user_id, 'suspended' );
+
+		// A capability filter that asks who is signed in (Yoast SEO has one)
+		// used to start application-password sign-in again, without end.
+		$depth = 0;
+		add_filter(
+			'map_meta_cap',
+			function ( $caps ) use ( &$depth ) {
+				if ( ++$depth > 5 ) {
+					throw new \RuntimeException( 'Application-password sign-in started again from a capability check.' );
+				}
+				wp_get_current_user();
+				--$depth;
+				return $caps;
+			}
+		);
+
+		$_SERVER['PHP_AUTH_USER'] = get_userdata( $user_id )->user_login;
+		$_SERVER['PHP_AUTH_PW']   = 'abcd efgh ijkl mnop qrst uvwx';
+		$GLOBALS['current_user']  = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Signed-in user not yet known, as at the start of a request.
+
+		try {
+			$this->assertSame( 0, get_current_user_id() );
+		} finally {
+			unset( $_SERVER['PHP_AUTH_USER'], $_SERVER['PHP_AUTH_PW'] );
+			// Core keeps the failed sign-in for the REST server, which would
+			// refuse every later request in the run with it.
+			$GLOBALS['wp_rest_application_password_status'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+			$GLOBALS['wp_rest_application_password_uuid']   = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		}
+	}
+
 	public function test_updates_name_role_and_status() {
 		$user_id = $this->add_employee( 'rina@example.test' );
 

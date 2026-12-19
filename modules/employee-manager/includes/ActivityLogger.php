@@ -85,8 +85,22 @@ class ActivityLogger {
 		// Sign-ins (only employees are recorded, inside on_login()).
 		add_action( 'wp_login', array( $this, 'on_login' ), 10, 2 );
 
-		// Daily purge of aged entries.
+		// Daily purge of aged entries. Scheduling reads the cron schedules,
+		// whose names WooCommerce translates, so it waits for `init`.
 		add_action( self::CRON_HOOK, array( $this, 'purge' ) );
+		if ( did_action( 'init' ) ) {
+			self::schedule_purge();
+		} else {
+			add_action( 'init', array( self::class, 'schedule_purge' ) );
+		}
+	}
+
+	/**
+	 * Schedule the daily purge unless it is scheduled already.
+	 *
+	 * @return void
+	 */
+	public static function schedule_purge() {
 		if ( ! wp_next_scheduled( self::CRON_HOOK ) ) {
 			wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', self::CRON_HOOK );
 		}

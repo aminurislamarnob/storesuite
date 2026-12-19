@@ -152,7 +152,7 @@ class PdfInvoicesIntegration {
 			return $capabilities;
 		}
 
-		if ( self::is_webtoffee_invoice_action( $action ) && ! $this->can_access_invoices( $order_ids, array( $this, 'webtoffee_invoice_exists' ) ) ) {
+		if ( $this->is_webtoffee_invoice_action( $action ) && ! $this->can_access_invoices( $order_ids, array( $this, 'webtoffee_invoice_exists' ) ) ) {
 			return $capabilities;
 		}
 
@@ -170,19 +170,36 @@ class PdfInvoicesIntegration {
 	 * @return void
 	 */
 	public function guard_webtoffee_invoice( $order_ids, $action ) {
-		if ( OrderPermissions::is_staff() && self::is_webtoffee_invoice_action( $action ) && ! $this->can_access_invoices( (array) $order_ids, array( $this, 'webtoffee_invoice_exists' ) ) ) {
+		if ( OrderPermissions::is_staff() && $this->is_webtoffee_invoice_action( $action ) && ! $this->can_access_invoices( (array) $order_ids, array( $this, 'webtoffee_invoice_exists' ) ) ) {
 			wp_die( esc_html__( 'You need permission to edit orders to generate an invoice.', 'storesuite' ), '', array( 'response' => 403 ) );
 		}
 	}
 
 	/**
-	 * Whether a WebToffee action renders an invoice.
+	 * Whether a WebToffee action renders an invoice or gives the order one.
+	 *
+	 * A dispatch label carries the invoice number, so WebToffee numbers the
+	 * order's invoice when it prints one while its invoice module is on.
 	 *
 	 * @param string $action Action name.
 	 * @return bool
 	 */
-	private static function is_webtoffee_invoice_action( $action ) {
-		return in_array( $action, array( 'print_invoice', 'download_invoice', 'preview_invoice', 'print_ublinvoice', 'download_ublinvoice' ), true );
+	private function is_webtoffee_invoice_action( $action ) {
+		if ( in_array( $action, array( 'print_invoice', 'download_invoice', 'preview_invoice', 'print_ublinvoice', 'download_ublinvoice' ), true ) ) {
+			return true;
+		}
+
+		return in_array( $action, array( 'print_dispatchlabel', 'download_dispatchlabel', 'preview_dispatchlabel' ), true ) && $this->is_webtoffee_invoice_module_active();
+	}
+
+	/**
+	 * Whether WebToffee's invoice module is on.
+	 *
+	 * @return bool
+	 */
+	protected function is_webtoffee_invoice_module_active(): bool {
+		return is_callable( array( 'Wf_Woocommerce_Packing_List_Public', 'module_exists' ) )
+			&& \Wf_Woocommerce_Packing_List_Public::module_exists( 'invoice' );
 	}
 
 	/**
@@ -550,7 +567,7 @@ class PdfInvoicesIntegration {
 		}
 
 		$action = (string) $button['action'];
-		if ( self::is_webtoffee_invoice_action( $action ) && ! $this->can_access_invoices( array( $order_id ), array( $this, 'webtoffee_invoice_exists' ) ) ) {
+		if ( $this->is_webtoffee_invoice_action( $action ) && ! $this->can_access_invoices( array( $order_id ), array( $this, 'webtoffee_invoice_exists' ) ) ) {
 			return null;
 		}
 

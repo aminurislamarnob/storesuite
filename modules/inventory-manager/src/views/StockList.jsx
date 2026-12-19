@@ -588,7 +588,7 @@ export default function StockList() {
 					<button
 						type="button"
 						onClick={ () => update( { low_only: true, page: 1 } ) }
-						className="ss:bg-transparent ss:font-medium ss:text-primary ss:hover:underline"
+						className="storesuite-stock-low-link ss:bg-transparent ss:font-medium ss:text-primary ss:hover:underline"
 					>
 						{ __( 'View low stock', 'storesuite' ) }
 					</button>

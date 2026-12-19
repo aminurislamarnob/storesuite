@@ -75,12 +75,17 @@ class LoginHandler {
 	/**
 	 * Disable application passwords for suspended employees.
 	 *
+	 * Store owners are told apart by the capabilities their roles and account
+	 * store, not by user_can(): this runs while WordPress is still working
+	 * out the signed-in user, and capability filters that ask who is signed
+	 * in would start this sign-in again, without end.
+	 *
 	 * @param bool     $allowed Current availability.
 	 * @param \WP_User $user    Account being authenticated.
 	 * @return bool
 	 */
 	public static function allow_application_passwords( $allowed, $user ) {
-		return $allowed && ( ! PermissionsEnforcer::is_suspended( $user->ID ) || user_can( $user, 'manage_woocommerce' ) );
+		return $allowed && ( ! PermissionsEnforcer::is_suspended( $user->ID ) || ! empty( $user->allcaps['manage_woocommerce'] ) );
 	}
 
 	/**

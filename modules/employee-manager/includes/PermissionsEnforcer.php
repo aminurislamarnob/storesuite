@@ -61,6 +61,7 @@ class PermissionsEnforcer {
 	public function register() {
 		add_filter( 'storesuite_user_can', array( $this, 'block_suspended' ), 10, 4 );
 		add_filter( 'user_has_cap', array( $this, 'grant_scoped_caps' ), 10, 3 );
+		add_filter( 'woocommerce_prevent_admin_access', array( $this, 'allow_media_uploads' ) );
 		add_filter( 'rest_endpoints', array( new StaffReports(), 'scope_endpoints' ) );
 		add_action( 'admin_init', array( StaffReportDownloads::class, 'maybe_download' ), 4 );
 	}
@@ -101,7 +102,19 @@ class PermissionsEnforcer {
 			return $allcaps;
 		}
 
-		$user_id = get_current_user_id();
+		// Asking for the signed-in user can start sign-in, and a capability
+		// check made during sign-in lands here again: grant nothing then.
+		static $resolving_user = false;
+		if ( $resolving_user ) {
+			return $allcaps;
+		}
+		$resolving_user = true;
+		try {
+			$user_id = get_current_user_id();
+		} finally {
+			$resolving_user = false;
+		}
+
 		if ( ! $user_id || ! storesuite_staff_access_is_enabled() || self::is_suspended( $user_id ) ) {
 			return $allcaps;
 		}
@@ -141,6 +154,22 @@ class PermissionsEnforcer {
 		}
 
 		return $allcaps;
+	}
+
+	/**
+	 * Let staff who may pick images upload them. The media uploader posts to
+	 * wp-admin/async-upload.php, which WooCommerce sends to My Account for
+	 * accounts without edit_posts; staff never hold that.
+	 *
+	 * @param bool $prevent Whether WooCommerce keeps the user out of wp-admin.
+	 * @return bool
+	 */
+	public function allow_media_uploads( $prevent ) {
+		if ( $prevent && wp_doing_ajax() && 'upload-attachment' === self::current_ajax_action() && current_user_can( 'upload_files' ) ) {
+			return false;
+		}
+
+		return $prevent;
 	}
 
 	/**

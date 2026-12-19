@@ -836,6 +836,11 @@ table.my-storesuite-tbl>tbody {
 .my-storesuite-tbl:not(.my-storesuite-tags-table):not(.my-storesuite-attributes-table):not(.storesuite-attribute-terms-table) tr td:first-child a {
   color: var(--storesuite-primary-bg);
 }
+/* The accent stays the store's light-mode color, which is too dark to read on
+   dark rows; name links take the text color there, as on the Products list. */
+[data-theme="dark"] .my-storesuite-tbl:not(.my-storesuite-tags-table):not(.my-storesuite-attributes-table):not(.storesuite-attribute-terms-table) tr td:first-child a {
+  color: var(--storesuite-text-black);
+}
 .my-storesuite-tbl:not(.my-storesuite-tags-table):not(.my-storesuite-attributes-table):not(.storesuite-attribute-terms-table) tr td:first-child a:hover{
   text-decoration: underline;
 }
@@ -4914,6 +4919,7 @@ form.storesuite-dashboard-date-range-form button.my-storesuite-button.storesuite
   margin: 0;
   font-size: 1.125rem;
   font-weight: 600;
+  color: var(--storesuite-text-black);
 }
 
 .storesuite-product-bulk-modal-close.my-storesuite-button.storesuite-button-ghost,

@@ -67,6 +67,29 @@ class ActivityLoggerTest extends StoreSuiteAjaxTestCase {
 		wp_roles()->for_site();
 	}
 
+	public function test_the_purge_is_scheduled_once_init_has_run() {
+		global $wp_actions;
+
+		// Scheduling reads the cron schedules, whose names WooCommerce
+		// translates; translating before init logs a notice.
+		wp_clear_scheduled_hook( ActivityLogger::CRON_HOOK );
+		$init = $wp_actions['init'];
+		unset( $wp_actions['init'] );
+		try {
+			( new ActivityLogger() )->register();
+			$this->assertFalse( wp_next_scheduled( ActivityLogger::CRON_HOOK ), 'Nothing is scheduled before init.' );
+			$this->assertSame( 10, has_action( 'init', array( ActivityLogger::class, 'schedule_purge' ) ) );
+		} finally {
+			$wp_actions['init'] = $init; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+		}
+		ActivityLogger::schedule_purge();
+		$this->assertIsInt( wp_next_scheduled( ActivityLogger::CRON_HOOK ) );
+
+		wp_clear_scheduled_hook( ActivityLogger::CRON_HOOK );
+		( new ActivityLogger() )->register();
+		$this->assertIsInt( wp_next_scheduled( ActivityLogger::CRON_HOOK ), 'After init it is scheduled at once.' );
+	}
+
 	/**
 	 * Log entries, oldest first, as [ action, user, summary ].
 	 *

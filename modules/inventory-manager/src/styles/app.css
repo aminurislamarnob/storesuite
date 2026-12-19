@@ -64,6 +64,13 @@
 	color: var( --foreground );
 }
 
+/* The accent keeps the store's light-mode color, too dark to read on the dark
+   banner: the link takes the text color there and an underline to show it. */
+:root[data-theme="dark"] .ss-ui .storesuite-stock-low-link {
+	color: var( --foreground );
+	text-decoration: underline;
+}
+
 .ss-ui a.storesuite-stock-history-link {
 	display: inline-flex;
 	flex: none;

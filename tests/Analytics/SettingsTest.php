@@ -83,6 +83,19 @@ class SettingsTest extends WP_UnitTestCase {
 		}
 	}
 
+	public function test_only_store_owners_get_the_import_status_bar() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'shop_manager' ) ) );
+		$this->seed_preload_cache();
+		if ( version_compare( WC_VERSION, '11.1.0', '>=' ) ) {
+			$this->assertTrue( $this->settings->get_settings()['scheduledImport']['enabled'] );
+		}
+
+		// Staff never hold manage_woocommerce, which WooCommerce's import routes need.
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'customer' ) ) );
+		$this->seed_preload_cache();
+		$this->assertFalse( $this->settings->get_settings()['scheduledImport']['enabled'] );
+	}
+
 	public function test_order_statuses_are_exposed_without_the_wc_prefix() {
 		$this->seed_preload_cache();
 

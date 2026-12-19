@@ -148,6 +148,46 @@ class PermissionsEnforcerTest extends WP_UnitTestCase {
 		}
 	}
 
+	public function test_staff_who_may_pick_images_get_through_to_the_media_uploader() {
+		// WordPress's uploader posts to wp-admin/async-upload.php, where
+		// WooCommerce keeps out accounts without edit_posts.
+		$this->sign_in_with( array( 'products' => array( 'view', 'create' ) ) );
+		$this->during( 'upload-attachment' );
+		$this->assertFalse( apply_filters( 'woocommerce_prevent_admin_access', true ) );
+
+		$this->during( 'heartbeat' );
+		$this->assertTrue( apply_filters( 'woocommerce_prevent_admin_access', true ), 'Every other wp-admin request stays closed.' );
+
+		$this->during( 'upload-attachment' );
+		$this->sign_in_with( array( 'products' => array( 'view' ) ) );
+		$this->assertTrue( apply_filters( 'woocommerce_prevent_admin_access', true ), 'Without create or edit on an area with images.' );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'customer' ) ) );
+		$this->assertTrue( apply_filters( 'woocommerce_prevent_admin_access', true ), 'Customers stay out.' );
+	}
+
+	public function test_a_capability_check_made_while_the_signed_in_user_is_worked_out_does_not_loop() {
+		$staff_id = $this->sign_in_with( array( 'products' => array( 'view', 'edit' ) ) );
+		$this->during( 'storesuite_edit_product_action' );
+
+		// Sign-in code that checks a staff member's capabilities.
+		$depth = 0;
+		add_filter(
+			'determine_current_user',
+			function () use ( $staff_id, &$depth ) {
+				if ( ++$depth > 5 ) {
+					throw new \RuntimeException( 'Sign-in started again from a capability check.' );
+				}
+				user_can( $staff_id, 'edit_products' );
+				--$depth;
+				return $staff_id;
+			}
+		);
+		$GLOBALS['current_user'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Signed-in user not yet known, as at the start of a request.
+
+		$this->assertTrue( user_can( $staff_id, 'edit_products' ), 'Once signed in, the grants apply as before.' );
+	}
+
 	public function test_suspended_staff_are_refused_every_permission_and_grant() {
 		$user_id = $this->sign_in_with( array( 'products' => array( 'view', 'edit' ) ) );
 		$this->during( 'storesuite_edit_product_action' );

@@ -192,4 +192,57 @@ class PdfInvoicesDocumentAccessTest extends StoreSuiteTestCase {
 		$this->assertSame( array_merge( $owners, array( 'storesuite_orders_view' ) ), $this->webtoffee_capabilities( array_merge( $request, array( '_wpnonce' => wp_create_nonce( self::WEBTOFFEE_NONCE ) ) ) ) );
 	}
 
+	/**
+	 * Whether WebToffee's print guard lets the request through.
+	 *
+	 * @param string $action Print action.
+	 * @return bool
+	 */
+	private function webtoffee_guard_passes( $action ) {
+		try {
+			$this->integration->guard_webtoffee_invoice( array( $this->order_id ), $action );
+		} catch ( \WPDieException $e ) {
+			return false;
+		}
+
+		return true;
+	}
+
+	public function test_a_webtoffee_dispatch_label_numbers_the_invoice_so_view_only_staff_print_it_once_the_invoice_exists() {
+		$this->integration = new class() extends PdfInvoicesIntegration {
+			public $invoice_module = true;
+
+			protected function is_webtoffee_invoice_module_active(): bool {
+				return $this->invoice_module;
+			}
+		};
+		$this->sign_in_as_staff( 'orders.view' );
+		$owners          = array( 'manage_options', 'manage_woocommerce' );
+		$printing        = array_merge( $owners, array( 'storesuite_orders_view' ) );
+		$request         = $this->print_request( wp_create_nonce( self::WEBTOFFEE_NONCE ) );
+		$request['type'] = 'print_dispatchlabel';
+
+		$this->assertSame( $owners, $this->webtoffee_capabilities( $request ), 'Printing it would number a new invoice.' );
+		$this->assertFalse( $this->webtoffee_guard_passes( 'print_dispatchlabel' ) );
+		$this->assertTrue( $this->webtoffee_guard_passes( 'print_packinglist' ), 'Other documents number nothing.' );
+
+		$order = wc_get_order( $this->order_id );
+		$order->update_meta_data( 'wf_invoice_number', 'INV-2' );
+		$order->save_meta_data();
+		$this->assertSame( $printing, $this->webtoffee_capabilities( $request ), 'The invoice already has its number.' );
+		$this->assertTrue( $this->webtoffee_guard_passes( 'print_dispatchlabel' ) );
+
+		$order->delete_meta_data( 'wf_invoice_number' );
+		$order->save_meta_data();
+		$this->integration->invoice_module = false;
+		$this->assertSame( $printing, $this->webtoffee_capabilities( $request ), 'Without the invoice module a label numbers nothing.' );
+		$this->assertTrue( $this->webtoffee_guard_passes( 'print_dispatchlabel' ) );
+
+		$this->integration->invoice_module = true;
+		$this->sign_in_as_staff( 'orders.view', 'orders.edit' );
+		$request['_wpnonce'] = wp_create_nonce( self::WEBTOFFEE_NONCE );
+		$this->assertSame( $printing, $this->webtoffee_capabilities( $request ), 'Orders edit may number the invoice.' );
+		$this->assertTrue( $this->webtoffee_guard_passes( 'print_dispatchlabel' ) );
+	}
+
 }

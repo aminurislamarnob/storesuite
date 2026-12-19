@@ -93,6 +93,9 @@ class Settings {
 		$features_class = '\Automattic\WooCommerce\Admin\Features\Features';
 		$enabled        = version_compare( WC_VERSION, '11.1.0', '>=' )
 			|| ( class_exists( $features_class ) && $features_class::is_enabled( 'analytics-scheduled-import' ) );
+		// WooCommerce opens its import routes to store owners only, so the
+		// import status bar is theirs alone.
+		$enabled = $enabled && current_user_can( 'manage_woocommerce' );
 
 		return [
 			'enabled' => $enabled,
