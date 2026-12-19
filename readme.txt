@@ -83,7 +83,7 @@ Switch these on in **WooCommerce → StoreSuite → Modules**. Each adds its own
 
 1. Install and activate StoreSuite (WooCommerce must be active).
 2. Create a page and add the shortcode `[storesuite_dashboard]`. Normally, on plugin activation StoreSuite creates this dashboard page with the required shortcode and auto-selects it on the StoreSuite settings dashboard page for you.
-3. In **WooCommerce → StoreSuite → General** settings, if the dashboard page is not already auto-selected, select that page as the dashboard page and save.
+3. In **WooCommerce → StoreSuite → Settings → General**, if the dashboard page is not already auto-selected, select that page as the dashboard page and save.
 4. Visit the dashboard page when logged in with `manage_woocommerce` capability to manage your store.
 5. StoreSuite is compatible with WooCommerce High-Performance Order Storage (HPOS).
 
@@ -95,7 +95,7 @@ Switch these on in **WooCommerce → StoreSuite → Modules**. Each adds its own
 3. Alternatively, download the plugin zip and upload it to `/wp-content/plugins/` and activate from **Plugins**.
 4. StoreSuite flushes rewrite rules automatically on activation. If dashboard URLs return 404s, go to **Settings → Permalinks** and click **Save Changes** to refresh them.
 5. On activation, StoreSuite normally creates the dashboard page with the `[storesuite_dashboard]` shortcode automatically. If it was not created, add a new page (e.g. "Store Dashboard"), insert the shortcode `[storesuite_dashboard]`, and publish.
-6. Go to **WooCommerce → StoreSuite → General** in the admin menu.
+6. Go to **WooCommerce → StoreSuite → Settings → General** in the admin menu.
 7. In **Select Dashboard Page**, if the dashboard page is not already auto-selected, choose the page and click **Save Changes**.
 8. Visit that page when logged in as a user with store management permissions to use the dashboard.
 
@@ -175,6 +175,8 @@ Learn more about how [Appsero collects and uses this data](https://appsero.com/p
 * New **Product Reviews** module: moderate, edit, reply to and delete product reviews from the dashboard, with bulk actions, a rating summary, a ratings-by-product view and a count of reviews waiting for approval in the sidebar.
 * The notification bell now tells you when a product runs low on stock or sells out.
 * **Settings** is now one screen with a section sidebar, and active modules add their own sections to it.
+* Add a **Delete all data on uninstall** option under **Settings → General** (off by default so deleting the plugin preserves your store and module data).
+* Include **Brands** in product CSV import and export.
 * Lists and forms are easier to use: row actions work from the keyboard, the product, order and coupon forms keep Save and Discard in view, and toolbars and tables fit phones and tablets.
 * Strengthen staff permission checks across the dashboard.
 * Keep product sales counts when editing products and restore missing counts after an update.
@@ -182,6 +184,7 @@ Learn more about how [Appsero collects and uses this data](https://appsero.com/p
 * Fix: staff with Analytics view and Customers export can export the Customers report on WooCommerce 11.4.
 * Fix: on a product form with ACF fields, the "Unsaved changes" bar now goes away when an edit is undone.
 * Fix: a row menu near the bottom of a small screen ran off the screen; it now opens on the side with more room.
+* Fix: dashboard modal titles could become unreadable in light mode on themes with light heading styles.
 * Fix: debug notices from Inventory Manager, the product form's cost of goods field and Analytics on WooCommerce 11.1 or later.
 * Tested with WordPress 7.2 and WooCommerce 11.4.
 
