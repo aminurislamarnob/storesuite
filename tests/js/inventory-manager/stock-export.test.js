@@ -73,7 +73,7 @@ describe( 'Inventory stock list export', () => {
 
 		await screen.findByText( 'Wool Scarf' );
 		expect(
-			screen.queryByRole( 'button', { name: 'Export CSV' } )
+			screen.queryByRole( 'button', { name: 'Export' } )
 		).not.toBeInTheDocument();
 	} );
 
@@ -88,7 +88,7 @@ describe( 'Inventory stock list export', () => {
 		renderList();
 		await screen.findByText( 'Wool Scarf' );
 
-		fireEvent.click( screen.getByRole( 'button', { name: 'Export CSV' } ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Export' } ) );
 
 		// No page: the file holds every page.
 		expect( downloadStock ).toHaveBeenCalledWith( {
@@ -110,7 +110,7 @@ describe( 'Inventory stock list export', () => {
 		renderList();
 		await screen.findByText( 'Wool Scarf' );
 
-		fireEvent.click( screen.getByRole( 'button', { name: 'Export CSV' } ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Export' } ) );
 
 		expect( downloadStock ).toHaveBeenCalledWith(
 			expect.objectContaining( { product: 11 } )
@@ -128,13 +128,13 @@ describe( 'Inventory stock list export', () => {
 		renderList();
 		await screen.findByText( 'Wool Scarf' );
 
-		fireEvent.click( screen.getByRole( 'button', { name: 'Export CSV' } ) );
+		fireEvent.click( screen.getByRole( 'button', { name: 'Export' } ) );
 
 		expect(
 			await screen.findByText( 'Sorry, you are not allowed to do that.' )
 		).toBeVisible();
 		expect(
-			screen.getByRole( 'button', { name: 'Export CSV' } )
+			screen.getByRole( 'button', { name: 'Export' } )
 		).toBeEnabled();
 	} );
 } );

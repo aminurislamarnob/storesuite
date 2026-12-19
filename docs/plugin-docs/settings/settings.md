@@ -2,7 +2,9 @@
 
 While your team works in the frontend dashboard, *you* control how that dashboard looks and behaves from one tidy settings page in the WordPress admin.
 
-To find it, log in to WordPress and go to **WooCommerce → StoreSuite**. Everything is organized into tabs along the top: **General**, **Appearance**, **Pagination**, **AI**, **Notifications**, and **Changelog**.
+To find it, log in to WordPress and go to **WooCommerce → StoreSuite**. The top bar has three tabs — **Settings**, **Modules**, and **Changelog**.
+
+Inside **Settings**, one unified left sidebar organizes both core settings (**General**, **Appearance**, **Pagination**, **AI**, and **Notifications**) and settings for any active modules (**Customers**, **Inventory**, and **Team**). On narrow screens, the sidebar switches to a compact section dropdown.
 
 > Up in the top-right corner you'll also find a **Documentation** button (which brings you to guides like this one) and a **Support Me** button if StoreSuite is making your life easier and you'd like to say thanks.
 
@@ -10,7 +12,7 @@ To find it, log in to WordPress and go to **WooCommerce → StoreSuite**. Everyt
 
 ## General — the foundations
 
-![General Settings](screenshots/screenshot-33.png)
+![General Settings in the unified Settings sidebar](screenshots/screenshot-66.png)
 
 This is where you set up the basics: which page hosts the dashboard, what branding it carries, and who's allowed into the WordPress admin.
 
@@ -44,7 +46,15 @@ Toggle this on to **prevent shop managers from reaching the wp-admin dashboard**
 
 This toggle only appears when the **Advanced Custom Fields** plugin is active. It is on by default: every ACF field group assigned to products shows up as a box on the frontend add/edit product form (see *Custom fields from ACF* in the Products guide). Turn it off to hide those boxes again — handy if a field group misbehaves — and back on whenever you like. Which groups appear is decided by ACF's own location rules; there is no per-group switch here.
 
-Click **Save Changes** when you're done with this tab.
+### SEO Provider
+
+When both **Yoast SEO** and **Rank Math** are active on your site, a **SEO Provider** dropdown appears here so you can choose which SEO editor shows on your frontend product and taxonomy forms. Switching providers never touches either plugin's saved SEO data.
+
+### Delete all data on uninstall
+
+Off by default so deleting StoreSuite from the Plugins screen keeps your store settings, roles, and module data safe. Turn this on only if you want uninstalling StoreSuite to permanently drop bundled module tables, remove module options and staff roles, and clear plugin settings (third-party plugins like WooCommerce are never touched).
+
+Click **Save Changes** when you're done with this section.
 
 ---
 
@@ -86,7 +96,7 @@ For the full story, including how logos swap between themes, see [Dark Mode](../
 
 ## Pagination — how much shows per page
 
-![Pagination Settings](screenshots/screenshot-35.png)
+![Pagination Settings including active module page sizes](screenshots/screenshot-67.png)
 
 Set how many items appear on each list before it breaks into pages. There's a separate control for each area:
 
@@ -99,7 +109,10 @@ Set how many items appear on each list before it breaks into pages. There's a se
 
 Each defaults to **10**. Turn it up if your team prefers scrolling over clicking through pages, or down to keep lists light and fast on slower connections.
 
-Optional modules add their own control here while they're switched on. With [Product Reviews](../reviews/reviews.md) active, for example, you'll also see **Reviews Per Page** (default **20**).
+Optional modules add their own page-size controls here while they're active:
+
+- **Customers Per Page** (default **25**) when [Customer CRM](../customers/customers.md) is active.
+- **Reviews Per Page** (default **20**) when [Product Reviews](../reviews/reviews.md) is active.
 
 ---
 
@@ -164,6 +177,18 @@ The dashboard has a notification bell in its top bar that badges new store activ
 Switch off anything you don't act on individually, and it stops being recorded from that moment — it won't quietly pile up out of sight. Click **Save Changes** to apply.
 
 Notifications go only to people who can manage WooCommerce, and each of them gets their own list and their own unread count. The full guide is [Notifications](../notifications/notifications.md).
+
+---
+
+## Module Settings — Customers, Inventory, and Team
+
+When optional modules are enabled under the **Modules** tab, their settings sections appear automatically in the same left sidebar:
+
+- **Customers** — choose the default sort order and whether guest customers appear ([Customer CRM guide](../customers/customers.md)).
+- **Inventory** — manage low-stock alert emails, daily digest emails, movement logging, and log retention ([Inventory Manager guide](../inventory/inventory.md)).
+- **Team** — control the activity log, log retention, maximum employee cap, welcome email subject, and `wp-admin` lockout ([Team & Permissions guide](../team/team.md)).
+
+To turn modules on or off, switch to the **Modules** tab at the top. See [Opt-In Modules](../modules/modules.md) for the full guide.
 
 ---
 

@@ -20,7 +20,7 @@ export class InventoryPage {
 		this.page = page;
 		this.stockTable = page.getByRole( 'table', { name: 'Inventory stock' } );
 		this.statusFilter = page.getByRole( 'combobox', { name: 'Filter by stock status' } );
-		this.exportButton = page.getByRole( 'button', { name: 'Export CSV' } );
+		this.exportButton = page.getByRole( 'button', { name: 'Export' } );
 		// The log view's only table. Its "Movement log" scroll region is
 		// there only while the table is wider than the screen.
 		this.log = page.getByRole( 'table' );

@@ -597,12 +597,12 @@ export default function StockList() {
 
 			{ /* Toolbar — mirrors the Products list: bulk group (left),
 			     search (middle), filters (right). */ }
-			<div className="ss:mb-4 ss:flex ss:flex-wrap ss:items-center ss:gap-3">
+			<div className="ss:mb-4 ss:flex ss:flex-wrap ss:items-center ss:gap-2.5">
 				{ /* Bulk update group: needs Inventory edit. */ }
 				{ canEdit && (
 					<>
 						<Select value={ bulkOp } onValueChange={ setBulkOp }>
-							<SelectTrigger aria-label={ __( 'Bulk action', 'storesuite' ) } className="ss:w-40">
+							<SelectTrigger aria-label={ __( 'Bulk action', 'storesuite' ) } className="ss:w-[148px]">
 								<SelectValue />
 							</SelectTrigger>
 							<SelectContent>
@@ -619,7 +619,7 @@ export default function StockList() {
 							step={ 1 }
 							value={ bulkQty }
 							onChange={ ( e ) => setBulkQty( e.target.value ) }
-							className="ss:w-20"
+							className="ss:w-[68px]"
 						/>
 						<Button
 							disabled={ ! canApplyBulk }
@@ -631,7 +631,7 @@ export default function StockList() {
 				) }
 
 				{ /* Search box with leading magnifier icon */ }
-				<div className="ss:relative ss:w-full ss:max-w-[290px]">
+				<div className="ss:relative ss:w-full ss:sm:w-[220px]">
 					<Search className="ss:pointer-events-none ss:absolute ss:left-3 ss:top-1/2 ss:h-4 ss:w-4 ss:-translate-y-1/2 ss:text-muted-foreground" />
 					<Input
 						type="text"
@@ -650,7 +650,7 @@ export default function StockList() {
 				) }
 
 				{ /* Filters (pushed right) */ }
-				<div className="ss:ml-auto ss:flex ss:flex-wrap ss:items-center ss:gap-3">
+				<div className="ss:ml-auto ss:flex ss:flex-wrap ss:items-center ss:gap-2.5">
 					<Select
 						value={ filters.stock_status || 'all' }
 						onValueChange={ ( v ) =>
@@ -662,7 +662,7 @@ export default function StockList() {
 								'Filter by stock status',
 								'storesuite'
 							) }
-							className="ss:w-48"
+							className="ss:w-44"
 						>
 							<SelectValue />
 						</SelectTrigger>
@@ -673,12 +673,12 @@ export default function StockList() {
 							<SelectItem value="onbackorder">{ __( 'On backorder', 'storesuite' ) }</SelectItem>
 						</SelectContent>
 					</Select>
-					<label className="ss:flex ss:items-center ss:gap-3 ss:text-sm ss:text-foreground ss:cursor-pointer">
+					<label className="ss:flex ss:items-center ss:gap-2 ss:whitespace-nowrap ss:text-sm ss:text-foreground ss:cursor-pointer">
 						<Switch
 							checked={ filters.low_only }
 							onCheckedChange={ ( c ) => update( { low_only: !! c, page: 1 } ) }
 						/>
-						{ __( 'Low stock only', 'storesuite' ) }
+						{ __( 'Low stock', 'storesuite' ) }
 					</label>
 					{ /* Needs Inventory export. */ }
 					{ userCan( 'export' ) && (
@@ -690,7 +690,7 @@ export default function StockList() {
 							<Download aria-hidden="true" focusable="false" />
 							{ exporting
 								? __( 'Exporting…', 'storesuite' )
-								: __( 'Export CSV', 'storesuite' ) }
+								: __( 'Export', 'storesuite' ) }
 						</Button>
 					) }
 				</div>
