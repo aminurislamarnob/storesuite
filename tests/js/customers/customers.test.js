@@ -3,6 +3,7 @@
  * none of the controls that change them, against a mocked REST client.
  */
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import * as api from '../../../modules/customers/src/api';
 import config from '../../../modules/customers/src/config';
 import CustomerList from '../../../modules/customers/src/components/customer-list';
@@ -150,5 +151,34 @@ describe( 'Customers app for a view-only staff member', () => {
 		expect(
 			screen.getByRole( 'button', { name: 'Add tag' } )
 		).toBeInTheDocument();
+	} );
+
+	it( 'offers unassigned existing tags for one-click reuse', async () => {
+		const user = userEvent.setup();
+		api.fetchTags.mockResolvedValue( [
+			{ id: 1, name: 'VIP' },
+			{ id: 2, name: 'Wholesale' },
+		] );
+		api.setCustomerTags.mockResolvedValue( [
+			{ id: 1, name: 'VIP' },
+			{ id: 2, name: 'Wholesale' },
+		] );
+
+		render( <TagsEditor customerId={ 7 } canEdit /> );
+
+		await screen.findByText( 'VIP' );
+		const reuseButton = await screen.findByRole( 'button', {
+			name: 'Add Wholesale tag',
+		} );
+		expect(
+			screen.queryByRole( 'button', { name: 'Add VIP tag' } )
+		).not.toBeInTheDocument();
+
+		await user.click( reuseButton );
+
+		expect( api.setCustomerTags ).toHaveBeenCalledWith( 7, [
+			'VIP',
+			'Wholesale',
+		] );
 	} );
 } );

@@ -34,6 +34,64 @@ if ( ! class_exists( '\WC_Product_CSV_Importer' ) && defined( 'WC_ABSPATH' ) ) {
 class ProductImportWizard extends \WC_Product_CSV_Importer_Controller {
 
 	/**
+	 * Constructor.
+	 */
+	public function __construct() {
+		self::ensure_brands_support();
+		parent::__construct();
+	}
+
+	/**
+	 * Load WooCommerce's brands admin callbacks when running outside wp-admin.
+	 *
+	 * WooCommerce only loads WC_Brands_Admin when is_admin() is true, so its
+	 * `brand_ids` CSV mapping options, default column mapping, parser and
+	 * save hooks are absent on the frontend dashboard unless pulled in here.
+	 *
+	 * @return void
+	 */
+	public static function ensure_brands_support() {
+		if ( ! taxonomy_exists( 'product_brand' ) || ! defined( 'WC_ABSPATH' ) ) {
+			return;
+		}
+
+		if ( ! class_exists( '\WC_Brands_Admin', false ) ) {
+			$file = WC_ABSPATH . 'includes/admin/class-wc-admin-brands.php';
+			if ( ! file_exists( $file ) ) {
+				return;
+			}
+			include_once $file;
+		}
+
+		$brands_admin = isset( $GLOBALS['WC_Brands_Admin'] ) && $GLOBALS['WC_Brands_Admin'] instanceof \WC_Brands_Admin
+			? $GLOBALS['WC_Brands_Admin']
+			: null;
+
+		if ( ! $brands_admin ) {
+			return;
+		}
+
+		if ( ! has_filter( 'woocommerce_csv_product_import_mapping_options', array( $brands_admin, 'add_column_to_importer_exporter' ) ) ) {
+			add_filter( 'woocommerce_csv_product_import_mapping_options', array( $brands_admin, 'add_column_to_importer_exporter' ), 10 );
+			add_filter( 'woocommerce_csv_product_import_mapping_default_columns', array( $brands_admin, 'add_default_column_mapping' ), 10 );
+			add_filter( 'woocommerce_product_importer_formatting_callbacks', array( $brands_admin, 'add_formatting_callback' ), 10, 2 );
+			add_filter( 'woocommerce_product_import_inserted_product_object', array( $brands_admin, 'process_import' ), 10, 2 );
+		}
+	}
+
+	/**
+	 * Ensure brands callbacks are registered before instantiating the importer.
+	 *
+	 * @param string $file File path.
+	 * @param array  $args Importer arguments.
+	 * @return \WC_Product_CSV_Importer
+	 */
+	public static function get_importer( $file, $args = array() ) {
+		self::ensure_brands_support();
+		return parent::get_importer( $file, $args );
+	}
+
+	/**
 	 * Output the wizard header.
 	 *
 	 * Replaces WooCommerce's admin `.wrap` chrome with a light container (the StoreSuite shell wraps this).
@@ -309,7 +367,7 @@ class ProductImportWizard extends \WC_Product_CSV_Importer_Controller {
 			'general'   => array( 'id', 'type', 'sku', 'global_unique_id', 'name', 'published', 'featured', 'catalog_visibility', 'short_description', 'description', 'reviews_allowed', 'purchase_note', 'menu_order', 'cogs_value' ),
 			'pricing'   => array( 'regular_price', 'sale_price', 'date_on_sale_from', 'date_on_sale_to', 'tax_status', 'tax_class' ),
 			'inventory' => array( 'stock_status', 'stock_quantity', 'backorders', 'low_stock_amount', 'sold_individually', 'weight', 'length', 'width', 'height', 'shipping_class_id' ),
-			'linked'    => array( 'category_ids', 'tag_ids', 'tag_ids_spaces', 'images', 'parent_id', 'upsell_ids', 'cross_sell_ids', 'grouped_products' ),
+			'linked'    => array( 'category_ids', 'tag_ids', 'tag_ids_spaces', 'brand_ids', 'images', 'parent_id', 'upsell_ids', 'cross_sell_ids', 'grouped_products' ),
 			'downloads' => array( 'product_url', 'button_text', 'download_limit', 'download_expiry' ),
 		);
 

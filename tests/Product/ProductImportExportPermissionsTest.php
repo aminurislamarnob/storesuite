@@ -749,6 +749,35 @@ class ProductImportExportPermissionsTest extends StoreSuiteAjaxTestCase {
 	}
 
 	/**
+	 * Frontend CSV mapping registers WooCommerce Brands so the Brands column
+	 * auto-maps to brand_ids even when is_admin() is false.
+	 *
+	 * @return void
+	 */
+	public function test_frontend_import_wizard_maps_brands_column() {
+		if ( ! taxonomy_exists( 'product_brand' ) ) {
+			$this->markTestSkipped( 'WooCommerce Brands taxonomy is not registered.' );
+		}
+
+		$wizard = new \PluginizeLab\StoreSuite\Product\ProductImportWizard();
+
+		$auto_map = new \ReflectionMethod( $wizard, 'auto_map_columns' );
+		$auto_map->setAccessible( true );
+		$mapped = $auto_map->invoke( $wizard, array( 'Name', 'Brands' ) );
+
+		$this->assertSame( 'brand_ids', $mapped[1] );
+
+		$get_options = new \ReflectionMethod( $wizard, 'get_mapping_options' );
+		$get_options->setAccessible( true );
+		$options = $get_options->invoke( $wizard, 'brand_ids' );
+
+		$this->assertArrayHasKey( 'brand_ids', $options );
+
+		$exporter = new \PluginizeLab\StoreSuite\Product\ProductExporter();
+		$this->assertArrayHasKey( 'brand_ids', $exporter->get_default_column_names() );
+	}
+
+	/**
 	 * The import page as the current user sees it.
 	 *
 	 * @return string

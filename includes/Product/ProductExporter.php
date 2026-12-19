@@ -25,8 +25,42 @@ class ProductExporter extends \WC_Product_CSV_Exporter {
 	 * `WC_Admin_Exporters::get_product_types()`.
 	 */
 	public function __construct() {
+		self::ensure_brands_support();
 		\WC_CSV_Batch_Exporter::__construct();
 		$this->set_product_types_to_export( array_merge( array_keys( wc_get_product_types() ), array( 'variation' ) ) );
+	}
+
+	/**
+	 * Load WooCommerce's brands admin export callbacks when running outside wp-admin.
+	 *
+	 * @return void
+	 */
+	public static function ensure_brands_support() {
+		if ( ! taxonomy_exists( 'product_brand' ) || ! defined( 'WC_ABSPATH' ) ) {
+			return;
+		}
+
+		if ( ! class_exists( '\WC_Brands_Admin', false ) ) {
+			$file = WC_ABSPATH . 'includes/admin/class-wc-admin-brands.php';
+			if ( ! file_exists( $file ) ) {
+				return;
+			}
+			include_once $file;
+		}
+
+		$brands_admin = isset( $GLOBALS['WC_Brands_Admin'] ) && $GLOBALS['WC_Brands_Admin'] instanceof \WC_Brands_Admin
+			? $GLOBALS['WC_Brands_Admin']
+			: null;
+
+		if ( ! $brands_admin ) {
+			return;
+		}
+
+		if ( ! has_filter( 'woocommerce_product_export_column_names', array( $brands_admin, 'add_column_to_importer_exporter' ) ) ) {
+			add_filter( 'woocommerce_product_export_column_names', array( $brands_admin, 'add_column_to_importer_exporter' ), 10 );
+			add_filter( 'woocommerce_product_export_product_default_columns', array( $brands_admin, 'add_column_to_importer_exporter' ), 10 );
+			add_filter( 'woocommerce_product_export_product_column_brand_ids', array( $brands_admin, 'get_column_value_brand_ids' ), 10, 2 );
+		}
 	}
 
 	/**

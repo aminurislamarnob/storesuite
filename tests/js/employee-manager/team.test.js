@@ -338,6 +338,47 @@ describe( 'EmployeeList', () => {
 		expect( trigger ).toHaveFocus();
 	} );
 
+	it( 'navigates row menu items with ArrowDown, ArrowUp, Home and End', async () => {
+		const user = userEvent.setup();
+		render( <EmployeeList /> );
+		const row = await rowFor( 'Rina Islam' );
+		const trigger = within( row ).getByRole( 'button', {
+			name: 'Actions for Rina Islam',
+		} );
+
+		trigger.focus();
+		await user.keyboard( '{ArrowDown}' );
+		expect( trigger ).toHaveAttribute( 'aria-expanded', 'true' );
+		expect(
+			within( row ).getByRole( 'link', { name: 'View activity' } )
+		).toHaveFocus();
+
+		await user.keyboard( '{ArrowDown}' );
+		expect(
+			within( row ).getByRole( 'button', { name: 'Edit' } )
+		).toHaveFocus();
+
+		await user.keyboard( '{End}' );
+		expect(
+			within( row ).getByRole( 'button', { name: 'Remove' } )
+		).toHaveFocus();
+
+		await user.keyboard( '{ArrowDown}' );
+		expect(
+			within( row ).getByRole( 'link', { name: 'View activity' } )
+		).toHaveFocus();
+
+		await user.keyboard( '{ArrowUp}' );
+		expect(
+			within( row ).getByRole( 'button', { name: 'Remove' } )
+		).toHaveFocus();
+
+		await user.keyboard( '{Home}' );
+		expect(
+			within( row ).getByRole( 'link', { name: 'View activity' } )
+		).toHaveFocus();
+	} );
+
 	it( 'asks before suspending and keeps focus on the row', async () => {
 		const user = userEvent.setup();
 		api.updateEmployee.mockResolvedValue(

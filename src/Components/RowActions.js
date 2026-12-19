@@ -32,15 +32,34 @@ export default function RowActions( { label, actions, buttonRef } ) {
 	const localTriggerRef = useRef( null );
 	const triggerRef = buttonRef || localTriggerRef;
 	const menuRef = useRef( null );
+	const pendingFocusRef = useRef( null );
+
+	function getMenuItems() {
+		if ( ! menuRef.current ) {
+			return [];
+		}
+		return Array.from(
+			menuRef.current.querySelectorAll( 'a[href], button:not(:disabled)' )
+		).filter( ( item ) => ! item.hidden );
+	}
 
 	useLayoutEffect( () => {
 		if ( ! open ) {
 			return undefined;
 		}
-		return window.StoreSuiteRowActions?.float(
+		const release = window.StoreSuiteRowActions?.float(
 			triggerRef.current,
 			menuRef.current
 		);
+		if ( pendingFocusRef.current ) {
+			const target = pendingFocusRef.current;
+			pendingFocusRef.current = null;
+			const items = getMenuItems();
+			if ( items.length ) {
+				items[ target === 'last' ? items.length - 1 : 0 ].focus();
+			}
+		}
+		return release;
 	}, [ open, triggerRef ] );
 
 	useEffect( () => {
@@ -56,19 +75,70 @@ export default function RowActions( { label, actions, buttonRef } ) {
 		return () => document.removeEventListener( 'click', closeOutside );
 	}, [ open ] );
 
+	function handleKeyDown( event ) {
+		if ( event.key === 'Escape' && open ) {
+			event.preventDefault();
+			event.stopPropagation();
+			setOpen( false );
+			triggerRef.current.focus();
+			return;
+		}
+
+		const isArrowDown = event.key === 'ArrowDown';
+		const isArrowUp = event.key === 'ArrowUp';
+		const isHome = event.key === 'Home';
+		const isEnd = event.key === 'End';
+		if ( ! isArrowDown && ! isArrowUp && ! isHome && ! isEnd ) {
+			return;
+		}
+
+		const onTrigger = event.target === triggerRef.current;
+		if ( onTrigger && ( isArrowDown || isArrowUp ) ) {
+			event.preventDefault();
+			if ( ! open ) {
+				pendingFocusRef.current = isArrowDown ? 'first' : 'last';
+				setOpen( true );
+				return;
+			}
+			const items = getMenuItems();
+			if ( items.length ) {
+				items[ isArrowDown ? 0 : items.length - 1 ].focus();
+			}
+			return;
+		}
+
+		if (
+			! open ||
+			onTrigger ||
+			! menuRef.current?.contains( event.target )
+		) {
+			return;
+		}
+
+		const items = getMenuItems();
+		if ( ! items.length ) {
+			return;
+		}
+
+		event.preventDefault();
+		const currentIndex = items.indexOf( event.target );
+		if ( isHome ) {
+			items[ 0 ].focus();
+		} else if ( isEnd ) {
+			items[ items.length - 1 ].focus();
+		} else if ( isArrowDown ) {
+			items[ ( currentIndex + 1 ) % items.length ].focus();
+		} else if ( isArrowUp ) {
+			items[ ( currentIndex - 1 + items.length ) % items.length ].focus();
+		}
+	}
+
 	return (
-		// eslint-disable-next-line jsx-a11y/no-static-element-interactions -- Escape closes the menu from any item inside it.
+		// eslint-disable-next-line jsx-a11y/no-static-element-interactions -- Keyboard navigation (Escape, ArrowUp, ArrowDown, Home, End) manages focus across the menu.
 		<div
 			ref={ wrapperRef }
 			className="storesuite-dropdown storesuite-row-actions"
-			onKeyDown={ ( event ) => {
-				if ( event.key === 'Escape' && open ) {
-					event.preventDefault();
-					event.stopPropagation();
-					setOpen( false );
-					triggerRef.current.focus();
-				}
-			} }
+			onKeyDown={ handleKeyDown }
 		>
 			<button
 				ref={ triggerRef }

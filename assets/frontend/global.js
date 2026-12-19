@@ -360,8 +360,17 @@
 			const disclosure = '.storesuite-row-actions';
 			const trigger = '.storesuite-row-actions-trigger';
 			const expandedTrigger = trigger + '[aria-expanded="true"]';
+			const menuItemSelector = 'a[href], button:not(:disabled)';
 			const $document = $( document );
 			const releases = new WeakMap();
+
+			function getMenuItems( menu ) {
+				return Array.from(
+					menu.querySelectorAll( menuItemSelector )
+				).filter( function ( item ) {
+					return ! item.hidden && item.offsetParent !== null;
+				} );
+			}
 
 			function setExpanded( $button, expanded ) {
 				const menu = $button
@@ -370,7 +379,7 @@
 					.prop( 'hidden', ! expanded )[ 0 ];
 
 				if ( ! menu ) {
-					return;
+					return null;
 				}
 				if ( releases.has( menu ) ) {
 					releases.get( menu )();
@@ -379,6 +388,7 @@
 				if ( expanded ) {
 					releases.set( menu, floatRowMenu( $button[ 0 ], menu ) );
 				}
+				return menu;
 			}
 
 			$document.on( 'click', trigger, function () {
@@ -402,19 +412,90 @@
 				'keydown storesuite:close-row-actions',
 				disclosure,
 				function ( event ) {
-					if ( event.type === 'keydown' && event.key !== 'Escape' ) {
+					const $container = $( this );
+					const $trigger = $container.children( trigger );
+					if ( ! $trigger.length ) {
 						return;
 					}
 
-					const $button = $( this ).children( expandedTrigger );
-					if ( ! $button.length ) {
+					if (
+						event.type === 'storesuite:close-row-actions' ||
+						event.key === 'Escape'
+					) {
+						const $openButton =
+							$container.children( expandedTrigger );
+						if ( ! $openButton.length ) {
+							return;
+						}
+
+						event.preventDefault();
+						event.stopPropagation();
+						$openButton[ 0 ].focus();
+						setExpanded( $openButton, false );
+						return;
+					}
+
+					if ( event.type !== 'keydown' ) {
+						return;
+					}
+
+					const isArrowDown = event.key === 'ArrowDown';
+					const isArrowUp = event.key === 'ArrowUp';
+					const isHome = event.key === 'Home';
+					const isEnd = event.key === 'End';
+					if ( ! isArrowDown && ! isArrowUp && ! isHome && ! isEnd ) {
+						return;
+					}
+
+					const isOpen = $trigger.is( expandedTrigger );
+					const onTrigger = event.target === $trigger[ 0 ];
+
+					if ( onTrigger && ( isArrowDown || isArrowUp ) ) {
+						event.preventDefault();
+						const menu = isOpen
+							? $trigger.siblings(
+									'.storesuite-dropdown-menu'
+							  )[ 0 ]
+							: setExpanded( $trigger, true );
+						if ( ! menu ) {
+							return;
+						}
+						const items = getMenuItems( menu );
+						if ( items.length ) {
+							items[ isArrowDown ? 0 : items.length - 1 ].focus();
+						}
+						return;
+					}
+
+					if ( ! isOpen || onTrigger ) {
+						return;
+					}
+
+					const menu = $trigger.siblings(
+						'.storesuite-dropdown-menu'
+					)[ 0 ];
+					if ( ! menu || ! menu.contains( event.target ) ) {
+						return;
+					}
+
+					const items = getMenuItems( menu );
+					if ( ! items.length ) {
 						return;
 					}
 
 					event.preventDefault();
-					event.stopPropagation();
-					$button[ 0 ].focus();
-					setExpanded( $button, false );
+					const currentIndex = items.indexOf( event.target );
+					if ( isHome ) {
+						items[ 0 ].focus();
+					} else if ( isEnd ) {
+						items[ items.length - 1 ].focus();
+					} else if ( isArrowDown ) {
+						items[ ( currentIndex + 1 ) % items.length ].focus();
+					} else if ( isArrowUp ) {
+						items[
+							( currentIndex - 1 + items.length ) % items.length
+						].focus();
+					}
 				}
 			);
 		},
@@ -422,9 +503,8 @@
 
 	/**
 	 * Float an open row menu over the page, under its trigger (over it when
-	 * the window has no room below), so the menu neither stretches its row
-	 * nor is cut off by the table's scroll box. A menu the layout shows in
-	 * place (the phone card layout) is left where it is.
+	 * the window has more room above), so the menu neither stretches its row
+	 * nor is cut off by the table's scroll box or phone viewport edge.
 	 *
 	 * @param {HTMLElement} trigger The button that opened the menu.
 	 * @param {HTMLElement} menu    The open menu.
@@ -444,7 +524,7 @@
 		}
 
 		function clear() {
-			[ 'position', 'top', 'left', 'right', 'bottom' ].forEach(
+			[ 'position', 'top', 'left', 'right', 'bottom', 'z-index' ].forEach(
 				function ( property ) {
 					menu.style.removeProperty( property );
 				}
@@ -478,12 +558,20 @@
 			}
 
 			menu.style.position = 'fixed';
+			menu.style.zIndex = '1000';
 			menu.style.top =
 				( below
 					? anchor.bottom + gap
 					: anchor.top - gap - Math.min( height, room ) ) + 'px';
+			const maxLeft = Math.max(
+				margin,
+				window.innerWidth - margin - menu.offsetWidth
+			);
 			menu.style.left =
-				Math.max( margin, anchor.right - menu.offsetWidth ) + 'px';
+				Math.min(
+					maxLeft,
+					Math.max( margin, anchor.right - menu.offsetWidth )
+				) + 'px';
 			menu.style.right = 'auto';
 			menu.style.bottom = 'auto';
 		}

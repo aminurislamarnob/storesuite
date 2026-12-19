@@ -337,7 +337,7 @@
 		padding: 8px 16px;
 		border: 1px solid var( --storesuite-border-color );
 		border-radius: 8px;
-		background: #fff;
+		background: var( --storesuite-surface-bg );
 	}
 
 	.storesuite-review-list-region,
@@ -471,14 +471,9 @@
 		display: none;
 	}
 
-	.storesuite-list-table .storesuite-dropdown {
-		display: contents;
-	}
-
+	/* Keep row action dropdown menus floating cleanly over phone cards via floatRowMenu() */
 	.storesuite-list-table .storesuite-dropdown-menu {
-		position: static;
-		width: 100%;
-		box-shadow: none;
+		max-width: calc( 100vw - 16px );
 	}
 
 	.storesuite-crm-toolbar .storesuite-table-search-input {

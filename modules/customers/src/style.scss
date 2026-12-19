@@ -16,23 +16,23 @@
 	color: var(--storesuite-text-color);
 }
 
-.storesuite-crm .storesuite-badge {
+:root:not([data-theme="dark"]) .storesuite-crm .storesuite-badge {
 	color: #4b5563;
 }
 
-.storesuite-crm .storesuite-badge.storesuite-badge-info {
+:root:not([data-theme="dark"]) .storesuite-crm .storesuite-badge.storesuite-badge-info {
 	color: #4338ca;
 }
 
-.storesuite-crm .storesuite-badge.storesuite-badge-success {
+:root:not([data-theme="dark"]) .storesuite-crm .storesuite-badge.storesuite-badge-success {
 	color: #065f46;
 }
 
-.storesuite-crm .storesuite-badge.storesuite-badge-warning {
+:root:not([data-theme="dark"]) .storesuite-crm .storesuite-badge.storesuite-badge-warning {
 	color: #854d0e;
 }
 
-.storesuite-crm .storesuite-badge.storesuite-badge-danger {
+:root:not([data-theme="dark"]) .storesuite-crm .storesuite-badge.storesuite-badge-danger {
 	color: #9f1239;
 }
 
@@ -94,7 +94,7 @@
 	select.storesuite-form-control {
 		appearance: none;
 		padding-inline-end: 26px;
-		background-color: #fff;
+		background-color: var(--storesuite-surface-bg);
 		text-overflow: ellipsis;
 	}
 }
@@ -155,7 +155,7 @@
 		padding: 0;
 		border: 0;
 		border-radius: 5px;
-		background: #fff;
+		background: var(--storesuite-surface-bg);
 		color: var(--storesuite-text-color);
 		font: inherit;
 		cursor: pointer;
@@ -393,6 +393,49 @@
 	}
 }
 
+.storesuite-tags-reuse {
+	margin-top: 14px;
+	padding-top: 12px;
+	border-top: 1px solid var(--storesuite-border-color);
+}
+
+.storesuite-tags-reuse-label {
+	margin: 0 0 8px;
+	color: var(--storesuite-text-color);
+	font-size: 12px;
+	font-weight: 500;
+}
+
+.storesuite-tags-suggestions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	list-style: none;
+	margin: 0;
+	padding: 0;
+}
+
+.storesuite-badge.storesuite-tag-suggestion {
+	gap: 4px;
+	border: 1px dashed var(--storesuite-border-color);
+	text-transform: none;
+	cursor: pointer;
+	font: inherit;
+	font-size: 12px;
+	line-height: 1.3;
+
+	&:hover:not(:disabled),
+	&:focus-visible {
+		border-color: var(--storesuite-primary-bg);
+		color: var(--storesuite-primary-bg);
+	}
+
+	&:disabled {
+		opacity: 0.6;
+		cursor: wait;
+	}
+}
+
 .storesuite-crm-note-form {
 	margin-bottom: 16px;
 }
@@ -421,6 +464,11 @@
 	&:focus-visible {
 		text-decoration: underline;
 	}
+}
+
+[data-theme="dark"] .storesuite-crm-delete-note,
+[data-theme="dark"] .storesuite-crm-modal .storesuite-crm-field-error {
+	color: #fb7185;
 }
 
 .storesuite-note-body {

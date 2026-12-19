@@ -1,9 +1,9 @@
-import { useEffect, useRef, useState } from '@wordpress/element';
+import { useEffect, useId, useRef, useState } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { Notice, Spinner } from '@wordpress/components';
 import Card from './card';
 import Field from './field';
-import { fetchCustomerTags, setCustomerTags } from '../api';
+import { fetchCustomerTags, fetchTags, setCustomerTags } from '../api';
 
 /**
  * A customer's manual tags. Adding and removing need Customers edit;
@@ -15,12 +15,14 @@ import { fetchCustomerTags, setCustomerTags } from '../api';
  */
 export default function TagsEditor( { customerId, canEdit = false } ) {
 	const [ tags, setTags ] = useState( null );
+	const [ allTags, setAllTags ] = useState( [] );
 	const [ input, setInput ] = useState( '' );
 	const [ saving, setSaving ] = useState( false );
 	const [ error, setError ] = useState( '' );
 	const [ retry, setRetry ] = useState( 0 );
 	const [ status, setStatus ] = useState( '' );
 	const form = useRef( null );
+	const suggestionsId = useId();
 
 	useEffect( () => {
 		let active = true;
@@ -40,13 +42,38 @@ export default function TagsEditor( { customerId, canEdit = false } ) {
 		};
 	}, [ customerId, retry ] );
 
+	useEffect( () => {
+		if ( ! canEdit ) {
+			return undefined;
+		}
+		let active = true;
+		fetchTags()
+			.then( ( list ) => {
+				if ( active && Array.isArray( list ) ) {
+					setAllTags( list );
+				}
+			} )
+			.catch( () => {} );
+		return () => {
+			active = false;
+		};
+	}, [ canEdit, retry ] );
+
 	async function save( names, message ) {
 		setError( '' );
 		setStatus( '' );
 		setSaving( true );
 		try {
-			setTags( await setCustomerTags( customerId, names ) );
+			const updated = await setCustomerTags( customerId, names );
+			setTags( updated );
 			setStatus( message );
+			fetchTags()
+				.then( ( list ) => {
+					if ( Array.isArray( list ) ) {
+						setAllTags( list );
+					}
+				} )
+				.catch( () => {} );
 			return true;
 		} catch ( failure ) {
 			setError(
@@ -60,14 +87,16 @@ export default function TagsEditor( { customerId, canEdit = false } ) {
 		}
 	}
 
-	async function add( event ) {
-		event.preventDefault();
-		const name = input.trim().replace( /,$/, '' );
+	async function addTagByName( rawName ) {
+		const name = rawName.trim().replace( /,$/, '' );
 		const existing = tags.map( ( tag ) => tag.name );
+		const hasTag = existing.some(
+			( item ) => item.toLowerCase() === name.toLowerCase()
+		);
 		if (
 			name &&
 			! saving &&
-			( existing.includes( name ) ||
+			( hasTag ||
 				( await save(
 					[ ...existing, name ],
 					__( 'Tag added.', 'storesuite' )
@@ -76,6 +105,24 @@ export default function TagsEditor( { customerId, canEdit = false } ) {
 			setInput( '' );
 		}
 	}
+
+	async function add( event ) {
+		event.preventDefault();
+		await addTagByName( input );
+	}
+
+	const assignedNames = new Set(
+		( tags || [] ).map( ( tag ) => tag.name.toLowerCase() )
+	);
+	const availableTags = allTags.filter(
+		( tag ) => ! assignedNames.has( tag.name.toLowerCase() )
+	);
+	const query = input.trim().toLowerCase();
+	const suggestedTags = query
+		? availableTags.filter( ( tag ) =>
+				tag.name.toLowerCase().includes( query )
+			)
+		: availableTags;
 
 	return (
 		<Card title={ __( 'Manual tags', 'storesuite' ) }>
@@ -99,7 +146,7 @@ export default function TagsEditor( { customerId, canEdit = false } ) {
 											setRetry( retry + 1 );
 										},
 									},
-							  ]
+								]
 					}
 				>
 					{ error }
@@ -155,26 +202,84 @@ export default function TagsEditor( { customerId, canEdit = false } ) {
 						<p>{ __( 'No tags yet.', 'storesuite' ) }</p>
 					) }
 					{ canEdit && (
-						<form
-							ref={ form }
-							className="storesuite-crm-tag-form"
-							onSubmit={ add }
-						>
-							<Field
-								label={ __( 'New tag', 'storesuite' ) }
-								name="tag"
-								value={ input }
-								onChange={ setInput }
-								maxLength={ 100 }
-							/>
-							<button
-								className="my-storesuite-button"
-								type="submit"
-								disabled={ saving || ! input.trim() }
+						<>
+							<form
+								ref={ form }
+								className="storesuite-crm-tag-form"
+								onSubmit={ add }
 							>
-								{ __( 'Add tag', 'storesuite' ) }
-							</button>
-						</form>
+								<Field
+									label={ __( 'New tag', 'storesuite' ) }
+									name="tag"
+									value={ input }
+									onChange={ setInput }
+									maxLength={ 100 }
+									list={
+										availableTags.length
+											? suggestionsId
+											: undefined
+									}
+									autoComplete="off"
+								/>
+								{ availableTags.length > 0 && (
+									<datalist id={ suggestionsId }>
+										{ availableTags.map( ( tag ) => (
+											<option
+												key={ tag.id }
+												value={ tag.name }
+											/>
+										) ) }
+									</datalist>
+								) }
+								<button
+									className="my-storesuite-button"
+									type="submit"
+									disabled={ saving || ! input.trim() }
+								>
+									{ __( 'Add tag', 'storesuite' ) }
+								</button>
+							</form>
+							{ suggestedTags.length > 0 && (
+								<div className="storesuite-tags-reuse">
+									<p className="storesuite-tags-reuse-label">
+										{ __( 'Existing tags', 'storesuite' ) }
+									</p>
+									<ul
+										className="storesuite-tags-suggestions"
+										aria-label={ __(
+											'Existing tags',
+											'storesuite'
+										) }
+									>
+										{ suggestedTags.map( ( tag ) => (
+											<li key={ tag.id }>
+												<button
+													type="button"
+													className="storesuite-badge storesuite-tag-suggestion"
+													disabled={ saving }
+													aria-label={ sprintf(
+														/* translators: %s: tag name. */
+														__(
+															'Add %s tag',
+															'storesuite'
+														),
+														tag.name
+													) }
+													onClick={ () =>
+														addTagByName( tag.name )
+													}
+												>
+													<span aria-hidden="true">
+														+
+													</span>
+													<span>{ tag.name }</span>
+												</button>
+											</li>
+										) ) }
+									</ul>
+								</div>
+							) }
+						</>
 					) }
 				</>
 			) }
