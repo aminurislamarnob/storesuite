@@ -78,3 +78,62 @@ it( 'deactivates a module without a warning straight away', async () => {
 		path: '/storesuite/v1/modules/inventory-manager/deactivate',
 	} );
 } );
+
+it( 'renders icon-only video guide and documentation links in the card header when URLs are present', async () => {
+	apiFetch.mockResolvedValueOnce( [
+		{
+			slug: 'customers',
+			name: 'Customer CRM',
+			active: true,
+			has_settings: true,
+			settings_route: '/settings/customers',
+			video_url:
+				'https://www.youtube.com/watch?v=5u2DEPj_6PY&list=PLRXm-XxYUr5g',
+			doc_url: 'https://storesuite.dev/docs/customers/',
+		},
+		{
+			slug: 'plain',
+			name: 'Plain Module',
+			active: true,
+			has_settings: false,
+			video_url: '',
+			doc_url: '',
+		},
+	] );
+	render( <ModulesSettings /> );
+
+	const videoLink = await screen.findByRole( 'link', {
+		name: 'Watch Customer CRM video guide',
+	} );
+	expect( videoLink ).toHaveAttribute(
+		'href',
+		'https://www.youtube.com/watch?v=5u2DEPj_6PY&list=PLRXm-XxYUr5g'
+	);
+	expect( videoLink ).toHaveAttribute( 'target', '_blank' );
+	expect( videoLink ).toHaveAttribute( 'rel', 'noopener noreferrer' );
+	expect(
+		videoLink.closest( '.storesuite-module-card__head' )
+	).not.toBeNull();
+	expect( videoLink ).not.toHaveClass( 'is-secondary' );
+
+	const docLink = screen.getByRole( 'link', {
+		name: 'Read Customer CRM documentation',
+	} );
+	expect( docLink ).toHaveAttribute(
+		'href',
+		'https://storesuite.dev/docs/customers/'
+	);
+	expect( docLink ).toHaveAttribute( 'target', '_blank' );
+	expect( docLink ).toHaveAttribute( 'rel', 'noopener noreferrer' );
+	expect( docLink.closest( '.storesuite-module-card__head' ) ).not.toBeNull();
+	expect( docLink ).not.toHaveClass( 'is-secondary' );
+
+	expect(
+		screen.queryByRole( 'link', { name: 'Watch Plain Module video guide' } )
+	).not.toBeInTheDocument();
+	expect(
+		screen.queryByRole( 'link', {
+			name: 'Read Plain Module documentation',
+		} )
+	).not.toBeInTheDocument();
+} );

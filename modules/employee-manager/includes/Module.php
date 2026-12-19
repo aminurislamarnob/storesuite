@@ -445,6 +445,20 @@ class Module extends BaseModule {
 	/**
 	 * {@inheritDoc}
 	 */
+	public function get_video_url() {
+		return 'https://www.youtube.com/watch?v=UzBZsLvicqI&list=PLRXm-XxYUr5g';
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function get_doc_url() {
+		return 'https://storesuite.dev/docs/team/';
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
 	public function get_settings_section() {
 		return array(
 			'label'       => __( 'Team', 'storesuite' ),

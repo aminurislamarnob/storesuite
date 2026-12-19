@@ -143,9 +143,36 @@ class ModulesController extends WP_REST_Controller {
 			'missing_requirements' => $missing,
 			'has_settings'         => (bool) $module->has_settings(),
 			'settings_route'       => SettingsRegistry::get_module_settings_route( $module, $missing ),
+			'video_url'            => $this->sanitize_external_url( $module->get_video_url() ),
+			'doc_url'              => $this->sanitize_external_url( $module->get_doc_url() ),
 			'admin_tabs'           => $missing ? array() : $this->sanitize_admin_tabs( $module->get_admin_tabs() ),
 			'deactivation_warning' => (string) $module->get_deactivation_warning(),
 		);
+	}
+
+	/**
+	 * Validate an external module resource URL (video guide or docs) so only
+	 * safe http(s) URLs reach the React app.
+	 *
+	 * @param mixed $url Raw value returned by the module.
+	 * @return string Valid http(s) URL, or empty string.
+	 */
+	private function sanitize_external_url( $url ) {
+		if ( ! is_string( $url ) ) {
+			return '';
+		}
+
+		$url = trim( $url );
+		if ( '' === $url ) {
+			return '';
+		}
+
+		$sanitized = esc_url_raw( $url, array( 'http', 'https' ) );
+		if ( '' === $sanitized || ! wp_http_validate_url( $sanitized ) ) {
+			return '';
+		}
+
+		return $sanitized;
 	}
 
 	/**

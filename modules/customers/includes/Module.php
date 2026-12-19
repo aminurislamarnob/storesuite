@@ -283,6 +283,20 @@ class Module extends BaseModule {
 	/**
 	 * {@inheritDoc}
 	 */
+	public function get_video_url() {
+		return 'https://www.youtube.com/watch?v=5u2DEPj_6PY&list=PLRXm-XxYUr5g';
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function get_doc_url() {
+		return 'https://storesuite.dev/docs/customers/';
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
 	public function get_settings_section() {
 		return array(
 			'label'       => __( 'Customers', 'storesuite' ),

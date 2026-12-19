@@ -19,7 +19,13 @@ import { store as noticesStore } from '@wordpress/notices';
 /**
  * Internal dependencies
  */
-import { CheckBadgeIcon, ExclamationCircleIcon, GearIcon } from './icons';
+import {
+	BookOpenIcon,
+	CheckBadgeIcon,
+	ExclamationCircleIcon,
+	GearIcon,
+	PlayCircleIcon,
+} from './icons';
 import { getSectionIcon } from './sectionIcons';
 import {
 	MODULES_CHANGED_EVENT,
@@ -265,6 +271,53 @@ const ModulesSettings = () => {
 												</span>
 											) }
 										</div>
+										{ ( module.video_url ||
+											module.doc_url ) && (
+											<div className="storesuite-module-card__resources">
+												{ !! module.video_url && (
+													<Button
+														className="storesuite-module-card__resource-link storesuite-module-card__video-btn"
+														href={
+															module.video_url
+														}
+														target="_blank"
+														rel="noopener noreferrer"
+														icon={
+															<PlayCircleIcon />
+														}
+														label={ sprintf(
+															// translators: %s is the module name.
+															__(
+																'Watch %s video guide',
+																'storesuite'
+															),
+															module.name
+														) }
+														showTooltip
+													/>
+												) }
+												{ !! module.doc_url && (
+													<Button
+														className="storesuite-module-card__resource-link storesuite-module-card__doc-btn"
+														href={ module.doc_url }
+														target="_blank"
+														rel="noopener noreferrer"
+														icon={
+															<BookOpenIcon />
+														}
+														label={ sprintf(
+															// translators: %s is the module name.
+															__(
+																'Read %s documentation',
+																'storesuite'
+															),
+															module.name
+														) }
+														showTooltip
+													/>
+												) }
+											</div>
+										) }
 									</div>
 
 									{ module.description && (

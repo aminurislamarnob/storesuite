@@ -298,4 +298,45 @@ class ModulesControllerTest extends ModuleRestTestCase {
 		$this->assertSame( 200, $response->get_status() );
 		$this->assertSame( array(), $response->get_data()['values'] );
 	}
+
+	public function test_list_sanitizes_video_and_doc_urls_and_rejects_unsafe_schemes() {
+		$valid = new class( 'with-links' ) extends FixtureModule {
+			public function get_video_url() {
+				return 'https://www.youtube.com/watch?v=5u2DEPj_6PY&list=PLRXm-XxYUr5g';
+			}
+
+			public function get_doc_url() {
+				return 'https://storesuite.dev/docs/customers/';
+			}
+		};
+		$unsafe = new class( 'bad-links' ) extends FixtureModule {
+			public function get_video_url() {
+				return 'javascript:alert(1)';
+			}
+
+			public function get_doc_url() {
+				return 'data:text/html,<script>alert(1)</script>';
+			}
+		};
+		$this->install_fixtures( array( $valid, $unsafe ) );
+
+		$response = $this->dispatch( 'GET', '/modules' );
+		$this->assertSame( 200, $response->get_status() );
+
+		$by_slug = array();
+		foreach ( $response->get_data() as $item ) {
+			$by_slug[ $item['slug'] ] = $item;
+		}
+
+		$this->assertSame(
+			'https://www.youtube.com/watch?v=5u2DEPj_6PY&list=PLRXm-XxYUr5g',
+			$by_slug['with-links']['video_url']
+		);
+		$this->assertSame(
+			'https://storesuite.dev/docs/customers/',
+			$by_slug['with-links']['doc_url']
+		);
+		$this->assertSame( '', $by_slug['bad-links']['video_url'] );
+		$this->assertSame( '', $by_slug['bad-links']['doc_url'] );
+	}
 }

@@ -86,6 +86,24 @@ abstract class Module {
 	}
 
 	/**
+	 * Optional video walkthrough URL shown as a play button on the Modules card.
+	 *
+	 * @return string
+	 */
+	public function get_video_url() {
+		return '';
+	}
+
+	/**
+	 * Optional documentation URL shown as a docs button on the Modules card.
+	 *
+	 * @return string
+	 */
+	public function get_doc_url() {
+		return '';
+	}
+
+	/**
 	 * Module version.
 	 *
 	 * @return string
