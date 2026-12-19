@@ -12,7 +12,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-if ( ! current_user_can( 'manage_woocommerce' ) ) {
+if ( ! storesuite_current_user_can( 'products', 'view' ) ) {
 	return;
 }
 

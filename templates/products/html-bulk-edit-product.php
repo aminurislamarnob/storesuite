@@ -21,7 +21,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 <div id="woocommerce-fields-bulk" class="storesuite-product-bulk-wc-fields">
 
-	<?php do_action( 'woocommerce_product_bulk_edit_start' ); ?>
+	<?php \PluginizeLab\StoreSuite\Product\ProductBulkEdit::render_extension_fields( 'start' ); ?>
 
 	<div class="row">
 		<div class="col-md-6">
@@ -383,7 +383,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 		</div>
 	</div>
 
-	<?php do_action( 'woocommerce_product_bulk_edit_end' ); ?>
+	<?php \PluginizeLab\StoreSuite\Product\ProductBulkEdit::render_extension_fields( 'end' ); ?>
 
 	<input type="hidden" name="woocommerce_bulk_edit" value="1" />
 	<input type="hidden" name="woocommerce_quick_edit_nonce" value="<?php echo esc_attr( wp_create_nonce( 'woocommerce_quick_edit_nonce' ) ); ?>" />

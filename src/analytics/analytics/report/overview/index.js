@@ -12,6 +12,7 @@ import { getAllowedIntervalsForQuery } from '@woocommerce/date';
 import { getHistory, getPersistedQuery } from '@woocommerce/navigation';
 import { indicators, filters, advancedFilters } from './config';
 import { storeSuiteConfig } from '../../../config';
+import { isReportAvailable } from '../report-access';
 import ReportChart from '../../components/report-chart';
 import ReportFilters from '../../components/report-filters';
 import OverviewSummary from './overview-summary';
@@ -98,7 +99,12 @@ export default function OverviewReport( { path, query } ) {
 	const visibleIndicators = indicators.filter(
 		( i ) => ! hiddenStats.includes( i.stat )
 	);
-	const visibleCharts = indicators.filter(
+	// A chart reads its report's own stats, so it shows only to users who may
+	// open that report. The summary numbers above come aggregated instead.
+	const chartIndicators = indicators.filter( ( i ) =>
+		isReportAvailable( i.endpoint )
+	);
+	const visibleCharts = chartIndicators.filter(
 		( i ) => ! hiddenCharts.includes( i.stat )
 	);
 	const allowedIntervals = getAllowedIntervalsForQuery( query, defaultDateRange );
@@ -225,7 +231,7 @@ export default function OverviewReport( { path, query } ) {
 								<MenuTitle>
 									{ __( 'Charts', 'storesuite' ) }
 								</MenuTitle>
-								{ indicators.map( ( indicator ) => (
+								{ chartIndicators.map( ( indicator ) => (
 									<MenuItem
 										key={ indicator.stat }
 										checked={

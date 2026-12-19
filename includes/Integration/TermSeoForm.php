@@ -21,9 +21,10 @@ trait TermSeoForm {
 	 * actions and nonces, their add and edit endpoints, what a term is
 	 * called in help texts, the live fields the snippet preview reads (the
 	 * category and brand templates prefix their ids; the tag templates do
-	 * not) and the hidden field holding the term image URL, if any.
+	 * not), the hidden field holding the term image URL, if any, and the
+	 * permission area the form belongs to.
 	 *
-	 * @return array<string, array{slug: string, add: string, edit: string, label: string, fields: array{name: string, slug: string, description: string}, image: string}>
+	 * @return array<string, array{slug: string, add: string, edit: string, label: string, fields: array{name: string, slug: string, description: string}, image: string, area: string}>
 	 */
 	protected function get_term_forms(): array {
 		return array(
@@ -38,6 +39,7 @@ trait TermSeoForm {
 					'description' => '#product_category_description',
 				),
 				'image'  => '#product_category_thumbnail_url',
+				'area'   => 'categories',
 			),
 			'product_tag'   => array(
 				'slug'   => 'product_tag',
@@ -50,6 +52,7 @@ trait TermSeoForm {
 					'description' => '#description',
 				),
 				'image'  => '',
+				'area'   => 'tags',
 			),
 			'product_brand' => array(
 				'slug'   => 'product_brand',
@@ -62,6 +65,7 @@ trait TermSeoForm {
 					'description' => '#product_brand_description',
 				),
 				'image'  => '#product_brand_thumbnail_url',
+				'area'   => 'brands',
 			),
 		);
 	}
@@ -116,6 +120,28 @@ trait TermSeoForm {
 		}
 
 		return (bool) wp_verify_nonce( sanitize_key( wp_unslash( $_POST[ $field ] ) ), $nonce_action );
+	}
+
+	/**
+	 * Whether the current user may save the term's SEO values: the add
+	 * permission of the term's area on the add form (`created_term`), its
+	 * edit permission on the edit form (`edit_term`). Any other action fails
+	 * closed.
+	 *
+	 * @param string $taxonomy Taxonomy being saved.
+	 * @param int    $term_id  Term being saved.
+	 *
+	 * @return bool
+	 */
+	protected function current_user_can_save_term( string $taxonomy, int $term_id ): bool {
+		$action = current_action();
+		$forms  = $this->get_term_forms();
+
+		if ( ( 'created_term' !== $action && 'edit_term' !== $action ) || ! isset( $forms[ $taxonomy ] ) ) {
+			return false;
+		}
+
+		return storesuite_current_user_can( $forms[ $taxonomy ]['area'], 'created_term' === $action ? 'create' : 'edit', $term_id );
 	}
 
 	/**

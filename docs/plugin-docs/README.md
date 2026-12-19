@@ -17,7 +17,11 @@ These guides are written for shop owners and shop managers. Each one walks throu
 | [Attributes](attributes/attributes.md) | Characteristics like Color and Size that power filters and variations |
 | [Orders](orders/orders.md) | Viewing, filtering, creating, and fulfilling orders |
 | [Coupons](coupons/coupons.md) | Building discounts, promotions, and free-shipping offers |
+| [Product Reviews](reviews/reviews.md) | Approving, editing, and replying to reviews, plus your store's rating summary (optional module) |
 | [Analytics & Reports](analytics/analytics.md) | Deep-dive reports on sales, products, taxes, customers, and more |
+| [Customer CRM](customers/customers.md) | Registered and guest customer directory, profiles, order history, reusable tags, private notes, and CSV export (optional module) |
+| [Inventory Manager](inventory/inventory.md) | Central stock list, inline and bulk stock edits, low-stock alerts, CSV export, and stock movement log (optional module) |
+| [Team & Permissions](team/team.md) | Inviting staff, preset and custom roles, granular permissions, Team Login, and the activity log (optional module) |
 | [Notifications](notifications/notifications.md) | The bell in the top bar — new orders, customers, and reviews as they happen |
 | [Dark Mode](dark-mode/dark-mode.md) | Switching the dashboard between light and dark, and choosing the dark look |
 | [Account](account/account.md) | Your profile, address, and password |
@@ -26,7 +30,8 @@ These guides are written for shop owners and shop managers. Each one walks throu
 
 | Guide | What it covers |
 |-------|----------------|
-| [StoreSuite Settings](settings/settings.md) | The **WooCommerce → StoreSuite** admin page: General, Appearance, Pagination, AI, Notifications, and Changelog tabs |
+| [Opt-In Modules](modules/modules.md) | Enabling or disabling bundled modules (**Customer CRM**, **Inventory Manager**, **Employee Manager**, **Product Reviews**) from **WooCommerce → StoreSuite → Modules** |
+| [StoreSuite Settings](settings/settings.md) | The unified **WooCommerce → StoreSuite** sidebar: General, Appearance, Pagination, AI, Notifications, active module settings, and Changelog |
 
 ## Where to Start
 

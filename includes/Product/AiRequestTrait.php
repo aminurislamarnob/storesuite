@@ -64,21 +64,58 @@ trait AiRequestTrait {
 	}
 
 	/**
-	 * Enforce the capability and availability gates for a product AI request.
+	 * The permissions that may use AI on the product form: adding or editing
+	 * a product. (A method: traits hold no constants before PHP 8.2.)
+	 *
+	 * @return string[]
+	 */
+	protected static function product_ai_permissions() {
+		return array( 'products.create', 'products.edit' );
+	}
+
+	/**
+	 * Whether the current user holds any of the given permissions.
+	 *
+	 * @param string[] $permissions `area.action` permissions.
+	 * @return bool
+	 */
+	protected static function can_use_ai( array $permissions ) {
+		foreach ( $permissions as $permission ) {
+			$parts = explode( '.', (string) $permission, 2 );
+			if ( 2 === count( $parts ) && storesuite_current_user_can( $parts[0], $parts[1] ) ) {
+				return true;
+			}
+		}
+
+		return false;
+	}
+
+	/**
+	 * End an AI request unless the current user holds any of the given
+	 * permissions. Call it first, before the nonce check.
+	 *
+	 * @param string[]|null $permissions `area.action` permissions; null for the
+	 *                                  product form's.
+	 * @return void
+	 */
+	protected function require_ai_permission( ?array $permissions = null ) {
+		if ( ! self::can_use_ai( null === $permissions ? self::product_ai_permissions() : $permissions ) ) {
+			storesuite_ajax_forbidden();
+		}
+	}
+
+	/**
+	 * Enforce the availability gate for an AI request.
 	 *
 	 * Call after check_ajax_referer(): sends a JSON error and halts when the
-	 * current user lacks permission or the required AI capability is unavailable.
-	 * Pass `true` (the default) to skip the availability gate where it does not
-	 * apply, e.g. inserting an image that was already generated.
+	 * required AI capability is unavailable. Pass `true` (the default) to skip
+	 * the gate where it does not apply, e.g. inserting an image that was
+	 * already generated.
 	 *
 	 * @param bool   $is_supported        Whether the needed AI capability is available.
 	 * @param string $unavailable_message Message shown when AI is not available.
 	 */
 	protected function guard_ai_request( $is_supported = true, $unavailable_message = '' ) {
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'message' => __( 'You do not have permission to perform this action.', 'storesuite' ) ) );
-		}
-
 		if ( ! $is_supported ) {
 			wp_send_json_error(
 				array(

@@ -75,9 +75,28 @@ class ProductController {
 	 * @return void
 	 */
 	public function load_product_edit_form( $query_vars ) {
+		$product_id = absint( $query_vars['edit-product'] ?? 0 );
+		$product    = $product_id ? wc_get_product( $product_id ) : false;
+
+		if ( ! $product || 'trash' === $product->get_status() ) {
+			storesuite_get_template_part(
+				'not-found',
+				'',
+				array(
+					'title'        => __( 'Product unavailable', 'storesuite' ),
+					'desc'         => __( 'This product could not be found.', 'storesuite' ),
+					'action_url'   => storesuite_get_navigation_url( 'products' ),
+					'action_label' => __( 'Back to Product List', 'storesuite' ),
+					'icon'         => 'products',
+				)
+			);
+			return;
+		}
+
 		$template_args = array(
 			'query_vars'    => $query_vars,
 			'template_type' => 'edit-product',
+			'product'       => $product,
 		);
 		storesuite_get_template_part( 'products/product-form', '', $template_args );
 	}
@@ -86,19 +105,17 @@ class ProductController {
 	 * Handle the AJAX request for adding a new product.
 	 */
 	public function handle_add_product() {
+		storesuite_ajax_require( 'products', 'create' );
 
 		// Verify the nonce.
 		if ( ! isset( $_POST['storesuite_add_product_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['storesuite_add_product_nonce'] ) ), '_storesuite_add_product_' ) ) {
 			wp_send_json_error( array( 'error' => __( 'Nonce verification failed', 'storesuite' ) ) );
 		}
 
-		// Check user permissions.
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'error' => __( 'You do not have permission to perform this action.', 'storesuite' ) ) );
-		}
-
-		// Build sanitized data array.
+		// Build sanitized data array. Adding always creates a product, so a
+		// posted ID can't turn it into an edit.
 		$data = $this->sanitize_product_data( $_POST );
+		unset( $data['product_id'] );
 
 		$this->abort_if_invalid( $data, 'add' );
 
@@ -111,8 +128,9 @@ class ProductController {
 		if ( is_int( $response ) ) {
 			wp_send_json_success(
 				array(
-					'message' => __( 'Product successfully created', 'storesuite' ),
-					'context' => 'add',
+					'message'                  => self::save_message( __( 'Product successfully created', 'storesuite' ), $data['skipped_attribute_values'] ),
+					'context'                  => 'add',
+					'skipped_attribute_values' => $data['skipped_attribute_values'],
 				)
 			);
 		} else {
@@ -129,14 +147,18 @@ class ProductController {
 	 * Handle the AJAX request for update a product.
 	 */
 	public function handle_edit_product() {
+		$product_id = isset( $_POST['product_id'] ) ? absint( $_POST['product_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Permission is checked before the nonce, which follows.
+		storesuite_ajax_require( 'products', 'edit', $product_id );
+
 		// Verify the nonce.
 		if ( ! isset( $_POST['storesuite_edit_product_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['storesuite_edit_product_nonce'] ) ), '_storesuite_edit_product_' ) ) {
 			wp_send_json_error( array( 'error' => __( 'Nonce verification failed', 'storesuite' ) ) );
 		}
 
-		// Check user permissions.
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'error' => __( 'You do not have permission to perform this action.', 'storesuite' ) ) );
+		// Editing needs an existing product; without one the save would add.
+		$product = $product_id ? wc_get_product( $product_id ) : false;
+		if ( ! $product ) {
+			wp_send_json_error( array( 'error' => __( 'Product not found', 'storesuite' ) ) );
 		}
 
 		// Build sanitized data array.
@@ -154,7 +176,8 @@ class ProductController {
 			$product = wc_get_product( $response );
 			wp_send_json_success(
 				array(
-					'message'   => __( 'Product successfully updated', 'storesuite' ),
+					'message'   => self::save_message( __( 'Product successfully updated', 'storesuite' ), $data['skipped_attribute_values'] ),
+					'skipped_attribute_values' => $data['skipped_attribute_values'],
 					'context'   => 'edit',
 					'permalink' => get_permalink( $response ),
 					'slug'      => $product ? $product->get_slug() : '',
@@ -174,15 +197,13 @@ class ProductController {
 	 * Handle the AJAX request for deleting a product (move to trash).
 	 */
 	public function handle_delete_product() {
+		$product_id = isset( $_POST['id'] ) ? absint( $_POST['id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Permission is checked before the nonce, which follows.
+		storesuite_ajax_require( 'products', 'delete', $product_id );
+
 		if ( ! isset( $_POST['storesuite_delete_product_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['storesuite_delete_product_nonce'] ) ), '_storesuite_delete_nonce_' ) ) {
 			wp_send_json_error( array( 'error' => __( 'Nonce verification failed', 'storesuite' ) ) );
 		}
 
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'error' => __( 'You do not have permission to perform this action.', 'storesuite' ) ) );
-		}
-
-		$product_id = isset( $_POST['id'] ) ? absint( $_POST['id'] ) : 0;
 		if ( ! $product_id ) {
 			wp_send_json_error( array( 'error' => __( 'Invalid product ID', 'storesuite' ) ) );
 		}
@@ -196,6 +217,13 @@ class ProductController {
 		if ( ! $result ) {
 			wp_send_json_error( array( 'error' => __( 'Failed to delete product', 'storesuite' ) ) );
 		}
+
+		/**
+		 * Fires after a product was moved to the trash from the dashboard.
+		 *
+		 * @param int $product_id Product ID.
+		 */
+		do_action( 'storesuite_product_deleted', $product_id );
 
 		wp_send_json_success( array( 'message' => __( 'Product successfully deleted', 'storesuite' ) ) );
 	}
@@ -264,7 +292,7 @@ class ProductController {
 			$data['post_type'] = sanitize_key( wp_unslash( $post_data['post_type'] ) );
 		}
 		if ( isset( $post_data['post_status'] ) ) {
-			$data['post_status'] = sanitize_key( wp_unslash( $post_data['post_status'] ) );
+			$data['post_status'] = is_scalar( $post_data['post_status'] ) ? trim( sanitize_text_field( wp_unslash( (string) $post_data['post_status'] ) ) ) : '';
 		}
 		if ( isset( $post_data['_visibility'] ) ) {
 			$data['_visibility'] = sanitize_key( wp_unslash( $post_data['_visibility'] ) );
@@ -410,8 +438,9 @@ class ProductController {
 		}
 
 		// Attributes (when the attributes section was submitted with the form).
+		$data['skipped_attribute_values'] = array();
 		if ( isset( $post_data['storesuite_attributes_submitted'] ) ) {
-			$data['attributes'] = $this->prepare_attributes_from_post( $post_data );
+			$data['attributes'] = $this->prepare_attributes_from_post( $post_data, $data['skipped_attribute_values'] );
 		}
 
 		// Custom fields rendered by an integration (inputs named storesuite_acf[<field_key>]).
@@ -439,9 +468,10 @@ class ProductController {
 	 * Attribute changes are persisted as part of the product form submission.
 	 *
 	 * @param array $post_data Raw POST data.
+	 * @param array $skipped   Values left out of global attributes.
 	 * @return array Prepared attributes keyed for WC_Product::set_attributes().
 	 */
-	private function prepare_attributes_from_post( $post_data ) {
+	private function prepare_attributes_from_post( $post_data, array &$skipped ) {
 		$attribute_names  = isset( $post_data['attribute_names'] ) ? stripslashes_deep( (array) $post_data['attribute_names'] ) : array();
 		$attribute_values = isset( $post_data['attribute_values'] ) ? stripslashes_deep( (array) $post_data['attribute_values'] ) : array();
 
@@ -454,13 +484,19 @@ class ProductController {
 
 		// Custom (non-taxonomy) attributes must be a "|"-separated string so
 		// WC treats the values as text, not term IDs.
-		if ( ! empty( $attribute_names ) && ! empty( $attribute_values ) ) {
+		$can_create_terms = storesuite_current_user_can( 'attributes', 'create' );
+		if ( ! empty( $attribute_values ) ) {
 			foreach ( $attribute_names as $index => $name ) {
-				if ( empty( $name ) || ! isset( $attribute_values[ $index ] ) ) {
+				if ( ! is_string( $name ) || '' === $name || ! isset( $attribute_values[ $index ] ) ) {
 					continue;
 				}
 
+				// Match the name WooCommerce derives before it prepares terms.
+				$name = wc_clean( esc_html( $name ) );
 				if ( 0 === strpos( $name, 'pa_' ) ) {
+					if ( ! $can_create_terms ) {
+						$attribute_values[ $index ] = self::existing_attribute_terms( $name, $attribute_values[ $index ], $skipped );
+					}
 					continue;
 				}
 
@@ -487,6 +523,51 @@ class ProductController {
 		);
 
 		return \WC_Meta_Box_Product_Data::prepare_attributes( $data );
+	}
+
+	/**
+	 * Convert global attribute selections to existing term IDs.
+	 *
+	 * @param string       $taxonomy Attribute taxonomy.
+	 * @param array|string $values   Submitted IDs or pipe-separated names.
+	 * @param array        $skipped  Collection of values left out.
+	 * @return int[]
+	 */
+	private static function existing_attribute_terms( $taxonomy, $values, array &$skipped ) {
+		$choices = is_array( $values ) ? $values : wc_get_text_attributes( (string) $values );
+		$ids     = array();
+		foreach ( $choices as $value ) {
+			if ( ! is_scalar( $value ) || '' === (string) $value ) {
+				continue;
+			}
+			$value = wc_clean( (string) $value );
+			$term  = is_array( $values ) && ctype_digit( $value )
+				? get_term_by( 'id', (int) $value, $taxonomy )
+				: get_term_by( 'name', $value, $taxonomy );
+			if ( $term ) {
+				$ids[] = (int) $term->term_id;
+			} elseif ( '' !== $value ) {
+				$skipped[] = $value;
+			}
+		}
+
+		return $ids;
+	}
+
+	/**
+	 * Add the skipped attribute values to the product save confirmation.
+	 *
+	 * @param string $message Save confirmation.
+	 * @param array  $skipped Values left out of global attributes.
+	 * @return string
+	 */
+	private static function save_message( $message, array $skipped ) {
+		if ( $skipped ) {
+			/* translators: %s: comma-separated attribute values. */
+			$message .= ' ' . sprintf( __( 'Skipped %s because you do not have permission to create attribute terms.', 'storesuite' ), implode( ', ', array_unique( $skipped ) ) );
+		}
+
+		return $message;
 	}
 
 	/**

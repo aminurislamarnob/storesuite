@@ -48,6 +48,13 @@ if ( $is_edit ) {
 	}
 }
 
+// The form adds a term with Attributes add and edits one with Attributes edit.
+if ( $is_edit && ! storesuite_current_user_can( 'attributes', 'edit', $term_id ) ) {
+	$is_edit   = false;
+	$edit_term = null;
+}
+$storesuite_show_term_form = $is_edit || storesuite_current_user_can( 'attributes', 'create' );
+
 $storesuite_search_term = isset( $_GET['search_by'] ) ? sanitize_text_field( wp_unslash( $_GET['search_by'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only search; no state change.
 
 $storesuite_current_page   = ( get_query_var( 'paged' ) ) ? absint( get_query_var( 'paged' ) ) : 1;
@@ -86,6 +93,7 @@ $terms = is_wp_error( $terms ) ? array() : $terms;
 			<?php do_action( 'storesuite_dashboard_before_main_content' ); ?>
 
 			<div class="row">
+				<?php if ( $storesuite_show_term_form ) : ?>
 				<div class="col-md-4">
 					<div class="storesuite-card">
 						<div class="storesuite-card-content">
@@ -134,10 +142,11 @@ $terms = is_wp_error( $terms ) ? array() : $terms;
 						</div>
 					</div>
 				</div>
-				<div class="col-md-8">
+				<?php endif; ?>
+				<div class="<?php echo esc_attr( $storesuite_show_term_form ? 'col-md-8' : 'col-md-12' ); ?>">
 					<div class="storesuite-table-header-part">
-						<div class="row align-items-center">
-							<div class="col-md-auto">
+						<div class="row align-items-center g-2">
+							<div class="col-md-auto storesuite-toolbar-bulk">
 								<?php
 								storesuite_get_template_part(
 									'shared/list-bulk-actions',
@@ -149,17 +158,10 @@ $terms = is_wp_error( $terms ) ? array() : $terms;
 								);
 								?>
 							</div>
-							<div class="col-md">
-								<form action="" method="get">
+							<div class="col-md storesuite-toolbar-search">
+								<form action="" method="get" role="search">
 									<input type="hidden" name="taxonomy" value="<?php echo esc_attr( $storesuite_taxonomy ); ?>" />
-									<div class="storesuite-table-search-input">
-										<div class="storesuite-table-search-icon">
-											<svg xmlns="http://www.w3.org/2000/svg" id="Outline" viewBox="0 0 24 24" width="24" height="24">
-												<path d="M23.707,22.293l-5.969-5.969a10.016,10.016,0,1,0-1.414,1.414l5.969,5.969a1,1,0,0,0,1.414-1.414ZM10,18a8,8,0,1,1,8-8A8.009,8.009,0,0,1,10,18Z"/>
-											</svg>
-										</div>
-										<input type="text" name="search_by" id="search_by" placeholder="<?php esc_attr_e( 'Search Term', 'storesuite' ); ?>" value="<?php echo esc_attr( $storesuite_search_term ); ?>" />
-									</div>
+									<?php storesuite_get_template_part( 'shared/list-search-input', '', array( 'label' => __( 'Search Term', 'storesuite' ) ) ); ?>
 								</form>
 							</div>
 						</div>
@@ -170,7 +172,16 @@ $terms = is_wp_error( $terms ) ? array() : $terms;
 								<thead>
 									<tr>
 										<th class="check-column">
-											<?php storesuite_get_template_part( 'shared/list-bulk-checkbox', '', array( 'is_all' => true ) ); ?>
+											<?php
+											storesuite_get_template_part(
+												'shared/list-bulk-checkbox',
+												'',
+												array(
+													'is_all'      => true,
+													'object_type' => 'attribute_term',
+												)
+											);
+											?>
 										</th>
 										<th><?php esc_html_e( 'Name', 'storesuite' ); ?></th>
 										<th><?php esc_html_e( 'Slug', 'storesuite' ); ?></th>
@@ -189,6 +200,7 @@ $terms = is_wp_error( $terms ) ? array() : $terms;
 													array(
 														'title' => esc_html__( 'No terms found!', 'storesuite' ),
 														'desc'  => esc_html__( 'There is nothing to display at the moment. Please try adding a term.', 'storesuite' ),
+														'icon'  => 'attribute-terms',
 													)
 												);
 												?>

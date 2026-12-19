@@ -39,6 +39,35 @@ test.describe( 'orders list', () => {
 		await expect( rows.filter( { hasText: 'Alice' } ) ).toHaveCount( 0 );
 	} );
 
+	test( 'Apply requires a selected order and a bulk action', async ( { page } ) => {
+		await page.goto( `${ dashboardPath }/orders/` );
+
+		const apply = page.getByRole( 'button', { name: 'Apply', exact: true } );
+		const action = page.locator( '#bulk-action-selector-top' );
+		const selectAll = page.getByRole( 'checkbox', { name: 'Select all' } );
+		const rows = page.locator( 'input[name="bulk_order_ids[]"]' );
+
+		await expect( apply ).toBeDisabled();
+		await selectAll.focus();
+		await page.keyboard.press( 'Space' );
+		await expect( rows.first() ).toBeChecked();
+		await expect( rows.last() ).toBeChecked();
+		await expect( apply ).toBeDisabled();
+
+		await action.selectOption( 'mark_completed' );
+		await expect( apply ).toBeEnabled();
+		await action.selectOption( '-1' );
+		await expect( apply ).toBeDisabled();
+
+		await selectAll.uncheck();
+		await action.selectOption( 'mark_completed' );
+		await expect( apply ).toBeDisabled();
+		await rows.first().check();
+		await expect( apply ).toBeEnabled();
+		await rows.first().uncheck();
+		await expect( apply ).toBeDisabled();
+	} );
+
 	test( 'bulk action marks an order completed', async ( { page } ) => {
 		// Own data: a fresh processing order created through the WC REST API,
 		// so this spec stays idempotent across runs.

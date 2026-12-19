@@ -24,6 +24,7 @@ class ProductQuickEdit {
 	 * @return void
 	 */
 	public function handle_product_quick_edit_ajax() {
+		storesuite_ajax_require( 'products', 'edit' );
 		check_ajax_referer( 'storesuite_product_quick_edit', 'security' );
 
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Field-level sanitization is handled while mapping inline quick edit fields.
@@ -91,6 +92,8 @@ class ProductQuickEdit {
 					'row'     => $this->get_product_list_row_html( $response ),
 				)
 			);
+		} catch ( \WPDieException $e ) {
+			throw $e;
 		} catch ( \Exception $e ) {
 			$status = $e->getCode();
 			if ( $status < 400 || $status > 599 ) {
@@ -121,7 +124,7 @@ class ProductQuickEdit {
 			$save_data['product_title'] = sanitize_text_field( wp_unslash( (string) $data['post_title'] ) );
 		}
 		if ( isset( $data['post_status'] ) ) {
-			$save_data['post_status'] = sanitize_key( wp_unslash( (string) $data['post_status'] ) );
+			$save_data['post_status'] = is_scalar( $data['post_status'] ) ? trim( sanitize_text_field( wp_unslash( (string) $data['post_status'] ) ) ) : '';
 		}
 		if ( isset( $data['_visibility'] ) ) {
 			$save_data['_visibility'] = sanitize_key( wp_unslash( (string) $data['_visibility'] ) );
@@ -196,6 +199,7 @@ class ProductQuickEdit {
 	 * @return void
 	 */
 	public function handle_get_product_quick_edit_form_ajax() {
+		storesuite_ajax_require( 'products', 'edit' );
 		check_ajax_referer( 'storesuite_product_quick_edit_form', 'security' );
 
 		// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- absint after wp_unslash.

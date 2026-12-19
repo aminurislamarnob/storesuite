@@ -338,8 +338,8 @@ class RankMathSeoTermIntegration extends RankMathSeoBase {
 	 * Runs on the core `created_term` / `edit_term` actions, which fire for
 	 * every term write on the site, so every gate is checked here: the card
 	 * marker, the taxonomy (whitelist, public, Rank Math's per-taxonomy panel
-	 * toggle), the dashboard's `manage_woocommerce` capability, permission to
-	 * edit this term, and the add or edit form's own nonce. Each field is then
+	 * toggle), the term area's add (add form) or edit (edit form) permission,
+	 * and the add or edit form's own nonce. Each field is then
 	 * gated by its Rank Math capability through the field registry; fields
 	 * that are not posted or not editable keep their stored values.
 	 *
@@ -358,7 +358,7 @@ class RankMathSeoTermIntegration extends RankMathSeoBase {
 			return;
 		}
 
-		if ( ! $this->is_supported_taxonomy( $taxonomy ) || ! current_user_can( 'manage_woocommerce' ) || ! current_user_can( 'edit_term', $term_id ) ) {
+		if ( ! $this->is_supported_taxonomy( $taxonomy ) || ! $this->current_user_can_save_term( $taxonomy, $term_id ) ) {
 			return;
 		}
 

@@ -14,6 +14,9 @@ if ( 0 !== $order_id ) {
 } else {
 	$notes = array();
 }
+
+// Adding and deleting notes changes the order.
+$storesuite_can_change_order = \PluginizeLab\StoreSuite\Order\OrderPermissions::current_user_can_change( $order_id ? wc_get_order( $order_id ) : false );
 ?>
 <!-- Order Notes Section -->
 <div id="new_order_notes" class="storesuite-card">
@@ -46,7 +49,9 @@ if ( 0 !== $order_id ) {
 								echo esc_html( sprintf( ' ' . __( 'by %s', 'storesuite' ), $note->added_by ) );
 							endif;
 							?>
+							<?php if ( $storesuite_can_change_order ) : ?>
 							<a href="#" class="delete_note" role="button"><?php esc_html_e( 'Delete note', 'storesuite' ); ?></a>
+							<?php endif; ?>
 						</p>
 					</li>
 					<?php
@@ -63,6 +68,7 @@ if ( 0 !== $order_id ) {
 		?>
 		</ul>
 		
+		<?php if ( $storesuite_can_change_order ) : ?>
 		<!-- Add Note Section -->
 		<div class="add-note-section">
 			<div class="add-note-header">
@@ -82,5 +88,6 @@ if ( 0 !== $order_id ) {
 				<button type="button" class="add-note add-note-btn"><?php esc_html_e( 'Add', 'storesuite' ); ?></button>
 			</div>
 		</div>
+		<?php endif; ?>
 	</div>
 </div>

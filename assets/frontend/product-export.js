@@ -57,7 +57,7 @@
 				'#storesuite-export-toggle',
 				function ( event ) {
 					event.preventDefault();
-					self.openModal( [] );
+					self.openModal( [], this );
 				}
 			);
 
@@ -155,7 +155,7 @@
 			} );
 		},
 
-		openModal: function ( selectedProductIds ) {
+		openModal( selectedProductIds, expandedTrigger ) {
 			var ids = Array.isArray( selectedProductIds )
 				? selectedProductIds
 				: [];
@@ -170,7 +170,7 @@
 
 			var suiteModal = this.suiteModal();
 			if ( suiteModal ) {
-				suiteModal.open( this.$modal );
+				suiteModal.open( this.$modal, { expandedTrigger } );
 			}
 		},
 
@@ -227,6 +227,7 @@
 			// Mirror WooCommerce: clearing the selection unchecks the product list.
 			$( 'input[name="bulk_product_ids[]"]:checked, #cb-select-all-products' )
 				.prop( 'checked', false );
+			$( '#cb-select-all-products' ).trigger( 'change' );
 		},
 
 		closeModal: function () {
@@ -241,28 +242,13 @@
 			this.$form.find( '.storesuite-export-submit' ).prop( 'disabled', false );
 		},
 
-		generateFilename: function () {
-			var now = new Date();
-			return (
-				'storesuite-product-export-' +
-				now.getDate() +
-				'-' +
-				( now.getMonth() + 1 ) +
-				'-' +
-				now.getFullYear() +
-				'-' +
-				now.getTime() +
-				'.csv'
-			);
-		},
-
 		onSubmit: function () {
 			this.$form.find( '.storesuite-export-progress' ).val( 0 );
 			this.$form.find( '.storesuite-export-submit' ).prop( 'disabled', true );
-			this.processStep( 1, '', this.generateFilename() );
+			this.processStep( 1, '', '' );
 		},
 
-		processStep: function ( step, columns, filename ) {
+		processStep( step, columns, exportId ) {
 			var self = this;
 			var config = this.config();
 
@@ -274,6 +260,7 @@
 					action: 'storesuite_product_export',
 					security: config.export_nonce,
 					step: step,
+					export_id: exportId,
 					columns: columns,
 					selected_columns:
 						self.$form.find( '.storesuite-export-columns' ).val(),
@@ -290,7 +277,6 @@
 						self.$form
 							.find( '#storesuite-export-product-ids' )
 							.val() || '',
-					filename: filename,
 				},
 				success: function ( response ) {
 					if ( ! response || ! response.success ) {
@@ -323,7 +309,7 @@
 					self.processStep(
 						parseInt( data.step, 10 ),
 						data.columns,
-						filename
+						data.export_id
 					);
 				},
 				error: function ( xhr ) {

@@ -16,9 +16,9 @@ class Assets {
 			return;
 		}
 
-		// Capability gate: never ship the analytics bundle or preload globals
-		// to users who can't manage WooCommerce.
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+		// Permission gate: never ship the analytics bundle or preload globals
+		// to users without Analytics view.
+		if ( ! storesuite_current_user_can( 'analytics' ) ) {
 			return;
 		}
 
@@ -66,12 +66,19 @@ class Assets {
 		$analytics_url = storesuite_get_navigation_url( 'analytics' );
 		$dashboard_url = storesuite_get_navigation_url();
 
+		$reports = StaffReports::available();
+
 		wp_add_inline_script(
 			'storesuite-analytics',
 			'var storeSuiteAnalyticsConfig = ' . wp_json_encode(
 				[
 					'assetsPath'       => STORESUITE_PLUGIN_ASSET . '/build/',
 					'analyticsUrl'     => $analytics_url,
+					'availableReports' => $reports,
+					'exportableReports' => StaffReports::exports(),
+					'searchTypes'      => 'all' === $reports ? 'all' : (
+						in_array( 'customers', $reports, true ) ? (array) apply_filters( 'storesuite_analytics_staff_search_types', [ 'customers', 'usernames', 'emails' ] ) : []
+					),
 					'dashboardPath'    => wp_parse_url( $dashboard_url, PHP_URL_PATH ),
 					'reportsPath'      => wp_parse_url( $analytics_url, PHP_URL_PATH ),
 					'orderDetailsPath' => wp_parse_url( storesuite_get_navigation_url( 'order-details' ), PHP_URL_PATH ),

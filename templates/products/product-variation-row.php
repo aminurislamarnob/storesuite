@@ -61,9 +61,9 @@ $cogs_is_enabled = wc_get_container()->get( \Automattic\WooCommerce\Internal\Cos
 					class="storesuite-form-control storesuite-variation-attr-select">
 					<option value=""><?php /* translators: %s: attribute label */ printf( esc_html__( 'Any %s…', 'storesuite' ), esc_html( $attr_label ) ); ?></option>
 					<?php if ( $attribute->is_taxonomy() && ! is_wp_error( $terms ) ) : ?>
-						<?php foreach ( $terms as $term ) : ?>
-							<option value="<?php echo esc_attr( $term->slug ); ?>" <?php selected( $current_val, $term->slug ); ?>>
-								<?php echo esc_html( $term->name ); ?>
+						<?php foreach ( $terms as $attribute_term ) : ?>
+							<option value="<?php echo esc_attr( $attribute_term->slug ); ?>" <?php selected( $current_val, $attribute_term->slug ); ?>>
+								<?php echo esc_html( $attribute_term->name ); ?>
 							</option>
 						<?php endforeach; ?>
 					<?php elseif ( ! $attribute->is_taxonomy() ) : ?>

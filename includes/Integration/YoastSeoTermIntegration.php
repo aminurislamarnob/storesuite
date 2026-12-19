@@ -384,7 +384,8 @@ class YoastSeoTermIntegration {
 	 *
 	 * Runs on the core `created_term` / `edit_term` actions, which fire for
 	 * every term write on the site, so every gate is re-checked here: the card
-	 * marker, the taxonomy whitelist, Yoast's metabox gates and the capability.
+	 * marker, the taxonomy whitelist, Yoast's metabox gates and the term
+	 * area's add (add form) or edit (edit form) permission.
 	 *
 	 * Values the integration does not manage — or may not change, like another
 	 * field left out of the form — are sent back unchanged: Yoast's
@@ -406,7 +407,7 @@ class YoastSeoTermIntegration {
 			return;
 		}
 
-		if ( ! $this->is_supported_taxonomy( $taxonomy ) || ! current_user_can( 'manage_woocommerce' ) ) {
+		if ( ! $this->is_supported_taxonomy( $taxonomy ) || ! $this->current_user_can_save_term( $taxonomy, $term_id ) ) {
 			return;
 		}
 
@@ -755,9 +756,29 @@ class YoastSeoTermIntegration {
 	 */
 	protected function register_ai_hooks(): void {
 		add_filter( 'storesuite_ai_text_fields', array( $this, 'register_ai_fields' ) );
+		add_filter( 'storesuite_permission_list', array( $this, 'register_ai_permission' ) );
 		// Priority 30: after the card's own assets and Assets' registrations.
 		add_action( 'wp_enqueue_scripts', array( $this, 'enqueue_ai_assets' ), 30 );
 		add_action( 'storesuite_dashboard_wrapper_end', array( $this, 'render_ai_modals' ) );
+	}
+
+	/**
+	 * List the term SEO fields as a request variant of AI text generation:
+	 * they need create or edit on a term area, not on products.
+	 *
+	 * @param array $entries Permission list (see Permission\PermissionList).
+	 * @return array
+	 */
+	public function register_ai_permission( $entries ) {
+		if ( is_array( $entries ) && isset( $entries['ajax:storesuite_generate_product_field']['variants'] ) ) {
+			$entries['ajax:storesuite_generate_product_field']['variants'][] = array(
+				'label'   => 'term SEO field',
+				'request' => array( 'field' => 'yoast_term_title' ),
+				'needs'   => array( 'any' => array( 'categories.create', 'categories.edit', 'tags.create', 'tags.edit', 'brands.create', 'brands.edit' ) ),
+			);
+		}
+
+		return $entries;
 	}
 
 	/**
@@ -844,6 +865,8 @@ class YoastSeoTermIntegration {
 					: 'Write a description for the archive page of an online store.',
 				// A term form has no product title; the term name and description arrive as raw request context.
 				'needs_context'       => false,
+				// Whoever may add or edit one of the dashboard's terms.
+				'permissions'         => array( 'categories.create', 'categories.edit', 'tags.create', 'tags.edit', 'brands.create', 'brands.edit' ),
 				'target'              => '#' . self::FIELD_PREFIX . $spec['meta'],
 				'rows'                => $is_title ? 2 : 4,
 				'length'              => $spec['length'],

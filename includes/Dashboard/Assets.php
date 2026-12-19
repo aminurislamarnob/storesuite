@@ -16,8 +16,8 @@ class Assets {
 			return;
 		}
 
-		// Capability gate: dashboard React app and inline globals are admin-only.
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+		// The home widgets share the Analytics report permissions.
+		if ( ! storesuite_current_user_can( 'analytics' ) ) {
 			return;
 		}
 
@@ -78,7 +78,9 @@ class Assets {
 					'dashboardPath' => wp_parse_url( $dashboard_url, PHP_URL_PATH ),
 					'analyticsUrl'  => $analytics_url,
 					'reportsPath'   => wp_parse_url( $analytics_url, PHP_URL_PATH ),
-					'canViewOrders' => current_user_can( 'read_private_shop_orders' ),
+					'canViewOrders' => current_user_can( 'manage_woocommerce' ) && current_user_can( 'read_private_shop_orders' ),
+					// Area => actions the user holds; the quick actions offer only these.
+					'permissions'   => (object) \PluginizeLab\StoreSuite\Permission\Registry::current_user_permissions(),
 				]
 			),
 			'before'

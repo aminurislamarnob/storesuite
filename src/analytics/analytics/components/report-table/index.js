@@ -1,4 +1,5 @@
 import { CheckboxControl, Button } from '@wordpress/components';
+import apiFetch from '@wordpress/api-fetch';
 import { applyFilters } from '@wordpress/hooks';
 import { Fragment, useRef, useState } from '@wordpress/element';
 import { compose } from '@wordpress/compose';
@@ -24,7 +25,9 @@ import {
 
 import ReportError from '../report-error';
 import DownloadIcon from './download-icon';
+import { canSearch } from '../../../lib/readable-filters';
 import { getDefaultDateRange } from '../../../utils/date';
+import { storeSuiteConfig } from '../../../config';
 
 const TABLE_FILTER = 'storesuite_analytics_report_table';
 
@@ -75,10 +78,14 @@ const ReportTable = ( {
 	...tableProps
 } ) => {
 	const { items, query: reportQuery } = tableData;
+	// The search box suggests items; leave it out when the user can't load them.
+	const tableSearch = searchBy && canSearch( searchBy ) ? searchBy : undefined;
 	const initialSelectedRows = query[ compareParam ]
 		? getIdsFromQuery( query[ compareBy ] )
 		: [];
 	const [ selectedRows, setSelectedRows ] = useState( initialSelectedRows );
+	const [ exportMessage, setExportMessage ] = useState( '' );
+	const [ exporting, setExporting ] = useState( false );
 	const scrollPointRef = useRef( null );
 	const { updateUserPreferences, ...userData } = useUserPreferences();
 
@@ -189,6 +196,8 @@ const ReportTable = ( {
 	const totals         = get( primaryData, [ 'data', 'totals' ], {} );
 	const totalResults   = items.totalResults || 0;
 	const downloadable   = totalResults > 0;
+	const exportable = storeSuiteConfig.exportableReports ?? 'all';
+	const canDownload = 'all' === exportable || exportable.includes( endpoint );
 	const searchWords    = getSearchWords( query );
 	const searchedLabels = searchWords.map( ( v ) => ( { key: v, label: v } ) );
 	const { data }       = items;
@@ -208,7 +217,34 @@ const ReportTable = ( {
 
 	const title = tableProps.title || '';
 
-	const handleDownload = () => {
+	const handleDownload = async () => {
+		if ( 'all' !== exportable ) {
+			setExporting( true );
+			setExportMessage( '' );
+			try {
+				const reportArgs = { ...reportQuery };
+				delete reportArgs.page;
+				delete reportArgs.per_page;
+				const result = await apiFetch( {
+					path: '/wc-analytics/reports/customers/export',
+					method: 'POST',
+					data: { report_args: reportArgs, email: true },
+				} );
+				setExportMessage(
+					result?.message ||
+						__( 'The report will be emailed to you.', 'storesuite' )
+				);
+			} catch ( error ) {
+				setExportMessage(
+					error.message ||
+						__( 'The report could not be exported.', 'storesuite' )
+				);
+			} finally {
+				setExporting( false );
+			}
+			return;
+		}
+
 		const date     = new Date().toISOString().slice( 0, 10 );
 		const filename = `${ title || 'report' }_${ date }.csv`;
 		triggerDownload( filename, toCSV( filteredHeaders, rows ) );
@@ -221,9 +257,10 @@ const ReportTable = ( {
 				ref={ scrollPointRef }
 				aria-hidden
 			/>
+			{ exportMessage && <p role="status">{ exportMessage }</p> }
 			<TableCard
 				className="woocommerce-report-table"
-				hasSearch={ !! searchBy }
+				hasSearch={ !! tableSearch }
 				actions={ [
 					compareBy && (
 						<CompareButton
@@ -246,7 +283,7 @@ const ReportTable = ( {
 							{ labels.compareButton || __( 'Compare', 'storesuite' ) }
 						</CompareButton>
 					),
-					searchBy && (
+					tableSearch && (
 						<Search
 							allowFreeTextSearch={ true }
 							inlineTags
@@ -267,20 +304,22 @@ const ReportTable = ( {
 							placeholder={ labels.placeholder || __( 'Search by item name', 'storesuite' ) }
 							selected={ searchedLabels }
 							showClearButton={ true }
-							type={ searchBy }
+							type={ tableSearch }
 							disabled={ ! downloadable }
 						/>
 					),
-					downloadable && (
+					canDownload && downloadable && (
 						<Button
 							key="download"
 							className="woocommerce-table__download-button"
-							disabled={ isLoading }
+							disabled={ isLoading || exporting }
 							onClick={ handleDownload }
 						>
 							<DownloadIcon />
 							<span className="woocommerce-table__download-button__label">
-								{ __( 'Download', 'storesuite' ) }
+								{ 'all' === exportable
+									? __( 'Download', 'storesuite' )
+									: __( 'Email CSV', 'storesuite' ) }
 							</span>
 						</Button>
 					),

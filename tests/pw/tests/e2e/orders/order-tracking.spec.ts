@@ -74,6 +74,7 @@ test.describe( 'shipment tracking on orders', () => {
 		await expect( tracking.modal ).toBeHidden();
 		await expect( tracking.items ).toHaveCount( 1 );
 		await expect( page.locator( '#order_status' ) ).toHaveValue( 'wc-completed' );
+		await expect( page.getByRole( 'group', { name: 'Unsaved changes' } ) ).toBeHidden();
 		expect(
 			await page.evaluate( () => ( window as unknown as { e2eMarker?: boolean } ).e2eMarker )
 		).toBe( true );

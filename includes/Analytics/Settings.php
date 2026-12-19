@@ -89,9 +89,13 @@ class Settings {
 	 * @return array{enabled:bool,mode:string}
 	 */
 	private function get_scheduled_import_config(): array {
+		// WooCommerce 11.1 retired the flag: the feature is always on, and checking it logs a deprecation.
 		$features_class = '\Automattic\WooCommerce\Admin\Features\Features';
-		$enabled        = class_exists( $features_class )
-			&& $features_class::is_enabled( 'analytics-scheduled-import' );
+		$enabled        = version_compare( WC_VERSION, '11.1.0', '>=' )
+			|| ( class_exists( $features_class ) && $features_class::is_enabled( 'analytics-scheduled-import' ) );
+		// WooCommerce opens its import routes to store owners only, so the
+		// import status bar is theirs alone.
+		$enabled = $enabled && current_user_can( 'manage_woocommerce' );
 
 		return [
 			'enabled' => $enabled,
@@ -131,9 +135,19 @@ class Settings {
 			]
 		);
 
+		$defaults = [
+			'woocommerce_default_date_range'             => 'period=month&compare=previous_year',
+			'woocommerce_excluded_report_order_statuses' => [ 'pending', 'failed', 'cancelled' ],
+			'woocommerce_actionable_order_statuses'      => [ 'processing', 'on-hold' ],
+			'woocommerce_date_type'                      => 'date_paid',
+		];
+
 		$payload = [];
 		foreach ( $options as $option ) {
-			$payload[ $option ] = get_option( $option );
+			$value              = get_option( $option );
+			$payload[ $option ] = ( false === $value && isset( $defaults[ $option ] ) )
+				? $defaults[ $option ]
+				: $value;
 		}
 
 		return $payload;
@@ -191,6 +205,9 @@ class Settings {
 		}
 
 		$data_endpoints = array_intersect_key( $cached, array_flip( $needed ) );
+		if ( isset( $data_endpoints['leaderboards'] ) && is_array( $data_endpoints['leaderboards'] ) ) {
+			$data_endpoints['leaderboards'] = StaffReports::filter_leaderboards( $data_endpoints['leaderboards'] );
+		}
 
 		return [ 'dataEndpoints' => $data_endpoints ];
 	}

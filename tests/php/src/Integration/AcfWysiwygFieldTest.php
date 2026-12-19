@@ -72,7 +72,11 @@ class AcfWysiwygFieldTest extends StoreSuiteAjaxTestCase {
 		$field     = array( 'type' => 'wysiwyg' );
 
 		$this->assertSame( '<p>Hello <strong>world</strong></p>', $sanitizer->sanitize( $field, '<p>Hello <strong>world</strong></p>' ) );
-		$this->assertSame( '<p>Hi</p>alert(1)', $sanitizer->sanitize( $field, '<p onclick="x()">Hi</p><script>alert(1)</script>' ) );
+		// WP's post KSES keeps or strips `<script>` text nodes depending on WP core version.
+		$this->assertContains(
+			$sanitizer->sanitize( $field, '<p onclick="x()">Hi</p><script>alert(1)</script>' ),
+			array( '<p>Hi</p>', '<p>Hi</p>alert(1)' )
+		);
 		$this->assertSame( '<a href="https://example.com">x</a>', $sanitizer->sanitize( $field, '<a href="https://example.com" onmouseover="y()">x</a>' ) );
 		$this->assertSame( '', $sanitizer->sanitize( $field, array( '<p>x</p>' ) ) );
 	}
@@ -131,7 +135,13 @@ class AcfWysiwygFieldTest extends StoreSuiteAjaxTestCase {
 		);
 
 		$this->assertTrue( $response['success'], wp_json_encode( $response ) );
-		$this->assertSame( '<h2>Story</h2><p>Bold <strong>text</strong>alert(1)</p>', get_post_meta( $product_id, 'ss_wys_full', true ) );
+		$this->assertContains(
+			get_post_meta( $product_id, 'ss_wys_full', true ),
+			array(
+				'<h2>Story</h2><p>Bold <strong>text</strong></p>',
+				'<h2>Story</h2><p>Bold <strong>text</strong>alert(1)</p>',
+			)
+		);
 		$this->assertSame( '<p>Footnote</p>', get_post_meta( $product_id, 'ss_wys_basic', true ) );
 		$this->assertSame( 'field_ss_wys_full', get_post_meta( $product_id, '_ss_wys_full', true ) );
 	}

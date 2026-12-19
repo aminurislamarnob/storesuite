@@ -18,7 +18,7 @@ final class StoreSuite {
 	 *
 	 * @var string
 	 */
-	public $version = '1.5.1';
+	public $version = '1.6.0';
 
 	/**
 	 * Instance of self
@@ -87,11 +87,30 @@ final class StoreSuite {
 	}
 
 	/**
+	 * Report whether a container service is set.
+	 *
+	 * Companion to `__get()`: PHP never consults `__get()` for `isset()`, so
+	 * without this method `isset( pluginizelab_storesuite()->foo )` always
+	 * returns false for container services. Backing it here lets callers guard
+	 * on a service before reading it.
+	 *
+	 * @param string $prop Container key.
+	 *
+	 * @return bool
+	 */
+	public function __isset( $prop ) {
+		return array_key_exists( $prop, $this->container );
+	}
+
+	/**
 	 * Placeholder for activation function
 	 *
 	 * Nothing is being called here yet.
 	 */
 	public function activate() {
+
+		// Before anything below is created: a site StoreSuite never ran on needs no sales repair.
+		Product\SalesRecount::skip_on_new_install();
 
 		// Schedule flush on next request (after our rules are registered on init).
 		update_option( 'storesuite_flush_rewrite_rules', 1 );
@@ -115,6 +134,7 @@ final class StoreSuite {
 	 */
 	public function register_rest_route() {
 		$this->container['storesuite_admin_settings_controller']->register_routes();
+		$this->container['storesuite_modules_controller']->register_routes();
 		$this->container['storesuite_notifications_rest_controller']->register_routes();
 		$this->container['storesuite_admin_changelog_controller']->register_routes();
 	}
@@ -151,12 +171,16 @@ final class StoreSuite {
 	}
 
 	/**
-	 * Placeholder for deactivation function
+	 * Clear scheduled core hooks and module background jobs on plugin deactivation.
 	 *
-	 * Nothing being called here yet.
+	 * @return void
 	 */
 	public function deactivate() {
 		wp_clear_scheduled_hook( Notification\NotificationHooks::CLEANUP_HOOK );
+		wp_clear_scheduled_hook( 'storesuite_scheduled_auto_draft_delete' );
+
+		$modules = isset( $this->container['modules'] ) ? $this->container['modules'] : new Module\Manager();
+		$modules->deactivate_all();
 	}
 
 	/**
@@ -204,6 +228,10 @@ final class StoreSuite {
 
 		$this->includes();
 		$this->init_hooks();
+
+		// Construct the module manager before `storesuite_loaded` fires so it
+		// can hook in and boot active modules from that action.
+		$this->container['modules'] = new Module\Manager();
 
 		do_action( 'storesuite_loaded' );
 	}
@@ -254,6 +282,7 @@ final class StoreSuite {
 		$this->container['storesuite_admin_settings']              = new Admin\Settings();
 		$this->container['storesuite_admin_bar']                   = new Admin\AdminBar();
 		$this->container['storesuite_admin_settings_controller']   = new REST\SettingsController();
+		$this->container['storesuite_modules_controller']          = new REST\ModulesController();
 		$this->container['storesuite_admin_changelog_controller']  = new REST\ChangelogController();
 		$this->container['storesuite_product_categories']          = new ProductCategory\Categories();
 		$this->container['storesuite_product_category_controller'] = new ProductCategory\CategoryController();
@@ -276,6 +305,7 @@ final class StoreSuite {
 		$this->container['storesuite_create_new_order']            = new Order\CreateNewOrder();
 		$this->container['storesuite_order_manager']               = new Order\OrderManager();
 		$this->container['storesuite_order_hooks']                 = new Order\OrderHooks();
+		$this->container['storesuite_order_permissions']           = new Order\OrderPermissions();
 		$this->container['storesuite_pdf_invoices_integration']    = new Integration\PdfInvoicesIntegration();
 		$this->container['storesuite_yoast_seo_integration']       = new Integration\YoastSeoIntegration();
 		$this->container['storesuite_yoast_seo_term_integration']  = new Integration\YoastSeoTermIntegration();

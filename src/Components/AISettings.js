@@ -15,6 +15,8 @@ import {
 } from '@wordpress/components';
 
 import { useSettings } from '../context/SettingsContext';
+import { useInjectedFields } from '../hooks/useModuleFields';
+import { SchemaFields } from './SchemaField';
 
 // Each AI-assisted product field that can be toggled on or off. The buttons are
 // shown on the product form only when the matching field is enabled. Defaults to
@@ -152,7 +154,8 @@ const AI_INSTRUCTIONS = [
 const isEnabled = ( value ) => value !== 'no' && value !== false;
 
 const AISettings = () => {
-	const { settings, isSaving, saveSettings } = useSettings();
+	const { settings, isSaving } = useSettings();
+	const injected = useInjectedFields( 'ai' );
 
 	const [ fields, setFields ] = useState( () =>
 		Object.fromEntries(
@@ -204,7 +207,7 @@ const AISettings = () => {
 		)
 	);
 
-	const handleSubmit = ( event ) => {
+	const handleSubmit = async ( event ) => {
 		event.preventDefault();
 		const data = {};
 		AI_FIELDS.forEach( ( { key, apiKey } ) => {
@@ -219,8 +222,27 @@ const AISettings = () => {
 		Object.entries( groupInstructions ).forEach( ( [ apiKey, value ] ) => {
 			data[ apiKey ] = value;
 		} );
-		saveSettings( data );
+
+		await injected.save( data );
 	};
+
+	// Without a provider only module fields can be edited; save just those.
+	const handleModuleFieldsSubmit = ( event ) => {
+		event.preventDefault();
+		injected.save();
+	};
+
+	const saveButton = (
+		<Button
+			variant="primary"
+			type="submit"
+			isBusy={ isSaving }
+			disabled={ isSaving }
+		>
+			{ isSaving && <Spinner /> }
+			{ __( 'Save Changes', 'storesuite' ) }
+		</Button>
+	);
 
 	return (
 		<div
@@ -228,28 +250,53 @@ const AISettings = () => {
 			id="storesuite-ai-settings"
 		>
 			{ ! AI_CONNECTED ? (
-				<Notice
-					status="warning"
-					isDismissible={ false }
-					className="storesuite-ai-connector-notice"
-				>
-					{ createInterpolateElement(
-						__(
-							'No AI provider is connected yet. <a>Connect a provider on the Connectors page</a> to start generating product content.',
-							'storesuite'
-						),
-						{
-							a: (
-								// eslint-disable-next-line jsx-a11y/anchor-has-content
-								<a
-									href={ CONNECTORS_URL }
-									target="_blank"
-									rel="noreferrer"
-								/>
+				<>
+					<Notice
+						status="warning"
+						isDismissible={ false }
+						className="storesuite-ai-connector-notice"
+					>
+						{ createInterpolateElement(
+							__(
+								'No AI provider is connected yet. <a>Connect a provider on the Connectors page</a> to start generating product content.',
+								'storesuite'
 							),
-						}
+							{
+								a: (
+									// eslint-disable-next-line jsx-a11y/anchor-has-content
+									<a
+										href={ CONNECTORS_URL }
+										target="_blank"
+										rel="noreferrer"
+									/>
+								),
+							}
+						) }
+					</Notice>
+					{ injected.entries.length > 0 && (
+						<form onSubmit={ handleModuleFieldsSubmit }>
+							<Card className="storesuite-form-header-card">
+								<CardBody className="storesuite-form-section-header">
+									<h3 className="storesuite-section-title">
+										{ __( 'AI Settings', 'storesuite' ) }
+									</h3>
+									<p className="storesuite-section-description">
+										{ __(
+											'Settings that modules add to this section. The product field settings appear once a provider is connected.',
+											'storesuite'
+										) }
+									</p>
+								</CardBody>
+							</Card>
+							<Card>
+								<CardBody className="storesuite-form-section-body">
+									<SchemaFields fields={ injected } />
+									{ saveButton }
+								</CardBody>
+							</Card>
+						</form>
 					) }
-				</Notice>
+				</>
 			) : (
 				<form onSubmit={ handleSubmit }>
 					<Card className="storesuite-form-header-card">
@@ -394,15 +441,8 @@ const AISettings = () => {
 
 					<Card className="storesuite-section-gap-top">
 						<CardBody className="storesuite-form-section-body">
-							<Button
-								variant="primary"
-								type="submit"
-								isBusy={ isSaving }
-								disabled={ isSaving }
-							>
-								{ isSaving && <Spinner /> }
-								{ __( 'Save Changes', 'storesuite' ) }
-							</Button>
+							<SchemaFields fields={ injected } />
+							{ saveButton }
 						</CardBody>
 					</Card>
 				</form>

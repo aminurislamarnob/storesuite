@@ -15,6 +15,7 @@ import { getCurrentDates, appendTimestamp, getDateParamsFromQuery } from '@wooco
 import { CurrencyContext } from '@woocommerce/currency';
 import ReportError from '../../components/report-error';
 import { getDefaultDateRange } from '../../../utils/date';
+import { isReportAvailable } from '../report-access';
 
 class OverviewSummary extends Component {
 	formatVal( value, format ) {
@@ -65,7 +66,7 @@ class OverviewSummary extends Component {
 					const primaryValue   = this.formatVal( primary.value,   format );
 					const secondaryValue = this.formatVal( secondary.value, format );
 					const delta          = calculateDelta( primary.value, secondary.value );
-					const href           = indicator.linkedReport
+					const href           = isReportAvailable( indicator.linkedReport )
 						? getNewPath( { report: indicator.linkedReport, chart: indicator.key } )
 						: '';
 

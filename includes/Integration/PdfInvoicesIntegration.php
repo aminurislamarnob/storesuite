@@ -6,6 +6,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+use PluginizeLab\StoreSuite\Order\OrderPermissions;
 use WC_Order;
 
 /**
@@ -34,6 +35,251 @@ class PdfInvoicesIntegration {
 		add_action( 'storesuite_after_order_details_action', array( $this, 'render_order_details_documents' ), 5 );
 		// Priority 5 so the Documents card sits above later cards on the edit order form, as on the details page.
 		add_action( 'storesuite_after_order_form_submit', array( $this, 'render_order_form_documents' ), 5 );
+
+		// Staff who may view an order download its documents through each plugin's own check.
+		add_filter( 'wpo_wcpdf_check_privs', array( $this, 'allow_wpo_document' ), 10, 2 );
+		add_filter( 'wf_pklist_alter_admin_print_role_access', array( $this, 'allow_webtoffee_print' ) );
+		add_action( 'wt_print_doc', array( $this, 'guard_webtoffee_invoice' ), 0, 2 );
+	}
+
+	/**
+	 * Let WooCommerce PDF Invoices & Packing Slips serve a document to staff
+	 * who may view every order in the request.
+	 *
+	 * The plugin serves documents to users who may edit others' orders, and to
+	 * customers for their own orders. This filter runs at the end of its
+	 * document request only, so its own rules for editing document numbers and
+	 * dates are untouched. The plugin's nonce is checked again here, as its
+	 * link-access setting can leave it unchecked.
+	 *
+	 * @param bool  $allowed   Whether the plugin allows the request.
+	 * @param int[] $order_ids Requested order IDs.
+	 * @return bool
+	 */
+	public function allow_wpo_document( $allowed, $order_ids ) {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Only restrict this request; the provider verifies its credentials.
+		$type = '';
+		if ( ! empty( $_REQUEST['document_type'] ) && is_string( $_REQUEST['document_type'] ) ) {
+			$type = sanitize_key( wp_unslash( $_REQUEST['document_type'] ) );
+		} elseif ( isset( $_REQUEST['template_type'] ) && is_string( $_REQUEST['template_type'] ) ) {
+			$type = sanitize_key( wp_unslash( $_REQUEST['template_type'] ) );
+		}
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		if ( OrderPermissions::is_staff() && 'invoice' === $type && ! $this->can_access_invoices( (array) $order_ids, array( $this, 'wpo_invoice_exists' ) ) ) {
+			return false;
+		}
+
+		if ( $allowed || ! is_user_logged_in() ) {
+			return (bool) $allowed;
+		}
+
+		// The plugin takes its nonce from `access_key`, or `_wpnonce` on bulk links.
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Verified below.
+		$key = '';
+		foreach ( array( 'access_key', '_wpnonce' ) as $field ) {
+			if ( ! empty( $_REQUEST[ $field ] ) ) {
+				$key = sanitize_text_field( wp_unslash( $_REQUEST[ $field ] ) );
+				break;
+			}
+		}
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		if ( ! wp_verify_nonce( $key, $this->get_wpo_nonce_action( $type, (array) $order_ids ) ) ) {
+			return false;
+		}
+
+		return $this->current_user_can_view_orders( (array) $order_ids );
+	}
+
+	/**
+	 * The nonce action of the WPO document link in this request.
+	 *
+	 * Version 6 binds each link's nonce to its document type, orders, output
+	 * and context; earlier versions use one action for every link.
+	 *
+	 * @param string $type      Requested document type.
+	 * @param int[]  $order_ids Order IDs the plugin passed to its filter.
+	 * @return string
+	 */
+	protected function get_wpo_nonce_action( string $type, array $order_ids ): string {
+		$endpoint = function_exists( 'WPO_WCPDF' ) ? WPO_WCPDF()->endpoint : null;
+		if ( ! is_object( $endpoint ) || ! method_exists( $endpoint, 'get_document_nonce_action' ) ) {
+			return 'generate_wpo_wcpdf';
+		}
+
+		// Read the link's own values: the plugin may reorder the IDs before its filter runs.
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Builds the action the nonce is verified against.
+		if ( isset( $_REQUEST['order_ids'] ) && is_string( $_REQUEST['order_ids'] ) ) {
+			$order_ids = array_map( 'absint', explode( 'x', sanitize_text_field( wp_unslash( $_REQUEST['order_ids'] ) ) ) );
+		}
+		$output  = isset( $_REQUEST['output'] ) && is_string( $_REQUEST['output'] ) ? sanitize_key( wp_unslash( $_REQUEST['output'] ) ) : '';
+		$context = '';
+		if ( isset( $_REQUEST['my-account'] ) ) {
+			$context = 'my-account';
+		} elseif ( isset( $_REQUEST['shortcode'] ) ) {
+			$context = 'shortcode';
+		}
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		return $endpoint->get_document_nonce_action( $type, $order_ids, '' === $output ? 'pdf' : $output, $context );
+	}
+
+	/**
+	 * Let WebToffee print a document for staff who may view every order in the
+	 * request.
+	 *
+	 * The plugin prints from its admin link for users holding one of these
+	 * capabilities (store owners by default); anyone else must own the order.
+	 * The same list guards the plugin's settings, so the Orders view
+	 * capability joins it only while the plugin handles a print request (on
+	 * `init`) carrying the plugin's own valid nonce.
+	 *
+	 * @param mixed $capabilities Capabilities that may print any order.
+	 * @return mixed
+	 */
+	public function allow_webtoffee_print( $capabilities ) {
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Verified below.
+		if ( ! is_array( $capabilities ) || ! doing_action( 'init' ) || ! isset( $_REQUEST['print_packinglist'], $_REQUEST['post'], $_REQUEST['_wpnonce'] ) ) {
+			return $capabilities;
+		}
+
+		$nonce     = sanitize_text_field( wp_unslash( $_REQUEST['_wpnonce'] ) );
+		$order_ids = explode( ',', sanitize_text_field( wp_unslash( $_REQUEST['post'] ) ) );
+		$action    = sanitize_key( wp_unslash( $_GET['type'] ?? '' ) );
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		if ( ! wp_verify_nonce( $nonce, $this->get_webtoffee_nonce_action() ) || ! $this->current_user_can_view_orders( $order_ids ) ) {
+			return $capabilities;
+		}
+
+		if ( $this->is_webtoffee_invoice_action( $action ) && ! $this->can_access_invoices( $order_ids, array( $this, 'webtoffee_invoice_exists' ) ) ) {
+			return $capabilities;
+		}
+
+		$capabilities[] = storesuite_permission_cap( 'orders', 'view' );
+
+		return $capabilities;
+	}
+
+	/**
+	 * Keep WebToffee from initializing invoices on any authorized print link
+	 * before its print renderer runs.
+	 *
+	 * @param array  $order_ids Orders selected by WebToffee.
+	 * @param string $action    Authorized print action.
+	 * @return void
+	 */
+	public function guard_webtoffee_invoice( $order_ids, $action ) {
+		if ( OrderPermissions::is_staff() && $this->is_webtoffee_invoice_action( $action ) && ! $this->can_access_invoices( (array) $order_ids, array( $this, 'webtoffee_invoice_exists' ) ) ) {
+			wp_die( esc_html__( 'You need permission to edit orders to generate an invoice.', 'storesuite' ), '', array( 'response' => 403 ) );
+		}
+	}
+
+	/**
+	 * Whether a WebToffee action renders an invoice or gives the order one.
+	 *
+	 * A dispatch label carries the invoice number, so WebToffee numbers the
+	 * order's invoice when it prints one while its invoice module is on.
+	 *
+	 * @param string $action Action name.
+	 * @return bool
+	 */
+	private function is_webtoffee_invoice_action( $action ) {
+		if ( in_array( $action, array( 'print_invoice', 'download_invoice', 'preview_invoice', 'print_ublinvoice', 'download_ublinvoice' ), true ) ) {
+			return true;
+		}
+
+		return in_array( $action, array( 'print_dispatchlabel', 'download_dispatchlabel', 'preview_dispatchlabel' ), true ) && $this->is_webtoffee_invoice_module_active();
+	}
+
+	/**
+	 * Whether WebToffee's invoice module is on.
+	 *
+	 * @return bool
+	 */
+	protected function is_webtoffee_invoice_module_active(): bool {
+		return is_callable( array( 'Wf_Woocommerce_Packing_List_Public', 'module_exists' ) )
+			&& \Wf_Woocommerce_Packing_List_Public::module_exists( 'invoice' );
+	}
+
+	/**
+	 * A request may initialize each invoice only with Orders edit.
+	 *
+	 * @param array    $order_ids Order IDs.
+	 * @param callable $exists    Read-only provider check.
+	 * @return bool
+	 */
+	private function can_access_invoices( array $order_ids, $exists ) {
+		if ( ! $order_ids ) {
+			return false;
+		}
+		foreach ( $order_ids as $order_id ) {
+			$order = wc_get_order( absint( $order_id ) );
+			if ( ! $order instanceof WC_Order || ( ! storesuite_current_user_can( 'orders', 'edit', $order->get_id() ) && ! call_user_func( $exists, $order ) ) ) {
+				return false;
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Read a WPO invoice without initializing it.
+	 *
+	 * @param WC_Order $order Order.
+	 * @return bool
+	 */
+	protected function wpo_invoice_exists( WC_Order $order ): bool {
+		$invoice = function_exists( 'wcpdf_get_document' ) ? wcpdf_get_document( 'invoice', $order, false ) : false;
+		return $invoice && is_callable( array( $invoice, 'exists' ) ) && $invoice->exists();
+	}
+
+	/**
+	 * WebToffee writes the invoice number when it initializes an invoice.
+	 *
+	 * @param WC_Order $order Order.
+	 * @return bool
+	 */
+	protected function webtoffee_invoice_exists( WC_Order $order ): bool {
+		$number = is_callable( array( 'Wt_Pklist_Common', 'get_order_meta' ) )
+			? \Wt_Pklist_Common::get_order_meta( $order, 'wf_invoice_number', true )
+			: $order->get_meta( 'wf_invoice_number' );
+		return ! empty( $number );
+	}
+
+	/**
+	 * The nonce action of WebToffee's print links.
+	 *
+	 * @return string
+	 */
+	protected function get_webtoffee_nonce_action(): string {
+		return defined( 'WF_PKLIST_PLUGIN_NAME' ) ? (string) WF_PKLIST_PLUGIN_NAME : 'print-invoices-packing-slip-labels-for-woocommerce';
+	}
+
+	/**
+	 * Whether the current user may view every order (or refund's order) listed.
+	 *
+	 * @param array $order_ids Order IDs.
+	 * @return bool
+	 */
+	protected function current_user_can_view_orders( array $order_ids ): bool {
+		$order_ids = array_filter( array_map( 'absint', $order_ids ) );
+		if ( empty( $order_ids ) ) {
+			return false;
+		}
+
+		foreach ( $order_ids as $order_id ) {
+			$order = wc_get_order( $order_id );
+			if ( $order instanceof \WC_Order_Refund ) {
+				$order = wc_get_order( $order->get_parent_id() );
+			}
+
+			if ( ! $order instanceof WC_Order || ! storesuite_current_user_can( 'orders', 'view', $order->get_id() ) ) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	/**
@@ -102,7 +348,7 @@ class PdfInvoicesIntegration {
 	 * @param WC_Order $order Current order.
 	 */
 	public function render_list_row_actions( $order ) {
-		if ( ! $order instanceof WC_Order || ! current_user_can( 'edit_shop_orders' ) ) {
+		if ( ! $order instanceof WC_Order || ! storesuite_current_user_can( 'orders', 'view' ) ) {
 			return;
 		}
 
@@ -132,7 +378,7 @@ class PdfInvoicesIntegration {
 	 * @param WC_Order $order Current order.
 	 */
 	public function render_order_details_documents( $order ) {
-		if ( ! $order instanceof WC_Order || ! current_user_can( 'edit_shop_orders' ) ) {
+		if ( ! $order instanceof WC_Order || ! storesuite_current_user_can( 'orders', 'view' ) ) {
 			return;
 		}
 
@@ -219,9 +465,13 @@ class PdfInvoicesIntegration {
 
 		foreach ( $documents as $document ) {
 			$type = $document->get_type();
-			$doc  = wcpdf_get_document( $type, $order );
+			$doc  = wcpdf_get_document( $type, $order, false );
 
 			if ( ! $doc || ! $doc->is_enabled( 'pdf' ) ) {
+				continue;
+			}
+
+			if ( 'invoice' === $type && ! storesuite_current_user_can( 'orders', 'edit', $order->get_id() ) && ! $this->wpo_invoice_exists( $order ) ) {
 				continue;
 			}
 
@@ -317,7 +567,11 @@ class PdfInvoicesIntegration {
 		}
 
 		$action = (string) $button['action'];
-		$label  = isset( $button['label'] ) ? (string) $button['label'] : '';
+		if ( $this->is_webtoffee_invoice_action( $action ) && ! $this->can_access_invoices( array( $order_id ), array( $this, 'webtoffee_invoice_exists' ) ) ) {
+			return null;
+		}
+
+		$label = isset( $button['label'] ) ? (string) $button['label'] : '';
 
 		if ( '' === $label ) {
 			$label = isset( $button['tooltip'] ) ? (string) $button['tooltip'] : __( 'Document', 'storesuite' );

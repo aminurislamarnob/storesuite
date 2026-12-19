@@ -1,0 +1,1 @@
+/* Admin entry used by AdminAssetsTest. */

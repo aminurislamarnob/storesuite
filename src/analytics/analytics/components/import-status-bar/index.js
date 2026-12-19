@@ -24,8 +24,10 @@ const POLL_INTERVAL = 5000;
 
 /**
  * Fetches import status, exposes a manual trigger, and polls for progress.
+ *
+ * @param {boolean} active Whether the bar shows; nothing is fetched otherwise.
  */
-function useImportStatus() {
+function useImportStatus( active ) {
 	const [ status, setStatus ]                       = useState( null );
 	const [ isLoading, setIsLoading ]                 = useState( true );
 	const [ isTriggeringImport, setIsTriggeringImport ] = useState( false );
@@ -63,8 +65,12 @@ function useImportStatus() {
 	}, [ fetchStatus ] );
 
 	useEffect( () => {
-		fetchStatus();
-	}, [ fetchStatus ] );
+		if ( active ) {
+			fetchStatus();
+		} else {
+			setIsLoading( false );
+		}
+	}, [ active, fetchStatus ] );
 
 	// While an import is running (or due within a minute), poll so the bar
 	// reflects completion without a page reload.
@@ -101,14 +107,16 @@ function formatDate( value, format ) {
 }
 
 export default function ImportStatusBar() {
-	const { status, isLoading, triggerImport, isTriggeringImport } = useImportStatus();
+	const scheduledImport = getAdminSetting( 'scheduledImport', {} );
+	// Match wc-admin: only render when the feature is enabled and the store is
+	// in scheduled (not immediate) import mode. The server turns the feature
+	// off for users WooCommerce's import routes refuse.
+	const active = !! scheduledImport.enabled && 'yes' === scheduledImport.mode;
+
+	const { status, isLoading, triggerImport, isTriggeringImport } = useImportStatus( active );
 	const { createNotice } = useDispatch( 'core/notices' );
 
-	const scheduledImport = getAdminSetting( 'scheduledImport', {} );
-
-	// Match wc-admin: only render when the feature is enabled and the store is
-	// in scheduled (not immediate) import mode.
-	if ( ! scheduledImport.enabled || 'yes' !== scheduledImport.mode ) {
+	if ( ! active ) {
 		return null;
 	}
 

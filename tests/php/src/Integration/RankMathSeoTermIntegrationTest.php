@@ -342,6 +342,21 @@ class RankMathSeoTermIntegrationTest extends StoreSuiteTestCase {
 		$this->assertSeoValuesPreserved( $term_id );
 	}
 
+	public function test_staff_save_seo_values_with_the_term_areas_add_or_edit_permission() {
+		$this->make_integration();
+
+		$this->sign_in_as_staff( 'brands.view', 'brands.create' );
+		$term_id = $this->create_term_from_form( 'product_brand', array( 'title' => 'Added by staff' ) );
+		$this->assertSame( 'Added by staff', get_term_meta( $term_id, 'rank_math_title', true ) );
+
+		$this->update_term_from_form( $term_id, 'product_brand', array( 'title' => 'Edited without edit' ) );
+		$this->assertSame( 'Added by staff', get_term_meta( $term_id, 'rank_math_title', true ), 'Add alone does not edit.' );
+
+		$this->sign_in_as_staff( 'brands.view', 'brands.edit' );
+		$this->update_term_from_form( $term_id, 'product_brand', array( 'title' => 'Edited by staff' ) );
+		$this->assertSame( 'Edited by staff', get_term_meta( $term_id, 'rank_math_title', true ) );
+	}
+
 	public function test_terms_outside_the_dashboards_taxonomies_are_never_written() {
 		$this->make_integration( true, array( 'titles.tax_post_tag_add_meta_box' => true ) );
 		$term_id = self::factory()->term->create( array( 'taxonomy' => 'post_tag' ) );

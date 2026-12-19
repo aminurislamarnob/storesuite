@@ -15,6 +15,21 @@ use WP_Error;
  */
 class ProductManager {
 	/**
+	 * Product post statuses the dashboard accepts across forms, quick edit and bulk edit.
+	 */
+	const ALLOWED_STATUSES = array( 'publish', 'pending', 'draft', 'private' );
+
+	/**
+	 * Whether a post status is an allowed dashboard product status.
+	 *
+	 * @param mixed $status Candidate status slug.
+	 * @return bool
+	 */
+	public static function is_allowed_status( $status ) {
+		return is_string( $status ) && in_array( $status, self::ALLOWED_STATUSES, true );
+	}
+
+	/**
 	 * Innsert new product
 	 *
 	 * @param array $args
@@ -38,7 +53,15 @@ class ProductManager {
 			return new WP_Error( 'no-title', __( 'Please enter product title', 'storesuite' ) );
 		}
 
-		$post_status = ! empty( $data['post_status'] ) ? sanitize_text_field( $data['post_status'] ) : 'publish';
+		if ( is_array( $args ) && array_key_exists( 'post_status', $args ) ) {
+			$candidate_status = is_scalar( $args['post_status'] ) ? trim( (string) $args['post_status'] ) : '';
+			if ( ! self::is_allowed_status( $candidate_status ) ) {
+				return new WP_Error( 'invalid-status', __( 'Invalid product status.', 'storesuite' ) );
+			}
+			$post_status = $candidate_status;
+		} else {
+			$post_status = 'publish';
+		}
 
 		if ( ! empty( $data['product_id'] ) ) {
 			$post_arr['product_id'] = absint( $data['product_id'] );
@@ -297,7 +320,7 @@ class ProductManager {
 
 		// Post status.
 		if ( isset( $args['status'] ) ) {
-			$product->set_status( get_post_status_object( $args['status'] ) ? $args['status'] : 'draft' );
+			$product->set_status( self::is_allowed_status( $args['status'] ) ? $args['status'] : 'draft' );
 		}
 
 		// Post slug.
@@ -612,8 +635,8 @@ class ProductManager {
 			}
 		}
 
-		// Set total sales for newly created product
-		if ( ! empty( $id ) ) {
+		// Initialize sales on creation. Subsequent saves preserve WooCommerce's count.
+		if ( ! $product->get_id() ) {
 			$product->set_total_sales( 0 );
 		}
 

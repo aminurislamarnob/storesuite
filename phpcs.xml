@@ -53,8 +53,14 @@
     <rule ref="WordPress.WP.I18n">
         <properties>
             <!-- Value: replace the text domain used. -->
-            <property name="text_domain" type="array" value="storesuite"/>
+            <property name="text_domain" type="array">
+                <element value="storesuite"/>
+            </property>
         </properties>
+    </rule>
+    <!-- The StoreSuite Pro companion example is a separate plugin with its own `storesuite-pro` text domain. -->
+    <rule ref="WordPress.WP.I18n.TextDomainMismatch">
+        <exclude-pattern>*/docs/storesuite-pro/*</exclude-pattern>
     </rule>
     <rule ref="WordPress.WhiteSpace.ControlStructureSpacing">
         <properties>
@@ -157,6 +163,7 @@
                 <element value="manage_product_terms"/>
                 <element value="download_file"/>
                 <element value="customer"/>
+                <element value="storesuite_access_dashboard"/>
             </property>
         </properties>
     </rule>

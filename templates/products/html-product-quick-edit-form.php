@@ -83,7 +83,11 @@ $all_categories = get_categories(
 	)
 );
 
-$post_statuses = apply_filters( 'storesuite_product_quick_edit_post_statuses', storesuite_get_post_status(), $product_id );
+$allowed_quick_edit_statuses = array_intersect_key(
+	(array) storesuite_get_post_status(),
+	array_flip( \PluginizeLab\StoreSuite\Product\ProductManager::ALLOWED_STATUSES )
+);
+$post_statuses               = apply_filters( 'storesuite_product_quick_edit_post_statuses', $allowed_quick_edit_statuses, $product_id );
 
 $stock_statuses = array(
 	'instock'    => __( 'In stock', 'storesuite' ),
@@ -144,7 +148,11 @@ $inline_options = array(
 
 				<div class="storesuite-form-group">
 					<label class="storesuite-form-label" for="storesuite-qe-status-<?php echo esc_attr( (string) $product_id ); ?>"><?php esc_html_e( 'Status', 'storesuite' ); ?></label>
-					<?php if ( 'pending' === $post_status ) : ?>
+					<?php
+					$product_type_obj = get_post_type_object( 'product' );
+					$can_publish_qe   = $product_type_obj && current_user_can( $product_type_obj->cap->publish_posts );
+					?>
+					<?php if ( 'pending' === $post_status && ! $can_publish_qe ) : ?>
 						<span class="storesuite-badge storesuite-badge-warning"><?php esc_html_e( 'Pending review', 'storesuite' ); ?></span>
 						<input type="hidden" data-field-name="post_status" value="pending">
 					<?php else : ?>

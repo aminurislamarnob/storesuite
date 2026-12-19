@@ -22,42 +22,49 @@ function getActions() {
 			icon: ArchiveBoxIcon,
 			color: 'purple',
 			href: base + '/products/',
+			needs: [ 'products', 'view' ],
 		},
 		{
 			label: __( 'Add Product', 'storesuite' ),
 			icon: CubeIcon,
 			color: 'green',
 			href: base + '/add-new-product/',
+			needs: [ 'products', 'create' ],
 		},
 		{
 			label: __( 'View Orders', 'storesuite' ),
 			icon: ClipboardDocumentListIcon,
 			color: 'teal',
 			href: base + '/orders/',
+			needs: [ 'orders', 'view' ],
 		},
 		{
 			label: __( 'Create Order', 'storesuite' ),
 			icon: DocumentPlusIcon,
 			color: 'blue',
 			href: base + '/add-new-order/',
+			needs: [ 'orders', 'create' ],
 		},
 		{
 			label: __( 'Coupons', 'storesuite' ),
 			icon: TicketIcon,
 			color: 'orange',
 			href: base + '/coupons/',
+			needs: [ 'coupons', 'view' ],
 		},
 		{
 			label: __( 'Create Coupon', 'storesuite' ),
 			icon: TagIcon,
 			color: 'pink',
 			href: base + '/add-new-coupon/',
+			needs: [ 'coupons', 'create' ],
 		},
 		{
 			label: __( 'View Reports', 'storesuite' ),
 			icon: ChartBarIcon,
 			color: 'amber',
 			href: storeSuiteDashboard.analyticsUrl || '#',
+			needs: [ 'analytics', 'view' ],
 		},
 		{
 			label: __( 'Account', 'storesuite' ),
@@ -68,8 +75,23 @@ function getActions() {
 	];
 }
 
+/**
+ * Whether the user holds an area's action. Without a permissions map (store
+ * owners on an older page) every action shows.
+ *
+ * @param {string[]|undefined} needs [ area, action ], or nothing for any user.
+ * @return {boolean} Whether to offer the action.
+ */
+function canUse( needs ) {
+	const permissions = storeSuiteDashboard.permissions;
+	if ( ! needs || ! permissions ) {
+		return true;
+	}
+	return ( permissions[ needs[ 0 ] ] || [] ).includes( needs[ 1 ] );
+}
+
 export default function QuickActions() {
-	const actions = getActions();
+	const actions = getActions().filter( ( action ) => canUse( action.needs ) );
 
 	return (
 		<div className="storesuite-quick-actions">
