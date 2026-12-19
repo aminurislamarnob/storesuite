@@ -26,7 +26,7 @@ class Products {
 	 */
 	public function get_paginated_products( $page = 1, $search_term = '', $filters = array() ) {
 		// Get configuration from filters
-		$statuses = apply_filters( 'storesuite_product_listing_post_statuses', array( 'publish', 'draft', 'pending', 'future' ) );
+		$statuses = apply_filters( 'storesuite_product_listing_post_statuses', array( 'publish', 'draft', 'pending', 'private', 'future' ) );
 		$per_page = apply_filters( 'storesuite_products_per_page', 10 );
 
 		$query = array(
@@ -37,7 +37,7 @@ class Products {
 		);
 
 		// Add search functionality (searches in title, content, excerpt, and SKU)
-		if ( ! empty( $search_term ) ) {
+		if ( '' !== $search_term ) {
 			$query['s'] = $search_term;
 
 			// Add filter to extend search to SKU field
@@ -57,7 +57,7 @@ class Products {
 		$product_query = new \WP_Query( $query );
 
 		// Remove filter after query
-		if ( ! empty( $search_term ) ) {
+		if ( '' !== $search_term ) {
 			remove_all_filters( 'posts_search' );
 		}
 
@@ -134,7 +134,7 @@ class Products {
 	private function extend_search_to_sku( $where, $search_term ) {
 		global $wpdb;
 
-		if ( empty( $where ) || empty( $search_term ) ) {
+		if ( empty( $where ) || '' === $search_term ) {
 			return $where;
 		}
 

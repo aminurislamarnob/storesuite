@@ -1,8 +1,8 @@
 import fs from 'fs';
 import type { Page } from '@playwright/test';
 import { test as setup, expect } from '../../utils/test';
-import { AUTH_DIR, ADMIN_STATE, MANAGER_STATE, CUSTOMER_STATE } from '../../utils/authStates';
-import { users } from '../../utils/testData';
+import { AUTH_DIR, ADMIN_STATE, MANAGER_STATE, CUSTOMER_STATE, STAFF_STATES } from '../../utils/authStates';
+import { staff, users } from '../../utils/testData';
 
 /**
  * Logs each role in through the WooCommerce My Account form once and saves
@@ -46,3 +46,9 @@ setup( 'authenticate as shop manager', async ( { page } ) => {
 setup( 'authenticate as customer', async ( { page } ) => {
 	await logIn( page, users.customer.username, users.customer.password, CUSTOMER_STATE );
 } );
+
+for ( const [ key, member ] of Object.entries( staff ) ) {
+	setup( `authenticate as ${ member.role } staff`, async ( { page } ) => {
+		await logIn( page, member.username, member.password, STAFF_STATES[ key as keyof typeof staff ] );
+	} );
+}

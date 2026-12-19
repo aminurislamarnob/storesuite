@@ -182,10 +182,12 @@ const _App = () => (
 	</HistoryRouter>
 );
 
+const preloadOptions = getAdminSetting( 'preloadOptions', {} );
+
 export const App = compose(
-	window.wcSettings?.admin
+	Object.keys( preloadOptions ).length > 0
 		? withOptionsHydration( {
-				...getAdminSetting( 'preloadOptions', {} ),
+				...preloadOptions,
 		  } )
 		: identity
 )( _App );

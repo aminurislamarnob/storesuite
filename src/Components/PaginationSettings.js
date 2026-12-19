@@ -9,6 +9,8 @@ import {
 } from '@wordpress/components';
 
 import { useSettings } from '../context/SettingsContext';
+import { useInjectedFields } from '../hooks/useModuleFields';
+import { SchemaFields } from './SchemaField';
 
 const PAGINATION_FIELDS = [
 	{
@@ -46,7 +48,8 @@ const PAGINATION_FIELDS = [
 const HELP = __( 'Default: 10', 'storesuite' );
 
 const PaginationSettings = () => {
-	const { settings, isSaving, saveSettings } = useSettings();
+	const { settings, isSaving } = useSettings();
+	const injected = useInjectedFields( 'pagination' );
 
 	const [ pagination, setPagination ] = useState( () =>
 		Object.fromEntries(
@@ -59,13 +62,14 @@ const PaginationSettings = () => {
 		)
 	);
 
-	const handleSubmit = ( event ) => {
+	const handleSubmit = async ( event ) => {
 		event.preventDefault();
 		const data = {};
 		PAGINATION_FIELDS.forEach( ( { key, apiKey } ) => {
 			data[ apiKey ] = pagination[ key ] ?? '';
 		} );
-		saveSettings( data );
+
+		await injected.save( data );
 	};
 
 	return (
@@ -108,6 +112,7 @@ const PaginationSettings = () => {
 									/>
 								</div>
 							) ) }
+							<SchemaFields fields={ injected } />
 						</div>
 						<Button
 							variant="primary"

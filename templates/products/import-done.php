@@ -13,7 +13,7 @@
  * @var int   $updated             Number of products updated.
  * @var int   $failed              Number of products that failed.
  * @var int   $skipped             Number of products skipped.
- * @var array $errors              WP_Error objects for failed/skipped rows.
+ * @var array $errors              WP_Error objects for failed or skipped rows, and for rows imported without some values.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -64,8 +64,8 @@ $storesuite_stats = array_filter(
 	}
 );
 
-$storesuite_has_log = ( 0 < $failed || 0 < $skipped ) && ! empty( $storesuite_errors );
-$storesuite_clean   = 0 === $failed && 0 === $skipped;
+$storesuite_has_log = ! empty( $storesuite_errors );
+$storesuite_clean   = 0 === $failed && 0 === $skipped && ! $storesuite_has_log;
 ?>
 <div class="storesuite-card storesuite-import-card storesuite-import-done">
 	<span class="storesuite-import-done__icon <?php echo $storesuite_clean ? '' : 'is-warning'; ?>" aria-hidden="true">
@@ -113,7 +113,7 @@ $storesuite_clean   = 0 === $failed && 0 === $skipped;
 					<thead>
 						<tr>
 							<th><?php esc_html_e( 'Row', 'storesuite' ); ?></th>
-							<th><?php esc_html_e( 'Reason for failure', 'storesuite' ); ?></th>
+							<th><?php esc_html_e( 'Details', 'storesuite' ); ?></th>
 						</tr>
 					</thead>
 					<tbody>

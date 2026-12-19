@@ -29,7 +29,7 @@ warning() {
     echo -e "\n${YELLOW_BOLD}$1${COLOR_RESET}\n"
 }
 
-status "💃 Time to build the Texty Pro ZIP file 🕺"
+status "💃 Time to build the StoreSuite ZIP file 🕺"
 
 # remove the build directory if exists and create one
 rm -rf "$DIR/build"
@@ -46,24 +46,20 @@ npm run build
 
 status "Generating build... 👷‍♀️"
 
-# Copy all files
+# Copy the plugin as the release workflow (.github/workflows/deploy.yml) does:
+# everything except what .distignore lists, so new folders such as modules/
+# ship without editing this script. vendor/ is skipped because the local one
+# holds the dev packages; it is installed below without them.
 status "Copying files... ✌️"
-FILES=(storesuite.php readme.txt dist includes templates assets languages composer.json composer.lock package.json package-lock.json)
+rsync -rc --exclude-from=.distignore --exclude=/vendor ./ "$BUILD_DIR/"
 
-for file in ${FILES[@]}; do
-    if [ -f "$file" ] || [ -d "$file" ]; then
-        cp -R $file $BUILD_DIR
-    fi
-done
-
-# Install composer dependencies
+# Install composer dependencies. .distignore keeps the Composer files out of
+# the ZIP, so they are copied in for the install and removed after it.
 status "Installing dependencies... 📦"
-cd $BUILD_DIR
+cp composer.json composer.lock "$BUILD_DIR/"
+cd "$BUILD_DIR"
 composer install --optimize-autoloader --no-dev -q
-
-# Remove composer files
-rm composer.lock
-rm package-lock.json
+rm composer.json composer.lock
 
 # go one up, to the build dir
 status "Creating archive... 🎁"

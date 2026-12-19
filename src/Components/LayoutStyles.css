@@ -88,7 +88,7 @@
 
 /* ========== Content body ========== */
 .storesuite-content-body {
-    padding: 40px;
+    padding: clamp(16px, 4vw, 40px);
     max-width: 1200px;
     margin: 0 auto;
     display: flex;
@@ -96,13 +96,22 @@
     align-items: center;
 }
 
+.storesuite-section {
+	width: 100%;
+}
+
+.storesuite-section--narrow {
+	max-width: 800px;
+}
+
 /* ========== Horizontal tab navigation ========== */
 .storesuite-hash-nav {
     display: flex;
-    gap: 24px;
+    flex-wrap: wrap;
+    gap: 8px 24px;
+    width: 100%;
     margin-bottom: 24px;
     border-bottom: 1px solid #dcdcde;
-    width: 800px;
 }
 
 .storesuite-hash-nav a {
@@ -116,6 +125,7 @@
     padding: 0 0 12px 0;
     border-bottom: 3px solid transparent;
     transition: all 0.2s ease;
+	position: relative;
 }
 
 .storesuite-hash-nav a svg {
@@ -128,14 +138,120 @@
     color: #1d2327;
 }
 
-.storesuite-hash-nav a:focus {
-    outline: 0;
-    box-shadow: none;
-}
-
 .storesuite-hash-nav a.is-active {
     color: #5539FD;
     border-bottom: 3px solid #5539FD;
+}
+
+/*
+ * wp-admin rings every focused link (`a:focus`), so a tab kept a tight ring
+ * that ran into its underline after a mouse click. Show a ring only for
+ * keyboard focus, drawn around the icon and label with room to spare. The
+ * transparent outline keeps a ring in Windows high contrast mode, which
+ * drops box shadows.
+ */
+.storesuite-hash-nav a:focus {
+	box-shadow: none;
+	outline: none;
+}
+
+.storesuite-hash-nav a:focus-visible::before {
+	content: "";
+	position: absolute;
+	inset: -4px -8px 8px;
+	border-radius: 4px;
+	box-shadow: 0 0 0 2px #5539fd;
+	outline: 2px solid transparent;
+	pointer-events: none;
+}
+
+/* ========== Settings section navigation ========== */
+.storesuite-settings-layout {
+	display: grid;
+	grid-template-columns: 220px minmax(0, 800px);
+	align-items: start;
+	gap: 24px;
+	width: 100%;
+}
+
+.storesuite-settings-nav {
+	display: grid;
+	gap: 4px;
+}
+
+.storesuite-settings-nav a {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 10px 12px;
+	border-radius: 4px;
+	color: #3c434a;
+	font-size: 14px;
+	font-weight: 500;
+	text-decoration: none;
+}
+
+.storesuite-settings-nav a svg {
+	width: 16px;
+	height: 16px;
+	flex: none;
+}
+
+.storesuite-settings-nav a:hover {
+	background: #fff;
+	color: #1d2327;
+}
+
+.storesuite-settings-nav a[aria-current="page"] {
+	background: #ede9ff;
+	color: #4027ce;
+}
+
+/* Keyboard focus only (see the tab navigation above); inset, so the ring
+ * stays inside the 4px gap between links. */
+.storesuite-settings-nav a:focus {
+	box-shadow: none;
+	outline: none;
+}
+
+.storesuite-settings-nav a:focus-visible {
+	box-shadow: inset 0 0 0 2px #5539fd;
+	outline: 2px solid transparent;
+}
+
+.storesuite-settings-switcher {
+	display: none;
+}
+
+.storesuite-settings-content {
+	min-width: 0;
+	container-type: inline-size;
+}
+
+@media screen and (max-width: 781px) {
+	.storesuite-settings-layout {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 16px;
+	}
+
+	.storesuite-settings-nav {
+		display: none;
+	}
+
+	.storesuite-settings-switcher {
+		display: block;
+	}
+}
+
+@container (max-width: 600px) {
+	.storesuite-color-mode-selector,
+	.storesuite-colors-layout {
+		flex-direction: column;
+	}
+
+	.storesuite-pagination-grid {
+		grid-template-columns: 1fr;
+	}
 }
 
 /* ========== Skeleton loader ========== */
@@ -168,16 +284,6 @@
 /* ========== Section wrappers ========== */
 .storesuite-section {
     margin-bottom: 24px;
-    max-width: 800px;
-    width: 800px;
-}
-
-.storesuite-section--narrow {
-    min-width: 600px;
-}
-
-.storesuite-section--medium {
-    min-width: 600px;
 }
 
 .storesuite-pagination-grid {
@@ -254,6 +360,18 @@
     font-size: 13px;
     color: #646970;
     margin-top: 6px;
+}
+
+/* Plain text in a section body starts flush with the card padding. */
+.storesuite-form-section-body > p:first-child {
+    margin-top: 0;
+}
+
+.storesuite-settings-field-link {
+    display: inline-block;
+    margin-top: 6px;
+    font-size: 13px;
+    text-decoration: none;
 }
 
 .storesuite-settings-sec-header {
@@ -949,6 +1067,127 @@
     margin-inline: auto !important;
 }
 
+/* ========== Modules grid ========== */
+.storesuite-modules-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr));
+    gap: 16px;
+    margin-top: 16px;
+}
+
+.storesuite-module-card {
+    display: flex;
+    flex-direction: column;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+/* Stretch the card's inner wrapper so every footer sits on the card's bottom edge. */
+.storesuite-module-card > :first-child {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+}
+
+.storesuite-module-card.is-active {
+    border-color: rgb(16 185 129);
+    box-shadow: 0 0 0 1px rgb(16 185 129 / 0.15);
+}
+
+.storesuite-module-card__body {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.storesuite-module-card__head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.storesuite-module-card__icon {
+    width: 40px;
+    height: 40px;
+    flex: 0 0 40px;
+    border-radius: 8px;
+    background: #f0f0f1;
+    color: #1d2327;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.storesuite-module-card__icon svg {
+    width: 22px;
+    height: 22px;
+}
+
+.storesuite-module-card__heading {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.storesuite-module-card__title {
+    margin: 0;
+    font-size: 15px;
+    line-height: 1.3;
+    color: #1d2327;
+    font-weight: 600;
+}
+
+.storesuite-module-card__version {
+    font-size: 12px;
+    color: #646970;
+}
+
+.storesuite-module-card__description {
+    margin: 0;
+    font-size: 13px;
+    color: #50575e;
+    line-height: 1.5;
+    min-height: 3em;
+}
+
+.storesuite-module-card__footer {
+    display: flex;
+	flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: auto;
+    padding-top: 12px;
+    min-height: 40px;
+    border-top: 1px solid #f0f0f1;
+}
+
+/* ========== Modules — per-card actions & settings page ========== */
+.storesuite-module-card__actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.storesuite-module-card__actions a {
+    text-decoration: none;
+}
+
+/* Heroicons are outline icons; WordPress buttons fill SVGs by default. */
+.storesuite-module-card__actions .components-button svg {
+    width: 18px;
+    height: 18px;
+    fill: none;
+}
+
+/* Buttons side by side that wrap on narrow screens. */
+.storesuite-button-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
 /* ========== Changelog ========== */
 .storesuite-changelog {
     display: flex;
@@ -1090,4 +1329,31 @@
     display: flex;
     justify-content: center;
     margin-top: 24px;
+}
+
+/* WordPress switches to its mobile admin menu at this width. */
+@media screen and (max-width: 782px) {
+
+	.storesuite-settings-header {
+		padding: 16px;
+	}
+
+	.storesuite-settings-header-inner,
+	.storesuite-color-mode-selector,
+	.storesuite-colors-layout {
+		flex-direction: column;
+	}
+
+	.storesuite-settings-header-inner {
+		align-items: flex-start;
+		gap: 16px;
+	}
+
+	.storesuite-header-actions {
+		flex-wrap: wrap;
+	}
+
+	.storesuite-pagination-grid {
+		grid-template-columns: 1fr;
+	}
 }

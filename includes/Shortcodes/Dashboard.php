@@ -35,11 +35,20 @@ class Dashboard extends MyStoreSuiteShortcode {
 			);
 		}
 
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+		if ( ! storesuite_current_user_can( 'access_dashboard' ) ) {
 			return esc_html__( 'You have no permission to view this page', 'storesuite' );
 		}
 
 		ob_start();
+
+		// Per-endpoint capability gate. Admins/shop managers pass every area
+		// (see storesuite_current_user_can()); granular-permission modules can
+		// restrict individual areas per role.
+		$denied_area = $this->get_denied_area( $wp->query_vars );
+		if ( false !== $denied_area ) {
+			storesuite_get_template_part( 'global/no-permission' );
+			return ob_get_clean();
+		}
 
 		if ( isset( $wp->query_vars['page'] ) ) {
 			storesuite_get_template_part( 'dashboard' );
@@ -59,29 +68,17 @@ class Dashboard extends MyStoreSuiteShortcode {
 		}
 
 		if ( isset( $wp->query_vars['import-products'] ) ) {
-			if ( ! current_user_can( 'manage_woocommerce' ) ) {
-                storesuite_get_template_part( 'global/no-permission' );
-            } else {
-                do_action( 'storesuite_load_import_products_template', $wp->query_vars );
-            }
+			do_action( 'storesuite_load_import_products_template', $wp->query_vars );
 			return ob_get_clean();
 		}
 
 		if ( isset( $wp->query_vars['add-new-product'] ) ) {
-			if ( ! current_user_can( 'manage_woocommerce' ) ) {
-                storesuite_get_template_part( 'global/no-permission' );
-            } else {
-                do_action( 'storesuite_load_new_product_template', $wp->query_vars );
-            }
+			do_action( 'storesuite_load_new_product_template', $wp->query_vars );
 			return ob_get_clean();
 		}
 
 		if ( isset( $wp->query_vars['edit-product'] ) ) {
-			if ( ! current_user_can( 'manage_woocommerce' ) ) {
-                storesuite_get_template_part( 'global/no-permission' );
-            } else {
-                do_action( 'storesuite_load_edit_product_template', $wp->query_vars );
-            }
+			do_action( 'storesuite_load_edit_product_template', $wp->query_vars );
 			return ob_get_clean();
 		}
 
@@ -204,6 +201,86 @@ class Dashboard extends MyStoreSuiteShortcode {
 		do_action( 'storesuite_load_custom_template', $wp->query_vars );
 
 		return ob_get_clean();
+	}
+
+	/**
+	 * Determine whether the current request targets a dashboard page the user
+	 * may not open.
+	 *
+	 * Maps the active endpoint (query var) to the area and action it needs
+	 * and checks it with storesuite_current_user_can(): list pages need view,
+	 * add-new pages and product import need create, and edit pages need edit.
+	 * Store owners pass every check, so this only bites for staff roles.
+	 *
+	 * @param array $query_vars The current WP query vars.
+	 * @return string|false The denied area key, or false if allowed.
+	 */
+	private function get_denied_area( $query_vars ) {
+		// Analytics takes precedence: its filter params can also set product/
+		// order query vars, so mirror the template routing order below and gate
+		// solely on the analytics area when the analytics endpoint is active.
+		if ( storesuite_is_endpoint_url( 'analytics' ) ) {
+			return storesuite_current_user_can( 'analytics' ) ? false : 'analytics';
+		}
+
+		// Notifications stay with store owners.
+		if ( isset( $query_vars['notifications'] ) && ! current_user_can( 'manage_woocommerce' ) ) {
+			return 'notifications';
+		}
+
+		/**
+		 * Filter the map of dashboard endpoint (query var) => the permission
+		 * its page needs.
+		 *
+		 * Modules that add their own pages register what each needs here.
+		 *
+		 * @param array<string,array{0:string,1:string}> $map Query var => array( area, action ).
+		 */
+		$map = apply_filters(
+			'storesuite_endpoint_capability_map',
+			array(
+				'products'          => array( 'products', 'view' ),
+				'import-products'   => array( 'products', 'create' ),
+				'add-new-product'   => array( 'products', 'create' ),
+				'edit-product'      => array( 'products', 'edit' ),
+				'orders'            => array( 'orders', 'view' ),
+				'add-new-order'     => array( 'orders', 'create' ),
+				'edit-order'        => array( 'orders', 'edit' ),
+				'order-details'     => array( 'orders', 'view' ),
+				'categories'        => array( 'categories', 'view' ),
+				'add-new-category'  => array( 'categories', 'create' ),
+				'edit-category'     => array( 'categories', 'edit' ),
+				'tags'              => array( 'tags', 'view' ),
+				'add-new-tag'       => array( 'tags', 'create' ),
+				'edit-tag'          => array( 'tags', 'edit' ),
+				'brands'            => array( 'brands', 'view' ),
+				'add-new-brand'     => array( 'brands', 'create' ),
+				'edit-brand'        => array( 'brands', 'edit' ),
+				'attributes'        => array( 'attributes', 'view' ),
+				'add-new-attribute' => array( 'attributes', 'create' ),
+				'edit-attribute'    => array( 'attributes', 'edit' ),
+				'attribute-terms'   => array( 'attributes', 'view' ),
+				'coupons'           => array( 'coupons', 'view' ),
+				'add-new-coupon'    => array( 'coupons', 'create' ),
+				'edit-coupon'       => array( 'coupons', 'edit' ),
+			)
+		);
+
+		foreach ( (array) $map as $query_var => $permission ) {
+			if ( ! isset( $query_vars[ $query_var ] ) ) {
+				continue;
+			}
+
+			$permission = array_values( (array) $permission );
+			$area       = (string) $permission[0];
+			$action     = isset( $permission[1] ) ? (string) $permission[1] : 'view';
+
+			if ( ! storesuite_current_user_can( $area, $action ) ) {
+				return $area;
+			}
+		}
+
+		return false;
 	}
 
 	/**

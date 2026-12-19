@@ -116,6 +116,12 @@ class AccountController {
 	 * @return void
 	 */
 	public function handle_save_account_details() {
+		// Any dashboard user saves their own account details, whatever
+		// their role; checked before the nonce, like every dashboard action.
+		if ( ! storesuite_current_user_can( 'access_dashboard' ) ) {
+			storesuite_ajax_forbidden();
+		}
+
 		if ( ! isset( $_POST['storesuite_save_account_details_nonce'] )
 			|| ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['storesuite_save_account_details_nonce'] ) ), '_storesuite_save_account_details_' ) ) {
 			wp_send_json_error( array( 'error' => __( 'Nonce verification failed', 'storesuite' ) ) );

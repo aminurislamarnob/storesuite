@@ -142,6 +142,62 @@ class MainTest extends StoreSuiteTestCase {
 		$this->assertNull( $this->capture_redirect( array( $this->main(), 'block_admin_access' ) ) );
 	}
 
+	public function test_block_admin_access_hooks_before_woocommerce_default_priority() {
+		$this->assertSame( 5, has_action( 'admin_init', array( $this->main(), 'block_admin_access' ) ) );
+	}
+
+	public function test_always_blocked_staff_role_redirects_to_dashboard_even_when_general_setting_is_off() {
+		storesuite_tests_select_employee_manager();
+		$this->create_dashboard_page();
+		$this->set_storesuite_option( 'storesuite_prevent_admin_access', 'no' );
+
+		add_role(
+			'qa_staff_role',
+			'QA Staff',
+			array(
+				'read'                        => true,
+				'storesuite_access_dashboard' => true,
+			)
+		);
+		$staff_id = self::factory()->user->create( array( 'role' => 'qa_staff_role' ) );
+		add_filter(
+			'storesuite_always_blocked_admin_roles',
+			function ( $roles ) {
+				$roles[] = 'qa_staff_role';
+				return $roles;
+			}
+		);
+
+		try {
+			// Active staff go straight to the StoreSuite dashboard.
+			$this->set_admin_request( $staff_id );
+			$this->assertSame( storesuite_get_navigation_url(), $this->capture_redirect( array( $this->main(), 'block_admin_access' ) ) );
+
+			// Customers remain unaffected by storesuite_always_blocked_admin_roles when the general toggle is off.
+			$this->set_admin_request( $this->customer_id );
+			$this->assertNull( $this->capture_redirect( array( $this->main(), 'block_admin_access' ) ) );
+
+			// Suspended staff (no effective access_dashboard) fall back to home, never the dashboard.
+			add_filter( 'storesuite_user_can', '__return_false', 99 );
+			$this->set_admin_request( $staff_id );
+			$this->assertSame( home_url(), $this->capture_redirect( array( $this->main(), 'block_admin_access' ) ) );
+		} finally {
+			remove_filter( 'storesuite_user_can', '__return_false', 99 );
+			remove_all_filters( 'storesuite_always_blocked_admin_roles' );
+			remove_role( 'qa_staff_role' );
+		}
+	}
+
+	public function test_administrator_with_extra_blocked_role_is_never_blocked_from_admin() {
+		$this->create_dashboard_page();
+		$this->set_storesuite_option( 'storesuite_prevent_admin_access', 'yes' );
+		$admin = get_user_by( 'id', $this->admin_id );
+		$admin->add_role( 'customer' );
+
+		$this->set_admin_request( $this->admin_id );
+		$this->assertNull( $this->capture_redirect( array( $this->main(), 'block_admin_access' ) ) );
+	}
+
 	/**
 	 * Pretend the given user is loading a regular wp-admin screen.
 	 *
@@ -152,4 +208,20 @@ class MainTest extends StoreSuiteTestCase {
 		wp_set_current_user( $user_id );
 		$GLOBALS['pagenow'] = 'index.php'; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Simulating an admin screen request.
 	}
+	public function test_invalid_saved_colors_do_not_reach_the_dashboard_stylesheet() {
+		$page_id = $this->create_dashboard_page();
+		wp_set_current_user( $this->shop_manager_id );
+		$this->go_to( get_permalink( $page_id ) );
+		storesuite_is_dashboard_page( true );
+		$this->set_storesuite_option( 'storesuite_color_button_background', '#1a2b3c' );
+		$this->set_storesuite_option( 'storesuite_dark_color_surface_bg', 'invalid color' );
+		wp_deregister_style( 'storesuite-css-variables' );
+
+		$this->main()->add_storesuite_css_variables();
+		$css = implode( '', wp_styles()->get_data( 'storesuite-css-variables', 'after' ) );
+		$this->assertStringContainsString( '--storesuite-primary-bg: #1a2b3c', $css );
+		$this->assertStringNotContainsString( 'invalid color', $css );
+		wp_deregister_style( 'storesuite-css-variables' );
+	}
+
 }

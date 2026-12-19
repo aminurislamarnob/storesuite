@@ -41,6 +41,10 @@ class BrandController {
 	}
 
 	private function render_add_button( $url, $label, $extra_class = '' ) {
+		if ( ! storesuite_current_user_can( 'brands', 'create' ) ) {
+			return;
+		}
+
 		$class = trim( 'my-storesuite-button ' . $extra_class );
 		?>
 		<a href="<?php echo esc_url( $url ); ?>" class="<?php echo esc_attr( $class ); ?>">
@@ -56,15 +60,11 @@ class BrandController {
 	 * Handle the AJAX request for adding a new product brand.
 	 */
 	public function handle_add_brand() {
+		storesuite_ajax_require( 'brands', 'create' );
 
 		// Verify the nonce.
 		if ( ! isset( $_POST['storesuite_add_product_brand_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['storesuite_add_product_brand_nonce'] ) ), '_storesuite_add_product_brand_' ) ) {
 			wp_send_json_error( array( 'error' => __( 'Nonce verification failed', 'storesuite' ) ) );
-		}
-
-		// Check user permissions.
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'error' => __( 'You do not have permission to perform this action.', 'storesuite' ) ) );
 		}
 
 		// Validate inputs.
@@ -124,15 +124,11 @@ class BrandController {
 	 * Handle the AJAX request for editing an existing product brand.
 	 */
 	public function handle_edit_brand() {
+		storesuite_ajax_require( 'brands', 'edit' );
 
 		// Verify the nonce.
 		if ( ! isset( $_POST['storesuite_edit_product_brand_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['storesuite_edit_product_brand_nonce'] ) ), '_storesuite_edit_product_brand_' ) ) {
 			wp_send_json_error( array( 'error' => __( 'Nonce verification failed', 'storesuite' ) ) );
-		}
-
-		// Check user permissions.
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'error' => __( 'You do not have permission to perform this action.', 'storesuite' ) ) );
 		}
 
 		// Validate inputs.
@@ -208,14 +204,11 @@ class BrandController {
 	 * Handle the AJAX request for deleting an existing product brand.
 	 */
 	public function handle_delete_brand() {
+		storesuite_ajax_require( 'brands', 'delete' );
+
 		// Verify the nonce.
 		if ( ! isset( $_POST['storesuite_delete_product_brand_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['storesuite_delete_product_brand_nonce'] ) ), '_storesuite_delete_nonce_' ) ) {
 			wp_send_json_error( array( 'error' => __( 'Nonce verification failed', 'storesuite' ) ) );
-		}
-
-		// Check user permissions.
-		if ( ! current_user_can( 'manage_woocommerce' ) ) {
-			wp_send_json_error( array( 'error' => __( 'You do not have permission to perform this action.', 'storesuite' ) ) );
 		}
 
 		// Validate brand ID.

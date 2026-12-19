@@ -1,0 +1,1 @@
+/* Frontend entry used by AdminAssetsTest. */

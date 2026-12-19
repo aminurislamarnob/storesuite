@@ -56,7 +56,7 @@ class AdminBar {
 				'id'     => 'storesuite-general',
 				'parent' => 'storesuite',
 				'title'  => __( 'General', 'storesuite' ),
-				'href'   => admin_url( 'admin.php?page=storesuite' ),
+				'href'   => admin_url( 'admin.php?page=storesuite#/settings/general' ),
 			)
 		);
 
@@ -65,7 +65,7 @@ class AdminBar {
 				'id'     => 'storesuite-appearance',
 				'parent' => 'storesuite',
 				'title'  => __( 'Appearance', 'storesuite' ),
-				'href'   => admin_url( 'admin.php?page=storesuite#/appearance-settings' ),
+				'href'   => admin_url( 'admin.php?page=storesuite#/settings/appearance' ),
 			)
 		);
 

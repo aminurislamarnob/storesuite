@@ -86,7 +86,7 @@ $label_tag    = '' !== $label_for ? 'label' : 'span';
 		);
 		?>
 		<?php if ( '' !== $instructions ) : ?>
-			<small class="storesuite-form-text"><?php echo wp_kses_post( $instructions ); ?></small>
+			<small class="storesuite-form-text" id="<?php echo esc_attr( $input_id . '-help' ); ?>"><?php echo wp_kses_post( $instructions ); ?></small>
 		<?php endif; ?>
 	</div>
 </div>

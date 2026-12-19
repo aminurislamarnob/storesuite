@@ -17,6 +17,7 @@ These guides are written for shop owners and shop managers. Each one walks throu
 | [Attributes](attributes/attributes.md) | Characteristics like Color and Size that power filters and variations |
 | [Orders](orders/orders.md) | Viewing, filtering, creating, and fulfilling orders |
 | [Coupons](coupons/coupons.md) | Building discounts, promotions, and free-shipping offers |
+| [Product Reviews](reviews/reviews.md) | Approving, editing, and replying to reviews, plus your store's rating summary (optional module) |
 | [Analytics & Reports](analytics/analytics.md) | Deep-dive reports on sales, products, taxes, customers, and more |
 | [Notifications](notifications/notifications.md) | The bell in the top bar — new orders, customers, and reviews as they happen |
 | [Dark Mode](dark-mode/dark-mode.md) | Switching the dashboard between light and dark, and choosing the dark look |

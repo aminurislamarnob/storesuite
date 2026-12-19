@@ -33,15 +33,15 @@ function rewriteLeaderboardLinks( html ) {
 	if ( ! html || ! html.includes( 'admin.php' ) ) {
 		return html;
 	}
-	const div = document.createElement( 'div' );
-	div.innerHTML = html;
-	div.querySelectorAll( 'a[href]' ).forEach( ( a ) => {
+	const template = document.createElement( 'template' );
+	template.innerHTML = html;
+	template.content.querySelectorAll( 'a[href]' ).forEach( ( a ) => {
 		try {
 			const absolute = new URL( a.getAttribute( 'href' ), window.location.href ).href;
 			a.setAttribute( 'href', mapToDashboardRoute( absolute ) );
 		} catch {}
 	} );
-	return div.innerHTML;
+	return template.innerHTML;
 }
 
 function handleLeaderboardLinkClick( e ) {

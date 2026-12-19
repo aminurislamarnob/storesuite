@@ -68,7 +68,7 @@ class ProductImageAI {
 			'gallery'  => __( 'Generate gallery image with AI', 'storesuite' ),
 		);
 
-		if ( ! isset( $labels[ $field ] ) || ! self::is_supported() || ! storesuite_is_ai_field_enabled( $field ) ) {
+		if ( ! isset( $labels[ $field ] ) || ! self::is_supported() || ! storesuite_is_ai_field_enabled( $field ) || ! self::can_use_ai( self::product_ai_permissions() ) ) {
 			return;
 		}
 		?>
@@ -109,6 +109,7 @@ class ProductImageAI {
 	 * the media library until the merchant clicks Insert ( handle_insert() ).
 	 */
 	public function handle_generate() {
+		$this->require_ai_permission();
 		check_ajax_referer( '_storesuite_ai_', 'nonce' );
 		$image_enabled = storesuite_is_ai_field_enabled( 'featured' ) || storesuite_is_ai_field_enabled( 'gallery' );
 		$this->guard_ai_request(
@@ -195,6 +196,7 @@ class ProductImageAI {
 	 * and thumbnail URL so the form can use it as the product image.
 	 */
 	public function handle_insert() {
+		$this->require_ai_permission();
 		check_ajax_referer( '_storesuite_ai_', 'nonce' );
 		$this->guard_ai_request();
 

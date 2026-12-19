@@ -84,6 +84,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 					array(
 						'title' => esc_html__( 'No notifications yet!', 'storesuite' ),
 						'desc'  => esc_html__( 'New orders, customer registrations, and product reviews will show up here.', 'storesuite' ),
+						'icon'  => 'notifications',
 					)
 				);
 				?>

@@ -65,11 +65,15 @@ jobs:
             - name: Setup Node
               uses: actions/setup-node@v4
               with:
-                  node-version: '20'
+                  node-version: '22'
                   cache: npm
                   cache-dependency-path: |
                       package-lock.json
                       tests/pw/package-lock.json
+
+            # The lock files are written by npm 11; Node 22 ships npm 10, whose `npm ci` rejects them.
+            - name: Use npm 11
+              run: npm install -g npm@11
 
             - name: Build the plugin
               run: |
@@ -122,6 +126,8 @@ jobs:
                   E2E_WITH_YOAST: 'true'
                   # Deterministic AI generator so the AI Generate specs run instead of skipping.
                   E2E_WITH_FAKE_AI: 'true'
+                  # Both PDF invoice plugins so the invoice documents spec runs instead of skipping.
+                  E2E_WITH_PDF_INVOICES: 'true'
               run: |
                   WP_CLI="wp --path=$WP_DIR" bash tests/pw/bin/e2e-provision.sh | tee /tmp/provision.log
                   {

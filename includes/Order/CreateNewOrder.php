@@ -47,6 +47,11 @@ class CreateNewOrder {
 			return;
 		}
 
+		// Without Orders add the page shows "Permission denied"; create no draft.
+		if ( ! storesuite_current_user_can( 'orders', 'create' ) ) {
+			return;
+		}
+
 		// Create empty order
 		$this->create_empty_order();
 	}
@@ -80,7 +85,7 @@ class CreateNewOrder {
 	 * @return void
 	 */
 	private function verify_create_permission() {
-		if ( ! current_user_can( get_post_type_object( $this->order_type )->cap->publish_posts ) && ! current_user_can( 'manage_woocommerce' ) ) {
+		if ( ! storesuite_current_user_can( 'orders', 'create' ) ) {
 			wp_die( esc_html__( 'You don\'t have permission to create a new order', 'storesuite' ) );
 		}
 

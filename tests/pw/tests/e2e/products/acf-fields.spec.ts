@@ -115,13 +115,17 @@ test.describe( 'ACF fields on the product form', () => {
 
 		// Same style as the form's own required fields: no dialog, no request.
 		await expect( acf.fieldError( 'field_e2e_text' ) ).toHaveText( 'E2E Text value is required' );
-		await expect( acf.input( 'field_e2e_text' ) ).toHaveClass( /storesuite-field-invalid/ );
+		await expect( acf.input( 'field_e2e_text' ) ).toBeFocused();
+		await expect( acf.input( 'field_e2e_text' ) ).toHaveAccessibleDescription(
+			'Required text. E2E Text value is required'
+		);
 		await expect( acf.dialog() ).toHaveCount( 0 );
 
 		// Typing clears the message.
 		await acf.input( 'field_e2e_text' ).fill( 'Cotton' );
 		await expect( acf.fieldError( 'field_e2e_text' ) ).toHaveCount( 0 );
-		await expect( acf.input( 'field_e2e_text' ) ).not.toHaveClass( /storesuite-field-invalid/ );
+		await expect( acf.input( 'field_e2e_text' ) ).not.toHaveAttribute( 'aria-invalid' );
+		await expect( acf.input( 'field_e2e_text' ) ).toHaveAccessibleDescription( 'Required text.' );
 
 		await page.reload();
 		await expect( page.locator( '#product_title' ) ).toHaveValue( name );
@@ -135,10 +139,11 @@ test.describe( 'ACF fields on the product form', () => {
 		const acf = new AcfCardPage( page, GROUP );
 		await expect( acf.card ).toBeVisible();
 
-		// Bypass the browser's own range check so the server rule is exercised.
-		await acf.form.evaluate( ( form ) => form.setAttribute( 'novalidate', 'novalidate' ) );
+		// Remove the client-side maximum to exercise ACF's server-side rule.
+		const number = acf.input( 'field_e2e_number' );
+		await number.evaluate( ( field ) => field.removeAttribute( 'max' ) );
 		await acf.input( 'field_e2e_text' ).fill( 'Cotton' );
-		await acf.input( 'field_e2e_number' ).fill( '500' );
+		await number.fill( '500' );
 		await acf.form.locator( '#product_title' ).fill( `${ name } renamed` );
 
 		await acf.save();

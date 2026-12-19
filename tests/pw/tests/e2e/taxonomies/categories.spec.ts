@@ -26,6 +26,25 @@ test.describe( 'product categories', () => {
 		).toHaveCount( 1 );
 	} );
 
+	test( 'an empty short form focuses and describes the invalid field in dark mode', async ( { page } ) => {
+		await page.goto( `${ dashboardPath }/add-new-category/` );
+		const darkMode = page.getByRole( 'button', { name: 'Toggle dark mode' } );
+		if ( ( await darkMode.getAttribute( 'aria-pressed' ) ) === 'false' ) {
+			await darkMode.click();
+		}
+		await expect( darkMode ).toHaveAttribute( 'aria-pressed', 'true' );
+
+		const name = page.getByRole( 'textbox', { name: 'Category Name' } );
+		await page.getByRole( 'button', { name: 'Add Category' } ).click();
+		await expect( name ).toBeFocused();
+		await expect( name ).toHaveAccessibleDescription( 'Please enter category name.' );
+		await expect( page.getByText( 'Please enter category name.' ) ).toBeVisible();
+
+		await name.fill( 'Category validation example' );
+		await expect( name ).not.toHaveAttribute( 'aria-invalid' );
+		await expect( name ).toHaveAccessibleDescription( '' );
+	} );
+
 	test( 'the categories list renders with bulk checkboxes', async ( { page } ) => {
 		await page.goto( `${ dashboardPath }/categories/` );
 

@@ -121,4 +121,29 @@ class YoastSeoTermAiAjaxTest extends StoreSuiteAjaxTestCase {
 		$this->assertFalse( $response['success'] );
 		$this->assertCount( 0, $this->calls );
 	}
+
+	/**
+	 * Term SEO fields follow the term areas, not Products: staff who may add
+	 * or edit categories generate them, product-only staff do not.
+	 *
+	 * @return void
+	 */
+	public function test_term_fields_need_a_term_area_add_or_edit() {
+		$request = array(
+			'field'                 => 'yoast_term_title',
+			'product_category_name' => 'Mugs',
+		);
+
+		$this->sign_in_as_staff( 'products.view', 'products.edit', 'categories.view' );
+		$refused = $this->do_ajax( 'storesuite_generate_product_field', $request, '_storesuite_ai_', 'nonce' );
+		$this->assertSame( 'storesuite_forbidden', $refused['data']['code'] );
+		$this->assertCount( 0, $this->calls );
+
+		$this->sign_in_as_staff( 'categories.view', 'categories.edit' );
+		$allowed = $this->do_ajax( 'storesuite_generate_product_field', $request, '_storesuite_ai_', 'nonce' );
+		$this->assertTrue( $allowed['success'], wp_json_encode( $allowed ) );
+
+		$product = $this->do_ajax( 'storesuite_generate_product_field', array( 'field' => 'title' ), '_storesuite_ai_', 'nonce' );
+		$this->assertSame( 'storesuite_forbidden', $product['data']['code'], 'Category staff cannot write product copy.' );
+	}
 }
