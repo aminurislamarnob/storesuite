@@ -361,4 +361,33 @@ class RoutingMenuTest extends WP_UnitTestCase {
 		$this->assertSame( 'orders', $menu->get_active_menu(), 'Top-level endpoints map to themselves.' );
 		unset( $wp->query_vars['orders'] );
 	}
+
+	/**
+	 * The page names in the breadcrumb beside a page title.
+	 *
+	 * @param string $page_title   Page title.
+	 * @param string $parent_title Title of the menu item the page belongs to.
+	 * @return string[]
+	 */
+	private function breadcrumb( $page_title, $parent_title ) {
+		ob_start();
+		storesuite_get_template_part(
+			'dashboard-title',
+			'',
+			array(
+				'page_title'            => $page_title,
+				'parent_endpoint_title' => $parent_title,
+				'parent_endpoint_url'   => 'https://example.com/parent/',
+			)
+		);
+		preg_match_all( '#<li>(.*?)</li>#s', ob_get_clean(), $items );
+
+		return array_map( 'trim', array_map( 'wp_strip_all_tags', $items[1] ) );
+	}
+
+	public function test_the_breadcrumb_names_a_page_once() {
+		$this->assertSame( array( 'Dashboard', 'Products', 'Edit Product' ), $this->breadcrumb( 'Edit Product', 'Products' ) );
+		$this->assertSame( array( 'Dashboard', 'History' ), $this->breadcrumb( 'History', 'History' ) );
+		$this->assertSame( array( 'Dashboard', 'Analytics', '' ), $this->breadcrumb( '', 'Analytics' ), 'The report fills its name in.' );
+	}
 }
