@@ -118,7 +118,8 @@ test.describe( 'orders list', () => {
 		await expect( notice ).toHaveCount( 0 );
 
 		await apply( 'mark_completed' );
-		await expect( notice ).toHaveText( /^\s*1 order updated\.\s*$/ );
+		// The Edit History module may add its Undo button to the notice.
+		await expect( notice ).toContainText( /^\s*1 order updated\.(\s|$)/ );
 		await expect( row ).toContainText( /completed/i );
 		await expectSearchKept();
 
