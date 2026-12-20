@@ -81,7 +81,9 @@ class OrderScreensPermissionsTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'value="trash"', $list, 'No trash.' );
 		$this->assertStringNotContainsString( 'bulk-action-selector-top', $list, 'No bulk menu without a bulk action.' );
 		$this->assertStringNotContainsString( 'id="doaction"', $list, 'No Apply button.' );
-		$this->assertStringNotContainsString( 'type="checkbox"', $list, 'Nothing to select rows for.' );
+		$this->assertStringNotContainsString( 'cb-select-all-orders', $list, 'Nothing to select rows for.' );
+		$this->assertStringNotContainsString( 'name="bulk_order_ids[]"', $list, 'Nothing to select rows for.' );
+		$this->assertStringContainsString( 'storesuite-column-manager-toggle', $list, 'The Columns menu needs no more than view.' );
 
 		$details = $this->render_details();
 		$this->assertStringContainsString( 'Packed.', $details );

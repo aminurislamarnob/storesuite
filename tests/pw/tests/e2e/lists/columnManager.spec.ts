@@ -1,12 +1,14 @@
-import type { Page, Response } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import { test, expect } from '../../../utils/test';
 import { MANAGER_STATE, STAFF_STATES } from '../../../utils/authStates';
-import { dashboardPath, seed } from '../../../utils/testData';
+import { seed } from '../../../utils/testData';
 import { listRow } from '../../../utils/listRows';
+import { columnsSaved, openList, showAllColumns } from './columnsMenu';
 
 /**
- * The "Columns" menu in a list's toolbar. Read Only staff use it here: it
- * needs no more than permission to view the list.
+ * The "Columns" menu in a list's toolbar, on the Products list (the other
+ * lists are in listColumns.spec.ts). Read Only staff use it here: it needs no
+ * more than permission to view the list.
  */
 test.use( { storageState: STAFF_STATES.readOnly } );
 
@@ -14,31 +16,14 @@ const product = seed.products.hoodie;
 
 /** The Products list, filtered to one product, and its Columns menu. */
 async function openProducts( page: Page ) {
-	await page.goto( `${ dashboardPath }/products/?search_by=${ encodeURIComponent( product.name ) }` );
-
 	return {
-		header: ( name: string ) => page.getByRole( 'columnheader', { name, exact: true } ),
+		...( await openList( page, 'products', `?search_by=${ encodeURIComponent( product.name ) }` ) ),
 		row: listRow( page, product.name ),
-		button: page.getByRole( 'button', { name: 'Columns', exact: true } ),
-		menu: page.getByRole( 'group', { name: 'Columns to show' } ),
 	};
 }
 
-/** Wait for the request that saves the column choice. */
-function columnsSaved( page: Page ): Promise< Response > {
-	return page.waitForResponse(
-		( response ) =>
-			response.url().includes( 'admin-ajax.php' ) &&
-			( response.request().postData() ?? '' ).includes( 'storesuite_save_list_columns' )
-	);
-}
-
 test.afterEach( async ( { page } ) => {
-	const { button, menu } = await openProducts( page );
-	const saved = columnsSaved( page );
-	await button.click();
-	await menu.getByRole( 'button', { name: 'Show all columns' } ).click();
-	await saved;
+	await showAllColumns( page, 'products' );
 } );
 
 test( 'a hidden column disappears at once and stays hidden for that user on every device', async ( {
