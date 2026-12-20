@@ -178,6 +178,7 @@ final class StoreSuite {
 	public function deactivate() {
 		wp_clear_scheduled_hook( Notification\NotificationHooks::CLEANUP_HOOK );
 		wp_clear_scheduled_hook( 'storesuite_scheduled_auto_draft_delete' );
+		wp_clear_scheduled_hook( Export\ExportCleanup::HOOK );
 
 		$modules = isset( $this->container['modules'] ) ? $this->container['modules'] : new Module\Manager();
 		$modules->deactivate_all();
@@ -302,6 +303,7 @@ final class StoreSuite {
 		$this->container['storesuite_product_ai_search']           = new Product\ProductAiSearch();
 		$this->container['storesuite_product_image_ai']            = new Product\ProductImageAI();
 		$this->container['storesuite_product_export_controller']   = new Product\ProductExportController();
+		$this->container['storesuite_export_cleanup']              = new Export\ExportCleanup();
 		$this->container['storesuite_product_import_controller']   = new Product\ProductImportController();
 		$this->container['storesuite_product_hooks']               = new Product\ProductHooks();
 		$this->container['storesuite_variation_ajax']              = new Product\VariationAjax();
