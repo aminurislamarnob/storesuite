@@ -123,7 +123,8 @@ test.describe( 'orders list', () => {
 		await expect( row ).toContainText( /completed/i );
 		await expectSearchKept();
 
-		// The result is for one page load only.
+		// The result is for one page load only: it leaves the address once the page has loaded.
+		await expect( page ).not.toHaveURL( /[?&]updated=/ );
 		await page.reload();
 		await expect( row ).toHaveCount( 1 );
 		await expect( notice ).toHaveCount( 0 );
