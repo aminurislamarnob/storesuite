@@ -401,6 +401,35 @@ class ProductListFiltersTest extends WP_UnitTestCase {
 		$this->assertSame( 'No products yet.', $this->empty_list_title( array( 'product_cat' => '' ) ) );
 	}
 
+	public function test_the_next_page_keeps_the_new_filters() {
+		for ( $i = 1; $i <= 11; $i++ ) {
+			$this->add_product(
+				"Mug $i",
+				array(
+					'regular_price' => '15',
+					'status'        => 'draft',
+					'date_created'  => '2024-05-10 12:00:00',
+				)
+			);
+		}
+		$address = array(
+			'post_status' => 'draft',
+			'date_from'   => '2024-05-01',
+			'date_to'     => '2024-05-31',
+			'price_min'   => '10',
+			'price_max'   => '19.99',
+		);
+
+		$original_uri           = $_SERVER['REQUEST_URI'];
+		$_SERVER['REQUEST_URI'] = '/storesuite-dashboard/products/?' . http_build_query( $address );
+		$html                   = $this->render_page( $address );
+		$_SERVER['REQUEST_URI'] = $original_uri;
+
+		$this->assertSame( 1, preg_match( '#<a class="next page-numbers" href="([^"]+)"#', $html, $link ), 'There is a next page.' );
+		wp_parse_str( (string) wp_parse_url( html_entity_decode( $link[1] ), PHP_URL_QUERY ), $query );
+		$this->assertSame( $address, array_intersect_key( $query, $address ) );
+	}
+
 	public function test_staff_with_products_view_can_filter() {
 		$this->add_product( 'Online Mug', array( 'regular_price' => '10' ) );
 		$this->add_product(

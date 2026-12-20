@@ -61,7 +61,6 @@ class OrderBulkActionsTest extends StoreSuiteTestCase {
 		$order_b = self::factory()->order->create();
 
 		// A non-existent ID must be skipped without aborting the batch.
-		// (Result counts in the redirect arrive with the Tier 1 branch.)
 		$this->run_bulk( 'mark_completed', array( $order_a->get_id(), $order_b->get_id(), 999999 ) );
 
 		$this->assertSame( 'completed', wc_get_order( $order_a->get_id() )->get_status() );

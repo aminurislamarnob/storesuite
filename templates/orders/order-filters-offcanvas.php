@@ -14,13 +14,16 @@ if ( ! defined( 'ABSPATH' ) ) {
 $current_status        = isset( $_GET['order_status'] ) ? sanitize_text_field( wp_unslash( $_GET['order_status'] ) ) : '';
 $current_customer_user = isset( $_GET['_customer_user'] ) ? absint( wp_unslash( $_GET['_customer_user'] ) ) : 0;
 $current_channel       = isset( $_GET['order_channel'] ) ? sanitize_text_field( wp_unslash( $_GET['order_channel'] ) ) : '';
-$current_month         = isset( $_GET['m'] ) ? sanitize_text_field( wp_unslash( $_GET['m'] ) ) : '0';
+$current_payment       = isset( $_GET['payment_method'] ) ? sanitize_text_field( wp_unslash( $_GET['payment_method'] ) ) : '';
+$order_manager         = new \PluginizeLab\StoreSuite\Order\OrderManager();
+$current_dates         = $order_manager->get_date_range(
+	array(
+		'date_from' => isset( $_GET['date_from'] ) ? sanitize_text_field( wp_unslash( $_GET['date_from'] ) ) : '',
+		'date_to'   => isset( $_GET['date_to'] ) ? sanitize_text_field( wp_unslash( $_GET['date_to'] ) ) : '',
+		'm'         => isset( $_GET['m'] ) ? sanitize_text_field( wp_unslash( $_GET['m'] ) ) : '',
+	)
+);
 // phpcs:enable
-
-// Build WooCommerce-style month options.
-$order_manager  = isset( $orders_obj ) ? $orders_obj : new \PluginizeLab\StoreSuite\Order\OrderManager();
-$months_options = method_exists( $order_manager, 'get_months_filter_options' ) ? $order_manager->get_months_filter_options() : array();
-global $wp_locale;
 
 storesuite_get_template_part(
 	'shared/filter-drawer',
@@ -30,7 +33,14 @@ storesuite_get_template_part(
 		'title'         => __( 'Filter Orders', 'storesuite' ),
 		'apply_label'   => __( 'Apply Filters', 'storesuite' ),
 		'reset_url'     => '?',
-		'render_fields' => static function () use ( $current_status, $current_customer_user, $current_channel, $current_month, $months_options, $wp_locale ) {
+		'render_fields' => static function () use ( $current_status, $current_customer_user, $current_channel, $current_payment, $current_dates, $order_manager ) {
+			// Keep the active search, so that the filters narrow it.
+			foreach ( array( 'search_by', 'search-filter' ) as $search_key ) {
+				$search_value = isset( $_GET[ $search_key ] ) ? sanitize_text_field( wp_unslash( $_GET[ $search_key ] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only search; no state change.
+				if ( '' !== $search_value ) {
+					printf( '<input type="hidden" name="%1$s" value="%2$s">', esc_attr( $search_key ), esc_attr( $search_value ) );
+				}
+			}
 			?>
 			<!-- Filter by Order Status -->
 			<div class="storesuite-form-group">
@@ -100,30 +110,27 @@ storesuite_get_template_part(
 				</select>
 			</div>
 
-			<!-- Filter by Date (WooCommerce month dropdown: m=YYYYMM) -->
+			<?php storesuite_get_template_part( 'orders/order-item-filters' ); ?>
+
+			<!-- Filter by Payment Method -->
 			<div class="storesuite-form-group">
-				<label for="filter-by-date"><?php esc_html_e( 'Date', 'storesuite' ); ?></label>
-				<select name="m" id="filter-by-date" class="storesuite-form-control">
-					<option value="0" <?php selected( (int) $current_month, 0, true ); ?>><?php esc_html_e( 'All dates', 'storesuite' ); ?></option>
-					<?php
-					foreach ( $months_options as $option ) {
-						$month           = zeroise( $option->month, 2 );
-						$month_year_text = sprintf(
-							/* translators: 1: Month name, 2: 4-digit year. */
-							esc_html_x( '%1$s %2$d', 'order dates dropdown', 'storesuite' ),
-							$wp_locale->get_month( $month ),
-							$option->year
-						);
-						$value = $option->year . $month;
-						printf(
-							'<option %1$s value="%2$s">%3$s</option>' . "\n",
-							selected( $current_month, $value, false ),
-							esc_attr( $value ),
-							esc_html( $month_year_text )
-						);
-					}
-					?>
+				<label for="storesuite-order-filter-payment"><?php esc_html_e( 'Payment Method', 'storesuite' ); ?></label>
+				<select name="payment_method" id="storesuite-order-filter-payment" class="storesuite-form-control">
+					<option value=""><?php esc_html_e( 'All payment methods', 'storesuite' ); ?></option>
+					<?php foreach ( $order_manager->get_payment_method_options() as $payment_id => $payment_label ) : ?>
+						<option value="<?php echo esc_attr( $payment_id ); ?>" <?php selected( $current_payment, (string) $payment_id ); ?>><?php echo esc_html( $payment_label ); ?></option>
+					<?php endforeach; ?>
 				</select>
+			</div>
+
+			<!-- Filter by Creation Date -->
+			<div class="storesuite-form-group">
+				<label for="storesuite-order-filter-date-from"><?php esc_html_e( 'Created from', 'storesuite' ); ?></label>
+				<input type="date" name="date_from" id="storesuite-order-filter-date-from" class="storesuite-form-control" value="<?php echo esc_attr( $current_dates['from'] ); ?>">
+			</div>
+			<div class="storesuite-form-group">
+				<label for="storesuite-order-filter-date-to"><?php esc_html_e( 'Created to', 'storesuite' ); ?></label>
+				<input type="date" name="date_to" id="storesuite-order-filter-date-to" class="storesuite-form-control" value="<?php echo esc_attr( $current_dates['to'] ); ?>">
 			</div>
 			<?php
 		},

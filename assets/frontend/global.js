@@ -6,6 +6,26 @@
 			this.handleDropdown();
 			this.handleRowActions();
 			this.handleThemeToggle();
+			this.forgetOneTimeQueryArgs();
+		},
+
+		// The result of a bulk action is in the address for one page load only:
+		// a reload, which the product bulk actions end with, must not repeat it.
+		forgetOneTimeQueryArgs: function () {
+			var url = new URL( window.location.href );
+			var args = ( window.storeSuiteGlobal || {} ).oneTimeQueryArgs || [];
+			var present = args.filter( function ( arg ) {
+				return url.searchParams.has( arg );
+			} );
+
+			if ( ! present.length ) {
+				return;
+			}
+
+			present.forEach( function ( arg ) {
+				url.searchParams.delete( arg );
+			} );
+			window.history.replaceState( window.history.state, '', url.href );
 		},
 
 		handleThemeToggle: function () {
