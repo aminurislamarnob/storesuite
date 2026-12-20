@@ -87,12 +87,11 @@ class OrderExporter extends \WC_CSV_Batch_Exporter {
 				continue;
 			}
 
-			$day = is_string( $date ) ? \DateTimeImmutable::createFromFormat( '!Y-m-d', $date, wp_timezone() ) : false;
-			if ( ! $day || $day->format( 'Y-m-d' ) !== $date ) {
+			if ( '' === storesuite_sanitize_day( $date ) ) {
 				return false;
 			}
 
-			$range[ $end ] = ( $end ? $day->setTime( 23, 59, 59 ) : $day )->getTimestamp();
+			$range[ $end ] = ( new \DateTimeImmutable( $date . ( $end ? ' 23:59:59' : ' 00:00:00' ), wp_timezone() ) )->getTimestamp();
 		}
 
 		$this->created_between = $range;

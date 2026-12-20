@@ -75,14 +75,14 @@ class ProductAiSearchTest extends StoreSuiteAjaxTestCase {
 		$filters      = array(
 			'search_by'     => 'hoodie',
 			'product_cat'   => (string) $category,
-			'product_brand' => (string) $brand,
 			'product_type'  => 'simple',
 			'stock_status'  => 'outofstock',
+			'product_brand' => (string) $brand,
 			'post_status'   => 'publish',
-			'price_min'     => '2.5',
-			'price_max'     => '10',
 			'date_from'     => '2026-01-01',
 			'date_to'       => '2026-01-31',
+			'price_min'     => '2.5',
+			'price_max'     => '10',
 			'orderby'       => 'price',
 			'order'         => 'desc',
 		);

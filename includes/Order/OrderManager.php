@@ -225,11 +225,11 @@ class OrderManager {
 	 * @return array{from:string,to:string} First and last day as YYYY-MM-DD, each an empty string when open.
 	 */
 	private function get_date_range( array $filters ) {
-		$from = self::parse_day( $filters['date_from'] ?? '' );
-		$to   = self::parse_day( $filters['date_to'] ?? '' );
+		$from = storesuite_sanitize_day( $filters['date_from'] ?? '' );
+		$to   = storesuite_sanitize_day( $filters['date_to'] ?? '' );
 
 		if ( ! $from && ! $to && preg_match( '/^(\d{4})(\d{2})$/D', (string) ( $filters['m'] ?? '' ), $month ) ) {
-			$from = self::parse_day( $month[1] . '-' . $month[2] . '-01' );
+			$from = storesuite_sanitize_day( $month[1] . '-' . $month[2] . '-01' );
 			$to   = $from ? gmdate( 'Y-m-t', strtotime( $from . ' UTC' ) ) : '';
 		}
 
@@ -237,20 +237,6 @@ class OrderManager {
 			'from' => $from,
 			'to'   => $to,
 		);
-	}
-
-	/**
-	 * Read a day from a filter value.
-	 *
-	 * @param mixed $value Filter value.
-	 * @return string The day as YYYY-MM-DD, or an empty string when the value is not one.
-	 */
-	private static function parse_day( $value ) {
-		$is_day = is_string( $value )
-			&& preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/D', $value, $parts )
-			&& checkdate( (int) $parts[2], (int) $parts[3], (int) $parts[1] );
-
-		return $is_day ? $value : '';
 	}
 
 	/**

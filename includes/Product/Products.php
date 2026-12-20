@@ -109,7 +109,7 @@ class Products {
 	 * @return array
 	 */
 	private static function sanitize_filters( $filters ) {
-		$filters = wp_parse_args( $filters, array_fill_keys( array( 'category', 'product_type', 'stock_status', 'brand', 'status', 'date_from', 'date_to', 'price_min', 'price_max', 'orderby', 'order' ), '' ) );
+		$filters = wp_parse_args( $filters, array_fill_keys( array_keys( self::ADDRESS_KEYS ), '' ) );
 
 		// Terms, product types and stock statuses can be gone by the time a link is opened again.
 		foreach ( array(
@@ -126,7 +126,7 @@ class Products {
 		$filters['status'] = ProductManager::is_allowed_status( $filters['status'] ) ? $filters['status'] : '';
 
 		foreach ( array( 'date_from', 'date_to' ) as $key ) {
-			$filters[ $key ] = self::is_date( $filters[ $key ] ) ? $filters[ $key ] : '';
+			$filters[ $key ] = storesuite_sanitize_day( $filters[ $key ] );
 		}
 
 		foreach ( array( 'price_min', 'price_max' ) as $key ) {
@@ -141,18 +141,6 @@ class Products {
 		}
 
 		return $filters;
-	}
-
-	/**
-	 * Whether a value is a calendar date written as YYYY-MM-DD.
-	 *
-	 * @param mixed $value Candidate date.
-	 * @return bool
-	 */
-	private static function is_date( $value ) {
-		return is_string( $value )
-			&& preg_match( '/\A(\d{4})-(\d{2})-(\d{2})\z/', $value, $parts )
-			&& checkdate( (int) $parts[2], (int) $parts[3], (int) $parts[1] );
 	}
 
 	/**

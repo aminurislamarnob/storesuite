@@ -231,25 +231,10 @@ class ProductAiSearch {
 		foreach ( array( 'date_from', 'date_to' ) as $key ) {
 			$values[ $key ] = self::normalize_date( $values[ $key ] ?? '' );
 		}
-		$values['order'] = strtolower( $values['order'] ?? '' );
+		$values['order']     = strtolower( $values['order'] ?? '' );
+		$values['search_by'] = mb_substr( $values['search_by'] ?? '', 0, self::MAX_LENGTH );
 
-		$checked = Products::get_filters_from_address( $values );
-		$filters = array(
-			'search_by'     => sanitize_text_field( mb_substr( $values['search_by'] ?? '', 0, self::MAX_LENGTH ) ),
-			'product_cat'   => $checked['category'],
-			'product_brand' => $checked['brand'],
-			'product_type'  => $checked['product_type'],
-			'stock_status'  => $checked['stock_status'],
-			'post_status'   => $checked['status'],
-			'price_min'     => $checked['price_min'],
-			'price_max'     => $checked['price_max'],
-			'date_from'     => $checked['date_from'],
-			'date_to'       => $checked['date_to'],
-			'orderby'       => $checked['orderby'],
-			'order'         => $checked['order'],
-		);
-
-		return array_filter( array_map( 'strval', $filters ), 'strlen' );
+		return array_filter( array_map( 'strval', Products::get_address_values( $values ) ), 'strlen' );
 	}
 
 	/**
