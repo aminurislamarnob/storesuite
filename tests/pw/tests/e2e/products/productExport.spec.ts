@@ -20,6 +20,20 @@ test( 'the bulk action Export asks for at least one product when none is ticked'
 	await expect( dialogOf( page ) ).toBeHidden();
 } );
 
+test( 'the bulk action Export says how many products are ticked', async ( { page } ) => {
+	await page.goto( `${ dashboardPath }/products/` );
+	const boxes = page.locator( 'input[name="bulk_product_ids[]"]' );
+
+	for ( const [ index, sentence ] of [ 'You are about to export 1 product.', 'You are about to export 2 products.' ].entries() ) {
+		await boxes.nth( index ).check( { force: true } );
+		await page.getByRole( 'combobox', { name: 'Bulk actions' } ).selectOption( { label: 'Export' } );
+		await page.getByRole( 'button', { name: 'Apply', exact: true } ).click();
+		await expect( dialogOf( page ) ).toContainText( `${ sentence } To export all products, clear your selection.` );
+		await page.keyboard.press( 'Escape' );
+		await expect( dialogOf( page ) ).toBeHidden();
+	}
+} );
+
 test( 'the dialog says why an export was refused and stays open until Escape', async ( { page } ) => {
 	let requests = 0;
 	let answer = () => {};

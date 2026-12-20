@@ -120,7 +120,8 @@ class Assets {
 		wp_register_script( 'storesuite_selectWoo', WC()->plugin_url() . '/assets/js/selectWoo/selectWoo.full.js', array( 'jquery' ), '4.0.3', true );
 		wp_register_script( 'wc-accounting', WC()->plugin_url() . '/assets/js/accounting/accounting.min.js', array( 'jquery' ), '0.4.2', true );
 		wp_register_script( 'storesuite_variation_script', $frontend_variation_script, array( 'jquery', 'storesuite_selectWoo', 'storesuite_sweetalert2_script', 'jquery-ui-sortable', 'jquery-ui-datepicker' ), STORESUITE_PLUGIN_VERSION, true );
-		wp_register_script( 'storesuite_product_export_script', $frontend_product_export, array( 'jquery', 'storesuite_product_script', 'storesuite_selectWoo', 'storesuite_sweetalert2_script' ), STORESUITE_PLUGIN_VERSION, true );
+		wp_register_script( 'storesuite_product_export_script', $frontend_product_export, array( 'jquery', 'wp-i18n', 'storesuite_product_script', 'storesuite_selectWoo', 'storesuite_sweetalert2_script' ), self::asset_version( STORESUITE_DIR . '/assets/frontend/product-export.js' ), true );
+		wp_set_script_translations( 'storesuite_product_export_script', 'storesuite' );
 		wp_register_script( 'storesuite_order_export_script', $frontend_order_export, array( 'jquery', 'storesuite_script', 'storesuite_selectWoo', 'storesuite_sweetalert2_script' ), self::asset_version( STORESUITE_DIR . '/assets/frontend/order-export.js' ), true );
 		wp_register_script( 'storesuite_product_inline_edit_script', STORESUITE_PLUGIN_ASSET . '/frontend/product-inline-edit.js', array( 'jquery', 'storesuite_sweetalert2_script' ), self::asset_version( STORESUITE_DIR . '/assets/frontend/product-inline-edit.js' ), true );
 		wp_register_script( 'storesuite_product_ai_search_script', STORESUITE_PLUGIN_ASSET . '/frontend/product-ai-search.js', array(), self::asset_version( STORESUITE_DIR . '/assets/frontend/product-ai-search.js' ), true );
@@ -933,8 +934,6 @@ class Assets {
 							'unexpected_error'        => __( 'An unexpected error occurred. Please try again.', 'storesuite' ),
 							'select_products_title'   => __( 'Select products', 'storesuite' ),
 							'select_products_message' => __( 'Choose at least one product to export.', 'storesuite' ),
-							/* translators: %1$s: number of products, %2$s: "clear your selection" link. */
-							'bulk_export_notice'      => __( 'You are about to export %1$s products. To export all products, %2$s.', 'storesuite' ),
 							'clear_selection'         => __( 'clear your selection', 'storesuite' ),
 						),
 					)
