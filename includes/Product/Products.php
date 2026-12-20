@@ -31,8 +31,8 @@ class Products {
 		return self::sanitize_filters(
 			array(
 				'category'     => isset( $query['product_cat'] ) ? $query['product_cat'] : '',
-				'product_type' => isset( $query['product_type'] ) ? sanitize_text_field( $query['product_type'] ) : '',
-				'stock_status' => isset( $query['stock_status'] ) ? sanitize_text_field( $query['stock_status'] ) : '',
+				'product_type' => isset( $query['product_type'] ) ? $query['product_type'] : '',
+				'stock_status' => isset( $query['stock_status'] ) ? $query['stock_status'] : '',
 				'brand'        => isset( $query['product_brand'] ) ? $query['product_brand'] : '',
 				'status'       => isset( $query['post_status'] ) ? $query['post_status'] : '',
 				'date_from'    => isset( $query['date_from'] ) ? $query['date_from'] : '',
@@ -52,12 +52,19 @@ class Products {
 	 * @return array
 	 */
 	private static function sanitize_filters( $filters ) {
-		$filters = wp_parse_args( $filters, array_fill_keys( array( 'category', 'brand', 'status', 'date_from', 'date_to', 'price_min', 'price_max', 'orderby', 'order' ), '' ) );
+		$filters = wp_parse_args( $filters, array_fill_keys( array( 'category', 'product_type', 'stock_status', 'brand', 'status', 'date_from', 'date_to', 'price_min', 'price_max', 'orderby', 'order' ), '' ) );
 
-		foreach ( array( 'category', 'brand' ) as $key ) {
+		// Terms, product types and stock statuses can be gone by the time a link is opened again.
+		foreach ( array(
+			'category' => 'product_cat',
+			'brand'    => 'product_brand',
+		) as $key => $taxonomy ) {
 			$term_id         = absint( $filters[ $key ] );
-			$filters[ $key ] = $term_id > 0 ? $term_id : '';
+			$filters[ $key ] = $term_id > 0 && get_term( $term_id, $taxonomy ) instanceof \WP_Term ? $term_id : '';
 		}
+
+		$filters['product_type'] = in_array( $filters['product_type'], array_keys( wc_get_product_types() ), true ) ? $filters['product_type'] : '';
+		$filters['stock_status'] = in_array( $filters['stock_status'], array_keys( wc_get_product_stock_status_options() ), true ) ? $filters['stock_status'] : '';
 
 		$filters['status'] = ProductManager::is_allowed_status( $filters['status'] ) ? $filters['status'] : '';
 

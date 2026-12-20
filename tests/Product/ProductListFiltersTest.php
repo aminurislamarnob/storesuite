@@ -309,6 +309,12 @@ class ProductListFiltersTest extends WP_UnitTestCase {
 			'a price with a unit'               => array( 'price_max', '5usd' ),
 			'a price past every number'         => array( 'price_min', '1e999' ),
 			'a list of prices'                  => array( 'price_max', array( '5' ) ),
+			'a category that is gone'           => array( 'product_cat', '999999' ),
+			'a brand that is gone'              => array( 'product_brand', '999999' ),
+			'a product type that is gone'       => array( 'product_type', 'subscription' ),
+			'a list of product types'           => array( 'product_type', array( 'simple' ) ),
+			'a stock status that is gone'       => array( 'stock_status', 'preorder' ),
+			'a list of stock statuses'          => array( 'stock_status', array( 'instock' ) ),
 		);
 	}
 
