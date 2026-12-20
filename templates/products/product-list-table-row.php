@@ -104,10 +104,21 @@ $storesuite_inline_button = static function ( $field, $label ) use ( $product_id
 		} else {
 			echo '<span class="storesuite-badge storesuite-badge-danger">' . esc_html__( 'Out of stock', 'storesuite' ) . '</span>';
 		}
+
+		// One or the other: the quantity where the product keeps one.
+		/* translators: %s: product name. */
+		$storesuite_inline_button( 'stock_quantity', __( 'Edit stock quantity of %s', 'storesuite' ) );
+		/* translators: %s: product name. */
+		$storesuite_inline_button( 'stock_status', __( 'Edit stock status of %s', 'storesuite' ) );
 		?>
 	</td>
 	<td data-title="<?php esc_attr_e( 'Price', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'products', 'price' ); ?>>
-		<?php echo wp_kses_post( $product->get_price_html() ); ?>
+		<?php
+		echo wp_kses_post( $product->get_price_html() );
+
+		/* translators: %s: product name. */
+		$storesuite_inline_button( 'price', __( 'Edit price of %s', 'storesuite' ) );
+		?>
 	</td>
 	<td data-title="<?php esc_attr_e( 'Type', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'products', 'type' ); ?>>
 		<?php storesuite_get_product_type( $product ); ?>

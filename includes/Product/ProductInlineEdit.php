@@ -48,6 +48,24 @@ class ProductInlineEdit {
 			$values['sku'] = $product->get_sku( 'edit' );
 		}
 
+		// A variable or grouped product takes its price from the products in it.
+		if ( $product->is_type( array( 'simple', 'external' ) ) ) {
+			$values['price'] = array(
+				'regular_price' => wc_format_localized_price( $product->get_regular_price( 'edit' ) ),
+				'sale_price'    => wc_format_localized_price( $product->get_sale_price( 'edit' ) ),
+			);
+		}
+
+		// The quantity where the product counts its own stock, else the stock
+		// status where WooCommerce keeps one set by hand: it works out that of
+		// a variable product, and an external product is always in stock.
+		if ( $product->managing_stock() && ! $product->is_type( 'variable' ) ) {
+			// Text, as the editor sends it back; '' is no quantity.
+			$values['stock_quantity'] = (string) $product->get_stock_quantity( 'edit' );
+		} elseif ( ! $product->get_manage_stock() && ! $product->is_type( array( 'variable', 'external' ) ) ) {
+			$values['stock_status'] = $product->get_stock_status( 'edit' );
+		}
+
 		return $values;
 	}
 
@@ -130,6 +148,15 @@ class ProductInlineEdit {
 
 				case 'sku':
 					return $this->set_sku( $product, $value );
+
+				case 'price':
+					return $this->set_price( $product, $value );
+
+				case 'stock_quantity':
+					return $this->set_stock_quantity( $product, $value );
+
+				case 'stock_status':
+					return $this->set_stock_status( $product, $value );
 			}
 		}
 
@@ -175,6 +202,100 @@ class ProductInlineEdit {
 		}
 
 		$product->set_sku( $sku );
+
+		return true;
+	}
+
+	/**
+	 * Set the regular and the sale price together.
+	 *
+	 * @param \WC_Product $product Product.
+	 * @param mixed       $value   Posted `regular_price` and `sale_price`.
+	 * @return true|\WP_Error
+	 */
+	private function set_price( $product, $value ) {
+		$regular = $this->read_price( $value['regular_price'] ?? null );
+		if ( is_wp_error( $regular ) ) {
+			return $regular;
+		}
+
+		$sale = $this->read_price( $value['sale_price'] ?? null );
+		if ( is_wp_error( $sale ) ) {
+			return $sale;
+		}
+
+		// Without a regular price there is nothing for a sale price to lower.
+		if ( '' !== $sale && (float) $sale >= (float) $regular ) {
+			return new \WP_Error( 'storesuite_inline_edit_invalid', __( 'The sale price must be lower than the regular price.', 'storesuite' ) );
+		}
+
+		$product->set_regular_price( $regular );
+		$product->set_sale_price( $sale );
+
+		return true;
+	}
+
+	/**
+	 * Read a price as typed, with the store's decimal separator. Anything but
+	 * a plain number is refused, as WooCommerce would otherwise drop the
+	 * characters it does not know and save what is left.
+	 *
+	 * @param mixed $price Posted price.
+	 * @return string|\WP_Error Decimal string, '' for no price.
+	 */
+	private function read_price( $price ) {
+		if ( ! is_string( $price ) ) {
+			return new \WP_Error( 'storesuite_inline_edit_invalid', __( 'Enter a valid price.', 'storesuite' ) );
+		}
+
+		$price     = trim( $price );
+		$separator = wc_get_price_decimal_separator();
+		if ( '' !== $price && ! preg_match( '/^\d*(' . preg_quote( $separator, '/' ) . '\d+)?$/D', $price ) ) {
+			return new \WP_Error(
+				'storesuite_inline_edit_invalid',
+				/* translators: 1: the price the user entered. 2: the store's decimal separator. */
+				sprintf( __( '"%1$s" is not a valid price. Use digits only, with "%2$s" before the decimals.', 'storesuite' ), wc_clean( $price ), $separator )
+			);
+		}
+
+		return wc_format_decimal( $price );
+	}
+
+	/**
+	 * Set the stock quantity. WooCommerce works out the stock status from it.
+	 *
+	 * @param \WC_Product $product Product.
+	 * @param mixed       $value   Posted value.
+	 * @return true|\WP_Error
+	 */
+	private function set_stock_quantity( $product, $value ) {
+		$quantity = is_string( $value ) ? trim( $value ) : '';
+
+		// WooCommerce would cut a quantity down to what the store counts in,
+		// such as 2.5 to 2 where it counts whole items.
+		if ( ! preg_match( '/^-?\d+(\.\d+)?$/D', $quantity ) || (float) wc_stock_amount( $quantity ) !== (float) $quantity ) {
+			return new \WP_Error( 'storesuite_inline_edit_invalid', __( 'Enter a valid stock quantity.', 'storesuite' ) );
+		}
+
+		$product->set_stock_quantity( $quantity );
+
+		return true;
+	}
+
+	/**
+	 * Set the stock status, one of those WooCommerce knows.
+	 *
+	 * @param \WC_Product $product Product.
+	 * @param mixed       $value   Posted value.
+	 * @return true|\WP_Error
+	 */
+	private function set_stock_status( $product, $value ) {
+		// WooCommerce would read an unknown status as in stock.
+		if ( ! is_string( $value ) || ! array_key_exists( $value, wc_get_product_stock_status_options() ) ) {
+			return new \WP_Error( 'storesuite_inline_edit_invalid', __( 'Choose one of the listed stock statuses.', 'storesuite' ) );
+		}
+
+		$product->set_stock_status( $value );
 
 		return true;
 	}

@@ -35,6 +35,41 @@
 			},
 			read: readControl,
 		},
+		price: {
+			build( value ) {
+				return [
+					buildPrice( value.regular_price, i18n.regular_price ),
+					buildPrice( value.sale_price, i18n.sale_price ),
+				];
+			},
+			read( $editor ) {
+				const $prices = $editor.find( '.storesuite-form-control' );
+
+				return {
+					regular_price: $prices.eq( 0 ).val().trim(),
+					sale_price: $prices.eq( 1 ).val().trim(),
+				};
+			},
+		},
+		stock_quantity: {
+			build( value ) {
+				return buildInput( value, i18n.stock_quantity ).attr( {
+					type: 'number',
+					step: 'any',
+				} );
+			},
+			read: readControl,
+		},
+		stock_status: {
+			build( value ) {
+				return buildSelect(
+					config.stock_statuses,
+					value,
+					i18n.stock_status
+				);
+			},
+			read: readControl,
+		},
 	};
 
 	// The cell being edited, or null.
@@ -46,6 +81,19 @@
 		)
 			.attr( 'aria-label', label )
 			.val( value );
+	}
+
+	/**
+	 * A price input under its name, as the Price cell holds two.
+	 *
+	 * @param {string} value Price, with the store's decimal separator.
+	 * @param {string} label Name of the price.
+	 */
+	function buildPrice( value, label ) {
+		return $( '<label class="storesuite-inline-editor-field">' ).append(
+			$( '<span>' ).text( label ),
+			buildInput( value, label ).attr( 'inputmode', 'decimal' )
+		);
 	}
 
 	function buildSelect( options, value, label ) {
