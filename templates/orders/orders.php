@@ -124,7 +124,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 						</form>
 					</div>
 					<?php // On small screens Add, Export and Filter are beside the page title instead (OrderController::render_title_order_actions()). ?>
-					<div class="col-auto align-self-start align-self-md-center text-md-end storesuite-toolbar-actions">
+					<div class="col-auto text-md-end storesuite-toolbar-actions">
 						<div class="row justify-content-end">
 							<?php if ( storesuite_current_user_can( 'orders', 'create' ) ) : ?>
 							<div class="col-auto storesuite-toolbar-add">

@@ -232,7 +232,7 @@ class Module extends BaseModule {
 				'title'      => __( 'History', 'storesuite' ),
 				'url'        => storesuite_get_navigation_url( self::ENDPOINT ),
 				'permission' => storesuite_permission_cap( self::AREA ),
-				'icon'       => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24"><path d="M12,0A12.02,12.02,0,0,0,2,5.378V3A1,1,0,0,0,0,3V8a1,1,0,0,0,1,1H6A1,1,0,0,0,6,7H3.349A10,10,0,1,1,2,12a1,1,0,0,0-2,0A12,12,0,1,0,12,0Zm0,6a1,1,0,0,0-1,1v5a1,1,0,0,0,.293.707l3,3a1,1,0,0,0,1.414-1.414L13,11.586V7A1,1,0,0,0,12,6Z"/></svg>',
+				'icon'       => '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true" focusable="false"><path d="M12,0A12.02,12.02,0,0,0,2,5.378V3A1,1,0,0,0,0,3V8a1,1,0,0,0,1,1H6A1,1,0,0,0,6,7H3.349A10,10,0,1,1,2,12a1,1,0,0,0-2,0A12,12,0,1,0,12,0Zm0,6a1,1,0,0,0-1,1v5a1,1,0,0,0,.293.707l3,3a1,1,0,0,0,1.414-1.414L13,11.586V7A1,1,0,0,0,12,6Z"/></svg>',
 			),
 		);
 
