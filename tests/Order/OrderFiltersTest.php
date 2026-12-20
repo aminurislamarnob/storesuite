@@ -410,6 +410,32 @@ class OrderFiltersTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * @dataProvider order_storages
+	 *
+	 * @param string $hpos 'yes' for high-performance order storage.
+	 */
+	public function test_an_order_status_and_a_customer_that_are_gone_are_ignored( $hpos ) {
+		$this->use_order_storage( $hpos );
+		$customer_id = self::factory()->user->create( array( 'role' => 'customer' ) );
+		wp_delete_user( $customer_id );
+		$cod = $this->create_order( '2026-01-10 12:00:00', array( 'payment_method' => 'cod' ) );
+		$this->create_order( '2026-01-11 12:00:00', array( 'payment_method' => 'bacs' ) );
+
+		$this->assertSame(
+			array( $cod ),
+			$this->listed_orders(
+				$this->open_orders(
+					array(
+						'order_status'   => 'removed-status',
+						'_customer_user' => (string) $customer_id,
+						'payment_method' => 'cod',
+					)
+				)
+			)
+		);
+	}
+
+	/**
 	 * Each of the other orders misses exactly one of the filters.
 	 */
 	public function test_the_filters_combine_with_the_other_filters_and_search() {

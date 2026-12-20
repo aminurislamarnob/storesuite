@@ -2,6 +2,7 @@
 
 namespace PluginizeLab\StoreSuite\ListTable;
 
+use PluginizeLab\StoreSuite\Order\OrderManager;
 use PluginizeLab\StoreSuite\Product\Products;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -60,6 +61,10 @@ class SavedFilters {
 	 */
 	private static function core_lists() {
 		return array(
+			'orders'   => array(
+				'area'   => 'orders',
+				'values' => array( new OrderManager(), 'get_address_values' ),
+			),
 			'products' => array(
 				'area'   => 'products',
 				'values' => array( Products::class, 'get_address_values' ),

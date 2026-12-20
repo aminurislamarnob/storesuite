@@ -33,15 +33,20 @@ class OrderItemFilters {
 	 * @return array{shipping_method: string, coupon_code: string}
 	 */
 	public static function get_request_filters() {
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only list filters; no state change.
-		$shipping_method = isset( $_GET['shipping_method'] ) ? sanitize_text_field( wp_unslash( $_GET['shipping_method'] ) ) : '';
-		// Cleaned the way WooCommerce cleans a coupon code; sanitize_text_field() would drop characters a code may have.
-		$coupon_code = isset( $_GET['coupon_code'] ) && is_string( $_GET['coupon_code'] ) ? wc_format_coupon_code( wp_unslash( $_GET['coupon_code'] ) ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized
-		// phpcs:enable
+		return self::get_filters_from_address( wp_unslash( $_GET ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only list filters, sanitized by the method; no state change.
+	}
 
+	/**
+	 * The filter values in an Orders list address.
+	 *
+	 * @param array $query Unslashed query values of the address.
+	 * @return array{shipping_method: string, coupon_code: string}
+	 */
+	public static function get_filters_from_address( array $query ) {
 		return array(
-			'shipping_method' => $shipping_method,
-			'coupon_code'     => $coupon_code,
+			'shipping_method' => sanitize_text_field( $query['shipping_method'] ?? '' ),
+			// Cleaned the way WooCommerce cleans a coupon code; sanitize_text_field() would drop characters a code may have.
+			'coupon_code'     => isset( $query['coupon_code'] ) && is_string( $query['coupon_code'] ) ? wc_format_coupon_code( $query['coupon_code'] ) : '',
 		);
 	}
 
