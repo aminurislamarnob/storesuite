@@ -17,17 +17,81 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Products {
 
 	/**
+	 * The filters in a Products list address, keyed as get_paginated_products() takes them.
+	 *
+	 * @param array $query Unslashed query values of the address.
+	 * @return array Filter values; '' where the address has none the list can use.
+	 */
+	public static function get_filters_from_address( $query ) {
+		return self::sanitize_filters(
+			array(
+				'category'     => isset( $query['product_cat'] ) ? $query['product_cat'] : '',
+				'product_type' => isset( $query['product_type'] ) ? sanitize_text_field( $query['product_type'] ) : '',
+				'stock_status' => isset( $query['stock_status'] ) ? sanitize_text_field( $query['stock_status'] ) : '',
+				'brand'        => isset( $query['product_brand'] ) ? $query['product_brand'] : '',
+				'status'       => isset( $query['post_status'] ) ? $query['post_status'] : '',
+				'date_from'    => isset( $query['date_from'] ) ? $query['date_from'] : '',
+				'date_to'      => isset( $query['date_to'] ) ? $query['date_to'] : '',
+				'price_min'    => isset( $query['price_min'] ) ? $query['price_min'] : '',
+				'price_max'    => isset( $query['price_max'] ) ? $query['price_max'] : '',
+			)
+		);
+	}
+
+	/**
+	 * Blank out the filter values the list cannot use, so a bad link still shows a usable list.
+	 *
+	 * @param array $filters Filters array.
+	 * @return array
+	 */
+	private static function sanitize_filters( $filters ) {
+		$filters = wp_parse_args( $filters, array_fill_keys( array( 'category', 'brand', 'status', 'date_from', 'date_to', 'price_min', 'price_max' ), '' ) );
+
+		foreach ( array( 'category', 'brand' ) as $key ) {
+			$term_id         = absint( $filters[ $key ] );
+			$filters[ $key ] = $term_id > 0 ? $term_id : '';
+		}
+
+		$filters['status'] = ProductManager::is_allowed_status( $filters['status'] ) ? $filters['status'] : '';
+
+		foreach ( array( 'date_from', 'date_to' ) as $key ) {
+			$filters[ $key ] = self::is_date( $filters[ $key ] ) ? $filters[ $key ] : '';
+		}
+
+		foreach ( array( 'price_min', 'price_max' ) as $key ) {
+			$price           = is_numeric( $filters[ $key ] ) ? (float) $filters[ $key ] : -1;
+			$filters[ $key ] = $price >= 0 && is_finite( $price ) ? wc_format_decimal( $price ) : '';
+		}
+
+		return $filters;
+	}
+
+	/**
+	 * Whether a value is a calendar date written as YYYY-MM-DD.
+	 *
+	 * @param mixed $value Candidate date.
+	 * @return bool
+	 */
+	private static function is_date( $value ) {
+		return is_string( $value )
+			&& preg_match( '/\A(\d{4})-(\d{2})-(\d{2})\z/', $value, $parts )
+			&& checkdate( (int) $parts[2], (int) $parts[3], (int) $parts[1] );
+	}
+
+	/**
 	 * Get paginated products with search functionality.
 	 *
 	 * @param int    $page Current page number.
 	 * @param string $search_term Search term to filter products.
-	 * @param array  $filters Filters array (category, product_type, stock_status, brand).
+	 * @param array  $filters Filters array (category, product_type, stock_status, brand, status,
+	 *                       the creation days date_from and date_to as YYYY-MM-DD, price_min, price_max).
 	 * @return object
 	 */
 	public function get_paginated_products( $page = 1, $search_term = '', $filters = array() ) {
 		// Get configuration from filters
 		$statuses = apply_filters( 'storesuite_product_listing_post_statuses', array( 'publish', 'draft', 'pending', 'private', 'future' ) );
 		$per_page = apply_filters( 'storesuite_products_per_page', 10 );
+		$filters  = self::sanitize_filters( $filters );
 
 		$query = array(
 			'posts_per_page' => $per_page,
@@ -54,7 +118,14 @@ class Products {
 		// Apply filters (similar to WooCommerce admin)
 		$query = $this->apply_product_filters( $query, $filters );
 
+		$price_where = function ( $where ) use ( $filters ) {
+			return $where . $this->get_price_where( $filters['price_min'], $filters['price_max'] );
+		};
+		add_filter( 'posts_where', $price_where );
+
 		$product_query = new \WP_Query( $query );
+
+		remove_filter( 'posts_where', $price_where );
 
 		// Remove filter after query
 		if ( '' !== $search_term ) {
@@ -116,12 +187,64 @@ class Products {
 			);
 		}
 
+		// Filter by product status, among the statuses the list shows
+		if ( '' !== $filters['status'] ) {
+			if ( ! array_intersect( array( $filters['status'], 'any' ), (array) $query['post_status'] ) ) {
+				$query['post__in'] = array( 0 );
+			}
+			$query['post_status'] = $filters['status'];
+		}
+
+		// Filter by creation date, both days included
+		if ( '' !== $filters['date_from'] || '' !== $filters['date_to'] ) {
+			$query['date_query'] = array(
+				array_filter(
+					array(
+						'after'     => $filters['date_from'],
+						'before'    => $filters['date_to'],
+						'inclusive' => true,
+					)
+				),
+			);
+		}
+
 		// Set tax_query relation if multiple taxonomies
 		if ( isset( $query['tax_query'] ) && count( $query['tax_query'] ) > 1 ) {
 			$query['tax_query']['relation'] = 'AND';
 		}
 
 		return $query;
+	}
+
+	/**
+	 * SQL condition for products whose price range overlaps the filter range.
+	 *
+	 * WooCommerce stores one `_price` row per price of a variable or grouped product, so the ranges
+	 * overlap when some price reaches the minimum and some price stays within the maximum. An empty
+	 * row is a product without a price, not a free one.
+	 *
+	 * @param string $min Minimum price, or ''.
+	 * @param string $max Maximum price, or ''.
+	 * @return string WHERE clause to append, or ''.
+	 */
+	private function get_price_where( $min, $max ) {
+		global $wpdb;
+
+		if ( '' !== $min && '' !== $max && (float) $min > (float) $max ) {
+			return ' AND 1=0';
+		}
+
+		$has_price = " AND EXISTS ( SELECT 1 FROM {$wpdb->postmeta} AS storesuite_price WHERE storesuite_price.post_id = {$wpdb->posts}.ID AND storesuite_price.meta_key = '_price' AND storesuite_price.meta_value <> '' AND CAST( storesuite_price.meta_value AS DECIMAL(19,4) )";
+		$where     = '';
+
+		if ( '' !== $min ) {
+			$where .= $has_price . $wpdb->prepare( ' >= %f )', $min );
+		}
+		if ( '' !== $max ) {
+			$where .= $has_price . $wpdb->prepare( ' <= %f )', $max );
+		}
+
+		return $where;
 	}
 
 	/**
