@@ -32,6 +32,12 @@ class EntryRepository {
 	const DELETE_BATCH = 100;
 
 	/**
+	 * Seconds without progress after which an undo counts as interrupted, and
+	 * another may go on with it.
+	 */
+	const UNDO_TIMEOUT = 120;
+
+	/**
 	 * Store one edit with everything it changed, as made by the current user
 	 * now.
 	 *
@@ -43,27 +49,55 @@ class EntryRepository {
 	 * @return int Entry ID, 0 when the entry could not be stored.
 	 */
 	public static function record( $action, $object_type, $summary, array $changes, $undo_of = 0 ) {
+		$entry_id = self::start( $action, $object_type, $undo_of );
+		if ( $entry_id ) {
+			self::add_changes( $entry_id, $object_type, $summary, $changes );
+			self::announce( $entry_id, $action, $object_type, $changes );
+		}
+
+		return $entry_id;
+	}
+
+	/**
+	 * Start an entry for an edit that is recorded while it is being made, as
+	 * made by the current user now. add_changes() fills it and announce()
+	 * completes it; record() does all three.
+	 *
+	 * @param string $action      Kind of edit.
+	 * @param string $object_type Type of the changed records.
+	 * @param int    $undo_of     The entry this edit takes back, 0 for none.
+	 * @return int Entry ID, 0 when the entry could not be stored.
+	 */
+	public static function start( $action, $object_type, $undo_of = 0 ) {
 		global $wpdb;
 
 		$stored = $wpdb->insert(
 			Installer::entries_table(),
 			array(
-				'user_id'      => get_current_user_id(),
-				'action'       => $action,
-				'object_type'  => $object_type,
-				'summary'      => $summary,
-				'change_count' => count( $changes ),
-				'undo_of'      => $undo_of ? $undo_of : null,
-				'created_at'   => current_time( 'mysql', true ),
+				'user_id'     => get_current_user_id(),
+				'action'      => $action,
+				'object_type' => $object_type,
+				'undo_of'     => $undo_of ? $undo_of : null,
+				'created_at'  => current_time( 'mysql', true ),
 			)
 		);
-		if ( ! $stored ) {
-			return 0;
-		}
 
-		$entry_id = (int) $wpdb->insert_id;
-		$table    = Installer::changes_table();
+		return $stored ? (int) $wpdb->insert_id : 0;
+	}
 
+	/**
+	 * Add changes to an entry.
+	 *
+	 * @param int    $entry_id    Entry ID.
+	 * @param string $object_type Type of the changed records.
+	 * @param string $summary     What the entry changed, with these changes.
+	 * @param array  $changes     Changes (see record()).
+	 * @return void
+	 */
+	public static function add_changes( $entry_id, $object_type, $summary, array $changes ) {
+		global $wpdb;
+
+		$table = Installer::changes_table();
 		foreach ( array_chunk( $changes, self::INSERT_BATCH ) as $batch ) {
 			$rows = array();
 			foreach ( $batch as $change ) {
@@ -73,6 +107,20 @@ class EntryRepository {
 			$wpdb->query( "INSERT INTO {$table} ( entry_id, object_type, object_id, field, old_value, new_value ) VALUES " . implode( ', ', $rows ) );
 		}
 
+		$entries = Installer::entries_table();
+		$wpdb->query( $wpdb->prepare( "UPDATE {$entries} SET summary = %s, change_count = change_count + %d WHERE id = %d", $summary, count( $changes ), $entry_id ) );
+	}
+
+	/**
+	 * Announce an entry that holds everything the edit changed.
+	 *
+	 * @param int    $entry_id    Entry ID.
+	 * @param string $action      Kind of edit.
+	 * @param string $object_type Type of the changed records.
+	 * @param array  $changes     What it changed (see record()).
+	 * @return void
+	 */
+	public static function announce( $entry_id, $action, $object_type, array $changes ) {
 		/**
 		 * Fires after an edit was recorded in the edit history.
 		 *
@@ -82,8 +130,6 @@ class EntryRepository {
 		 * @param array  $changes     What it changed (see EntryRepository::record()).
 		 */
 		do_action( 'storesuite_edit_history_recorded', $entry_id, $action, $object_type, $changes );
-
-		return $entry_id;
 	}
 
 	/**
@@ -101,30 +147,59 @@ class EntryRepository {
 	}
 
 	/**
-	 * Mark an entry as undone. Of several requests at once only one succeeds,
-	 * so whoever does may go on and undo it.
+	 * Claim an entry to undo it. Of several requests at once only one
+	 * succeeds. The claim runs out when its undo makes no progress (see
+	 * renew_undo()), as the server may have ended that request.
 	 *
 	 * @param int $entry_id Entry ID.
-	 * @return bool False when it is undone already, or gone.
+	 * @return bool False when it is undone already, being undone, or gone.
 	 */
-	public static function mark_undone( $entry_id ) {
+	public static function claim_undo( $entry_id ) {
 		global $wpdb;
 
 		$table = Installer::entries_table();
+		$now   = time();
 
-		return 1 === $wpdb->query( $wpdb->prepare( "UPDATE {$table} SET undone_at = %s WHERE id = %d AND undone_at IS NULL", current_time( 'mysql', true ), $entry_id ) );
+		return 1 === $wpdb->query(
+			$wpdb->prepare(
+				"UPDATE {$table} SET undoing_at = %s WHERE id = %d AND undone_at IS NULL AND ( undoing_at IS NULL OR undoing_at < %s )",
+				gmdate( 'Y-m-d H:i:s', $now ),
+				$entry_id,
+				gmdate( 'Y-m-d H:i:s', $now - self::UNDO_TIMEOUT )
+			)
+		);
 	}
 
 	/**
-	 * Take the undone mark off an entry whose undo changed nothing.
+	 * Keep the claim on an entry while its undo makes progress.
 	 *
 	 * @param int $entry_id Entry ID.
 	 * @return void
 	 */
-	public static function clear_undone( $entry_id ) {
+	public static function renew_undo( $entry_id ) {
 		global $wpdb;
 
-		$wpdb->update( Installer::entries_table(), array( 'undone_at' => null ), array( 'id' => $entry_id ) );
+		$wpdb->update( Installer::entries_table(), array( 'undoing_at' => current_time( 'mysql', true ) ), array( 'id' => $entry_id ) );
+	}
+
+	/**
+	 * Give up the claim on an entry once its undo is through.
+	 *
+	 * @param int  $entry_id Entry ID.
+	 * @param bool $undone   Whether the entry is undone now; else it can be undone again.
+	 * @return void
+	 */
+	public static function finish_undo( $entry_id, $undone ) {
+		global $wpdb;
+
+		$wpdb->update(
+			Installer::entries_table(),
+			array(
+				'undone_at'  => $undone ? current_time( 'mysql', true ) : null,
+				'undoing_at' => null,
+			),
+			array( 'id' => $entry_id )
+		);
 	}
 
 	/**

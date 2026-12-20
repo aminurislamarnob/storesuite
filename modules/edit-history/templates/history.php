@@ -8,6 +8,7 @@
  */
 
 use PluginizeLab\StoreSuite\Modules\EditHistory\HistoryPage;
+use PluginizeLab\StoreSuite\Modules\EditHistory\Module;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -27,6 +28,9 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 		<main class="my-storesuite-page-content">
 			<?php do_action( 'storesuite_dashboard_before_main_content' ); ?>
 			<p class="storesuite-history-note"><?php esc_html_e( 'This page lists inline edits and bulk edits only. Changes made on a product or order page, in WP Admin or by an import are not listed.', 'storesuite' ); ?></p>
+			<?php if ( $storesuite_history->entry_id ) : ?>
+			<p class="storesuite-history-back"><a class="storesuite-history-link" href="<?php echo esc_url( storesuite_get_navigation_url( Module::ENDPOINT ) ); ?>"><?php esc_html_e( 'View full history', 'storesuite' ); ?></a></p>
+			<?php endif; ?>
 			<?php if ( $storesuite_rows ) : ?>
 			<div class="storesuite-table-responsive">
 				<table class="my-storesuite-tbl storesuite-list-table storesuite-history-table">
@@ -52,7 +56,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 										<span class="storesuite-badge"><?php esc_html_e( 'Undone', 'storesuite' ); ?></span>
 										<?php endif; ?>
 									</div>
-									<details class="storesuite-history-details">
+									<details class="storesuite-history-details"<?php echo $storesuite_history->entry_id ? ' open' : ''; ?>>
 										<summary>
 											<?php
 											printf(
@@ -84,6 +88,19 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 											</ul>
 										</div>
 										<?php endforeach; ?>
+										<?php if ( $storesuite_row['all_url'] ) : ?>
+										<p class="storesuite-history-more">
+											<?php
+											printf(
+												/* translators: 1: number of changes listed, 2: number of all changes */
+												esc_html__( 'Showing the first %1$s of %2$s changes.', 'storesuite' ),
+												esc_html( number_format_i18n( HistoryPage::CHANGES_SHOWN ) ),
+												esc_html( number_format_i18n( $storesuite_row['change_count'] ) )
+											);
+											?>
+											<a class="storesuite-history-link" href="<?php echo esc_url( $storesuite_row['all_url'] ); ?>"><?php esc_html_e( 'Show all changes', 'storesuite' ); ?></a>
+										</p>
+										<?php endif; ?>
 									</details>
 								</div>
 							</td>
@@ -105,14 +122,27 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 				</table>
 			</div>
 				<?php
+				if ( ! $storesuite_history->entry_id ) {
+					storesuite_get_template_part(
+						'pagination',
+						'',
+						array(
+							'total_items'  => $storesuite_history->total_items,
+							'total_pages'  => $storesuite_history->total_pages,
+							'current_page' => $storesuite_history->current_page,
+							'per_page'     => HistoryPage::PER_PAGE,
+						)
+					);
+				}
+				?>
+			<?php elseif ( $storesuite_history->entry_id ) : ?>
+				<?php
 				storesuite_get_template_part(
-					'pagination',
+					'not-found',
 					'',
 					array(
-						'total_items'  => $storesuite_history->total_items,
-						'total_pages'  => $storesuite_history->total_pages,
-						'current_page' => $storesuite_history->current_page,
-						'per_page'     => HistoryPage::PER_PAGE,
+						'title' => __( 'Edit not found', 'storesuite' ),
+						'desc'  => __( 'This edit is no longer in the history.', 'storesuite' ),
 					)
 				);
 				?>

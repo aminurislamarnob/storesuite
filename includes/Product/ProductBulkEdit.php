@@ -119,14 +119,15 @@ class ProductBulkEdit {
 			);
 		}
 
-		wp_send_json_success(
-			array(
-				'message' => $this->format_bulk_edit_result_message( $result ),
-				'updated' => count( $result['updated'] ),
-				'skipped' => count( $result['skipped'] ),
-				'locked'  => count( $result['locked'] ),
-			)
+		$response = array(
+			'message' => $this->format_bulk_edit_result_message( $result ),
+			'updated' => count( $result['updated'] ),
+			'skipped' => count( $result['skipped'] ),
+			'locked'  => count( $result['locked'] ),
 		);
+
+		/** This filter is documented in includes/Product/ProductInlineEdit.php */
+		wp_send_json_success( apply_filters( 'storesuite_dashboard_edit_response', $response, 'bulk_edit', 'product', $result['updated'] ) );
 	}
 
 	/**
@@ -305,6 +306,12 @@ class ProductBulkEdit {
 				: '';
 		}
 
+		$written_ids = $this->writable_ids( $product_ids );
+		if ( $written_ids ) {
+			/** This action is documented in includes/Product/ProductInlineEdit.php */
+			do_action( 'storesuite_before_dashboard_edit', 'bulk_edit', 'product', $written_ids );
+		}
+
 		$previous_post    = $_POST; // phpcs:ignore WordPress.Security.NonceVerification.Missing
 		$previous_request = $_REQUEST; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$_POST            = $scoped_request;
@@ -315,6 +322,12 @@ class ProductBulkEdit {
 		} finally {
 			$_POST    = $previous_post;
 			$_REQUEST = $previous_request;
+
+			// Also after an error in the middle, as the products before it are written.
+			if ( $written_ids ) {
+				/** This action is documented in includes/Product/ProductInlineEdit.php */
+				do_action( 'storesuite_after_dashboard_edit', 'bulk_edit', 'product', $written_ids );
+			}
 		}
 
 		if ( ! is_array( $done ) ) {
@@ -327,6 +340,24 @@ class ProductBulkEdit {
 		$done['skipped'] = array_merge( $done['skipped'] ?? array(), $non_product );
 
 		return $done;
+	}
+
+	/**
+	 * The products bulk_edit_posts() will write: it skips those the user may
+	 * not edit and those somebody else is editing.
+	 *
+	 * @param int[] $product_ids Product IDs.
+	 * @return int[]
+	 */
+	private function writable_ids( array $product_ids ) {
+		return array_values(
+			array_filter(
+				$product_ids,
+				static function ( $product_id ) {
+					return current_user_can( 'edit_post', $product_id ) && ! wp_check_post_lock( $product_id );
+				}
+			)
+		);
 	}
 
 	/**

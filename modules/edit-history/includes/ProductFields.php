@@ -26,6 +26,13 @@ class ProductFields implements TrackedObject {
 	const STOCK_FIELDS = array( 'manage_stock', 'stock_quantity', 'stock_status', 'backorders' );
 
 	/**
+	 * Field of a variable product with the stock status of one of its
+	 * variations: this key, a colon and the variation's ID. WooCommerce sets
+	 * the variations' status together with the product's stock.
+	 */
+	const VARIATION_STOCK = 'variation_stock';
+
+	/**
 	 * {@inheritDoc}
 	 */
 	public function area() {
@@ -49,10 +56,16 @@ class ProductFields implements TrackedObject {
 	 */
 	private static function read( $product ) {
 		$shipping_class = (int) $product->get_shipping_class_id( 'edit' );
+		$is_scheduled   = 'future' === $product->get_status( 'edit' );
 		$snapshot       = array(
 			'status'             => $product->get_status( 'edit' ),
+			// WordPress replaces the date of a scheduled product put online.
+			'scheduled_for'      => $is_scheduled ? self::time( $product->get_date_created( 'edit' ) ) : '',
 			'regular_price'      => self::number( $product->get_regular_price( 'edit' ) ),
 			'sale_price'         => self::number( $product->get_sale_price( 'edit' ) ),
+			// WooCommerce's bulk edit removes the sale dates with each price change.
+			'sale_start'         => self::time( $product->get_date_on_sale_from( 'edit' ) ),
+			'sale_end'           => self::time( $product->get_date_on_sale_to( 'edit' ) ),
 			'sku'                => $product->get_sku( 'edit' ),
 			'stock_quantity'     => self::number( $product->get_stock_quantity( 'edit' ) ),
 			'stock_status'       => $product->get_stock_status( 'edit' ),
@@ -76,7 +89,37 @@ class ProductFields implements TrackedObject {
 			$snapshot['cost_of_goods'] = self::number( $product->get_cogs_value() );
 		}
 
-		return $snapshot;
+		return $snapshot + self::variation_stock( $product );
+	}
+
+	/**
+	 * The stored stock status of each variation of a product.
+	 *
+	 * @param \WC_Product $product Product.
+	 * @return array<string,string> Field key => stock status; empty unless the product is variable.
+	 */
+	private static function variation_stock( $product ) {
+		$variation_ids = $product instanceof \WC_Product_Variable ? $product->get_children() : array();
+		update_meta_cache( 'post', $variation_ids );
+
+		$statuses = array();
+		foreach ( $variation_ids as $variation_id ) {
+			$status = get_post_meta( $variation_id, '_stock_status', true );
+
+			$statuses[ self::VARIATION_STOCK . ':' . $variation_id ] = $status ? $status : 'instock';
+		}
+
+		return $statuses;
+	}
+
+	/**
+	 * The variation whose stock status a field holds.
+	 *
+	 * @param string $field Field key.
+	 * @return int Variation ID, 0 for any other field.
+	 */
+	private static function variation_id( $field ) {
+		return 0 === strpos( $field, self::VARIATION_STOCK . ':' ) ? (int) substr( $field, strlen( self::VARIATION_STOCK ) + 1 ) : 0;
 	}
 
 	/**
@@ -87,6 +130,16 @@ class ProductFields implements TrackedObject {
 	 */
 	private static function number( $value ) {
 		return (string) wc_format_decimal( $value, false, true );
+	}
+
+	/**
+	 * A date as a Unix timestamp.
+	 *
+	 * @param \WC_DateTime|null $date Date.
+	 * @return string Empty for no date.
+	 */
+	private static function time( $date ) {
+		return $date ? (string) $date->getTimestamp() : '';
 	}
 
 	/**
@@ -120,6 +173,36 @@ class ProductFields implements TrackedObject {
 		if ( $product->get_changes() ) {
 			$product->save();
 		}
+
+		self::restore_variation_stock( $product, $values );
+	}
+
+	/**
+	 * Put the stock status of variations back. The variable product goes
+	 * first, as WooCommerce gives its variations the status of a product that
+	 * manages their stock, and works out the status of one that does not from
+	 * them.
+	 *
+	 * @param \WC_Product          $product The variable product, saved.
+	 * @param array<string,string> $values  Field key => value; only those of variations are used.
+	 * @return void
+	 */
+	private static function restore_variation_stock( $product, array $values ) {
+		$written = false;
+		foreach ( $values as $field => $status ) {
+			$variation = self::variation_id( $field ) ? wc_get_product( self::variation_id( $field ) ) : null;
+			if ( ! $variation || $variation->get_stock_status( 'edit' ) === $status || ! array_key_exists( $status, self::options( 'stock_status' ) ) ) {
+				continue;
+			}
+
+			$variation->set_stock_status( $status );
+			$variation->save();
+			$written = true;
+		}
+
+		if ( $written && ! $product->get_manage_stock( 'edit' ) ) {
+			\WC_Product_Variable::sync_stock_status( $product->get_id() );
+		}
 	}
 
 	/**
@@ -132,9 +215,13 @@ class ProductFields implements TrackedObject {
 	 */
 	private static function with_valid_options( array $values, $product ) {
 		// WordPress publishes a product whose scheduled time is not at least a minute away.
-		$date = $product->get_date_created( 'edit' );
-		if ( 'future' === ( $values['status'] ?? '' ) && ( ! $date || $date->getTimestamp() < time() + MINUTE_IN_SECONDS ) ) {
+		$scheduled_for = $values['scheduled_for'] ?? self::time( $product->get_date_created( 'edit' ) );
+		if ( 'future' === ( $values['status'] ?? '' ) && (int) $scheduled_for < time() + MINUTE_IN_SECONDS ) {
 			unset( $values['status'] );
+		}
+		// It also schedules a published product that gets a later date.
+		if ( 'future' !== ( $values['status'] ?? '' ) ) {
+			unset( $values['scheduled_for'] );
 		}
 
 		foreach ( array( 'stock_status', 'backorders', 'tax_class' ) as $field ) {
@@ -172,7 +259,8 @@ class ProductFields implements TrackedObject {
 	 * Whether saving a product whose stock management was switched gives it
 	 * the stock it should have. Without management WooCommerce drops the
 	 * quantity and the backorders, with it the status follows from the
-	 * quantity: either can overwrite a value set since the edit.
+	 * quantity, also that of variations: either can overwrite a value set
+	 * since the edit.
 	 *
 	 * @param \WC_Product          $product  Product, changed and not saved.
 	 * @param array<string,string> $expected The fields it should have.
@@ -180,9 +268,22 @@ class ProductFields implements TrackedObject {
 	 */
 	private static function has_stock( $product, array $expected ) {
 		$product->validate_props();
-		$stock = array_flip( self::STOCK_FIELDS );
+		$stock      = self::read( $product );
+		$variations = array_keys( self::variation_stock( $product ) );
 
-		return ! array_diff_assoc( array_intersect_key( $expected, $stock ), self::read( $product ) );
+		if ( $product->get_manage_stock( 'edit' ) ) {
+			foreach ( $variations as $field ) {
+				$has_own_stock = 'yes' === get_post_meta( self::variation_id( $field ), '_manage_stock', true );
+				if ( ! $has_own_stock && $expected[ $field ] !== $stock['stock_status'] ) {
+					return false;
+				}
+			}
+		} elseif ( $variations ) {
+			// The product's status comes from its variations, which are put back after it.
+			unset( $expected['stock_status'] );
+		}
+
+		return ! array_diff_assoc( array_intersect_key( $expected, array_flip( self::STOCK_FIELDS ) ), $stock );
 	}
 
 	/**
@@ -195,6 +296,10 @@ class ProductFields implements TrackedObject {
 	 */
 	private static function set( $product, array $values ) {
 		foreach ( $values as $field => $value ) {
+			if ( self::variation_id( $field ) ) {
+				continue;
+			}
+
 			try {
 				self::set_field( $product, $field, $value );
 			} catch ( \WC_Data_Exception $e ) {
@@ -213,6 +318,18 @@ class ProductFields implements TrackedObject {
 	 */
 	private static function set_field( $product, $field, $value ) {
 		switch ( $field ) {
+			case 'scheduled_for':
+				$product->set_date_created( $value );
+				break;
+
+			case 'sale_start':
+				$product->set_date_on_sale_from( $value );
+				break;
+
+			case 'sale_end':
+				$product->set_date_on_sale_to( $value );
+				break;
+
 			case 'shipping_class':
 				$product->set_shipping_class_id( (int) $value );
 				break;
@@ -265,10 +382,21 @@ class ProductFields implements TrackedObject {
 	 * {@inheritDoc}
 	 */
 	public function field_label( $field ) {
+		$variation_id = self::variation_id( $field );
+		if ( $variation_id ) {
+			$attributes = (string) get_post_field( 'post_excerpt', $variation_id, 'raw' );
+
+			/* translators: %s: attributes of a product variation, e.g. "Color: Blue" */
+			return sprintf( __( 'Stock status (%s)', 'storesuite' ), '' !== $attributes ? $attributes : '#' . $variation_id );
+		}
+
 		$labels = array(
 			'status'             => __( 'Status', 'storesuite' ),
+			'scheduled_for'      => __( 'Scheduled for', 'storesuite' ),
 			'regular_price'      => __( 'Regular price', 'storesuite' ),
 			'sale_price'         => __( 'Sale price', 'storesuite' ),
+			'sale_start'         => __( 'Sale start', 'storesuite' ),
+			'sale_end'           => __( 'Sale end', 'storesuite' ),
 			'sku'                => __( 'SKU', 'storesuite' ),
 			'stock_quantity'     => __( 'Stock quantity', 'storesuite' ),
 			'stock_status'       => __( 'Stock status', 'storesuite' ),
@@ -286,6 +414,7 @@ class ProductFields implements TrackedObject {
 			'featured'           => __( 'Featured', 'storesuite' ),
 			'cost_of_goods'      => __( 'Cost of goods', 'storesuite' ),
 			'reviews_allowed'    => __( 'Reviews allowed', 'storesuite' ),
+			self::VARIATION_STOCK => __( 'Variation stock status', 'storesuite' ),
 		);
 
 		return $labels[ $field ] ?? $field;
@@ -295,12 +424,21 @@ class ProductFields implements TrackedObject {
 	 * {@inheritDoc}
 	 */
 	public function format_value( $field, $value ) {
+		if ( self::variation_id( $field ) ) {
+			$field = 'stock_status';
+		}
+
 		// No tax class is WooCommerce's Standard class, not an empty value.
 		if ( '' === $value && 'tax_class' !== $field ) {
 			return '';
 		}
 
 		switch ( $field ) {
+			case 'scheduled_for':
+			case 'sale_start':
+			case 'sale_end':
+				return wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), (int) $value );
+
 			case 'regular_price':
 			case 'sale_price':
 			case 'cost_of_goods':

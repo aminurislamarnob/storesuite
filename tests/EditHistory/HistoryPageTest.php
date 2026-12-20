@@ -7,6 +7,7 @@
 
 namespace PluginizeLab\StoreSuite\Tests\EditHistory;
 
+use PluginizeLab\StoreSuite\Modules\EditHistory\EntryRepository;
 use PluginizeLab\StoreSuite\Modules\EditHistory\Installer;
 use PluginizeLab\StoreSuite\Test\EditHistoryPage;
 use PluginizeLab\StoreSuite\Test\StoreSuiteTestCase;
@@ -167,6 +168,75 @@ class HistoryPageTest extends StoreSuiteTestCase {
 		$this->assertSame( array( 'Product 1' ), wp_list_pluck( $this->history_entries( $page_two ), 'summary' ) );
 
 		$wp_rewrite->extra_rules_top = $kept_rules;
+	}
+
+	/**
+	 * Record an edit of the status and the weight of 30 products.
+	 *
+	 * @return int Entry ID.
+	 */
+	private function record_large_edit() {
+		$changes = array();
+		for ( $id = 900001; $id <= 900030; $id++ ) {
+			$changes[] = array(
+				'object_id' => $id,
+				'field'     => 'status',
+				'old_value' => 'publish',
+				'new_value' => 'draft',
+			);
+			$changes[] = array(
+				'object_id' => $id,
+				'field'     => 'weight',
+				'old_value' => '',
+				'new_value' => '2',
+			);
+		}
+
+		return EntryRepository::record( 'bulk_edit', 'product', 'Product #900001 and 29 more', $changes );
+	}
+
+	public function test_a_large_entry_lists_its_first_changes_and_links_to_all_of_them() {
+		$entry_id = $this->record_large_edit();
+		$this->edited_product( 'Beanie' );
+
+		$html = $this->history_page();
+
+		list( $small, $large ) = $this->history_entries( $html );
+		$this->assertCount( 1, $small['changes'] );
+		$this->assertSame( '60 changes: Status, Weight', $large['heading'] );
+		$this->assertCount( 50, $large['changes'] );
+		$this->assertSame( array( 'Product #900001', 'Status', 'Online', 'Draft' ), $large['changes'][0] );
+		$this->assertSame( 1, substr_count( $html, 'Showing the first 50 of 60 changes.' ) );
+
+		$link = esc_url( add_query_arg( 'entry_id', $entry_id, storesuite_get_navigation_url( 'edit-history' ) ) );
+		$this->assertStringContainsString( 'href="' . $link . '"', $html );
+
+		$_GET['entry_id'] = (string) $entry_id;
+		$html             = $this->history_page();
+		unset( $_GET['entry_id'] );
+
+		$entries = $this->history_entries( $html );
+		$this->assertCount( 1, $entries );
+		$this->assertCount( 60, $entries[0]['changes'] );
+		$this->assertSame( array( 'Product #900030', 'Weight', '—', '2' ), $entries[0]['changes'][59] );
+		$this->assertSame( (string) $entry_id, $entries[0]['undo'] );
+		$this->assertStringNotContainsString( 'Showing the first', $html );
+		$this->assertSame( 1, preg_match( '/<details[^>]* open>/', $html ), 'Its changes are open.' );
+		$this->assertStringContainsString( '<a class="storesuite-history-link" href="' . esc_url( storesuite_get_navigation_url( 'edit-history' ) ) . '">', $html );
+	}
+
+	public function test_the_address_of_an_entry_shows_only_what_the_user_may_see() {
+		$_GET['entry_id'] = (string) $this->record_large_edit();
+
+		$this->sign_in_as_staff( 'history.view', 'orders.view' );
+		$this->assertSame( array(), $this->history_entries() );
+
+		$this->sign_in_as_staff( 'history.view', 'products.view' );
+		$this->assertCount( 1, $this->history_entries() );
+
+		$_GET['entry_id'] = '987654';
+		$this->assertSame( 1, substr_count( $this->history_page(), 'This edit is no longer in the history.' ) );
+		unset( $_GET['entry_id'] );
 	}
 
 	/**

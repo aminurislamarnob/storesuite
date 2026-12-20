@@ -420,4 +420,76 @@ class ProductBulkEditAndStatusTest extends StoreSuiteAjaxTestCase {
 
 		$this->assertSame( array( 'publish', 'pending', 'draft', 'private' ), ProductManager::ALLOWED_STATUSES );
 	}
+
+	public function test_the_edit_events_name_only_the_products_bulk_edit_writes() {
+		$tote = $this->create_product_fixture()->get_id();
+		$mug  = $this->create_product_fixture(
+			array(
+				'name' => 'Mug',
+				'slug' => 'mug',
+				'sku'  => 'MUG-001',
+			)
+		)->get_id();
+		$hat  = $this->create_product_fixture(
+			array(
+				'name' => 'Hat',
+				'slug' => 'hat',
+				'sku'  => 'HAT-001',
+			)
+		)->get_id();
+		$page = self::factory()->post->create( array( 'post_type' => 'page' ) );
+
+		update_post_meta( $mug, '_edit_lock', time() . ':' . self::factory()->user->create() );
+		wp_set_current_user( $this->shop_manager_id );
+		add_filter(
+			'map_meta_cap',
+			static function ( $caps, $cap, $user_id, $args ) use ( $hat ) {
+				return 'edit_post' === $cap && $hat === (int) $args[0] ? array( 'do_not_allow' ) : $caps;
+			},
+			10,
+			4
+		);
+
+		$events = array();
+		foreach ( array( 'storesuite_before_dashboard_edit', 'storesuite_after_dashboard_edit' ) as $event ) {
+			add_action(
+				$event,
+				static function ( ...$args ) use ( &$events, $event, $tote ) {
+					$events[] = array( $event, $args, get_post_status( $tote ) );
+				},
+				10,
+				3
+			);
+		}
+
+		$response = $this->do_ajax(
+			'storesuite_bulk_edit_products',
+			array(
+				'post'    => array( $tote, $mug, $hat, $page ),
+				'_status' => 'draft',
+			)
+		);
+
+		$named = array( 'bulk_edit', 'product', array( $tote ) );
+		$this->assertSame(
+			array(
+				array( 'storesuite_before_dashboard_edit', $named, 'publish' ),
+				array( 'storesuite_after_dashboard_edit', $named, 'draft' ),
+			),
+			$events
+		);
+		// Nothing but what the request has always answered, as no module adds to it here.
+		$this->assertSame( array( 'message', 'updated', 'skipped', 'locked' ), array_keys( $response['data'] ) );
+		$this->assertSame( array( 1, 2, 1 ), array( $response['data']['updated'], $response['data']['skipped'], $response['data']['locked'] ) );
+
+		$events = array();
+		$this->do_ajax(
+			'storesuite_bulk_edit_products',
+			array(
+				'post'    => array( $mug ),
+				'_status' => 'draft',
+			)
+		);
+		$this->assertSame( array(), $events, 'No event without a product to write.' );
+	}
 }

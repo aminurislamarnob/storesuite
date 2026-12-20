@@ -95,6 +95,9 @@ interface TrackedObject {
 	/**
 	 * A field's name on the History page.
 	 *
+	 * A record can have several fields of one kind, with keys like `kind:12`.
+	 * The line that sums an entry up asks for the name of `kind` instead.
+	 *
 	 * @param string $field Field key.
 	 * @return string
 	 */

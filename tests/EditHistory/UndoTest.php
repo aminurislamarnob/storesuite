@@ -356,7 +356,7 @@ class UndoTest extends StoreSuiteAjaxTestCase {
 
 		$this->assertTrue( $first['success'], wp_json_encode( $first ) );
 		$this->assertFalse( $second['success'] );
-		$this->assertSame( 'This edit was already undone.', $second['data']['message'] );
+		$this->assertStringStartsWith( 'This edit is being undone right now.', $second['data']['message'] );
 		$this->assertSame( 'publish', get_post_status( $product_id ) );
 		$this->assertCount( 2, $this->history_entries() );
 	}
@@ -604,20 +604,25 @@ class UndoTest extends StoreSuiteAjaxTestCase {
 	public function test_a_product_taken_off_its_schedule_is_scheduled_again() {
 		list( $product_id, $entry_id ) = $this->unscheduled_product();
 
-		$this->assertSame( 1, $this->undo( $entry_id )['data']['reverted'] );
+		$this->assertSame( 2, $this->undo( $entry_id )['data']['reverted'] );
 		$this->assertSame( 'future', get_post_status( $product_id ) );
 	}
 
 	public function test_a_schedule_that_has_passed_does_not_put_the_product_online() {
+		global $wpdb;
+
 		list( $product_id, $entry_id ) = $this->unscheduled_product();
-		$this->change_product(
-			$product_id,
-			static function ( $product ) {
-				$product->set_date_created( time() - DAY_IN_SECONDS );
-			}
+		// As if the edit was made two days ago.
+		$wpdb->update(
+			Installer::changes_table(),
+			array( 'old_value' => time() - DAY_IN_SECONDS ),
+			array(
+				'entry_id' => $entry_id,
+				'field'    => 'scheduled_for',
+			)
 		);
 
-		$this->assertSame( 1, $this->undo( $entry_id )['data']['skipped'] );
+		$this->assertSame( 2, $this->undo( $entry_id )['data']['skipped'] );
 		$this->assertSame( 'draft', get_post_status( $product_id ) );
 	}
 

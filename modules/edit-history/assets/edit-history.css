@@ -4,6 +4,15 @@
 	color: var(--storesuite-text-color);
 }
 
+.storesuite-history-back {
+	margin: 0 0 16px;
+}
+
+.storesuite-history-more {
+	margin: 10px 0 0;
+	color: var(--storesuite-text-color);
+}
+
 /* Fills the cell, also where list tables turn into stacked cards. */
 .storesuite-history-edit {
 	flex: 1 1 auto;
@@ -154,6 +163,11 @@
 	text-decoration: underline;
 }
 
+.storesuite-history-back .storesuite-history-link,
+.storesuite-history-more .storesuite-history-link {
+	margin-top: 0;
+}
+
 /* The accent is too dark to read on the dark card. */
 [data-theme="dark"] .storesuite-history-link {
 	color: var(--storesuite-text-black);
@@ -194,4 +208,16 @@
 	margin: 0;
 	padding: 7px 14px;
 	font-size: 14px;
+}
+
+/* Undo in the dialog that reports a bulk edit: second to its OK button. */
+.swal2-styled.swal2-deny.storesuite-undo-button {
+	border: 1px solid var(--storesuite-border-color);
+	background: var(--storesuite-surface-elevated);
+	color: var(--storesuite-text-color);
+}
+
+.swal2-styled.swal2-deny.storesuite-undo-button:hover,
+.swal2-styled.swal2-deny.storesuite-undo-button:focus {
+	background: var(--storesuite-bg-color-muted);
 }

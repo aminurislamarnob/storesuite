@@ -269,7 +269,8 @@ class Module extends BaseModule {
 			return;
 		}
 
-		$storesuite_history = new HistoryPage( absint( get_query_var( 'paged' ) ) );
+		$entry_id           = isset( $_GET['entry_id'] ) ? absint( $_GET['entry_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Only picks the entry to show.
+		$storesuite_history = new HistoryPage( absint( get_query_var( 'paged' ) ), $entry_id );
 		include $this->get_path() . '/templates/history.php';
 	}
 
@@ -319,6 +320,7 @@ class Module extends BaseModule {
 					'confirm_title'    => __( 'Undo this edit?', 'storesuite' ),
 					'confirm_text'     => __( 'Each field goes back to its old value, unless it was changed again since.', 'storesuite' ),
 					'confirm_order'    => __( 'Each order goes back to its old status, unless it was changed again since. This is a normal status change: the WooCommerce emails and stock changes for that status run again.', 'storesuite' ),
+					'result_title'     => __( 'Undo finished', 'storesuite' ),
 					'ok_button'        => __( 'OK', 'storesuite' ),
 					'error_title'      => __( 'Error!', 'storesuite' ),
 					'unexpected_error' => __( 'An unexpected error occurred. Please try again.', 'storesuite' ),
