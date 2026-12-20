@@ -264,16 +264,37 @@
 		} );
 	}
 
-	// Going elsewhere on the page, with the pointer or the Tab key, cancels.
-	$( document ).on( 'mousedown focusin', function ( event ) {
+	// What the pointer is pressed on, or null.
+	let pressed = null;
+
+	function cancelOutside( target ) {
 		if (
 			active &&
 			! active.saving &&
-			! active.$cell[ 0 ].contains( event.target )
+			! active.$cell[ 0 ].contains( target )
 		) {
 			close( false );
 		}
-	} );
+	}
+
+	// Going elsewhere on the page, with the pointer or the Tab key, cancels.
+	// With the pointer not before it is released: the columns move when the
+	// editor goes, and the click would miss what was pressed.
+	$( document )
+		.on( 'mousedown', function ( event ) {
+			pressed = event.target;
+		} )
+		.on( 'mouseup dragend', function () {
+			if ( pressed ) {
+				cancelOutside( pressed );
+				pressed = null;
+			}
+		} )
+		.on( 'focusin', function ( event ) {
+			if ( ! pressed ) {
+				cancelOutside( event.target );
+			}
+		} );
 
 	$( document ).on(
 		'click',
