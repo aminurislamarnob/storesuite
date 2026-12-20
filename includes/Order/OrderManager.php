@@ -29,6 +29,8 @@ class OrderManager {
 	 *     @type string $order_status Filter by order status.
 	 *     @type string $_customer_user Filter by customer user ID (WooCommerce-style).
 	 *     @type string $order_channel Filter by sales channel (online, pos).
+	 *     @type string $shipping_method Filter by shipping method type, such as flat_rate.
+	 *     @type string $coupon_code Filter by the code of a coupon the order used.
 	 *     @type string $m WooCommerce-style month filter in YYYYMM format.
 	 *     @type string $order_date Legacy presets for date range (today, week, month, quarter, year).
 	 * }
@@ -94,6 +96,9 @@ class OrderManager {
 			$created_via         = array_map( 'trim', explode( ',', sanitize_text_field( wp_unslash( $order_channel ) ) ) );
 			$args['created_via'] = $created_via;
 		}
+
+		// Filter by what the order's line items hold: shipping method and coupon used.
+		$args = array_merge( $args, OrderItemFilters::get_query_args( $filters ) );
 
 		$orders = wc_get_orders( $args );
 		return $orders;
