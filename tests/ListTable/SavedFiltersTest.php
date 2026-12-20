@@ -334,6 +334,7 @@ class SavedFiltersTest extends StoreSuiteAjaxTestCase {
 
 	public function test_the_menus_script_loads_on_its_lists_only() {
 		$this->assertTrue( $this->visit_loads_script( 'products' ) );
+		$this->assertTrue( $this->visit_loads_script( 'orders' ) );
 		$this->assertFalse( $this->visit_loads_script( 'add-new-product' ) );
 	}
 
@@ -358,18 +359,17 @@ class SavedFiltersTest extends StoreSuiteAjaxTestCase {
 	}
 
 	public function test_an_orders_saved_filter_holds_every_order_filter() {
-		$customer_id = self::factory()->user->create( array( 'role' => 'customer' ) );
-		$values      = array(
+		$values = array(
 			'search_by'       => 'mug & "cup" \\ 5',
 			'search-filter'   => 'products',
 			'order_status'    => 'processing',
-			'_customer_user'  => (string) $customer_id,
+			'_customer_user'  => (string) $this->customer_id,
 			'order_channel'   => 'checkout,store-api',
 			'date_from'       => '2026-01-01',
 			'date_to'         => '2026-01-31',
 			'payment_method'  => 'cod',
 			'shipping_method' => 'flat_rate',
-			'coupon_code'     => 'café 10%',
+			'coupon_code'     => 'café 50%ab',
 		);
 
 		$this->assertSame( $values, $this->save_form( $values, 'orders' ) );
@@ -398,6 +398,7 @@ class SavedFiltersTest extends StoreSuiteAjaxTestCase {
 		);
 		$this->assertSame( $everywhere, $this->save_form( array( 'search_by' => 'mug' ), 'orders' ), 'An address without it searches everywhere.' );
 		$this->assertSame( $everywhere, $this->save_form( array( 'search-filter' => 'shoe_size' ) + $everywhere, 'orders' ) );
+		$this->assertNull( $this->save_form( array( 'search_by' => '0' ), 'orders' ), 'The list ignores this search.' );
 	}
 
 	public function test_a_filter_saved_from_an_old_month_link_keeps_its_days() {
@@ -413,6 +414,42 @@ class SavedFiltersTest extends StoreSuiteAjaxTestCase {
 		$this->save( 'February', $this->save_form( array( 'm' => '202602' ), 'orders' ), 'orders' );
 		$this->assertSame( array( 'February' ), $this->marked( array( 'm' => '202602' ), 'orders' ) );
 		$this->assertSame( $february, $this->address_of( $this->menu( array(), 'orders' )['February'] ) );
+	}
+
+	public function test_the_name_and_limit_rules_count_the_orders_list_on_its_own() {
+		$this->save( 'Mine', array( 'post_status' => 'draft' ) );
+		for ( $number = 1; $number <= 20; $number++ ) {
+			$this->assertTrue( $this->save( 1 === $number ? 'Mine' : "Filter $number", array( 'search_by' => "Mug $number" ), 'orders' )['success'] );
+		}
+
+		$this->assertSame(
+			'You already have a saved filter with this name on this list. Choose another name.',
+			$this->save( 'mine', array( 'order_status' => 'processing' ), 'orders' )['data']['error']
+		);
+		$this->assertSame(
+			'You already have 20 saved filters on this list. Delete one to save another.',
+			$this->save( 'One too many', array( 'order_status' => 'processing' ), 'orders' )['data']['error']
+		);
+		$this->assertTrue( $this->save( 'Private', array( 'post_status' => 'private' ) )['success'], 'The Products list has room.' );
+
+		$menu = $this->menu( array(), 'orders' );
+		$this->assertCount( 20, $menu );
+		$this->assertTrue( $this->delete( $menu['Mine']['id'], 'orders' )['success'] );
+		$this->assertCount( 19, $this->menu( array(), 'orders' ) );
+		$this->assertSame( array( 'Mine', 'Private' ), array_keys( $this->menu( array() ) ) );
+	}
+
+	public function test_saving_and_deleting_on_the_orders_list_need_orders_view() {
+		$processing = array( 'order_status' => 'processing' );
+
+		$this->sign_in_as_staff( 'orders.view' );
+		$this->assertTrue( $this->save( 'Processing', $processing, 'orders' )['success'] );
+		$this->assertTrue( $this->delete( $this->menu( array(), 'orders' )['Processing']['id'], 'orders' )['success'] );
+		$this->assertSame( array(), $this->menu( array(), 'orders' ) );
+
+		$this->sign_in_as_staff( 'products.view' );
+		$this->assertSame( 'storesuite_forbidden', $this->save( 'Processing', $processing, 'orders' )['data']['code'] );
+		$this->assertSame( 'storesuite_forbidden', $this->delete( 'any', 'orders' )['data']['code'] );
 	}
 
 	public function test_staff_save_and_apply_a_customer_under_the_customer_filters_own_rule() {
