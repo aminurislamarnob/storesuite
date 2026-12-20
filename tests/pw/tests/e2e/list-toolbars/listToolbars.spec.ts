@@ -42,12 +42,12 @@ for ( const [ width, height ] of [ [ 320, 720 ], [ 390, 844 ], [ 834, 900 ], [ 1
 
 				if ( list.search ) {
 					await expect( main.getByRole( 'textbox', { name: list.search, exact: true } ) ).toBeInViewport( { ratio: 1 } );
+					await expect( main.getByRole( 'button', { name: 'Columns', exact: true } ) ).toBeInViewport( { ratio: 1 } );
 				}
 
 				if ( list.endpoint === 'products' ) {
 					await expect( main.getByRole( 'link', { name: 'Import', exact: true } ) ).toBeInViewport( { ratio: 1 } );
 					await expect( main.getByRole( 'button', { name: 'Export', exact: true } ) ).toBeInViewport( { ratio: 1 } );
-					await expect( main.getByRole( 'button', { name: 'Columns', exact: true } ) ).toBeInViewport( { ratio: 1 } );
 					await expect( main.getByRole( 'button', { name: 'Filter', exact: true } ) ).toBeInViewport( { ratio: 1 } );
 				} else if ( list.endpoint === 'orders' ) {
 					const search = main.getByRole( 'search' );

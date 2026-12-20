@@ -26,7 +26,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 					<div class="col-md-auto storesuite-toolbar-bulk">
 						<?php storesuite_get_template_part( 'shared/list-bulk-actions', '', array( 'object_type' => 'category' ) ); ?>
 					</div>
-					<div class="col-md storesuite-toolbar-search">
+					<div class="col storesuite-toolbar-search">
 						<form action="" method="get" role="search">
 							<?php
 								storesuite_get_template_part(
@@ -42,6 +42,9 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 					</div>
 					<div class="col-md-auto text-right storesuite-toolbar-add">
 						<?php do_action( 'storesuite_categories_toolbar_add_button' ); ?>
+					</div>
+					<div class="col-auto storesuite-toolbar-columns">
+						<?php storesuite_get_template_part( 'shared/column-manager', '', array( 'list' => 'categories' ) ); ?>
 					</div>
 				</div>
 			</div>
@@ -68,12 +71,12 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 								);
 								?>
 							</th>
-							<th width="60"><?php echo esc_html__( 'Image', 'storesuite' ); ?></th>
-							<th width="210"><?php echo esc_html__( 'Name', 'storesuite' ); ?></th>
-							<th><?php echo esc_html__( 'Description', 'storesuite' ); ?></th>
-							<th><?php echo esc_html__( 'Parent', 'storesuite' ); ?></th>
-							<th width="210"><?php echo esc_html__( 'Slug', 'storesuite' ); ?></th>
-							<th width="70"><?php echo esc_html__( 'Count', 'storesuite' ); ?></th>
+							<th width="60"<?php storesuite_list_column_attrs( 'categories', 'image' ); ?>><?php echo esc_html__( 'Image', 'storesuite' ); ?></th>
+							<th width="210"<?php storesuite_list_column_attrs( 'categories', 'name' ); ?>><?php echo esc_html__( 'Name', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'categories', 'description' ); ?>><?php echo esc_html__( 'Description', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'categories', 'parent' ); ?>><?php echo esc_html__( 'Parent', 'storesuite' ); ?></th>
+							<th width="210"<?php storesuite_list_column_attrs( 'categories', 'slug' ); ?>><?php echo esc_html__( 'Slug', 'storesuite' ); ?></th>
+							<th width="70"<?php storesuite_list_column_attrs( 'categories', 'count' ); ?>><?php echo esc_html__( 'Count', 'storesuite' ); ?></th>
 							<th class="text-right"><?php echo esc_html__( 'Actions', 'storesuite' ); ?></th>
 						</tr>
 					</thead>

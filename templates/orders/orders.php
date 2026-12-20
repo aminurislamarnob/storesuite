@@ -9,6 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+use PluginizeLab\StoreSuite\ListTable\ColumnManager;
 use PluginizeLab\StoreSuite\Order\OrderManager;
 $orders_obj = new OrderManager();
 
@@ -74,7 +75,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 						</div>
 					</div>
 					<?php endif; ?>
-					<div class="col-md storesuite-toolbar-search">
+					<div class="col storesuite-toolbar-search">
 						<form action="" method="get" role="search" class="storesuite-search-form storesuite-order-search-form">
 							<?php storesuite_get_template_part( 'shared/list-search-input', '', array( 'label' => __( 'Search Order', 'storesuite' ) ) ); ?>
 							<div class="storesuite-order-search-filters">
@@ -137,6 +138,9 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 							</div>
 						</div>
 					</div>
+					<div class="col-auto align-self-start align-self-md-center storesuite-toolbar-columns">
+						<?php storesuite_get_template_part( 'shared/column-manager', '', array( 'list' => 'orders' ) ); ?>
+					</div>
 				</div>
 			</div>
 			<!-- Off-canvas Order Filter -->
@@ -171,15 +175,15 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 								}
 								?>
 							</th>
-							<th><?php echo esc_html__( 'Order', 'storesuite' ); ?></th>
-							<th><?php echo esc_html__( 'Status', 'storesuite' ); ?></th>
-							<th><?php echo esc_html__( 'Order Total', 'storesuite' ); ?></th>
-							<th><?php echo esc_html__( 'Total Items', 'storesuite' ); ?></th>
-							<th><?php echo esc_html__( 'Customer', 'storesuite' ); ?></th>
-							<th><?php echo esc_html__( 'Billing Phone', 'storesuite' ); ?></th>
-							<th><?php echo esc_html__( 'Date', 'storesuite' ); ?></th>
-							<?php foreach ( $extra_columns as $column_label ) : ?>
-								<th><?php echo esc_html( $column_label ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'orders', 'order' ); ?>><?php echo esc_html__( 'Order', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'orders', 'status' ); ?>><?php echo esc_html__( 'Status', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'orders', 'total' ); ?>><?php echo esc_html__( 'Order Total', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'orders', 'items' ); ?>><?php echo esc_html__( 'Total Items', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'orders', 'customer' ); ?>><?php echo esc_html__( 'Customer', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'orders', 'phone' ); ?>><?php echo esc_html__( 'Billing Phone', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'orders', 'date' ); ?>><?php echo esc_html__( 'Date', 'storesuite' ); ?></th>
+							<?php foreach ( $extra_columns as $column_key => $column_label ) : ?>
+								<th<?php storesuite_list_column_attrs( 'orders', ColumnManager::added_order_column_key( $column_key ) ); ?>><?php echo esc_html( $column_label ); ?></th>
 							<?php endforeach; ?>
 							<th class="text-right"><?php echo esc_html__( 'Actions', 'storesuite' ); ?></th>
 						</tr>
@@ -235,24 +239,24 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 										</label>
 										<?php endif; ?>
 									</td>
-									<td data-title="<?php echo esc_attr__( 'Order', 'storesuite' ); ?>">
+									<td data-title="<?php echo esc_attr__( 'Order', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'orders', 'order' ); ?>>
 										<?php $orders_obj->get_order_number_column_value( $order ); ?>
 									</td>
-									<td data-title="<?php echo esc_attr__( 'Status', 'storesuite' ); ?>">
+									<td data-title="<?php echo esc_attr__( 'Status', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'orders', 'status' ); ?>>
 										<span class="storesuite-badge storesuite-badge-<?php echo esc_attr( storesuite_get_order_status_class( $order->get_status() ) ); ?>">
 											<?php echo esc_html( wc_get_order_status_name( $order->get_status() ) ); ?>
 										</span>
 									</td>
-									<td data-title="<?php echo esc_attr__( 'Total', 'storesuite' ); ?>">
+									<td data-title="<?php echo esc_attr__( 'Total', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'orders', 'total' ); ?>>
 										<?php echo wp_kses_post( $order->get_formatted_order_total() ); ?>
 									</td>
-									<td data-title="<?php echo esc_html__( 'Total Items', 'storesuite' ); ?>">
+									<td data-title="<?php echo esc_html__( 'Total Items', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'orders', 'items' ); ?>>
 										<?php echo esc_html( $order->get_item_count() ); ?>
 									</td>
-									<td data-title="<?php echo esc_attr__( 'Customer', 'storesuite' ); ?>">
+									<td data-title="<?php echo esc_attr__( 'Customer', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'orders', 'customer' ); ?>>
 										<?php $orders_obj->get_order_customer_column_value( $order ); ?>
 									</td>
-									<td data-title="<?php echo esc_attr__( 'Billing Phone', 'storesuite' ); ?>">
+									<td data-title="<?php echo esc_attr__( 'Billing Phone', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'orders', 'phone' ); ?>>
 										<?php
 										if ( $order->get_billing_phone() ) {
 											echo esc_html( $order->get_billing_phone() );
@@ -261,11 +265,11 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 										}
 										?>
 									</td>
-									<td data-title="<?php echo esc_attr__( 'Date', 'storesuite' ); ?>">
+									<td data-title="<?php echo esc_attr__( 'Date', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'orders', 'date' ); ?>>
 										<?php echo wp_kses_post( $orders_obj->get_order_date_column_value( $order ) ); ?>
 									</td>
 									<?php foreach ( $extra_columns as $column_key => $column_label ) : ?>
-										<td data-title="<?php echo esc_attr( $column_label ); ?>">
+										<td data-title="<?php echo esc_attr( $column_label ); ?>"<?php storesuite_list_column_attrs( 'orders', ColumnManager::added_order_column_key( $column_key ) ); ?>>
 											<?php
 											/**
 											 * Fires inside an extra orders list column cell.
