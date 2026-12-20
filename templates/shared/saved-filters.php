@@ -23,7 +23,7 @@ $storesuite_items   = SavedFilters::menu_items( $list, $storesuite_active );
 $storesuite_menu_id = 'storesuite-saved-filters-' . $list;
 ?>
 <div class="storesuite-saved-filters" data-list="<?php echo esc_attr( $list ); ?>">
-	<button type="button" class="my-storesuite-button storesuite-toolbar-menu-toggle" aria-label="<?php esc_attr_e( 'Saved filters', 'storesuite' ); ?>" aria-controls="<?php echo esc_attr( $storesuite_menu_id ); ?>" aria-expanded="false">
+	<button type="button" class="my-storesuite-button storesuite-toolbar-menu-toggle" aria-label="<?php esc_attr_e( 'Saved filters', 'storesuite' ); ?>" title="<?php esc_attr_e( 'Saved filters', 'storesuite' ); ?>" aria-controls="<?php echo esc_attr( $storesuite_menu_id ); ?>" aria-expanded="false">
 		<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="14" height="14" fill="currentColor" aria-hidden="true" focusable="false">
 			<path d="M2 2a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v13.5a.5.5 0 0 1-.777.416L8 13.101l-5.223 2.815A.5.5 0 0 1 2 15.5zm2-1a1 1 0 0 0-1 1v12.566l4.723-2.482a.5.5 0 0 1 .554 0L13 14.566V2a1 1 0 0 0-1-1z"/>
 		</svg>

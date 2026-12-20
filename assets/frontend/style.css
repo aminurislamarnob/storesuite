@@ -774,6 +774,19 @@ nav.my-storesuite-left-navigation ul li:last-child a:hover, nav.my-storesuite-le
   margin-bottom: 15px;
 }
 
+/* Products and Orders: its width decides which buttons show a label (responsive.css).
+   Some browsers make a container a stacking context, so it has to sit above the table
+   for its menus to cover it. */
+.storesuite-list-toolbar {
+  container: storesuite-list-toolbar / inline-size;
+  position: relative;
+  z-index: 1;
+}
+
+.storesuite-list-toolbar .storesuite-toolbar-actions {
+  margin-inline-start: auto;
+}
+
 .storesuite-toolbar-actions > .row {
   --bs-gutter-x: var(--storesuite-toolbar-gap);
   --bs-gutter-y: var(--storesuite-toolbar-gap);

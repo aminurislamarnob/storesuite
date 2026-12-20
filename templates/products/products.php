@@ -113,7 +113,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 				storesuite_get_template_part( 'products/ai-search' );
 			}
 			?>
-			<div class="storesuite-table-header-part">
+			<div class="storesuite-table-header-part storesuite-list-toolbar">
 				<div class="row align-items-center g-2">
 					<?php if ( $storesuite_has_product_bulk ) : ?>
 					<div class="col-md-auto storesuite-toolbar-bulk">
@@ -166,17 +166,17 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 							<?php endif; ?>
 							<?php if ( storesuite_current_user_can( 'products', 'create' ) ) : ?>
 							<div class="col-auto">
-								<a href="<?php echo esc_url( storesuite_get_navigation_url( 'import-products' ) ); ?>" class="my-storesuite-button storesuite-import-link">
+								<a href="<?php echo esc_url( storesuite_get_navigation_url( 'import-products' ) ); ?>" class="my-storesuite-button storesuite-import-link" aria-label="<?php esc_attr_e( 'Import', 'storesuite' ); ?>" title="<?php esc_attr_e( 'Import', 'storesuite' ); ?>">
 									<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true" focusable="false">
 										<path d="m19.95,5.536l-3.485-3.485c-1.322-1.322-3.08-2.05-4.95-2.05h-4.515C4.243,0,2,2.243,2,5v14c0,2.757,2.243,5,5,5h10c2.757,0,5-2.243,5-5v-8.515c0-1.87-.728-3.627-2.05-4.95Zm-1.414,1.414c.318.318.587.671.805,1.05h-4.341c-.551,0-1-.449-1-1V2.659c.379.218.733.487,1.05.805l3.485,3.485Zm1.464,12.05c0,1.654-1.346,3-3,3H7c-1.654,0-3-1.346-3-3V5c0-1.654,1.346-3,3-3h4.515c.163,0,.325.008.485.023v4.977c0,1.654,1.346,3,3,3h4.977c.015.16.023.322.023.485v8.515Zm-4.293-4.519c.391.391.391,1.023,0,1.414-.195.195-.451.293-.707.293s-.512-.098-.707-.293l-1.293-1.293v4.398c0,.552-.448,1-1,1s-1-.448-1-1v-4.398l-1.293,1.293c-.391.391-1.023.391-1.414,0s-.391-1.023,0-1.414l1.614-1.614c1.154-1.154,3.032-1.154,4.187,0l1.614,1.614Z"/>
 									</svg>
-									<?php esc_html_e( 'Import', 'storesuite' ); ?>
+									<span class="storesuite-button-label"><?php esc_html_e( 'Import', 'storesuite' ); ?></span>
 								</a>
 							</div>
 							<?php endif; ?>
 							<?php if ( $storesuite_can_export_products ) : ?>
 							<div class="col-auto">
-									<button type="button" class="my-storesuite-button storesuite-export-toggle" id="storesuite-export-toggle" aria-label="<?php esc_attr_e( 'Export', 'storesuite' ); ?>" aria-controls="storesuite-product-export-modal" aria-expanded="false">
+									<button type="button" class="my-storesuite-button storesuite-export-toggle" id="storesuite-export-toggle" aria-label="<?php esc_attr_e( 'Export', 'storesuite' ); ?>" title="<?php esc_attr_e( 'Export', 'storesuite' ); ?>" aria-controls="storesuite-product-export-modal" aria-expanded="false">
 									<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden="true" focusable="false">
 										<path d="m19.949,5.536l-3.484-3.486c-1.323-1.322-3.081-2.05-4.95-2.05h-4.515C4.243,0,2,2.243,2,5v14c0,2.757,2.243,5,5,5h10c2.757,0,5-2.243,5-5v-8.515c0-1.871-.729-3.628-2.051-4.95Zm-1.414,1.415c.318.317.587.67.805,1.05h-4.341c-.552,0-1-.449-1-1V2.659c.38.218.733.487,1.051.805l3.484,3.486Zm1.465,12.05c0,1.654-1.346,3-3,3H7c-1.654,0-3-1.346-3-3V5c0-1.654,1.346-3,3-3h4.515c.163,0,.325.008.485.023v4.977c0,1.654,1.346,3,3,3h4.977c.015.16.023.322.023.485v8.515Zm-4.293-2.895c.391.39.391,1.023,0,1.414l-1.613,1.614c-.577.577-1.336.866-2.094.866s-1.517-.289-2.094-.866l-1.613-1.614c-.391-.391-.391-1.024,0-1.414.391-.391,1.023-.391,1.414,0l1.293,1.293v-4.398c0-.552.447-1,1-1s1,.448,1,1v4.398l1.293-1.293c.391-.391,1.023-.391,1.414,0Z"/>
 									</svg>
@@ -191,7 +191,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 								<?php storesuite_get_template_part( 'shared/column-manager', '', array( 'list' => 'products' ) ); ?>
 							</div>
 							<div class="col-auto">
-								<button type="button" class="my-storesuite-button storesuite-filter-toggle" id="storesuite-filter-toggle" aria-label="<?php esc_attr_e( 'Filter', 'storesuite' ); ?>" aria-controls="storesuite-filter-offcanvas" aria-expanded="false">
+								<button type="button" class="my-storesuite-button storesuite-filter-toggle" id="storesuite-filter-toggle" aria-label="<?php esc_attr_e( 'Filter', 'storesuite' ); ?>" title="<?php esc_attr_e( 'Filter', 'storesuite' ); ?>" aria-controls="storesuite-filter-offcanvas" aria-expanded="false">
 									<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
 										<path d="M1.5 1.5A.5.5 0 0 1 2 1h12a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-.128.334L10 8.692V13.5a.5.5 0 0 1-.342.474l-3 1A.5.5 0 0 1 6 14.5V8.692L1.628 3.834A.5.5 0 0 1 1.5 3.5zm1 .5v1.308l4.372 4.858A.5.5 0 0 1 7 8.5v5.306l2-.666V8.5a.5.5 0 0 1 .128-.334L13.5 3.308V2z"/>
 									</svg>
