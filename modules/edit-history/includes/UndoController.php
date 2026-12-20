@@ -23,6 +23,12 @@ class UndoController {
 	const AJAX_ACTION = 'storesuite_undo_edit';
 
 	/**
+	 * The key that names the entry just made in the address of the list an
+	 * edit returns to.
+	 */
+	const QUERY_ARG = 'history_entry';
+
+	/**
 	 * Entries recorded during this request and not offered yet.
 	 *
 	 * @var array<string,int> Edit key => entry ID.
@@ -35,6 +41,9 @@ class UndoController {
 	public function register() {
 		add_action( 'storesuite_edit_history_recorded', array( $this, 'remember_entry' ), 10, 3 );
 		add_filter( 'storesuite_dashboard_edit_response', array( $this, 'offer_undo' ), 10, 3 );
+		add_filter( 'storesuite_dashboard_edit_redirect', array( $this, 'offer_undo_in_address' ), 10, 3 );
+		add_filter( 'storesuite_one_time_query_args', array( $this, 'register_one_time_query_arg' ) );
+		add_action( 'storesuite_order_bulk_notice_actions', array( $this, 'render_order_notice_button' ) );
 		add_action( 'wp_ajax_' . self::AJAX_ACTION, array( $this, 'handle_undo_ajax' ) );
 		add_filter( 'storesuite_ajax_capability_map', array( $this, 'register_capability_area' ) );
 		add_filter( 'storesuite_permission_list', array( $this, 'register_permission_list' ) );
@@ -77,6 +86,16 @@ class UndoController {
 						'request' => array( 'entry_id' => '@product_edit' ),
 						'needs'   => array( 'all' => array( Module::AREA . '.view', 'products.edit' ) ),
 					),
+					array(
+						'label'   => 'order entry of somebody else',
+						'request' => array( 'entry_id' => '@order_edit' ),
+						'needs'   => array( 'all' => array( Module::AREA . '.view', 'orders.edit' ) ),
+					),
+					array(
+						'label'   => 'order entry of somebody else, back to Refunded',
+						'request' => array( 'entry_id' => '@refunded_edit' ),
+						'needs'   => array( 'all' => array( Module::AREA . '.view', 'orders.edit', 'orders.refund' ) ),
+					),
 				),
 			);
 		}
@@ -104,15 +123,88 @@ class UndoController {
 	 * @return array
 	 */
 	public function offer_undo( $response, $action, $object_type ) {
-		$entry_id = $this->recorded[ $action . ':' . $object_type ] ?? 0;
-		unset( $this->recorded[ $action . ':' . $object_type ] );
-
-		$entry = $entry_id ? EntryRepository::find( $entry_id ) : null;
-		if ( $entry && is_array( $response ) && Undo::is_allowed( $entry, EntryRepository::changes_of_entry( $entry_id ) ) ) {
-			$response['undo'] = array( 'entry_id' => $entry_id );
+		$entry = $this->take_recorded( $action, $object_type );
+		if ( $entry && is_array( $response ) ) {
+			$response['undo'] = array( 'entry_id' => (int) $entry->id );
 		}
 
 		return $response;
+	}
+
+	/**
+	 * Name the entry that undoes the edit just made in the address the
+	 * dashboard goes to, for an edit that answers with a redirect.
+	 *
+	 * @param string $url         Address.
+	 * @param string $action      Kind of edit.
+	 * @param string $object_type Type of the records.
+	 * @return string
+	 */
+	public function offer_undo_in_address( $url, $action, $object_type ) {
+		$entry = $this->take_recorded( $action, $object_type );
+
+		return $entry ? add_query_arg( self::QUERY_ARG, (int) $entry->id, $url ) : $url;
+	}
+
+	/**
+	 * The entry recorded for an edit during this request, once.
+	 *
+	 * @param string $action      Kind of edit.
+	 * @param string $object_type Type of the records.
+	 * @return object|null Entry row, null when there is none the user may undo.
+	 */
+	private function take_recorded( $action, $object_type ) {
+		$entry_id = $this->recorded[ $action . ':' . $object_type ] ?? 0;
+		unset( $this->recorded[ $action . ':' . $object_type ] );
+
+		return self::offered_entry( $entry_id );
+	}
+
+	/**
+	 * An entry, if it can be offered to the current user to undo.
+	 *
+	 * @param int $entry_id Entry ID, 0 for none.
+	 * @return object|null Entry row.
+	 */
+	private static function offered_entry( $entry_id ) {
+		$entry = $entry_id ? EntryRepository::find( $entry_id ) : null;
+
+		return $entry && Undo::is_offered( $entry, EntryRepository::changes_of_entry( $entry_id ) ) ? $entry : null;
+	}
+
+	/**
+	 * Leave the entry out of the address after one page load.
+	 *
+	 * @param string[] $keys Query keys.
+	 * @return string[]
+	 */
+	public function register_one_time_query_arg( $keys ) {
+		if ( is_array( $keys ) ) {
+			$keys[] = self::QUERY_ARG;
+		}
+		return $keys;
+	}
+
+	/**
+	 * Offer Undo in the Orders list's result notice, for the entry the address
+	 * names. The address may have been edited or reused, so the entry is
+	 * checked again.
+	 *
+	 * @return void
+	 */
+	public function render_order_notice_button() {
+		$entry_id = isset( $_GET[ self::QUERY_ARG ] ) && is_scalar( $_GET[ self::QUERY_ARG ] ) ? absint( $_GET[ self::QUERY_ARG ] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Names the entry to offer; the undo request has its own nonce.
+		$entry    = self::offered_entry( $entry_id );
+		if ( ! $entry || 'order' !== $entry->object_type ) {
+			return;
+		}
+
+		$storesuite_undo = array(
+			'id'          => $entry_id,
+			'object_type' => $entry->object_type,
+			'summary'     => $entry->summary,
+		);
+		include dirname( __DIR__ ) . '/templates/undo-button.php';
 	}
 
 	/**

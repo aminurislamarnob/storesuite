@@ -8,6 +8,7 @@
 
 namespace PluginizeLab\StoreSuite\Tests\Order;
 
+use PluginizeLab\StoreSuite\Test\OrdersListPage;
 use PluginizeLab\StoreSuite\Test\StoreSuiteTestCase;
 
 /**
@@ -16,16 +17,14 @@ use PluginizeLab\StoreSuite\Test\StoreSuiteTestCase;
  */
 class OrderBulkResultNoticeTest extends StoreSuiteTestCase {
 
+	use OrdersListPage;
+
 	/**
 	 * Route the dashboard page's addresses and sign in as the store owner.
 	 */
 	public function set_up() {
 		parent::set_up();
-		// The installer stores the page here too; without it WooCommerce takes
-		// the `orders` address for a My Account page.
-		update_option( 'storesuite_myshopdashboard_page_id', $this->create_dashboard_page() );
-		pluginizelab_storesuite()->storesuite_rewrites->add_endpoints();
-		flush_rewrite_rules( false );
+		$this->set_up_orders_list();
 		wp_set_current_user( $this->shop_manager_id );
 	}
 
@@ -33,81 +32,8 @@ class OrderBulkResultNoticeTest extends StoreSuiteTestCase {
 	 * Clean up request state.
 	 */
 	public function tear_down() {
-		$_POST                     = array();
-		$_GET                      = array();
-		$_REQUEST                  = array();
-		$_SERVER['REQUEST_METHOD'] = 'GET';
+		$this->tear_down_orders_list();
 		parent::tear_down();
-	}
-
-	/**
-	 * Request an Orders list address.
-	 *
-	 * @param string $url List address.
-	 */
-	private function visit( $url ) {
-		$this->go_to( $url );
-		$this->assertTrue( storesuite_is_dashboard_page( true ), $url );
-	}
-
-	/**
-	 * Submit the bulk form from the Orders list.
-	 *
-	 * @param string $action    Bulk action value.
-	 * @param array  $order_ids Submitted order IDs.
-	 * @param string $query     Query string of the list the form was submitted from.
-	 * @return string The address the browser is sent to.
-	 */
-	private function submit_bulk_action( $action, array $order_ids, $query = '' ) {
-		$this->visit( storesuite_get_navigation_url( 'orders' ) . ( '' === $query ? '' : '?' . $query ) );
-
-		$_SERVER['REQUEST_METHOD'] = 'POST';
-		$_POST                     = array(
-			'storesuite_bulk_action_nonce' => wp_create_nonce( 'storesuite_order_bulk_action' ),
-			'action'                       => $action,
-			'bulk_order_ids'               => $order_ids,
-		);
-
-		$redirect = $this->capture_redirect(
-			static function () {
-				do_action( 'template_redirect' );
-			}
-		);
-
-		$_POST                     = array();
-		$_SERVER['REQUEST_METHOD'] = 'GET';
-
-		$this->assertIsString( $redirect, 'The bulk action returns to the list.' );
-
-		return $redirect;
-	}
-
-	/**
-	 * Open the Orders list at an address.
-	 *
-	 * @param string $url List address.
-	 * @return string The page's HTML.
-	 */
-	private function open_list( $url ) {
-		$this->visit( $url );
-		return do_shortcode( '[storesuite_dashboard]' );
-	}
-
-	/**
-	 * The result notice of a rendered list, as a screen reader would read it.
-	 *
-	 * @param string $html List HTML.
-	 * @return string|null Text of the notice, or null when there is none.
-	 */
-	private function notice_text( $html ) {
-		$document = new \DOMDocument();
-		libxml_use_internal_errors( true );
-		$document->loadHTML( '<?xml encoding="utf-8"?>' . $html );
-		libxml_clear_errors();
-
-		$notice = ( new \DOMXPath( $document ) )->query( '//main//*[@role="status"]' )->item( 0 );
-
-		return $notice ? trim( preg_replace( '/\s+/', ' ', $notice->textContent ) ) : null;
 	}
 
 	public function test_a_status_change_reports_how_many_orders_were_updated_and_skipped() {
@@ -252,5 +178,55 @@ class OrderBulkResultNoticeTest extends StoreSuiteTestCase {
 
 		$this->assertSame( '1 order updated. 1 order skipped. Review 1 of 2', $this->notice_text( $this->open_list( $url ) ) );
 		$this->assertStringNotContainsString( 'Review', $this->open_list( storesuite_get_navigation_url( 'orders' ) ), 'Only with a result to act on.' );
+	}
+
+	public function test_a_status_change_is_announced_and_an_extension_can_add_to_the_address() {
+		$announced = array();
+		$listen    = static function ( ...$args ) use ( &$announced ) {
+			$announced[] = array( current_filter(), wc_get_order( $args[2][0] )->get_status(), ...$args );
+		};
+		add_action( 'storesuite_before_dashboard_edit', $listen, 10, 3 );
+		add_action( 'storesuite_after_dashboard_edit', $listen, 10, 3 );
+		add_filter(
+			'storesuite_dashboard_edit_redirect',
+			static function ( $url, ...$args ) {
+				return add_query_arg( 'edit', rawurlencode( wp_json_encode( $args ) ), $url );
+			},
+			10,
+			4
+		);
+		$order = self::factory()->order->create()->get_id();
+
+		$url = $this->submit_bulk_action( 'mark_completed', array( $order ), 'order_status=processing' );
+
+		$this->assertSame(
+			array(
+				array( 'storesuite_before_dashboard_edit', 'processing', 'bulk_status_change', 'order', array( $order ) ),
+				array( 'storesuite_after_dashboard_edit', 'completed', 'bulk_status_change', 'order', array( $order ) ),
+			),
+			$announced
+		);
+		$this->assertStringStartsWith( storesuite_get_navigation_url( 'orders' ) . '?order_status=processing&updated=1&edit=', $url );
+		wp_parse_str( wp_parse_url( $url, PHP_URL_QUERY ), $query );
+		$this->assertSame( array( 'bulk_status_change', 'order', array( $order ) ), json_decode( $query['edit'], true ) );
+	}
+
+	public function test_moving_orders_to_the_trash_is_not_announced_as_an_edit() {
+		$hooks = array( 'storesuite_before_dashboard_edit', 'storesuite_after_dashboard_edit', 'storesuite_dashboard_edit_redirect' );
+		$fired = array();
+		foreach ( $hooks as $hook ) {
+			add_filter(
+				$hook,
+				static function ( $value ) use ( $hook, &$fired ) {
+					$fired[] = $hook;
+					return $value;
+				}
+			);
+		}
+
+		$url = $this->submit_bulk_action( 'trash', array( self::factory()->order->create()->get_id() ) );
+
+		$this->assertSame( array(), $fired );
+		$this->assertSame( storesuite_get_navigation_url( 'orders' ) . '?trashed=1', $url );
 	}
 }

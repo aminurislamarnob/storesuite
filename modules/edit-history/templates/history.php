@@ -92,7 +92,10 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 							<?php if ( $storesuite_has_undo ) : ?>
 							<td class="text-right storesuite-history-actions" data-title="<?php esc_attr_e( 'Actions', 'storesuite' ); ?>">
 								<?php if ( $storesuite_row['can_undo'] ) : ?>
-								<button type="button" class="my-storesuite-button my-storesuite-button-light storesuite-history-undo" data-entry-id="<?php echo esc_attr( (string) $storesuite_row['id'] ); ?>" aria-label="<?php /* translators: %s: name of a product or other record */ echo esc_attr( sprintf( __( 'Undo the edit of %s', 'storesuite' ), $storesuite_row['summary'] ) ); ?>"><?php esc_html_e( 'Undo', 'storesuite' ); ?></button>
+									<?php
+									$storesuite_undo = $storesuite_row;
+									include __DIR__ . '/undo-button.php';
+									?>
 								<?php endif; ?>
 							</td>
 							<?php endif; ?>
@@ -125,7 +128,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 						)
 						: array(
 							'title' => __( 'Nothing to show', 'storesuite' ),
-							'desc'  => __( 'Your role does not include viewing the products these edits are about.', 'storesuite' ),
+							'desc'  => __( 'Your role does not include viewing the products or orders these edits are about.', 'storesuite' ),
 						)
 				);
 				?>

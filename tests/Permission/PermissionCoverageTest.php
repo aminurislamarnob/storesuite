@@ -671,6 +671,8 @@ class PermissionCoverageTest extends StoreSuiteAjaxTestCase {
 			'@order_note'       => $order->add_order_note( 'Packed.' ),
 			'@draft_order_note' => $draft->add_order_note( 'Started.' ),
 			'@product_edit'     => $this->create_product_edit(),
+			'@order_edit'       => $this->create_order_edit( 'processing' ),
+			'@refunded_edit'    => $this->create_order_edit( 'refunded' ),
 		);
 	}
 
@@ -691,6 +693,33 @@ class PermissionCoverageTest extends StoreSuiteAjaxTestCase {
 					'field'     => 'status',
 					'old_value' => 'draft',
 					'new_value' => 'publish',
+				),
+			)
+		);
+		wp_set_current_user( 0 );
+
+		return $entry_id;
+	}
+
+	/**
+	 * An Edit history entry of an order, made by a store owner.
+	 *
+	 * @param string $old_status Status an undo sets the order back to.
+	 * @return int Entry ID.
+	 */
+	private function create_order_edit( $old_status ) {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'shop_manager' ) ) );
+		$order_id = self::factory()->order->create( array( 'status' => 'completed' ) )->get_id();
+		$entry_id = \PluginizeLab\StoreSuite\Modules\EditHistory\EntryRepository::record(
+			'bulk_status_change',
+			'order',
+			"Order #{$order_id}",
+			array(
+				array(
+					'object_id' => $order_id,
+					'field'     => 'status',
+					'old_value' => $old_status,
+					'new_value' => 'completed',
 				),
 			)
 		);

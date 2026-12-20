@@ -24,6 +24,7 @@ class ObjectTypes {
 	public static function all() {
 		return array(
 			'product' => new ProductFields(),
+			'order'   => new OrderStatus(),
 		);
 	}
 

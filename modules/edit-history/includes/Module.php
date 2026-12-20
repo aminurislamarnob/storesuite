@@ -283,7 +283,8 @@ class Module extends BaseModule {
 	public function enqueue_assets() {
 		$views_history = storesuite_current_user_can( self::AREA );
 		$offers_undo   = ( $views_history && storesuite_is_endpoint_url( self::ENDPOINT ) )
-			|| ( storesuite_is_endpoint_url( 'products' ) && storesuite_current_user_can( 'products', 'edit' ) );
+			|| ( storesuite_is_endpoint_url( 'products' ) && storesuite_current_user_can( 'products', 'edit' ) )
+			|| ( storesuite_is_endpoint_url( 'orders' ) && storesuite_current_user_can( 'orders', 'edit' ) );
 		if ( ! $offers_undo && ! ( $views_history && storesuite_is_endpoint_url( 'edit-product' ) ) ) {
 			return;
 		}
@@ -317,6 +318,7 @@ class Module extends BaseModule {
 					'cancel'           => __( 'Cancel', 'storesuite' ),
 					'confirm_title'    => __( 'Undo this edit?', 'storesuite' ),
 					'confirm_text'     => __( 'Each field goes back to its old value, unless it was changed again since.', 'storesuite' ),
+					'confirm_order'    => __( 'Each order goes back to its old status, unless it was changed again since. This is a normal status change: the WooCommerce emails and stock changes for that status run again.', 'storesuite' ),
 					'ok_button'        => __( 'OK', 'storesuite' ),
 					'error_title'      => __( 'Error!', 'storesuite' ),
 					'unexpected_error' => __( 'An unexpected error occurred. Please try again.', 'storesuite' ),
