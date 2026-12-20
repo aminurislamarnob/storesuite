@@ -84,7 +84,7 @@ if ( ! storesuite_current_user_can( 'orders', 'export' ) ) {
 					</div>
 				</div>
 
-				<progress class="storesuite-export-progress" max="100" value="0" aria-label="<?php esc_attr_e( 'Export progress', 'storesuite' ); ?>"></progress>
+				<progress class="storesuite-export-progress" max="100" value="0" aria-label="<?php esc_attr_e( 'Export progress', 'storesuite' ); ?>" hidden></progress>
 			</div>
 
 			<div class="storesuite-product-bulk-modal-footer">

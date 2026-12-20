@@ -1320,7 +1320,8 @@ span.order-failed {
   border: 1px solid var(--storesuite-primary-bg);
   justify-content: center;
 }
-.my-storesuite-button:disabled {
+.my-storesuite-button:disabled,
+.my-storesuite-button[aria-disabled="true"] {
   opacity: 0.55;
   cursor: not-allowed;
   pointer-events: none;
@@ -6142,6 +6143,10 @@ form.storesuite-dashboard-date-range-form button.my-storesuite-button.storesuite
   -webkit-appearance: none;
   -moz-appearance: none;
   appearance: none;
+}
+
+.storesuite-export-progress[hidden] {
+  display: none;
 }
 
 .storesuite-export-progress::-webkit-progress-bar {

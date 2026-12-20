@@ -35,8 +35,8 @@
 
 		function reset() {
 			currentExport++;
-			$progress.val( 0 );
-			$submit.prop( 'disabled', false );
+			$progress.val( 0 ).prop( 'hidden', true );
+			$submit.removeAttr( 'aria-disabled' );
 		}
 
 		function selectOrders( orderIds ) {
@@ -191,8 +191,13 @@
 
 		$form.on( 'submit', function ( event ) {
 			event.preventDefault();
+			if ( $submit.is( '[aria-disabled]' ) ) {
+				return;
+			}
 			reset();
-			$submit.prop( 'disabled', true );
+			$progress.prop( 'hidden', false );
+			// Not `disabled`, which would drop the focus and leave Escape unheard.
+			$submit.attr( 'aria-disabled', 'true' );
 			// Read once, so a change made meanwhile cannot mix two exports in one file.
 			const fields = $form.serializeArray();
 			if ( selectedOrders.length ) {

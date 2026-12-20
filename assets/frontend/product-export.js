@@ -238,13 +238,26 @@
 		},
 
 		resetProgress: function () {
-			this.$form.find( '.storesuite-export-progress' ).val( 0 );
-			this.$form.find( '.storesuite-export-submit' ).prop( 'disabled', false );
+			this.$form
+				.find( '.storesuite-export-progress' )
+				.val( 0 )
+				.prop( 'hidden', true );
+			this.$form
+				.find( '.storesuite-export-submit' )
+				.removeAttr( 'aria-disabled' );
 		},
 
 		onSubmit: function () {
-			this.$form.find( '.storesuite-export-progress' ).val( 0 );
-			this.$form.find( '.storesuite-export-submit' ).prop( 'disabled', true );
+			var $submit = this.$form.find( '.storesuite-export-submit' );
+			if ( $submit.is( '[aria-disabled]' ) ) {
+				return;
+			}
+			this.$form
+				.find( '.storesuite-export-progress' )
+				.val( 0 )
+				.prop( 'hidden', false );
+			// Not `disabled`, which would drop the focus and leave Escape unheard.
+			$submit.attr( 'aria-disabled', 'true' );
 			this.processStep( 1, '', '' );
 		},
 
