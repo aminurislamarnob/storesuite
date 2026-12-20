@@ -115,27 +115,49 @@ class HistoryPage {
 				);
 			}
 
-			$label                              = $tracker->field_label( $change->field );
-			$fields[ $change->field ]           = $label;
-			$objects[ $object_id ]['changes'][] = array(
-				'field' => $label,
-				'old'   => $tracker->format_value( $change->field, $change->old_value ),
-				'new'   => $tracker->format_value( $change->field, $change->new_value ),
-			);
+			$values                             = self::values( $tracker, $change );
+			$fields[ $change->field ]           = $values['field'];
+			$objects[ $object_id ]['changes'][] = $values;
 		}
 
+		return self::byline( $entry ) + array(
+			'action'       => self::action_label( $entry->action ),
+			'summary'      => $entry->summary,
+			'change_count' => (int) $entry->change_count,
+			'fields'       => array_values( $fields ),
+			'objects'      => array_values( $objects ),
+		);
+	}
+
+	/**
+	 * What one change did, as the dashboard shows it.
+	 *
+	 * @param TrackedObject $tracker Tracker of the record's type.
+	 * @param object        $change  Change row.
+	 * @return array{field:string,old:string,new:string}
+	 */
+	public static function values( TrackedObject $tracker, $change ) {
+		return array(
+			'field' => $tracker->field_label( $change->field ),
+			'old'   => $tracker->format_value( $change->field, $change->old_value ),
+			'new'   => $tracker->format_value( $change->field, $change->new_value ),
+		);
+	}
+
+	/**
+	 * Who made an edit, and when.
+	 *
+	 * @param object $entry Row with the entry's `user_id` and `created_at`.
+	 * @return array{who:string,time:string,when:string}
+	 */
+	public static function byline( $entry ) {
 		$user      = get_userdata( (int) $entry->user_id );
 		$timestamp = strtotime( $entry->created_at . ' UTC' );
 
 		return array(
-			'action'       => self::action_label( $entry->action ),
-			'summary'      => $entry->summary,
-			'who'          => $user ? $user->display_name : __( 'Unknown user', 'storesuite' ),
-			'time'         => gmdate( 'c', $timestamp ),
-			'when'         => wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $timestamp ),
-			'change_count' => (int) $entry->change_count,
-			'fields'       => array_values( $fields ),
-			'objects'      => array_values( $objects ),
+			'who'  => $user ? $user->display_name : __( 'Unknown user', 'storesuite' ),
+			'time' => gmdate( 'c', $timestamp ),
+			'when' => wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $timestamp ),
 		);
 	}
 

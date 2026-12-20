@@ -150,4 +150,33 @@ class EntryRepository {
 
 		return $changes;
 	}
+
+	/**
+	 * The latest changes of one record, newest first.
+	 *
+	 * @param string $object_type Type of the record.
+	 * @param int    $object_id   Record ID.
+	 * @param int    $limit       Changes to return at most.
+	 * @return object[] Change rows, each with the `user_id`, `created_at` and `undone_at` of its entry.
+	 */
+	public static function changes_to( $object_type, $object_id, $limit ) {
+		global $wpdb;
+
+		$entries = Installer::entries_table();
+		$changes = Installer::changes_table();
+
+		return $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT changes.*, entries.user_id, entries.created_at, entries.undone_at
+				FROM {$changes} AS changes
+				INNER JOIN {$entries} AS entries ON entries.id = changes.entry_id
+				WHERE changes.object_type = %s AND changes.object_id = %d
+				ORDER BY changes.entry_id DESC, changes.id ASC
+				LIMIT %d",
+				$object_type,
+				$object_id,
+				$limit
+			)
+		);
+	}
 }
