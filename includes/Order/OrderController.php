@@ -491,8 +491,8 @@ class OrderController {
 
 	/**
 	 * The Orders actions a bulk action needs: delete to move orders to the
-	 * trash, edit to change their status, and edit + refund to mark orders as
-	 * refunded.
+	 * trash, export to export them, edit to change their status, and edit +
+	 * refund to mark orders as refunded.
 	 *
 	 * @param string $action Bulk action value.
 	 * @return string[] Orders actions, or empty array for an unknown bulk action.
@@ -500,6 +500,10 @@ class OrderController {
 	public static function bulk_action_needs( $action ) {
 		if ( 'trash' === $action ) {
 			return array( 'delete' );
+		}
+
+		if ( 'export' === $action ) {
+			return array( 'export' );
 		}
 
 		if ( 0 !== strpos( (string) $action, 'mark_' ) ) {
@@ -600,7 +604,8 @@ class OrderController {
 			exit;
 		}
 
-		if ( empty( $needs ) ) {
+		// The export runs in its own dialog, so here it has nothing to do.
+		if ( empty( $needs ) || 'export' === $action ) {
 			wp_safe_redirect( $this->current_list_url() );
 			exit;
 		}

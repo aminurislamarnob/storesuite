@@ -427,6 +427,10 @@
 
 				function update() {
 					const action = $action.val();
+					// Such an action answers by itself when no row is checked.
+					const needsRows = ! $action
+						.find( ':selected' )
+						.is( '[data-allows-empty-selection]' );
 					const $rows = $scope
 						.find( rowCheckboxSelector )
 						.filter( ':enabled' );
@@ -440,7 +444,9 @@
 						);
 					$apply.prop(
 						'disabled',
-						! checked || ! action || action === '-1'
+						( needsRows && ! checked ) ||
+							! action ||
+							action === '-1'
 					);
 				}
 

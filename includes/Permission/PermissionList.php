@@ -503,7 +503,7 @@ class PermissionList {
 			),
 		);
 
-		// The orders list bulk actions: a status change edits, the trash deletes.
+		// The orders list bulk actions: a status change edits, the trash deletes, the export exports.
 		$bulk = static function ( $action ) {
 			return array(
 				'storesuite_bulk_action_nonce' => 'not-a-nonce',
@@ -528,6 +528,11 @@ class PermissionList {
 					'label'   => 'trash',
 					'request' => $bulk( 'trash' ),
 					'needs'   => 'orders.delete',
+				),
+				array(
+					'label'   => 'export',
+					'request' => $bulk( 'export' ),
+					'needs'   => 'orders.export',
 				),
 			),
 		);

@@ -5095,6 +5095,13 @@ form.storesuite-dashboard-date-range-form button.my-storesuite-button.storesuite
   text-decoration: underline;
 }
 
+/* The status and dates do not apply to an export of selected orders. */
+#storesuite-order-export-modal .storesuite-form-control:disabled,
+#storesuite-order-export-modal .select2-container--disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .my-storesuite-button.storesuite-export-toggle svg,
 .my-storesuite-button.storesuite-toolbar-menu-toggle svg,
 .my-storesuite-button.storesuite-import-link svg {
@@ -6736,6 +6743,9 @@ body,
 [data-theme="dark"] .storesuite-export-bulk-notice {
   background-color: var(--storesuite-surface-elevated);
   color: var(--storesuite-text-color);
+}
+[data-theme="dark"] .storesuite-export-clear-selection {
+  color: var(--storesuite-text-black);
 }
 [data-theme="dark"] .storesuite-wc-quick-edit-warning {
   background: rgba(245, 158, 11, 0.12);

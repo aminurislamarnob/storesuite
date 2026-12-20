@@ -166,13 +166,16 @@ for ( const [ key, role ] of Object.entries( ROLES ) as [ Role, ( typeof ROLES )
 				await expectShown( page.getByRole( 'link', { name: 'Add Order', exact: true } ), orders.add );
 				await expectShown( page.getByRole( 'button', { name: 'Export', exact: true } ), role.orderExport );
 
-				// Status changes need edit; moving to the trash needs delete. With
-				// neither there is no bulk menu and nothing to select rows for.
+				// Status changes need edit; moving to the trash needs delete; the
+				// export needs export. With none of them there is no bulk menu and
+				// nothing to select rows for.
+				const hasBulk = orders.edit || orders.delete || role.orderExport;
 				const bulk = page.getByRole( 'combobox', { name: 'Bulk actions' } );
-				await expectShown( bulk, orders.edit || orders.delete );
+				await expectShown( bulk, hasBulk );
 				await expectOffered( bulk.locator( 'option', { hasText: 'Change status to completed' } ), orders.edit );
 				await expectOffered( bulk.locator( 'option', { hasText: 'Move to Trash' } ), orders.delete );
-				await expectShown( listRow( page, seed.orderCustomer ).getByRole( 'checkbox' ), orders.edit || orders.delete );
+				await expectOffered( bulk.locator( 'option', { hasText: 'Export' } ), role.orderExport );
+				await expectShown( listRow( page, seed.orderCustomer ).getByRole( 'checkbox' ), hasBulk );
 
 				const row = await openRowActions( page, seed.orderCustomer );
 				await expect( row.getByRole( 'link', { name: 'View', exact: true } ) ).toBeVisible();

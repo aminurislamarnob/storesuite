@@ -63,7 +63,13 @@ class OrderExportController {
 		$date_from = isset( $_POST['date_from'] ) ? wc_clean( wp_unslash( $_POST['date_from'] ) ) : '';
 		$date_to   = isset( $_POST['date_to'] ) ? wc_clean( wp_unslash( $_POST['date_to'] ) ) : '';
 		// Dropping a choice that cannot be used would export more orders than were asked for.
-		if ( ! $exporter->set_statuses_to_export( $statuses ) || ! $exporter->set_date_range( $date_from, $date_to ) ) {
+		if ( isset( $_POST['order_ids'] ) ) {
+			// The orders ticked in the list. The statuses and dates do not apply to them.
+			$order_ids = is_string( $_POST['order_ids'] ) ? explode( ',', sanitize_text_field( wp_unslash( $_POST['order_ids'] ) ) ) : array();
+			if ( ! $exporter->set_order_ids_to_export( $order_ids ) ) {
+				$this->send_export_error( __( 'The selected orders cannot be exported. Reload the page and try again.', 'storesuite' ) );
+			}
+		} elseif ( ! $exporter->set_statuses_to_export( $statuses ) || ! $exporter->set_date_range( $date_from, $date_to ) ) {
 			$this->send_export_error( __( 'A chosen order status or date cannot be used. Reload the page and try again.', 'storesuite' ) );
 		}
 

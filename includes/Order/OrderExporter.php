@@ -46,6 +46,13 @@ class OrderExporter extends \WC_CSV_Batch_Exporter {
 	protected $created_between = array( null, null );
 
 	/**
+	 * IDs of the orders to export, whatever their status and date. Empty means no list was given.
+	 *
+	 * @var int[]
+	 */
+	protected $order_ids_to_export = array();
+
+	/**
 	 * Export only orders with one of these statuses.
 	 *
 	 * @param array $statuses Order statuses, with or without the `wc-` prefix. Empty means all.
@@ -86,6 +93,30 @@ class OrderExporter extends \WC_CSV_Batch_Exporter {
 		}
 
 		$this->created_between = $range;
+
+		return true;
+	}
+
+	/**
+	 * Export only the listed orders. The statuses and dates then do not apply.
+	 *
+	 * @param array $order_ids Order IDs. One that is not an order, such as a refund, is left out of the file.
+	 * @return bool False, with nothing changed, when the list is empty or holds something that is not an ID.
+	 */
+	public function set_order_ids_to_export( array $order_ids ) {
+		$ids = filter_var(
+			$order_ids,
+			FILTER_VALIDATE_INT,
+			array(
+				'flags'   => FILTER_REQUIRE_ARRAY,
+				'options' => array( 'min_range' => 1 ),
+			)
+		);
+		if ( ! $ids || in_array( false, $ids, true ) ) {
+			return false;
+		}
+
+		$this->order_ids_to_export = $ids;
 
 		return true;
 	}
@@ -210,11 +241,13 @@ class OrderExporter extends \WC_CSV_Batch_Exporter {
 			),
 		);
 
-		if ( $this->statuses_to_export ) {
+		if ( $this->order_ids_to_export ) {
+			$args['post__in'] = $this->order_ids_to_export;
+		} elseif ( $this->statuses_to_export ) {
 			$args['status'] = $this->statuses_to_export;
 		}
 
-		list( $from, $to ) = $this->created_between;
+		list( $from, $to ) = $this->order_ids_to_export ? array( null, null ) : $this->created_between;
 		if ( null !== $from && null !== $to ) {
 			$args['date_created'] = $from . '...' . $to;
 		} elseif ( null !== $from ) {

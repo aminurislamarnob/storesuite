@@ -36,6 +36,17 @@ if ( ! storesuite_current_user_can( 'orders', 'export' ) ) {
 		</div>
 		<form id="storesuite-order-export-form" class="storesuite-product-bulk-edit-form">
 			<div class="storesuite-product-bulk-edit-scroll">
+				<div class="storesuite-export-bulk-notice" hidden>
+					<?php
+					printf(
+						/* translators: 1: number of selected orders, 2: "clear your selection" button. */
+						esc_html__( 'Selected orders to export: %1$s. The order statuses and dates below do not apply to them. To export all orders, %2$s.', 'storesuite' ),
+						'<span class="storesuite-export-selected-count"></span>',
+						'<button type="button" class="storesuite-text-link-button storesuite-export-clear-selection">' . esc_html__( 'clear your selection', 'storesuite' ) . '</button>'
+					);
+					?>
+				</div>
+
 				<p class="storesuite-product-export-intro">
 					<?php esc_html_e( 'The file has one row per order, newest first. The products of an order are listed together in its Items column.', 'storesuite' ); ?>
 				</p>

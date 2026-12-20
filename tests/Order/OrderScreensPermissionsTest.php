@@ -147,6 +147,38 @@ class OrderScreensPermissionsTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '<progress', $dialog );
 	}
 
+	public function test_the_bulk_export_needs_export_and_is_enough_to_select_orders() {
+		$this->sign_in_as_staff( 'orders.view', 'orders.create', 'orders.edit', 'orders.delete', 'orders.refund' );
+		$this->assertStringNotContainsString( '<option value="export"', $this->render_list() );
+
+		$this->sign_in_as_staff( 'orders.view', 'orders.export' );
+		$list = $this->render_list();
+		$this->assertSame( 1, preg_match( '#<select name="action" id="bulk-action-selector-top".*?</select>#s', $list, $menu ) );
+		preg_match_all( '#<option value="([^"]+)"[^>]*>([^<]+)</option>#', $menu[0], $options );
+		$this->assertSame( array( '-1', 'export' ), $options[1] );
+		$this->assertSame( 'Export', $options[2][1] );
+		$this->assertStringContainsString( 'id="doaction"', $list );
+		$this->assertStringContainsString( 'cb-select-all-orders', $list );
+		$this->assertStringContainsString( 'name="bulk_order_ids[]" value="' . $this->order->get_id() . '"', $list );
+	}
+
+	public function test_the_bulk_export_answers_without_ticked_orders_and_the_other_bulk_actions_do_not() {
+		$this->sign_in_as_staff( 'orders.view', 'orders.edit', 'orders.export' );
+
+		preg_match_all( '#<option value="([^"]+)" data-allows-empty-selection>#', $this->render_list(), $options );
+
+		$this->assertSame( array( 'export' ), $options[1] );
+	}
+
+	public function test_the_export_dialog_can_say_how_many_orders_are_selected_and_how_to_export_all() {
+		$this->sign_in_as_staff( 'orders.view', 'orders.export' );
+
+		$this->assertSame( 1, preg_match( '#<div class="storesuite-export-bulk-notice" hidden>(.*?)</div>#s', $this->render_list(), $notice ) );
+		$this->assertSame( 'Selected orders to export: . The order statuses and dates below do not apply to them. To export all orders, clear your selection.', trim( wp_strip_all_tags( $notice[1] ) ) );
+		$this->assertStringContainsString( '<span class="storesuite-export-selected-count"></span>', $notice[1] );
+		$this->assertMatchesRegularExpression( '#<button type="button" class="[^"]*storesuite-export-clear-selection[^"]*">#', $notice[1] );
+	}
+
 	public function test_the_export_dialog_offers_every_column_of_the_file() {
 		add_filter(
 			'storesuite_order_export_default_columns',
@@ -184,6 +216,7 @@ class OrderScreensPermissionsTest extends WP_UnitTestCase {
 
 		$this->sign_in_as_staff( 'orders.view', 'orders.create', 'orders.export' );
 		$this->assertTrue( $loads( 'orders' ) );
+		$this->assertStringContainsString( 'Choose at least one order to export.', wp_scripts()->get_data( 'storesuite_order_export_script', 'data' ) );
 		$this->assertFalse( $loads( 'add-new-order' ) );
 
 		$this->sign_in_as_staff( 'orders.view', 'orders.create' );

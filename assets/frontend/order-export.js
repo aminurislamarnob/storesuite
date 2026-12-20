@@ -20,6 +20,15 @@
 		const $form = $modal.find( '#storesuite-order-export-form' );
 		const $progress = $form.find( '.storesuite-export-progress' );
 		const $submit = $form.find( '[type="submit"]' );
+		const $notice = $form.find( '.storesuite-export-bulk-notice' );
+		const $filters = $form.find(
+			'[name="export_statuses[]"], [name="date_from"], [name="date_to"]'
+		);
+		const rowCheckbox =
+			'#storesuite-order-bulk-actions input[name="bulk_order_ids[]"]';
+
+		// IDs of the ticked orders to export. Empty: export by status and date.
+		let selectedOrders = [];
 
 		// The export on screen. Answers to an earlier one are ignored.
 		let currentExport = 0;
@@ -28,6 +37,21 @@
 			currentExport++;
 			$progress.val( 0 );
 			$submit.prop( 'disabled', false );
+		}
+
+		function selectOrders( orderIds ) {
+			const hasSelection = orderIds.length > 0;
+
+			reset();
+			selectedOrders = orderIds;
+			if ( hasSelection ) {
+				$filters.val( '' ).trigger( 'change' );
+			}
+			$filters.prop( 'disabled', hasSelection );
+			$notice
+				.prop( 'hidden', ! hasSelection )
+				.find( '.storesuite-export-selected-count' )
+				.text( orderIds.length );
 		}
 
 		function fail( response ) {
@@ -119,17 +143,65 @@
 			'click',
 			'[aria-controls="storesuite-order-export-modal"]',
 			function () {
-				reset();
+				selectOrders( [] );
 				modal.open( $modal, { expandedTrigger: this } );
 			}
 		);
+
+		// The bulk action "Export".
+		$( document ).on(
+			'submit',
+			'#storesuite-order-bulk-actions',
+			function ( event ) {
+				if ( $( '#bulk-action-selector-top' ).val() !== 'export' ) {
+					return;
+				}
+				event.preventDefault();
+
+				const orderIds = $( rowCheckbox + ':checked' )
+					.map( function () {
+						return this.value;
+					} )
+					.get();
+
+				if ( ! orderIds.length ) {
+					Swal.fire( {
+						icon: 'warning',
+						title: config.i18n.select_orders_title,
+						text: config.i18n.select_orders_message,
+						confirmButtonText: config.i18n.ok_button,
+					} );
+					return;
+				}
+
+				selectOrders( orderIds );
+				modal.open( $modal );
+			}
+		);
+
+		$notice.on( 'click', '.storesuite-export-clear-selection', function () {
+			selectOrders( [] );
+			$( rowCheckbox )
+				.prop( 'checked', false )
+				.first()
+				.trigger( 'change' );
+			// The focused button went away with the notice.
+			modal.getFocusables( $modal ).first().trigger( 'focus' );
+		} );
 
 		$form.on( 'submit', function ( event ) {
 			event.preventDefault();
 			reset();
 			$submit.prop( 'disabled', true );
 			// Read once, so a change made meanwhile cannot mix two exports in one file.
-			runStep( $form.serializeArray(), 1, '' );
+			const fields = $form.serializeArray();
+			if ( selectedOrders.length ) {
+				fields.push( {
+					name: 'order_ids',
+					value: selectedOrders.join( ',' ),
+				} );
+			}
+			runStep( fields, 1, '' );
 		} );
 	} );
 } )( jQuery );
