@@ -49,9 +49,8 @@ class ColumnManagerTest extends StoreSuiteAjaxTestCase {
 	 * Forget the page a test visited.
 	 */
 	public function tear_down() {
-		$this->go_to( home_url( '/' ) );
-		storesuite_is_dashboard_page( true );
-		$GLOBALS['wp_scripts'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Standard test-suite reset.
+		$GLOBALS['wp_scripts']     = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Standard test-suite reset.
+		$GLOBALS['wp']->query_vars = array();
 
 		parent::tear_down();
 
