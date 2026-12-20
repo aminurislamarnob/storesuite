@@ -6723,9 +6723,14 @@ body,
 [data-theme="dark"] .storesuite-dashboard-header,
 [data-theme="dark"] .storesuite-header-right,
 [data-theme="dark"] .storesuite-kpi-summary,
-[data-theme="dark"] .storesuite-modal-fade,
 [data-theme="dark"] table.storesuite-downloadable-files {
   background-color: var(--storesuite-surface-bg);
+}
+
+/* A row's menu opens over its table, which has the same surface. */
+[data-theme="dark"] .storesuite-row-actions .storesuite-dropdown-menu {
+  background-color: var(--storesuite-surface-elevated);
+  border-color: var(--storesuite-border-color) !important;
 }
 
 /*
@@ -7631,6 +7636,10 @@ body,
  */
 [data-theme="dark"] .swal2-popup {
   background: var(--storesuite-surface-bg);
+}
+/* A toast has no backdrop, so a border sets it apart from a card below it. */
+[data-theme="dark"] .swal2-popup.swal2-toast {
+  border: 1px solid var(--storesuite-border-color);
 }
 [data-theme="dark"] .swal2-styled.swal2-cancel {
   background: var(--storesuite-surface-elevated);

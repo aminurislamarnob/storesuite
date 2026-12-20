@@ -41,7 +41,8 @@
 	}
 
 	.storesuite-order-search-filters {
-		flex-basis: 13rem;
+		flex: 1 1 13rem;
+		max-width: 16rem;
 	}
 }
 
@@ -390,6 +391,7 @@
 		padding: 10px 0;
 		border-top: 1px solid var( --storesuite-border-color );
 		text-align: right;
+		overflow-wrap: anywhere;
 	}
 
 	.storesuite-list-table tr.storesuite-list-row td:first-child,
@@ -423,6 +425,10 @@
 	.storesuite-inline-edit-button {
 		position: static;
 		transform: none;
+	}
+
+	.storesuite-inline-editor:has( .storesuite-inline-editor-field ) {
+		min-width: 0;
 	}
 
 	.storesuite-list-table tr.storesuite-list-row td.check-column {
@@ -910,7 +916,7 @@
 }
 
 @media ( max-width: 575px ) {
-	.storesuite-orders-title-actions .storesuite-title-action {
+	.storesuite-orders-title-actions a.my-storesuite-button {
 		padding-inline: 10px;
 		white-space: nowrap;
 	}
