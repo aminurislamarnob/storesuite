@@ -46,6 +46,8 @@ const ROLES: Record<
 		/** `null` means no access; otherwise whether the role may add employees. */
 		teamAdd: boolean | null;
 		refund: boolean;
+		/** Whether the role may export orders. */
+		orderExport: boolean;
 		denied: string[];
 	}
 > = {
@@ -58,6 +60,7 @@ const ROLES: Record<
 		inventoryEdit: true,
 		teamAdd: true,
 		refund: true,
+		orderExport: true,
 		// The role holds every dashboard permission; notifications stay with store owners.
 		denied: [ 'notifications' ],
 	},
@@ -70,6 +73,7 @@ const ROLES: Record<
 		inventoryEdit: true,
 		teamAdd: null,
 		refund: false,
+		orderExport: false,
 		denied: [ 'orders', 'coupons', 'employees' ],
 	},
 	orderFulfiller: {
@@ -81,6 +85,7 @@ const ROLES: Record<
 		inventoryEdit: null,
 		teamAdd: null,
 		refund: false,
+		orderExport: false,
 		denied: [ 'products', 'categories', 'attributes', 'inventory', 'reviews', 'add-new-order', 'coupons' ],
 	},
 	readOnly: {
@@ -92,6 +97,7 @@ const ROLES: Record<
 		inventoryEdit: false,
 		teamAdd: null,
 		refund: false,
+		orderExport: false,
 		denied: [ 'add-new-product', 'add-new-order', 'add-new-coupon', 'employees' ],
 	},
 };
@@ -158,6 +164,7 @@ for ( const [ key, role ] of Object.entries( ROLES ) as [ Role, ( typeof ROLES )
 			if ( orders ) {
 				await page.goto( `${ dashboardPath }/orders/?order_status=processing` );
 				await expectShown( page.getByRole( 'link', { name: 'Add Order', exact: true } ), orders.add );
+				await expectShown( page.getByRole( 'button', { name: 'Export', exact: true } ), role.orderExport );
 
 				// Status changes need edit; moving to the trash needs delete. With
 				// neither there is no bulk menu and nothing to select rows for.

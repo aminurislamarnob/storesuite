@@ -42,6 +42,7 @@ class OrderScreensPermissionsTest extends WP_UnitTestCase {
 	 */
 	public function tear_down() {
 		$GLOBALS['wp']->query_vars = array();
+		$GLOBALS['wp_scripts']     = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 		parent::tear_down();
 	}
 
@@ -111,5 +112,60 @@ class OrderScreensPermissionsTest extends WP_UnitTestCase {
 
 		$this->sign_in_as_staff( 'orders.view', 'orders.create' );
 		$this->assertStringContainsString( esc_url( storesuite_get_navigation_url( 'add-new-order' ) ), $this->render_list() );
+	}
+
+	/**
+	 * The actions beside the Orders page title, where small screens show them.
+	 *
+	 * @return string
+	 */
+	private function render_title_actions() {
+		$GLOBALS['wp']->query_vars['orders'] = '';
+		ob_start();
+		do_action( 'storesuite_dashboard_title_after' );
+		return ob_get_clean();
+	}
+
+	public function test_the_export_button_and_dialog_need_export() {
+		$this->sign_in_as_staff( 'orders.view', 'orders.create', 'orders.edit', 'orders.delete', 'orders.refund' );
+		$this->assertStringNotContainsString( 'storesuite-order-export-modal', $this->render_list() );
+		$this->assertStringContainsString( 'storesuite-title-action', $this->render_title_actions() );
+		$this->assertStringNotContainsString( 'storesuite-order-export-modal', $this->render_title_actions() );
+
+		$this->sign_in_as_staff( 'orders.view', 'orders.export' );
+		$list = $this->render_list();
+		$this->assertStringContainsString( 'aria-controls="storesuite-order-export-modal"', $list );
+		$this->assertStringContainsString( 'aria-controls="storesuite-order-export-modal"', $this->render_title_actions() );
+
+		$dialog = substr( $list, strpos( $list, 'id="storesuite-order-export-modal"' ) );
+		$this->assertMatchesRegularExpression( '#<select name="export_statuses\[\]"[^>]* multiple#', $dialog );
+		foreach ( wc_get_order_statuses() as $status => $label ) {
+			$this->assertStringContainsString( '<option value="' . substr( $status, 3 ) . '">' . esc_html( $label ) . '</option>', $dialog );
+		}
+		$this->assertMatchesRegularExpression( '#<input type="date" name="date_from"#', $dialog );
+		$this->assertMatchesRegularExpression( '#<input type="date" name="date_to"#', $dialog );
+		$this->assertStringContainsString( '<progress', $dialog );
+	}
+
+	public function test_the_export_script_loads_on_the_orders_list_for_staff_with_export() {
+		$this->go_to( get_permalink( storesuite_get_option_by_key( 'storesuite_dashboard_page_id' ) ) );
+		$this->assertTrue( storesuite_is_dashboard_page( true ) );
+		$loads = function ( $endpoint ) {
+			$GLOBALS['wp_scripts']     = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+			$GLOBALS['wp']->query_vars = array( $endpoint => '' );
+			pluginizelab_storesuite()->scripts->register_all_scripts();
+			pluginizelab_storesuite()->scripts->enqueue_front_scripts();
+			$config = wp_scripts()->get_data( 'storesuite_order_export_script', 'data' );
+
+			return wp_script_is( 'storesuite_order_export_script', 'enqueued' )
+				&& false !== strpos( (string) $config, wp_create_nonce( 'storesuite_order_export' ) );
+		};
+
+		$this->sign_in_as_staff( 'orders.view', 'orders.create', 'orders.export' );
+		$this->assertTrue( $loads( 'orders' ) );
+		$this->assertFalse( $loads( 'add-new-order' ) );
+
+		$this->sign_in_as_staff( 'orders.view', 'orders.create' );
+		$this->assertFalse( $loads( 'orders' ) );
 	}
 }
