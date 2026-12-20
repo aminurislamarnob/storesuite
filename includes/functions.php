@@ -284,14 +284,15 @@ function storesuite_abort_if_invalid_term( $taxonomy, $context, $term_id = 0 ) {
 }
 
 /**
- * Whether AI generation is enabled for a given product form field.
+ * Whether an AI feature is enabled: text or images for a product form field,
+ * or the product search on the Products list.
  *
  * Controlled from the admin "AI" settings page. Each field defaults to enabled
  * until a merchant explicitly turns it off, so existing installs keep their
  * current behaviour.
  *
  * @param string $field Field key: title, description, short_description,
- *                      featured, or gallery.
+ *                      featured, gallery, bundle or product_search.
  * @return bool
  */
 function storesuite_is_ai_field_enabled( $field ) {
@@ -302,6 +303,7 @@ function storesuite_is_ai_field_enabled( $field ) {
 		'featured'          => 'storesuite_ai_field_featured_image',
 		'gallery'           => 'storesuite_ai_field_gallery_image',
 		'bundle'            => 'storesuite_ai_field_bundle',
+		'product_search'    => 'storesuite_ai_field_product_search',
 	);
 
 	if ( ! isset( $option_map[ $field ] ) ) {
@@ -372,6 +374,37 @@ function storesuite_get_navigation_url( $name = '' ) {
 
 	// Apply a filter to the URL before returning it.
 	return apply_filters( 'storesuite_get_navigation_url', esc_url( $url ), $name );
+}
+
+/**
+ * A day as a date field sends it.
+ *
+ * @param mixed $value Candidate day.
+ * @return string The day as YYYY-MM-DD, or '' when the value is not a calendar day written that way.
+ */
+function storesuite_sanitize_day( $value ) {
+	$is_day = is_string( $value )
+		&& preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/D', $value, $parts )
+		&& checkdate( (int) $parts[2], (int) $parts[3], (int) $parts[1] );
+
+	return $is_day ? $value : '';
+}
+
+/**
+ * Keys in a dashboard address that are for one page load only: the result of
+ * a bulk action, which the Products and Orders lists report. Links built from
+ * the current address leave them out, and the browser forgets them once the
+ * page is shown.
+ *
+ * @return string[]
+ */
+function storesuite_one_time_query_args() {
+	/**
+	 * Filters the keys in a dashboard address that are for one page load only.
+	 *
+	 * @param string[] $keys Query keys.
+	 */
+	return apply_filters( 'storesuite_one_time_query_args', array( 'updated', 'skipped', 'locked', 'trashed', 'trash_locked' ) );
 }
 
 /**
@@ -653,4 +686,18 @@ function storesuite_redirect_if_not_manager( $redirect = '' ) {
 		wp_safe_redirect( $redirect );
 		exit();
 	}
+}
+
+/**
+ * Print the attributes that tie a list's `<th>` or `<td>` to its column in
+ * the "Columns" menu, with `hidden` when the current user hid the column.
+ *
+ * @param string $list_key   List key (see ListTable\ColumnManager::lists()).
+ * @param string $column_key Column key.
+ * @return void
+ */
+function storesuite_list_column_attrs( $list_key, $column_key ) {
+	$hidden = in_array( $column_key, \PluginizeLab\StoreSuite\ListTable\ColumnManager::hidden( $list_key ), true );
+
+	echo ' data-list-column="' . esc_attr( $list_key . '.' . $column_key ) . '"' . ( $hidden ? ' hidden' : '' );
 }

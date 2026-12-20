@@ -26,6 +26,7 @@ Every brand you've created appears here.
 - Use the **Search Brand** box to filter by name.
 - Click the **⋯** menu at the end of a row to **Edit** or **Delete** a brand.
 - Tick the checkboxes and use **Bulk actions → Apply** to act on several brands at once.
+- Click **Columns** to choose which columns you see. StoreSuite remembers it for your account.
 
 ---
 

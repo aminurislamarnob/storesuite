@@ -21,7 +21,7 @@ npm run build
 
 ### Modules
 
-Optional features live in `modules/`, one folder each, and are switched on in **WooCommerce → StoreSuite → Modules**. Four ship with the plugin: Customer CRM (`customers`), Employee Manager (`employee-manager`), Inventory Manager (`inventory-manager`) and Product Reviews (`product-reviews`). `npm run build` builds their scripts too.
+Optional features live in `modules/`, one folder each, and are switched on in **WooCommerce → StoreSuite → Modules**. Five ship with the plugin: Customer CRM (`customers`), Edit History (`edit-history`), Employee Manager (`employee-manager`), Inventory Manager (`inventory-manager`) and Product Reviews (`product-reviews`). `npm run build` builds their scripts too, except for Edit History, which has plain JavaScript and CSS in `modules/edit-history/assets/`.
 
 To add one, follow [`docs/how-to-add-module.md`](docs/how-to-add-module.md); [`docs/sample-module/`](docs/sample-module/) is a working example to copy.
 

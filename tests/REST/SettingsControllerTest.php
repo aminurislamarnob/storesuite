@@ -138,8 +138,9 @@ class SettingsControllerTest extends WP_UnitTestCase {
 			'POST',
 			'/settings',
 			array(
-				'storesuite_ai_field_title'       => 'no',
-				'storesuite_ai_field_description' => 'yes',
+				'storesuite_ai_field_title'          => 'no',
+				'storesuite_ai_field_description'    => 'yes',
+				'storesuite_ai_field_product_search' => 'no',
 			)
 		);
 		$this->assertSame( 200, $response->get_status() );
@@ -147,13 +148,16 @@ class SettingsControllerTest extends WP_UnitTestCase {
 		$stored = get_option( 'storesuite_settings' );
 		$this->assertSame( 'no', $stored['storesuite_ai_field_title'] );
 		$this->assertSame( 'yes', $stored['storesuite_ai_field_description'] );
+		$this->assertSame( 'no', $stored['storesuite_ai_field_product_search'] );
 
 		// The route args are derived from the item schema, so a value outside
 		// the yes/no enum is rejected by REST validation before the handler
 		// (and its "anything but no means yes" normalization) ever runs.
-		$response = $this->dispatch( 'POST', '/settings', array( 'storesuite_ai_field_title' => 'anything-else' ) );
-		$this->assertSame( 400, $response->get_status() );
-		$this->assertSame( 'rest_invalid_param', $response->as_error()->get_error_code() );
+		foreach ( array( 'storesuite_ai_field_title', 'storesuite_ai_field_product_search' ) as $key ) {
+			$response = $this->dispatch( 'POST', '/settings', array( $key => 'anything-else' ) );
+			$this->assertSame( 400, $response->get_status() );
+			$this->assertSame( 'rest_invalid_param', $response->as_error()->get_error_code() );
+		}
 	}
 
 	public function test_invalid_palette_mode_is_rejected_silently() {

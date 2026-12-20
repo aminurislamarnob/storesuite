@@ -7,6 +7,8 @@
  *  - Scheduled core WP-Cron hooks and bundled module background schedules
  *    (via `Module\Manager::deactivate_all()`) are always cleared so deleting
  *    the plugin never leaves orphaned background jobs behind.
+ *  - Export files that were started but never downloaded are always deleted:
+ *    they hold customer details, and nothing can open them any more.
  *  - Tables, module data, staff roles, pages, metadata, and settings are
  *    preserved by default (matching WooCommerce and Dokan) so reinstalling
  *    never wipes store data. Destructive cleanup runs only when the admin
@@ -65,6 +67,15 @@ if ( ! function_exists( 'storesuite_uninstall_site' ) ) {
 		// Always clear core scheduled WP-Cron hooks (safe, non-destructive).
 		wp_clear_scheduled_hook( 'storesuite_notifications_cleanup' );
 		wp_clear_scheduled_hook( 'storesuite_scheduled_auto_draft_delete' );
+		wp_clear_scheduled_hook( 'storesuite_export_cleanup' );
+
+		// Always remove product and order exports that were started but never
+		// downloaded: the CSV files, and the record of them on each user.
+		if ( class_exists( \PluginizeLab\StoreSuite\Export\ExportCleanup::class ) ) {
+			\PluginizeLab\StoreSuite\Export\ExportCleanup::delete_files();
+		}
+		delete_metadata( 'user', 0, '_storesuite_pending_product_export', '', true );
+		delete_metadata( 'user', 0, '_storesuite_pending_order_export', '', true );
 
 		$storesuite_remove_all_data = storesuite_should_remove_all_data();
 
@@ -115,17 +126,8 @@ if ( ! function_exists( 'storesuite_uninstall_site' ) ) {
 		// Remove core post and user metadata.
 		delete_metadata( 'post', 0, '_storesuite_stock_notice', '', true );
 		delete_metadata( 'user', 0, 'storesuite_profile_picture_id', '', true );
-
-		// Remove product exports that were started but never downloaded: the
-		// record on the user, and the CSV file it names in the uploads folder.
-		delete_metadata( 'user', 0, '_storesuite_pending_product_export', '', true );
-		$storesuite_exports = glob( trailingslashit( wp_upload_dir()['basedir'] ) . 'storesuite-product-export-*' );
-		foreach ( $storesuite_exports ? $storesuite_exports : array() as $storesuite_export ) {
-			// `{user ID}-{24 random characters}`, so a downloaded export (named by date) is kept.
-			if ( preg_match( '/^storesuite-product-export-\d+-[A-Za-z0-9]{24}\.csv(\.headers)?$/D', basename( $storesuite_export ) ) ) {
-				wp_delete_file( $storesuite_export );
-			}
-		}
+		delete_metadata( 'user', 0, '_storesuite_hidden_columns', '', true );
+		delete_metadata( 'user', 0, '_storesuite_saved_filters', '', true );
 
 		// Remove core and module-system options.
 		delete_option( 'storesuite_settings' );

@@ -8,6 +8,7 @@
 
 namespace PluginizeLab\StoreSuite\Tests\EmployeeManager;
 
+use PluginizeLab\StoreSuite\Modules\EditHistory\Installer as EditHistoryInstaller;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\ActivityLogger;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\EmployeeManager;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Installer;
@@ -16,6 +17,7 @@ use PluginizeLab\StoreSuite\Modules\EmployeeManager\RestController;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Roles;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Settings;
 use PluginizeLab\StoreSuite\Modules\ProductReviews\RestController as ReviewsRestController;
+use PluginizeLab\StoreSuite\Order\OrderExportController;
 use PluginizeLab\StoreSuite\Test\StoreSuiteAjaxTestCase;
 use WP_REST_Request;
 
@@ -29,6 +31,7 @@ class ActivityLoggerTest extends StoreSuiteAjaxTestCase {
 	 */
 	public static function wpSetUpBeforeClass() {
 		Installer::install();
+		EditHistoryInstaller::install();
 	}
 
 	/**
@@ -430,6 +433,76 @@ class ActivityLoggerTest extends StoreSuiteAjaxTestCase {
 		}
 	}
 
+	public function test_an_inline_edit_is_recorded_once_as_a_product_update() {
+		$product = self::factory()->product->create( array( 'name' => 'Blue Mug' ) )->get_id();
+		$staff   = $this->sign_in_as_staff( 'products.view', 'products.edit' );
+		$edit    = function ( $field, $value ) use ( $product ) {
+			return $this->do_ajax(
+				'storesuite_product_inline_edit',
+				array(
+					'product_id' => $product,
+					'field'      => $field,
+					'value'      => $value,
+				)
+			);
+		};
+
+		$this->assertFalse( $edit( 'status', 'trash' )['success'] );
+		$this->assertSame( array(), $this->entries(), 'A refused edit is not recorded.' );
+
+		$this->assertTrue( $edit( 'sku', 'MUG-7' )['success'] );
+		$this->assertSame( array( array( 'product.update', $staff, sprintf( 'updated product "Blue Mug" (#%d)', $product ) ) ), $this->entries() );
+		$this->assertSame( 'Product updated', ActivityLogger::action_labels()['product.update'] );
+	}
+
+	public function test_an_undone_edit_is_recorded_once_as_a_change_undone() {
+		( require STORESUITE_DIR . '/modules/edit-history/module.php' )->boot();
+		$product = self::factory()->product->create( array( 'name' => 'Blue Hoodie' ) )->get_id();
+		$staff   = $this->sign_in_as_staff( 'products.edit', 'team.view' );
+		$edit    = $this->do_ajax(
+			'storesuite_product_inline_edit',
+			array(
+				'product_id' => $product,
+				'field'      => 'status',
+				'value'      => 'draft',
+			)
+		);
+
+		$undo = array( 'entry_id' => $edit['data']['undo']['entry_id'] );
+		$this->assertTrue( $this->do_ajax( 'storesuite_undo_edit', $undo )['success'] );
+		$this->assertFalse( $this->do_ajax( 'storesuite_undo_edit', $undo )['success'] );
+
+		$this->assertSame(
+			array(
+				array( 'product.update', $staff, 'updated product "Blue Hoodie" (#' . $product . ')' ),
+				array( 'edit.undo', $staff, 'undid an edit of Blue Hoodie' ),
+			),
+			$this->entries()
+		);
+		$feed = $this->dispatch( 'GET', '/employees/activity', array( 'action' => 'edit.undo' ) )->get_data();
+		$this->assertSame( array( 'Change undone' ), array_column( $feed['items'], 'action_label' ) );
+		$entry = ActivityLogger::query()['items'][0];
+		$this->assertSame( array( 'product', $product ), array( $entry['object_type'], (int) $entry['object_id'] ) );
+	}
+
+	public function test_an_undone_edit_of_a_product_with_a_long_name_is_recorded() {
+		( require STORESUITE_DIR . '/modules/edit-history/module.php' )->boot();
+		$product = self::factory()->product->create( array( 'name' => str_repeat( 'নীল হুডি ', 30 ) ) )->get_id();
+		$this->sign_in_as_staff( 'products.edit' );
+		$edit = $this->do_ajax(
+			'storesuite_product_inline_edit',
+			array(
+				'product_id' => $product,
+				'field'      => 'status',
+				'value'      => 'draft',
+			)
+		);
+
+		$this->do_ajax( 'storesuite_undo_edit', array( 'entry_id' => $edit['data']['undo']['entry_id'] ) );
+
+		$this->assertContains( 'edit.undo', $this->actions() );
+	}
+
 	public function test_product_deletes_are_recorded_by_whoever_made_them() {
 		$single = self::factory()->product->create( array( 'name' => 'Blue Mug' ) )->get_id();
 		$bulk   = self::factory()->product->create( array( 'name' => 'Red Mug' ) )->get_id();
@@ -451,6 +524,20 @@ class ActivityLoggerTest extends StoreSuiteAjaxTestCase {
 			),
 			$this->entries()
 		);
+	}
+
+	public function test_a_duplicated_product_is_recorded_as_added() {
+		$source = self::factory()->product->create( array( 'name' => 'Blue Mug' ) )->get_id();
+		$staff  = $this->sign_in_as_staff( 'products.view', 'products.create' );
+
+		$response = $this->do_ajax( 'storesuite_duplicate_product', array( 'id' => $source ), '_storesuite_duplicate_product_', 'storesuite_duplicate_product_nonce' );
+		$copy     = $response['data']['id'];
+
+		$this->assertSame(
+			array( array( 'product.create', $staff, sprintf( 'created product "Blue Mug (Copy)" (#%d)', $copy ) ) ),
+			$this->entries()
+		);
+		$this->assertSame( 'Product added', ActivityLogger::action_labels()['product.create'] );
 	}
 
 	public function test_order_creates_updates_deletes_and_refunds_are_recorded() {
@@ -515,6 +602,54 @@ class ActivityLoggerTest extends StoreSuiteAjaxTestCase {
 			),
 			$logged
 		);
+	}
+
+	public function test_a_finished_order_export_is_recorded_once_with_its_number_of_orders() {
+		add_filter(
+			'woocommerce_order_export_batch_limit',
+			static function () {
+				return 2;
+			}
+		);
+		$staff = $this->sign_in_as_staff( 'orders.view', 'orders.export' );
+		for ( $i = 0; $i < 3; $i++ ) {
+			wc_create_order( array( 'status' => 'completed' ) );
+		}
+		$counts = array();
+		add_action(
+			'storesuite_orders_exported',
+			static function ( $count ) use ( &$counts ) {
+				$counts[] = $count;
+			}
+		);
+		$GLOBALS['wpdb']->query( 'DELETE FROM ' . Installer::activity_log_table() ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+		$first = $this->do_ajax( 'storesuite_order_export', array(), OrderExportController::EXPORT_NONCE );
+		$this->assertSame( array(), $this->entries(), 'Nothing is recorded while the file is being built.' );
+
+		$last = $this->do_ajax(
+			'storesuite_order_export',
+			array(
+				'step'      => $first['data']['step'],
+				'export_id' => $first['data']['export_id'],
+			),
+			OrderExportController::EXPORT_NONCE
+		);
+		// Starting another export deletes this one's file; there is nothing in the next one.
+		$this->do_ajax( 'storesuite_order_export', array( 'export_statuses' => array( 'failed' ) ), OrderExportController::EXPORT_NONCE );
+		$file = get_user_meta( $staff, OrderExportController::PENDING_EXPORT_META, true )['filename'];
+		array_map( 'wp_delete_file', glob( trailingslashit( wp_upload_dir()['basedir'] ) . $file . '*' ) );
+
+		$this->assertSame( 'done', $last['data']['step'] );
+		$this->assertSame( array( 3, 0 ), $counts );
+		$this->assertSame(
+			array(
+				array( 'order.export', $staff, 'exported 3 orders to a CSV file' ),
+				array( 'order.export', $staff, 'exported 0 orders to a CSV file' ),
+			),
+			$this->entries()
+		);
+		$this->assertSame( 'Orders exported', ActivityLogger::action_labels()['order.export'] );
 	}
 
 	public function test_team_and_role_changes_are_recorded() {

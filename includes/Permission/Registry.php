@@ -72,7 +72,7 @@ class Registry {
 			),
 			'orders'     => array(
 				'label'   => __( 'Orders', 'storesuite' ),
-				'actions' => array( 'view', 'create', 'edit', 'delete', 'refund' ),
+				'actions' => array( 'view', 'create', 'edit', 'delete', 'refund', 'export' ),
 				'order'   => 20,
 			),
 			'coupons'    => array(

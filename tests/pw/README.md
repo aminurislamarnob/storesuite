@@ -3,8 +3,8 @@
 The browser suite covers dashboard access, orders, coupons, categories, the
 account form, the Inventory Stock list and Movement log, and wp-admin
 settings. HTTP-level REST contract tests live in `tests/api`. The provisioner
-activates Inventory Manager, Customer CRM, Employee Manager and Product
-Reviews for their browser specs.
+activates Inventory Manager, Customer CRM, Employee Manager, Product Reviews
+and Edit History for their browser specs.
 
 ## Layout
 
@@ -163,7 +163,8 @@ lanes set this flag.
 
 ## Optional: AI Generate specs
 
-The AI Generate tests on the SEO card need a text generator. Provision with
+The AI Generate tests on the SEO card and the AI product search spec need a
+text generator. Provision with
 `E2E_WITH_FAKE_AI=true` to install a deterministic test-only generator as a
 must-use plugin (`bin/storesuite-e2e-fake-ai.php`); the tests then run
 without any AI provider or API key. Without it they skip themselves — and

@@ -23,8 +23,9 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 					<?php
 					// Without a bulk action there is nothing to select rows for.
 					$storesuite_has_bulk_actions = storesuite_current_user_can( 'coupons', 'edit' ) || storesuite_current_user_can( 'coupons', 'delete' );
-					// Edit and Delete are also a row's only actions, so the Actions column goes with them.
-					$storesuite_has_row_actions = $storesuite_has_bulk_actions;
+					$storesuite_can_create      = storesuite_current_user_can( 'coupons', 'create' );
+					// Edit, Duplicate and Delete are a row's only actions, so the Actions column goes with them.
+					$storesuite_has_row_actions = $storesuite_has_bulk_actions || $storesuite_can_create;
 					?>
 					<?php if ( $storesuite_has_bulk_actions ) : ?>
 					<div class="col-md-auto storesuite-toolbar-bulk">
@@ -42,7 +43,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 						</div>
 					</div>
 					<?php endif; ?>
-					<div class="col-md storesuite-toolbar-search">
+					<div class="col storesuite-toolbar-search">
 						<form action="" method="get" role="search">
 							<?php storesuite_get_template_part( 'shared/list-search-input', '', array( 'label' => __( 'Search Coupon', 'storesuite' ) ) ); ?>
 						</form>
@@ -61,6 +62,9 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 						?>
 					</div>
 					<?php endif; ?>
+					<div class="col-auto">
+						<?php storesuite_get_template_part( 'shared/column-manager', '', array( 'list' => 'coupons' ) ); ?>
+					</div>
 				</div>
 			</div>
 			<form id="storesuite-coupon-bulk-actions" method="post">
@@ -100,13 +104,13 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 								</label>
 								<?php endif; ?>
 							</th>
-							<th><?php esc_html_e( 'Code', 'storesuite' ); ?></th>
-							<th><?php esc_html_e( 'Type', 'storesuite' ); ?></th>
-							<th><?php esc_html_e( 'Amount', 'storesuite' ); ?></th>
-							<th><?php esc_html_e( 'Description', 'storesuite' ); ?></th>
-							<th><?php esc_html_e( 'Usage / Limit', 'storesuite' ); ?></th>
-							<th><?php esc_html_e( 'Expiry Date', 'storesuite' ); ?></th>
-							<th><?php esc_html_e( 'Status', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'coupons', 'code' ); ?>><?php esc_html_e( 'Code', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'coupons', 'type' ); ?>><?php esc_html_e( 'Type', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'coupons', 'amount' ); ?>><?php esc_html_e( 'Amount', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'coupons', 'description' ); ?>><?php esc_html_e( 'Description', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'coupons', 'usage' ); ?>><?php esc_html_e( 'Usage / Limit', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'coupons', 'expiry' ); ?>><?php esc_html_e( 'Expiry Date', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'coupons', 'status' ); ?>><?php esc_html_e( 'Status', 'storesuite' ); ?></th>
 							<?php if ( $storesuite_has_row_actions ) : ?>
 							<th class="text-right"><?php esc_html_e( 'Actions', 'storesuite' ); ?></th>
 							<?php endif; ?>
@@ -136,17 +140,17 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 									</label>
 									<?php endif; ?>
 								</td>
-								<td class="tbl-coupon-code" data-title="<?php esc_attr_e( 'Code', 'storesuite' ); ?>">
+								<td class="tbl-coupon-code" data-title="<?php esc_attr_e( 'Code', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'coupons', 'code' ); ?>>
 									<?php if ( $storesuite_can_edit ) : ?>
 									<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-coupon' ) . '%s', $coupon_id ) ); ?>"><?php echo esc_html( $coupon->get_code() ); ?></a>
 									<?php else : ?>
 										<?php echo esc_html( $coupon->get_code() ); ?>
 									<?php endif; ?>
 								</td>
-								<td data-title="<?php esc_attr_e( 'Type', 'storesuite' ); ?>">
+								<td data-title="<?php esc_attr_e( 'Type', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'coupons', 'type' ); ?>>
 									<?php echo esc_html( wc_get_coupon_type( $coupon->get_discount_type() ) ); ?>
 								</td>
-								<td data-title="<?php esc_attr_e( 'Amount', 'storesuite' ); ?>">
+								<td data-title="<?php esc_attr_e( 'Amount', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'coupons', 'amount' ); ?>>
 									<?php
 									if ( 'percent' === $coupon->get_discount_type() ) {
 										echo esc_html( $coupon->get_amount() ) . '%';
@@ -155,7 +159,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 									}
 									?>
 								</td>
-								<td data-title="<?php esc_attr_e( 'Description', 'storesuite' ); ?>">
+								<td data-title="<?php esc_attr_e( 'Description', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'coupons', 'description' ); ?>>
 									<?php
 									$description = $coupon->get_description();
 									if ( $description ) {
@@ -165,7 +169,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 									}
 									?>
 								</td>
-								<td data-title="<?php esc_attr_e( 'Usage / Limit', 'storesuite' ); ?>">
+								<td data-title="<?php esc_attr_e( 'Usage / Limit', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'coupons', 'usage' ); ?>>
 									<?php
 									$usage_count = $coupon->get_usage_count();
 									$usage_limit = $coupon->get_usage_limit();
@@ -178,7 +182,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 									);
 									?>
 								</td>
-								<td data-title="<?php esc_attr_e( 'Expiry Date', 'storesuite' ); ?>">
+								<td data-title="<?php esc_attr_e( 'Expiry Date', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'coupons', 'expiry' ); ?>>
 									<?php
 									$expiry_date = $coupon->get_date_expires();
 									if ( $expiry_date ) {
@@ -188,17 +192,22 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 									}
 									?>
 								</td>
-								<td data-title="<?php esc_attr_e( 'Status', 'storesuite' ); ?>">
+								<td data-title="<?php esc_attr_e( 'Status', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'coupons', 'status' ); ?>>
 									<span class="storesuite-badge storesuite-badge-<?php echo esc_attr( storesuite_get_post_status_class( get_post_status( $coupon_id ) ) ); ?>">
 										<?php echo esc_html( storesuite_get_post_status( get_post_status( $coupon_id ) ) ); ?>
 									</span>
 								</td>
 								<?php
-								$storesuite_render_actions = static function () use ( $coupon_id, $storesuite_can_edit, $storesuite_can_delete ) {
+								$storesuite_render_actions = static function () use ( $coupon_id, $storesuite_can_edit, $storesuite_can_create, $storesuite_can_delete ) {
 									?>
 									<?php if ( $storesuite_can_edit ) : ?>
 									<li>
 										<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-coupon' ) . '%s', $coupon_id ) ); ?>" class="dropdown-link"><?php esc_html_e( 'Edit', 'storesuite' ); ?></a>
+									</li>
+									<?php endif; ?>
+									<?php if ( $storesuite_can_create ) : ?>
+									<li>
+										<button type="button" class="inline-button dropdown-link storesuite-duplicate-item" data-object="coupon" data-id="<?php echo esc_attr( (string) $coupon_id ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( '_storesuite_duplicate_coupon_' ) ); ?>"><?php esc_html_e( 'Duplicate', 'storesuite' ); ?></button>
 									</li>
 									<?php endif; ?>
 									<?php if ( $storesuite_can_delete ) : ?>
@@ -213,7 +222,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 								<td class="text-right" data-title="<?php esc_attr_e( 'Actions', 'storesuite' ); ?>">
 									<?php
 									// With only View there is nothing to offer.
-									if ( $storesuite_can_edit || $storesuite_can_delete ) {
+									if ( $storesuite_can_edit || $storesuite_can_create || $storesuite_can_delete ) {
 										storesuite_get_template_part(
 											'shared/row-actions',
 											'',

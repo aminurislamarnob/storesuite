@@ -17,6 +17,22 @@ use Automattic\WooCommerce\Utilities\OrderUtil;
 class OrderManager {
 
 	/**
+	 * The address key of each filter and search value, by the key get_all_orders() takes it under.
+	 */
+	const ADDRESS_KEYS = array(
+		'search_term'     => 'search_by',
+		'search_filter'   => 'search-filter',
+		'order_status'    => 'order_status',
+		'_customer_user'  => '_customer_user',
+		'order_channel'   => 'order_channel',
+		'date_from'       => 'date_from',
+		'date_to'         => 'date_to',
+		'payment_method'  => 'payment_method',
+		'shipping_method' => 'shipping_method',
+		'coupon_code'     => 'coupon_code',
+	);
+
+	/**
 	 * Get all orders.
 	 *
 	 * @param int   $orders_per_page Number of orders per page.
@@ -29,8 +45,12 @@ class OrderManager {
 	 *     @type string $order_status Filter by order status.
 	 *     @type string $_customer_user Filter by customer user ID (WooCommerce-style).
 	 *     @type string $order_channel Filter by sales channel (online, pos).
-	 *     @type string $m WooCommerce-style month filter in YYYYMM format.
-	 *     @type string $order_date Legacy presets for date range (today, week, month, quarter, year).
+	 *     @type string $shipping_method Filter by shipping method type, such as flat_rate.
+	 *     @type string $coupon_code Filter by the code of a coupon the order used.
+	 *     @type string $date_from Filter by creation date: first day (YYYY-MM-DD).
+	 *     @type string $date_to Filter by creation date: last day (YYYY-MM-DD).
+	 *     @type string $payment_method Filter by payment gateway ID.
+	 *     @type string $m WooCommerce-style month filter in YYYYMM format, used when there is no date range.
 	 * }
 	 * @return object
 	 */
@@ -45,62 +65,202 @@ class OrderManager {
 			'return'   => 'objects',
 		);
 
-		// Set default filter values
-		$search_term   = isset( $filters['search_term'] ) ? $filters['search_term'] : '';
-		$search_filter = isset( $filters['search_filter'] ) ? $filters['search_filter'] : 'all';
-		$order_status  = isset( $filters['order_status'] ) ? $filters['order_status'] : '';
-		$customer_id   = isset( $filters['_customer_user'] ) ? (int) $filters['_customer_user'] : 0;
-		$order_channel = isset( $filters['order_channel'] ) ? $filters['order_channel'] : '';
-		$order_month   = isset( $filters['m'] ) ? $filters['m'] : '';
-
-		$allowed_search_filters = array( 'order_id', 'customer_email', 'customers', 'products', 'all' );
-		if ( ! in_array( $search_filter, $allowed_search_filters, true ) ) {
-			$search_filter = 'all';
-		}
+		$filters = $this->get_usable_filters( $filters );
 
 		// Add search parameter if provided.
-		if ( ! empty( $search_term ) ) {
+		if ( '' !== $filters['search_term'] && OrderUtil::custom_orders_table_usage_is_enabled() ) {
 			// Follow WooCommerce HPOS search style: always pass the term and selected search filter.
-			$args['s']             = $search_term;
-			$args['search_filter'] = $search_filter;
+			$args['s']             = $filters['search_term'];
+			$args['search_filter'] = $filters['search_filter'];
+		} elseif ( '' !== $filters['search_term'] ) {
+			$found            = self::search_legacy_orders( $filters['search_term'], $filters['search_filter'] );
+			$args['post__in'] = $found ? $found : array( 0 );
 		}
 
 		// Filter by order status
-		if ( ! empty( $order_status ) ) {
-			$args['status'] = 'wc-' . $order_status;
+		if ( '' !== $filters['order_status'] ) {
+			$args['status'] = 'wc-' . $filters['order_status'];
 		}
 
 		// Filter by specific customer (WooCommerce-style)
-		if ( $customer_id > 0 && ( ! OrderPermissions::is_staff() || OrderPermissions::can_lookup_customer( $customer_id ) ) ) {
-			$args['customer'] = $customer_id;
+		if ( '' !== $filters['_customer_user'] ) {
+			$args['customer'] = $filters['_customer_user'];
 		}
 
-		// Filter by month (WooCommerce-style "m" param: YYYYMM)
-		if ( ! empty( $order_month ) ) {
-			$year_month = sanitize_text_field( wp_unslash( $order_month ) );
-			if ( preg_match( '/^[0-9]{6}$/', $year_month ) ) {
-				$year  = (int) substr( $year_month, 0, 4 );
-				$month = (int) substr( $year_month, 4, 2 );
-				if ( $month >= 1 && $month <= 12 ) {
-					$start_date           = sprintf( '%04d-%02d-01', $year, $month );
-					$last_day_of_month    = gmdate( 'Y-m-t', gmmktime( 0, 0, 0, $month, 1, $year ) );
-					$args['date_created'] = $start_date . '...' . $last_day_of_month;
-				}
-			}
+		// Filter by creation date.
+		if ( $filters['date_from'] && $filters['date_to'] ) {
+			$args['date_created'] = $filters['date_from'] . '...' . $filters['date_to'];
+		} elseif ( $filters['date_from'] ) {
+			$args['date_created'] = '>=' . $filters['date_from'];
+		} elseif ( $filters['date_to'] ) {
+			$args['date_created'] = '<=' . $filters['date_to'];
+		}
+
+		// Filter by payment method.
+		if ( '' !== $filters['payment_method'] ) {
+			$args['payment_method'] = $filters['payment_method'];
 		}
 
 		// Filter by sales channel (using WooCommerce created_via arg; supports comma-separated values)
-		if ( ! empty( $order_channel ) ) {
-			$created_via         = array_map( 'trim', explode( ',', sanitize_text_field( wp_unslash( $order_channel ) ) ) );
+		if ( '' !== $filters['order_channel'] ) {
+			$created_via         = array_map( 'trim', explode( ',', sanitize_text_field( wp_unslash( $filters['order_channel'] ) ) ) );
 			$args['created_via'] = $created_via;
 		}
+
+		// Filter by what the order's line items hold: shipping method and coupon used.
+		$args = array_merge( $args, OrderItemFilters::get_query_args( $filters ) );
 
 		$orders = wc_get_orders( $args );
 		return $orders;
 	}
 
 	/**
+	 * The orders a search finds on legacy order storage, where an order query
+	 * searches the customer notes only and knows no search filter.
+	 *
+	 * @param string $term          Search text.
+	 * @param string $search_filter Where to search: all, order_id, customer_email, customers or products.
+	 * @return int[] Order IDs.
+	 */
+	private static function search_legacy_orders( $term, $search_filter ) {
+		global $wpdb;
+
+		if ( 'all' === $search_filter ) {
+			return wc_order_search( $term );
+		}
+
+		// As on high-performance order storage, an order ID finds the order wherever the search looks.
+		$found = is_numeric( $term ) ? array( absint( $term ) ) : array();
+		$like  = $wpdb->esc_like( $term ) . '%';
+
+		if ( 'customer_email' === $search_filter ) {
+			$more = $wpdb->get_col( $wpdb->prepare( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_billing_email' AND meta_value LIKE %s", $like ) );
+		} elseif ( 'customers' === $search_filter ) {
+			$more = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT post_id FROM {$wpdb->postmeta} WHERE meta_key IN ( '_billing_address_index', '_shipping_address_index', '_billing_last_name', '_billing_email', '_billing_phone' ) AND meta_value LIKE %s", '%' . $like ) );
+		} elseif ( 'products' === $search_filter ) {
+			$more = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT order_id FROM {$wpdb->prefix}woocommerce_order_items WHERE order_item_name LIKE %s", '%' . $like ) );
+		}
+
+		return array_map( 'absint', array_merge( $found, $more ?? array() ) );
+	}
+
+	/**
+	 * The search text and filters in an Orders list address that the list can use, keyed as get_all_orders() takes them.
+	 *
+	 * The month of an old link comes back as its date range.
+	 *
+	 * @param array $query Unslashed query values of the address.
+	 * @return array Search and filter values; '' where the address has none the list can use.
+	 */
+	public function get_filters_from_address( array $query ) {
+		$filters = array();
+		foreach ( self::ADDRESS_KEYS + array( 'm' => 'm' ) as $filter => $key ) {
+			$value = $query[ $key ] ?? '';
+			// get_usable_filters() cleans a coupon code as WooCommerce does; sanitize_text_field() would make "50%cash" into "50sh".
+			$filters[ $filter ] = 'coupon_code' === $filter && is_string( $value ) ? $value : sanitize_text_field( $value );
+		}
+
+		return $this->get_usable_filters( $filters );
+	}
+
+	/**
+	 * The search text and filters in an Orders list address that the list can use, keyed as in the address.
+	 *
+	 * @param array $query Unslashed query values of the address.
+	 * @return array Address key => value; '' where the address has none.
+	 */
+	public function get_address_values( array $query ) {
+		$values = array();
+		foreach ( $this->get_filters_from_address( $query ) as $filter => $value ) {
+			$values[ self::ADDRESS_KEYS[ $filter ] ] = $value;
+		}
+
+		return $values;
+	}
+
+	/**
+	 * Blank out the filter values the list cannot use, so a bad or old link still shows a usable list.
+	 *
+	 * A status, customer, payment method or shipping method can be gone by the
+	 * time a link is opened again, and staff filter by customer accounts only.
+	 *
+	 * @param array $filters Filter values, see get_all_orders().
+	 * @return array The same filters without the month, which becomes the date range; '' for each one not in use.
+	 */
+	private function get_usable_filters( array $filters ) {
+		$search         = empty( $filters['search_term'] ) ? '' : $filters['search_term'];
+		$search_filter  = $filters['search_filter'] ?? '';
+		$order_status   = $filters['order_status'] ?? '';
+		$customer_id    = (int) ( $filters['_customer_user'] ?? 0 );
+		$payment_method = $filters['payment_method'] ?? '';
+		$dates          = $this->get_date_range( $filters );
+		$item_args      = OrderItemFilters::get_query_args( $filters );
+
+		if ( ! in_array( $search_filter, array( 'order_id', 'customer_email', 'customers', 'products', 'all' ), true ) ) {
+			$search_filter = 'all';
+		}
+
+		return array(
+			'search_term'     => $search,
+			// Where to search means nothing without a search.
+			'search_filter'   => '' === $search ? '' : $search_filter,
+			'order_status'    => isset( wc_get_order_statuses()[ 'wc-' . $order_status ] ) ? $order_status : '',
+			'_customer_user'  => OrderPermissions::can_lookup_customer( $customer_id ) ? $customer_id : '',
+			'order_channel'   => empty( $filters['order_channel'] ) ? '' : $filters['order_channel'],
+			'date_from'       => $dates['from'],
+			'date_to'         => $dates['to'],
+			'payment_method'  => is_string( $payment_method ) && isset( $this->get_payment_method_options()[ $payment_method ] ) ? $payment_method : '',
+			'shipping_method' => $item_args['storesuite_shipping_method'] ?? '',
+			'coupon_code'     => $item_args['storesuite_coupon_code'] ?? '',
+		);
+	}
+
+	/**
+	 * The creation dates the filters ask for.
+	 *
+	 * An invalid date counts as not given. Without a date range the month of an
+	 * old link is used.
+	 *
+	 * @param array $filters Filter values, see get_all_orders().
+	 * @return array{from:string,to:string} First and last day as YYYY-MM-DD, each an empty string when open.
+	 */
+	private function get_date_range( array $filters ) {
+		$from = storesuite_sanitize_day( $filters['date_from'] ?? '' );
+		$to   = storesuite_sanitize_day( $filters['date_to'] ?? '' );
+
+		if ( ! $from && ! $to && preg_match( '/^(\d{4})(\d{2})$/D', (string) ( $filters['m'] ?? '' ), $month ) ) {
+			$from = storesuite_sanitize_day( $month[1] . '-' . $month[2] . '-01' );
+			$to   = $from ? gmdate( 'Y-m-t', strtotime( $from . ' UTC' ) ) : '';
+		}
+
+		return array(
+			'from' => $from,
+			'to'   => $to,
+		);
+	}
+
+	/**
+	 * Get the payment methods orders can be filtered by: every registered
+	 * gateway, since past orders may have used one that is now disabled.
+	 *
+	 * @return array<string,string> Gateway ID => label.
+	 */
+	public function get_payment_method_options() {
+		$options = array();
+
+		foreach ( WC()->payment_gateways()->payment_gateways() as $id => $gateway ) {
+			$titles         = array( $gateway->get_title(), $gateway->get_method_title(), $id );
+			$options[ $id ] = current( array_filter( array_map( 'wp_strip_all_tags', $titles ) ) );
+		}
+
+		return $options;
+	}
+
+	/**
 	 * Get month options for date filter (WooCommerce-style), mirroring core list table.
+	 *
+	 * The filter drawer now has a date range. This stays for themes that
+	 * override its template with the earlier month dropdown.
 	 *
 	 * @return array
 	 */

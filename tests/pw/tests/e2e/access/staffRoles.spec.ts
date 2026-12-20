@@ -46,11 +46,13 @@ const ROLES: Record<
 		/** `null` means no access; otherwise whether the role may add employees. */
 		teamAdd: boolean | null;
 		refund: boolean;
+		/** Whether the role may export orders. */
+		orderExport: boolean;
 		denied: string[];
 	}
 > = {
 	shopManager: {
-		sidebar: [ 'Dashboard', 'Products', 'Orders', 'Coupons', 'Reviews', 'Analytics', 'Customers', 'Inventory', 'Team', 'Account', 'Visit Home', 'Logout' ],
+		sidebar: [ 'Dashboard', 'Products', 'Orders', 'Coupons', 'Reviews', 'Analytics', 'Customers', 'Inventory', 'History', 'Team', 'Account', 'Visit Home', 'Logout' ],
 		products: ALL,
 		orders: ALL,
 		coupons: ALL,
@@ -58,6 +60,7 @@ const ROLES: Record<
 		inventoryEdit: true,
 		teamAdd: true,
 		refund: true,
+		orderExport: true,
 		// The role holds every dashboard permission; notifications stay with store owners.
 		denied: [ 'notifications' ],
 	},
@@ -70,7 +73,8 @@ const ROLES: Record<
 		inventoryEdit: true,
 		teamAdd: null,
 		refund: false,
-		denied: [ 'orders', 'coupons', 'employees' ],
+		orderExport: false,
+		denied: [ 'orders', 'coupons', 'edit-history', 'employees' ],
 	},
 	orderFulfiller: {
 		sidebar: [ 'Dashboard', 'Orders', 'Account', 'Visit Home', 'Logout' ],
@@ -81,10 +85,11 @@ const ROLES: Record<
 		inventoryEdit: null,
 		teamAdd: null,
 		refund: false,
-		denied: [ 'products', 'categories', 'attributes', 'inventory', 'reviews', 'add-new-order', 'coupons' ],
+		orderExport: false,
+		denied: [ 'products', 'categories', 'attributes', 'inventory', 'reviews', 'edit-history', 'add-new-order', 'coupons' ],
 	},
 	readOnly: {
-		sidebar: [ 'Dashboard', 'Products', 'Orders', 'Coupons', 'Reviews', 'Analytics', 'Customers', 'Inventory', 'Account', 'Visit Home', 'Logout' ],
+		sidebar: [ 'Dashboard', 'Products', 'Orders', 'Coupons', 'Reviews', 'Analytics', 'Customers', 'Inventory', 'History', 'Account', 'Visit Home', 'Logout' ],
 		products: VIEW,
 		orders: VIEW,
 		coupons: VIEW,
@@ -92,6 +97,7 @@ const ROLES: Record<
 		inventoryEdit: false,
 		teamAdd: null,
 		refund: false,
+		orderExport: false,
 		denied: [ 'add-new-product', 'add-new-order', 'add-new-coupon', 'employees' ],
 	},
 };
@@ -143,6 +149,7 @@ for ( const [ key, role ] of Object.entries( ROLES ) as [ Role, ( typeof ROLES )
 				await expect( row.getByRole( 'link', { name: 'View', exact: true } ) ).toBeVisible();
 				await expectShown( row.getByRole( 'link', { name: 'Edit', exact: true } ), products.edit );
 				await expectShown( row.getByRole( 'button', { name: 'Quick edit', exact: true } ), products.edit );
+				await expectShown( row.getByRole( 'button', { name: 'Duplicate', exact: true } ), products.add );
 				await expectShown( row.getByRole( 'button', { name: 'Delete', exact: true } ), products.delete );
 
 				const exportButton = page.getByRole( 'button', { name: 'Export', exact: true } );
@@ -157,14 +164,18 @@ for ( const [ key, role ] of Object.entries( ROLES ) as [ Role, ( typeof ROLES )
 			if ( orders ) {
 				await page.goto( `${ dashboardPath }/orders/?order_status=processing` );
 				await expectShown( page.getByRole( 'link', { name: 'Add Order', exact: true } ), orders.add );
+				await expectShown( page.getByRole( 'button', { name: 'Export', exact: true } ), role.orderExport );
 
-				// Status changes need edit; moving to the trash needs delete. With
-				// neither there is no bulk menu and nothing to select rows for.
+				// Status changes need edit; moving to the trash needs delete; the
+				// export needs export. With none of them there is no bulk menu and
+				// nothing to select rows for.
+				const hasBulk = orders.edit || orders.delete || role.orderExport;
 				const bulk = page.getByRole( 'combobox', { name: 'Bulk actions' } );
-				await expectShown( bulk, orders.edit || orders.delete );
+				await expectShown( bulk, hasBulk );
 				await expectOffered( bulk.locator( 'option', { hasText: 'Change status to completed' } ), orders.edit );
 				await expectOffered( bulk.locator( 'option', { hasText: 'Move to Trash' } ), orders.delete );
-				await expectShown( listRow( page, seed.orderCustomer ).getByRole( 'checkbox' ), orders.edit || orders.delete );
+				await expectOffered( bulk.locator( 'option', { hasText: 'Export' } ), role.orderExport );
+				await expectShown( listRow( page, seed.orderCustomer ).getByRole( 'checkbox' ), hasBulk );
 
 				const row = await openRowActions( page, seed.orderCustomer );
 				await expect( row.getByRole( 'link', { name: 'View', exact: true } ) ).toBeVisible();
@@ -177,12 +188,14 @@ for ( const [ key, role ] of Object.entries( ROLES ) as [ Role, ( typeof ROLES )
 				await expectShown( page.getByRole( 'link', { name: 'Add Coupon', exact: true } ), coupons.add );
 				await expectShown( page.getByRole( 'combobox', { name: 'Bulk actions' } ), coupons.edit || coupons.delete );
 				await expectShown( listRow( page, seed.coupon ).getByRole( 'checkbox' ), coupons.edit || coupons.delete );
-				// Edit and Delete are a coupon row's only actions, so view-only has no column for them.
-				await expectShown( page.getByRole( 'columnheader', { name: 'Actions', exact: true } ), coupons.edit || coupons.delete );
+				// Edit, Duplicate and Delete are a coupon row's only actions, so view-only has no column for them.
+				const hasRowActions = coupons.add || coupons.edit || coupons.delete;
+				await expectShown( page.getByRole( 'columnheader', { name: 'Actions', exact: true } ), hasRowActions );
 
-				if ( coupons.edit || coupons.delete ) {
+				if ( hasRowActions ) {
 					const row = await openRowActions( page, seed.coupon );
 					await expectShown( row.getByRole( 'link', { name: 'Edit', exact: true } ), coupons.edit );
+					await expectShown( row.getByRole( 'button', { name: 'Duplicate', exact: true } ), coupons.add );
 					await expectShown( row.getByRole( 'button', { name: 'Delete', exact: true } ), coupons.delete );
 				} else {
 					// A coupon row has no View action, so there is no menu at all.

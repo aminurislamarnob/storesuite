@@ -96,7 +96,7 @@ if ( is_wp_error( $storesuite_export_cats ) ) {
 					</div>
 				</div>
 
-				<progress class="storesuite-export-progress" max="100" value="0"></progress>
+				<progress class="storesuite-export-progress" max="100" value="0" aria-label="<?php esc_attr_e( 'Export progress', 'storesuite' ); ?>" hidden></progress>
 			</div>
 
 			<div class="storesuite-product-bulk-modal-footer">

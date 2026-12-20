@@ -26,7 +26,7 @@ class OrderController {
 	}
 
 	/**
-	 * Render Add Order + Filter buttons beside the Orders title on mobile.
+	 * Render Add Order + Export + Filter buttons beside the Orders title on mobile.
 	 *
 	 * @return void
 	 */
@@ -48,8 +48,9 @@ class OrderController {
 					)
 				);
 			}
+			storesuite_get_template_part( 'orders/order-export-button' );
 			?>
-			<button type="button" class="my-storesuite-button storesuite-filter-toggle" id="storesuite-order-filter-toggle-title" aria-label="<?php esc_attr_e( 'Filter', 'storesuite' ); ?>" aria-controls="storesuite-order-filter-offcanvas" aria-expanded="false">
+			<button type="button" class="my-storesuite-button storesuite-filter-toggle" id="storesuite-order-filter-toggle-title" aria-label="<?php esc_attr_e( 'Filter', 'storesuite' ); ?>" title="<?php esc_attr_e( 'Filter', 'storesuite' ); ?>" aria-controls="storesuite-order-filter-offcanvas" aria-expanded="false">
 				<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
 					<path d="M1.5 1.5A.5.5 0 0 1 2 1h12a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-.128.334L10 8.692V13.5a.5.5 0 0 1-.342.474l-3 1A.5.5 0 0 1 6 14.5V8.692L1.628 3.834A.5.5 0 0 1 1.5 3.5zm1 .5v1.308l4.372 4.858A.5.5 0 0 1 7 8.5v5.306l2-.666V8.5a.5.5 0 0 1 .128-.334L13.5 3.308V2z"/>
 				</svg>
@@ -471,8 +472,8 @@ class OrderController {
 
 	/**
 	 * The Orders actions a bulk action needs: delete to move orders to the
-	 * trash, edit to change their status, and edit + refund to mark orders as
-	 * refunded.
+	 * trash, export to export them, edit to change their status, and edit +
+	 * refund to mark orders as refunded.
 	 *
 	 * @param string $action Bulk action value.
 	 * @return string[] Orders actions, or empty array for an unknown bulk action.
@@ -480,6 +481,10 @@ class OrderController {
 	public static function bulk_action_needs( $action ) {
 		if ( 'trash' === $action ) {
 			return array( 'delete' );
+		}
+
+		if ( 'export' === $action ) {
+			return array( 'export' );
 		}
 
 		if ( 0 !== strpos( (string) $action, 'mark_' ) ) {
@@ -491,6 +496,61 @@ class OrderController {
 		}
 
 		return array( 'edit' );
+	}
+
+	/**
+	 * The Orders list's address with the search and filters of the current
+	 * request: the bulk form posts to the address of the list it is on.
+	 *
+	 * @return string
+	 */
+	private function current_list_url() {
+		$values = ( new OrderManager() )->get_address_values( wp_unslash( $_GET ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only list filters, sanitized by the method; no state change.
+
+		return add_query_arg(
+			array_map( 'rawurlencode', array_filter( array_map( 'strval', $values ), 'strlen' ) ),
+			storesuite_get_navigation_url( 'orders' )
+		);
+	}
+
+	/**
+	 * Apply a bulk action to one order.
+	 *
+	 * @param string $action   Bulk action value: `trash` or `mark_{status}`.
+	 * @param int    $order_id Submitted order ID.
+	 * @return bool Whether the order changed. False for an ID that is not an
+	 *              order, and for an order that already is as the action leaves it.
+	 */
+	private function apply_bulk_action( $action, $order_id ) {
+		$order = wc_get_order( $order_id );
+		if ( ! $order instanceof \WC_Order || 'shop_order' !== $order->get_type() ) {
+			return false;
+		}
+
+		if ( 'trash' === $action ) {
+			if ( 'trash' === $order->get_status() || ! $order->delete() ) {
+				return false;
+			}
+
+			/**
+			 * Fires after an order was moved to the trash from the dashboard.
+			 *
+			 * @param int $order_id Order ID.
+			 */
+			do_action( 'storesuite_order_deleted', $order_id );
+
+			return true;
+		}
+
+		// Generic "mark_{status}" handling: valid for any registered order
+		// status, so custom statuses (e.g. from an order-status module) work
+		// without extending this method.
+		$status = OrderPermissions::normalize_order_status( substr( $action, 5 ) );
+
+		return '' !== $status
+			&& $order->get_status() !== $status
+			&& OrderPermissions::current_user_can_set_status( $status, $order )
+			&& $order->update_status( $status );
 	}
 
 	/**
@@ -511,50 +571,71 @@ class OrderController {
 		}
 
 		if ( ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['storesuite_bulk_action_nonce'] ) ), 'storesuite_order_bulk_action' ) ) {
-			wp_safe_redirect( storesuite_get_navigation_url( 'orders' ) );
+			wp_safe_redirect( $this->current_list_url() );
 			exit;
 		}
 
 		if ( ! isset( $_POST['bulk_order_ids'] ) || empty( $_POST['bulk_order_ids'] ) ) {
-			wp_safe_redirect( storesuite_get_navigation_url( 'orders' ) );
+			wp_safe_redirect( $this->current_list_url() );
 			exit;
 		}
 
-		if ( empty( $needs ) ) {
-			wp_safe_redirect( storesuite_get_navigation_url( 'orders' ) );
+		// The export runs in its own dialog, so here it has nothing to do.
+		if ( empty( $needs ) || 'export' === $action ) {
+			wp_safe_redirect( $this->current_list_url() );
 			exit;
 		}
 
-		$order_ids = array_map( 'absint', wp_unslash( $_POST['bulk_order_ids'] ) );
+		$order_ids = array_unique( array_map( 'absint', (array) wp_unslash( $_POST['bulk_order_ids'] ) ) );
+		$is_edit   = 'trash' !== $action;
+		$done      = 0;
+		$skipped   = 0;
 
-		foreach ( $order_ids as $order_id ) {
-			$order = wc_get_order( $order_id );
-			if ( ! $order instanceof \WC_Order || 'shop_order' !== $order->get_type() ) {
-				continue;
+		if ( $is_edit ) {
+			/** This action is documented in includes/Product/ProductInlineEdit.php */
+			do_action( 'storesuite_before_dashboard_edit', 'bulk_status_change', 'order', $order_ids );
+		}
+
+		try {
+			foreach ( $order_ids as $order_id ) {
+				if ( $this->apply_bulk_action( $action, $order_id ) ) {
+					++$done;
+				} else {
+					++$skipped;
+				}
 			}
-
-			if ( 'trash' === $action ) {
-				if ( $order->delete() ) {
-					/**
-					 * Fires after an order was moved to the trash from the dashboard.
-					 *
-					 * @param int $order_id Order ID.
-					 */
-					do_action( 'storesuite_order_deleted', $order_id );
-				}
-			} elseif ( 0 === strpos( $action, 'mark_' ) ) {
-				// Generic "mark_{status}" handling: valid for any registered
-				// order status, so custom statuses (e.g. from an order-status
-				// module) work without extending this switch.
-				$status = OrderPermissions::normalize_order_status( substr( $action, 5 ) );
-				if ( '' !== $status && OrderPermissions::current_user_can_set_status( $status, $order ) ) {
-					$order->update_status( $status );
-				}
+		} finally {
+			// Also after an error in the middle, as the orders before it are changed.
+			if ( $is_edit ) {
+				/** This action is documented in includes/Product/ProductInlineEdit.php */
+				do_action( 'storesuite_after_dashboard_edit', 'bulk_status_change', 'order', $order_ids );
 			}
 		}
 
-		// Redirect back.
-		wp_safe_redirect( storesuite_get_navigation_url( 'orders' ) );
+		$result = array(
+			( 'trash' === $action ? 'trashed' : 'updated' ) => $done,
+			'skipped' => $skipped,
+		);
+
+		// Back to the same filtered list, which reports the counts.
+		$url = add_query_arg( array_filter( $result ), $this->current_list_url() );
+
+		if ( $is_edit ) {
+			/**
+			 * Filter the address the dashboard goes to after an edit made on one
+			 * of its lists that answers with a redirect, announced by
+			 * `storesuite_after_dashboard_edit`. An added key that is for that
+			 * page load only belongs in `storesuite_one_time_query_args` too.
+			 *
+			 * @param string $url         Address of the list, with the result of the edit.
+			 * @param string $action      Kind of edit, e.g. `bulk_status_change`.
+			 * @param string $object_type Type of the records, e.g. `order`.
+			 * @param int[]  $object_ids  IDs submitted; one that is not a record of the type was skipped.
+			 */
+			$url = apply_filters( 'storesuite_dashboard_edit_redirect', $url, 'bulk_status_change', 'order', $order_ids );
+		}
+
+		wp_safe_redirect( $url );
 		exit;
 	}
 }

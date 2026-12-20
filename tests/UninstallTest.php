@@ -9,9 +9,15 @@
 
 namespace PluginizeLab\StoreSuite\Tests;
 
+use PluginizeLab\StoreSuite\Export\ExportCleanup;
+use PluginizeLab\StoreSuite\ListTable\ColumnManager;
+use PluginizeLab\StoreSuite\ListTable\SavedFilters;
 use PluginizeLab\StoreSuite\Module\Manager;
 use PluginizeLab\StoreSuite\Modules\Customers\Installer as CustomersInstaller;
 use PluginizeLab\StoreSuite\Modules\Customers\Settings as CustomersSettings;
+use PluginizeLab\StoreSuite\Modules\EditHistory\Installer as EditHistoryInstaller;
+use PluginizeLab\StoreSuite\Modules\EditHistory\Retention as EditHistoryRetention;
+use PluginizeLab\StoreSuite\Modules\EditHistory\Settings as EditHistorySettings;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\ActivityLogger;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Installer as EmployeeInstaller;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\LoginHandler;
@@ -25,6 +31,7 @@ use PluginizeLab\StoreSuite\Modules\ProductReviews\ReviewRepository;
 use PluginizeLab\StoreSuite\Modules\ProductReviews\Settings as ReviewSettings;
 use PluginizeLab\StoreSuite\Notification\NotificationHooks;
 use PluginizeLab\StoreSuite\Notification\NotificationInstaller;
+use PluginizeLab\StoreSuite\Order\OrderExportController;
 use PluginizeLab\StoreSuite\Product\ProductExportController;
 use WP_UnitTestCase;
 
@@ -57,12 +64,14 @@ class UninstallTest extends WP_UnitTestCase {
 	public function tear_down() {
 		wp_clear_scheduled_hook( NotificationHooks::CLEANUP_HOOK );
 		wp_clear_scheduled_hook( 'storesuite_scheduled_auto_draft_delete' );
+		wp_clear_scheduled_hook( ExportCleanup::HOOK );
 		wp_clear_scheduled_hook( ActivityLogger::CRON_HOOK );
 		wp_clear_scheduled_hook( StockLog::CRON_HOOK );
 		wp_clear_scheduled_hook( EmailManager::DIGEST_HOOK );
 		if ( function_exists( 'as_unschedule_all_actions' ) && class_exists( 'ActionScheduler', false ) && \ActionScheduler::is_initialized() ) {
 			as_unschedule_all_actions( StockLog::CRON_HOOK, array(), EmailManager::AS_GROUP );
 			as_unschedule_all_actions( EmailManager::DIGEST_HOOK, array(), EmailManager::AS_GROUP );
+			as_unschedule_all_actions( EditHistoryRetention::HOOK );
 		}
 		parent::tear_down();
 	}
@@ -75,6 +84,7 @@ class UninstallTest extends WP_UnitTestCase {
 	private function seed_all_schedules() {
 		wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', NotificationHooks::CLEANUP_HOOK );
 		wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'storesuite_scheduled_auto_draft_delete' );
+		wp_schedule_event( time() + HOUR_IN_SECONDS, 'hourly', ExportCleanup::HOOK );
 		wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', ActivityLogger::CRON_HOOK );
 		wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', StockLog::CRON_HOOK );
 		wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', EmailManager::DIGEST_HOOK );
@@ -82,6 +92,8 @@ class UninstallTest extends WP_UnitTestCase {
 		if ( function_exists( 'as_schedule_recurring_action' ) && class_exists( 'ActionScheduler', false ) && \ActionScheduler::is_initialized() ) {
 			as_schedule_recurring_action( time() + HOUR_IN_SECONDS, DAY_IN_SECONDS, StockLog::CRON_HOOK, array(), EmailManager::AS_GROUP, true );
 			as_schedule_recurring_action( time() + HOUR_IN_SECONDS, DAY_IN_SECONDS, EmailManager::DIGEST_HOOK, array(), EmailManager::AS_GROUP, true );
+			EditHistoryRetention::schedule();
+			$this->assertNotFalse( as_next_scheduled_action( EditHistoryRetention::HOOK ) );
 		}
 	}
 
@@ -93,6 +105,7 @@ class UninstallTest extends WP_UnitTestCase {
 	private function assert_all_schedules_cleared() {
 		$this->assertFalse( wp_next_scheduled( NotificationHooks::CLEANUP_HOOK ) );
 		$this->assertFalse( wp_next_scheduled( 'storesuite_scheduled_auto_draft_delete' ) );
+		$this->assertFalse( wp_next_scheduled( ExportCleanup::HOOK ) );
 		$this->assertFalse( wp_next_scheduled( ActivityLogger::CRON_HOOK ) );
 		$this->assertFalse( wp_next_scheduled( StockLog::CRON_HOOK ) );
 		$this->assertFalse( wp_next_scheduled( EmailManager::DIGEST_HOOK ) );
@@ -100,6 +113,7 @@ class UninstallTest extends WP_UnitTestCase {
 		if ( function_exists( 'as_next_scheduled_action' ) && class_exists( 'ActionScheduler', false ) && \ActionScheduler::is_initialized() ) {
 			$this->assertFalse( as_next_scheduled_action( StockLog::CRON_HOOK, array(), EmailManager::AS_GROUP ) );
 			$this->assertFalse( as_next_scheduled_action( EmailManager::DIGEST_HOOK, array(), EmailManager::AS_GROUP ) );
+			$this->assertFalse( as_next_scheduled_action( EditHistoryRetention::HOOK ) );
 		}
 	}
 
@@ -128,8 +142,18 @@ class UninstallTest extends WP_UnitTestCase {
 		update_option( 'storesuite_myshopdashboard_page_id', $page_id );
 		$this->seed_all_schedules();
 
+		// An export just started: no setting keeps its customer details in the uploads folder.
+		$user_id     = self::factory()->user->create();
+		$export_file = trailingslashit( wp_upload_dir()['basedir'] ) . 'storesuite-order-export-' . $user_id . '-' . str_repeat( 'aB3', 8 ) . '.csv';
+		file_put_contents( $export_file, 'Order ID' );
+		file_put_contents( $export_file . '.headers', 'Order ID' );
+		update_user_meta( $user_id, OrderExportController::PENDING_EXPORT_META, array( 'filename' => basename( $export_file ) ) );
+
 		storesuite_uninstall_site();
 
+		$this->assertFileDoesNotExist( $export_file );
+		$this->assertFileDoesNotExist( $export_file . '.headers' );
+		$this->assertSame( '', get_user_meta( $user_id, OrderExportController::PENDING_EXPORT_META, true ) );
 		$this->assert_all_schedules_cleared();
 		$this->assertSame( array( 'storesuite_delete_data_on_uninstall' => 'no' ), get_option( 'storesuite_settings' ) );
 		$this->assertSame( array( 'customers', 'employee-manager' ), get_option( Manager::ACTIVE_OPTION ) );
@@ -176,6 +200,7 @@ class UninstallTest extends WP_UnitTestCase {
 		CustomersInstaller::install();
 		InventoryInstaller::install();
 		EmployeeInstaller::install();
+		EditHistoryInstaller::install();
 		EmployeeRoles::install();
 		LoginHandler::create_page();
 		$login_page_id = (int) get_option( LoginHandler::PAGE_OPTION );
@@ -196,11 +221,14 @@ class UninstallTest extends WP_UnitTestCase {
 		update_option( EmployeeSettings::OPTION_KEY, array( 'enable_activity_log' => true ) );
 		update_option( InventorySettings::OPTION_KEY, array( 'enable_stock_log' => true ) );
 		update_option( ReviewSettings::OPTION_KEY, array( 'allow_store_reply' => true ) );
+		update_option( EditHistorySettings::OPTION_KEY, array( 'retention_days' => 30 ) );
 		update_option( EmailManager::QUEUE_OPTION, array( 1 ) );
 		set_transient( 'storesuite_analytics_preload_abc', 'cached', HOUR_IN_SECONDS );
 		set_transient( 'storesuite_ai_img_abc', array( 'mime' => 'image/png' ), HOUR_IN_SECONDS );
 		update_post_meta( $product_id, '_storesuite_stock_notice', 'low' );
 		update_user_meta( $user_id, 'storesuite_profile_picture_id', 99 );
+		update_user_meta( $user_id, ColumnManager::HIDDEN_COLUMNS_META, array( 'products' => array( 'sku' ) ) );
+		update_user_meta( $user_id, SavedFilters::META, array( 'products' => array( 'id' => array( 'name' => 'Drafts' ) ) ) );
 
 		// An export that was started but never downloaded, beside a file the
 		// store owner put there.
@@ -211,6 +239,12 @@ class UninstallTest extends WP_UnitTestCase {
 			file_put_contents( $file, 'ID,Name' );
 		}
 		update_user_meta( $user_id, ProductExportController::PENDING_EXPORT_META, array( 'filename' => basename( $export_file ) ) );
+		$order_export_file = str_replace( 'product-export', 'order-export', $export_file );
+		$owner_order_file  = str_replace( 'product-export', 'order-export', $owner_file );
+		foreach ( array( $order_export_file, $order_export_file . '.headers', $owner_order_file ) as $file ) {
+			file_put_contents( $file, 'Order ID' );
+		}
+		update_user_meta( $user_id, OrderExportController::PENDING_EXPORT_META, array( 'filename' => basename( $order_export_file ) ) );
 		update_comment_meta( $comment_id, ReviewRepository::STORE_REPLY_META, '1' );
 		$this->seed_all_schedules();
 
@@ -228,6 +262,8 @@ class UninstallTest extends WP_UnitTestCase {
 				InventoryInstaller::stock_log_table(),
 				EmployeeInstaller::employees_table(),
 				EmployeeInstaller::activity_log_table(),
+				EditHistoryInstaller::entries_table(),
+				EditHistoryInstaller::changes_table(),
 			);
 
 			foreach ( $dropped_tables as $table ) {
@@ -254,18 +290,27 @@ class UninstallTest extends WP_UnitTestCase {
 			$this->assertFalse( get_option( EmployeeSettings::OPTION_KEY ) );
 			$this->assertFalse( get_option( InventorySettings::OPTION_KEY ) );
 			$this->assertFalse( get_option( ReviewSettings::OPTION_KEY ) );
+			$this->assertFalse( get_option( EditHistorySettings::OPTION_KEY ) );
+			$this->assertFalse( get_option( EditHistoryInstaller::SCHEMA_VERSION_OPTION ) );
 			$this->assertFalse( get_option( EmailManager::QUEUE_OPTION ) );
 			$this->assertFalse( get_transient( 'storesuite_analytics_preload_abc' ) );
 			$this->assertFalse( get_transient( 'storesuite_ai_img_abc' ) );
 			$this->assertSame( '', get_post_meta( $product_id, '_storesuite_stock_notice', true ) );
 			$this->assertSame( '', get_user_meta( $user_id, 'storesuite_profile_picture_id', true ) );
+			$this->assertSame( '', get_user_meta( $user_id, ColumnManager::HIDDEN_COLUMNS_META, true ) );
+			$this->assertSame( '', get_user_meta( $user_id, SavedFilters::META, true ) );
 			$this->assertSame( '', get_user_meta( $user_id, ProductExportController::PENDING_EXPORT_META, true ) );
 			$this->assertFileDoesNotExist( $export_file );
 			$this->assertFileDoesNotExist( $export_file . '.headers' );
 			$this->assertFileExists( $owner_file );
+			$this->assertSame( '', get_user_meta( $user_id, OrderExportController::PENDING_EXPORT_META, true ) );
+			$this->assertFileDoesNotExist( $order_export_file );
+			$this->assertFileDoesNotExist( $order_export_file . '.headers' );
+			$this->assertFileExists( $owner_order_file );
 			$this->assertSame( '', get_comment_meta( $comment_id, ReviewRepository::STORE_REPLY_META, true ) );
 		} finally {
 			array_map( 'wp_delete_file', array( $export_file, $export_file . '.headers', $owner_file ) );
+			array_map( 'wp_delete_file', array( $order_export_file, $order_export_file . '.headers', $owner_order_file ) );
 			delete_option( 'storesuiteXmyshop_keep' );
 			delete_option( 'unrelated_plugin_option' );
 			delete_option( 'storesuite_settings' );
@@ -273,6 +318,7 @@ class UninstallTest extends WP_UnitTestCase {
 			CustomersInstaller::install();
 			InventoryInstaller::install();
 			EmployeeInstaller::install();
+			EditHistoryInstaller::install();
 			EmployeeRoles::install();
 		}
 	}

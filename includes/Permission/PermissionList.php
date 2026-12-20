@@ -7,7 +7,9 @@
 
 namespace PluginizeLab\StoreSuite\Permission;
 
+use PluginizeLab\StoreSuite\ListTable\ColumnManager;
 use PluginizeLab\StoreSuite\ListTable\ListActions;
+use PluginizeLab\StoreSuite\ListTable\SavedFilters;
 use PluginizeLab\StoreSuite\Order\OrderPermissions;
 
 defined( 'ABSPATH' ) || exit;
@@ -46,8 +48,10 @@ defined( 'ABSPATH' ) || exit;
  * `@draft_order` (a new, never saved order), `@order_note` and
  * `@draft_order_note` (a note on each), `@customer` (a customer's user ID),
  * `@customer_profile` (the same kind of account as the Customers routes name
- * it, `r-{ID}`) and `@employee` (a staff member's user ID). A requirement is
- * one of:
+ * it, `r-{ID}`), `@employee` (a staff member's user ID), `@product_edit` and
+ * `@order_edit` (an Edit history entry of a product and of an order, made by a
+ * store owner) and `@refunded_edit` (one of an order that was refunded
+ * before). A requirement is one of:
  *
  * - `'products.view'`                                   one area and action;
  * - `array( 'any' => array( 'products.create', ... ) )`  any of several;
@@ -121,8 +125,10 @@ class PermissionList {
 			'storesuite_add_product_action'          => 'products.create',
 			'storesuite_edit_product_action'         => 'products.edit',
 			'storesuite_delete_product'              => 'products.delete',
+			'storesuite_duplicate_product'           => 'products.create',
 			'storesuite_get_product_quick_edit_form' => 'products.edit',
 			'storesuite_product_quick_edit'          => 'products.edit',
+			'storesuite_product_inline_edit'         => 'products.edit',
 			'storesuite_bulk_edit_products'          => 'products.edit',
 			'storesuite_bulk_trash_products'         => 'products.delete',
 			'storesuite_load_variations'             => 'products.edit',
@@ -136,6 +142,7 @@ class PermissionList {
 			'storesuite_add_coupon'                  => 'coupons.create',
 			'storesuite_edit_coupon'                 => 'coupons.edit',
 			'storesuite_delete_coupon'               => 'coupons.delete',
+			'storesuite_duplicate_coupon'            => 'coupons.create',
 			'storesuite_bulk_edit_coupons'           => 'coupons.edit',
 			'storesuite_bulk_trash_coupons'          => 'coupons.delete',
 			// Categories, tags, brands and attributes.
@@ -159,6 +166,10 @@ class PermissionList {
 			// Export.
 			'storesuite_product_export'              => 'products.export',
 			'storesuite_download_product_csv'        => 'products.export',
+			'storesuite_order_export'                => 'orders.export',
+			'storesuite_download_order_csv'          => 'orders.export',
+			// AI product search on the Products list.
+			'storesuite_ai_product_search'           => 'products.view',
 			// AI on the product form.
 			'storesuite_generate_product_bundle'     => array( 'any' => array( 'products.create', 'products.edit' ) ),
 			'storesuite_generate_product_image'      => array( 'any' => array( 'products.create', 'products.edit' ) ),
@@ -330,7 +341,40 @@ class PermissionList {
 			),
 		);
 
+		// Hiding a list's columns and keeping its filters, for anyone who may
+		// open the list.
+		$entries[ 'ajax:' . ColumnManager::SAVE_ACTION ]  = array( 'variants' => self::list_view_variants( ColumnManager::lists() ) );
+		$entries[ 'ajax:' . SavedFilters::SAVE_ACTION ]   = array( 'variants' => self::list_view_variants( SavedFilters::lists() ) );
+		$entries[ 'ajax:' . SavedFilters::DELETE_ACTION ] = array( 'variants' => self::list_view_variants( SavedFilters::lists() ) );
+
 		return self::order_entries( self::term_list_entries( $entries ) );
+	}
+
+	/**
+	 * A request that names one of the dashboard's lists and needs view on
+	 * that list's area. A list that is not registered, or names no registered
+	 * area, is refused to all but store owners.
+	 *
+	 * @param array<string,array{area:string}> $lists List key => list.
+	 * @return array[] Variants.
+	 */
+	private static function list_view_variants( array $lists ) {
+		$variants = array(
+			array(
+				'label'   => 'unknown list',
+				'request' => array( 'list' => 'unknown' ),
+				'needs'   => 'owner',
+			),
+		);
+		foreach ( $lists as $list => $config ) {
+			$variants[] = array(
+				'label'   => $list,
+				'request' => array( 'list' => $list ),
+				'needs'   => Registry::offers( $config['area'], 'view' ) ? $config['area'] . '.view' : 'owner',
+			);
+		}
+
+		return $variants;
 	}
 
 	/**
@@ -461,7 +505,7 @@ class PermissionList {
 			),
 		);
 
-		// The orders list bulk actions: a status change edits, the trash deletes.
+		// The orders list bulk actions: a status change edits, the trash deletes, the export exports.
 		$bulk = static function ( $action ) {
 			return array(
 				'storesuite_bulk_action_nonce' => 'not-a-nonce',
@@ -486,6 +530,11 @@ class PermissionList {
 					'label'   => 'trash',
 					'request' => $bulk( 'trash' ),
 					'needs'   => 'orders.delete',
+				),
+				array(
+					'label'   => 'export',
+					'request' => $bulk( 'export' ),
+					'needs'   => 'orders.export',
 				),
 			),
 		);

@@ -26,13 +26,16 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 					<div class="col-md-auto storesuite-toolbar-bulk">
 						<?php storesuite_get_template_part( 'shared/list-bulk-actions', '', array( 'object_type' => 'brand' ) ); ?>
 					</div>
-					<div class="col-md storesuite-toolbar-search">
+					<div class="col storesuite-toolbar-search">
 						<form action="" method="get" role="search">
 							<?php storesuite_get_template_part( 'shared/list-search-input', '', array( 'label' => __( 'Search Brand', 'storesuite' ) ) ); ?>
 						</form>
 					</div>
 					<div class="col-md-auto text-right storesuite-toolbar-add">
 						<?php do_action( 'storesuite_brands_toolbar_add_button' ); ?>
+					</div>
+					<div class="col-auto">
+						<?php storesuite_get_template_part( 'shared/column-manager', '', array( 'list' => 'brands' ) ); ?>
 					</div>
 				</div>
 			</div>
@@ -59,12 +62,12 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 								);
 								?>
 							</th>
-							<th width="60"><?php esc_html_e( 'Image', 'storesuite' ); ?></th>
-							<th><?php esc_html_e( 'Name', 'storesuite' ); ?></th>
-							<th><?php esc_html_e( 'Description', 'storesuite' ); ?></th>
-							<th><?php esc_html_e( 'Parent', 'storesuite' ); ?></th>
-							<th><?php esc_html_e( 'Slug', 'storesuite' ); ?></th>
-							<th><?php esc_html_e( 'Count', 'storesuite' ); ?></th>
+							<th width="60"<?php storesuite_list_column_attrs( 'brands', 'image' ); ?>><?php esc_html_e( 'Image', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'brands', 'name' ); ?>><?php esc_html_e( 'Name', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'brands', 'description' ); ?>><?php esc_html_e( 'Description', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'brands', 'parent' ); ?>><?php esc_html_e( 'Parent', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'brands', 'slug' ); ?>><?php esc_html_e( 'Slug', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'brands', 'count' ); ?>><?php esc_html_e( 'Count', 'storesuite' ); ?></th>
 							<th class="text-right"><?php esc_html_e( 'Actions', 'storesuite' ); ?></th>
 						</tr>
 					</thead>

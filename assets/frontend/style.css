@@ -774,6 +774,19 @@ nav.my-storesuite-left-navigation ul li:last-child a:hover, nav.my-storesuite-le
   margin-bottom: 15px;
 }
 
+/* Products and Orders: its width decides which buttons show a label (responsive.css).
+   Some browsers make a container a stacking context, so it has to sit above the table
+   for its menus to cover it. */
+.storesuite-list-toolbar {
+  container: storesuite-list-toolbar / inline-size;
+  position: relative;
+  z-index: 1;
+}
+
+.storesuite-list-toolbar .storesuite-toolbar-actions {
+  margin-inline-start: auto;
+}
+
 .storesuite-toolbar-actions > .row {
   --bs-gutter-x: var(--storesuite-toolbar-gap);
   --bs-gutter-y: var(--storesuite-toolbar-gap);
@@ -892,6 +905,7 @@ form.storesuite-filters-form .row {
   gap: 8px;
   padding: 8px 15px;
   font-size: 14px;
+  line-height: inherit;
   text-align: left;
   white-space: nowrap;
   color: var(--storesuite-text-color);
@@ -1017,6 +1031,95 @@ form.storesuite-filters-form .row {
   color: rgb(99 102 241);
 }
 
+.storesuite-list-table .storesuite-badge {
+  white-space: nowrap;
+}
+
+/* Products list: cells edited in place. */
+.my-storesuite-product-list-table td:has(.storesuite-inline-edit-button) {
+  position: relative;
+  padding-right: 30px;
+  cursor: pointer;
+}
+.storesuite-inline-edit-button {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: inline-flex;
+  padding: 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--storesuite-icon-color);
+  opacity: 0.6;
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+td:hover > .storesuite-inline-edit-button,
+.storesuite-inline-edit-button:focus-visible {
+  opacity: 1;
+  color: var(--storesuite-primary-bg);
+}
+.storesuite-inline-edit-button:focus-visible {
+  outline: 2px solid var(--storesuite-primary-bg);
+  outline-offset: 2px;
+}
+/* The editor lies over its cell, which keeps its hidden content, so that no
+   column or row changes size. */
+.storesuite-inline-editing {
+  visibility: hidden;
+}
+.storesuite-inline-editor {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 230px;
+  padding: 8px;
+  border: 1px solid var(--storesuite-border-color);
+  border-radius: 6px;
+  background: var(--storesuite-surface-bg);
+  box-shadow: 0px 10px 15px -3px rgba(0,0,0,0.1);
+  transform: translateY(-50%);
+  visibility: visible;
+  cursor: default;
+}
+.my-storesuite-wrapper .storesuite-inline-editor .storesuite-form-control {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 34px;
+  padding: 4px 8px;
+}
+.storesuite-inline-editor:has(.storesuite-inline-editor-field) {
+  align-items: flex-end;
+  width: 290px;
+}
+.storesuite-inline-editor-field {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.storesuite-inline-editor-field > span {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--storesuite-text-color);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: start;
+  white-space: nowrap;
+}
+.storesuite-inline-editor .storesuite-inline-edit-save {
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 12px;
+}
+td[aria-busy="true"] > .storesuite-inline-editor > * {
+  opacity: 0.55;
+}
+
 /*Checkbox Style*/
 .my-storesuite-checkbox {
   position: relative;
@@ -1094,6 +1197,20 @@ form.storesuite-filters-form .row {
 .my-storesuite-tbl a:hover{
   color: var(--storesuite-primary-bg);
   text-decoration: none;
+}
+/* Column headings that sort the list */
+.my-storesuite-tbl a.storesuite-sort-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.storesuite-sort-link svg {
+  flex-shrink: 0;
+  opacity: 0.6;
+}
+.storesuite-sort-link.is-sorted svg {
+  opacity: 1;
 }
 table.my-storesuite-tbl .action-buttons a, table.my-storesuite-tbl .action-buttons button{
   margin: 2px 3px!important;
@@ -1238,7 +1355,8 @@ span.order-failed {
   border: 1px solid var(--storesuite-primary-bg);
   justify-content: center;
 }
-.my-storesuite-button:disabled {
+.my-storesuite-button:disabled,
+.my-storesuite-button[aria-disabled="true"] {
   opacity: 0.55;
   cursor: not-allowed;
   pointer-events: none;
@@ -4683,6 +4801,12 @@ body:has(.storesuite-filter-offcanvas-overlay:not([hidden])) {
   gap: 10px;
 }
 
+/* The browser's own date picker follows the dark theme. */
+[data-theme="dark"] .storesuite-filter-offcanvas input[type="date"],
+[data-theme="dark"] .storesuite-product-bulk-modal-dialog input[type="date"] {
+  color-scheme: dark;
+}
+
 .storesuite-filter-offcanvas-footer {
   display: flex;
   gap: 10px;
@@ -5007,10 +5131,211 @@ form.storesuite-dashboard-date-range-form button.my-storesuite-button.storesuite
   text-decoration: underline;
 }
 
+/* The status and dates do not apply to an export of selected orders. */
+#storesuite-order-export-modal .storesuite-form-control:disabled,
+#storesuite-order-export-modal .select2-container--disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 .my-storesuite-button.storesuite-export-toggle svg,
+.my-storesuite-button.storesuite-toolbar-menu-toggle svg,
 .my-storesuite-button.storesuite-import-link svg {
   width: 13px;
   height: 13px;
+}
+
+/* Column manager: the "Columns" menu in a list's toolbar. The phone cards set
+   their own display on each cell, so hiding a column has to win over it. */
+[data-list-column][hidden] {
+  display: none !important;
+}
+
+.storesuite-column-manager,
+.storesuite-saved-filters {
+  position: relative;
+}
+
+.storesuite-toolbar-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 9;
+  width: 220px;
+  padding: 8px 0;
+  border: 1px solid var(--storesuite-border-color);
+  border-radius: 6px;
+  background: var(--storesuite-surface-elevated);
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+  text-align: left;
+}
+
+.storesuite-column-manager-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  color: var(--storesuite-text-color);
+  cursor: pointer;
+}
+
+.storesuite-column-manager-option:has(:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.storesuite-column-manager-option:not(:has(:disabled)):hover,
+.storesuite-column-manager-reset:hover {
+  background: var(--storesuite-bg-color-muted);
+}
+
+.storesuite-column-manager-option .my-storesuite-checkbox {
+  flex: 0 0 16px;
+}
+
+.storesuite-column-manager-option .my-storesuite-checkbox-input {
+  cursor: inherit;
+}
+
+.storesuite-column-manager-option .my-storesuite-checkbox-input:focus-visible ~ .my-storesuite-checkbox-back {
+  outline: 2px solid var(--storesuite-primary-bg);
+  outline-offset: 1px;
+}
+
+.storesuite-column-manager-reset {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 12px 16px 6px;
+  border: 0;
+  border-top: 1px solid var(--storesuite-border-color);
+  background: transparent;
+  color: var(--storesuite-text-black);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.storesuite-column-manager-reset:focus-visible {
+  outline: 2px solid var(--storesuite-primary-bg);
+  outline-offset: -2px;
+}
+
+/* Saved filters: the "Saved filters" menu in a list's toolbar. */
+.storesuite-saved-filters-menu {
+  width: 280px;
+}
+
+.storesuite-saved-filters-list {
+  max-height: 260px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.storesuite-saved-filter {
+  display: flex;
+  align-items: center;
+  margin: 0;
+}
+
+.storesuite-saved-filter:hover {
+  background: var(--storesuite-bg-color-muted);
+}
+
+.storesuite-saved-filter a {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 0 8px 16px;
+  color: var(--storesuite-text-color);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.storesuite-saved-filter a[aria-current] {
+  color: var(--storesuite-text-black);
+  font-weight: 600;
+}
+
+.storesuite-saved-filter a svg {
+  margin-right: 4px;
+  vertical-align: text-bottom;
+}
+
+.storesuite-saved-filter-delete {
+  flex: 0 0 auto;
+  display: inline-flex;
+  margin: 0 8px;
+  padding: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--storesuite-icon-color);
+  cursor: pointer;
+}
+
+.storesuite-saved-filter-delete:hover,
+.storesuite-saved-filter-delete:focus-visible {
+  color: var(--storesuite-field-error-color);
+}
+
+.storesuite-saved-filter a:focus-visible,
+.storesuite-saved-filter-delete:focus-visible {
+  outline: 2px solid var(--storesuite-primary-bg);
+  outline-offset: -2px;
+}
+
+.storesuite-saved-filters-form {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 12px 16px 8px;
+  border-top: 1px solid var(--storesuite-border-color);
+}
+
+.storesuite-saved-filters-empty {
+  margin: 0;
+  padding: 8px 16px;
+  color: var(--storesuite-text-color);
+}
+
+.storesuite-saved-filters-error,
+.storesuite-column-manager-error {
+  margin: 0;
+  padding: 8px 16px;
+  color: var(--storesuite-field-error-color);
+  font-size: 13px;
+}
+
+/* AI product search: the box above the Products list's toolbar. */
+.storesuite-ai-search {
+  max-width: 640px;
+  margin-bottom: 15px;
+}
+
+.storesuite-ai-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--storesuite-toolbar-gap);
+}
+
+.storesuite-ai-search .storesuite-table-search-input {
+  flex: 1 1 240px;
+  max-width: none;
+}
+
+.storesuite-ai-search .storesuite-table-search-icon svg {
+  fill: var(--storesuite-primary-bg);
+}
+
+.storesuite-ai-search-message {
+  margin: 8px 0 0;
+  color: var(--storesuite-text-color);
+}
+
+.storesuite-ai-search-message.is-error {
+  color: var(--storesuite-field-error-color);
 }
 
 /* The import wizard's "Show advanced options" toggle hides rows via the wp-admin `.hidden` utility,
@@ -5855,6 +6180,10 @@ form.storesuite-dashboard-date-range-form button.my-storesuite-button.storesuite
   appearance: none;
 }
 
+.storesuite-export-progress[hidden] {
+  display: none;
+}
+
 .storesuite-export-progress::-webkit-progress-bar {
   background-color: var(--storesuite-border-color);
   border-radius: 999px;
@@ -5894,7 +6223,7 @@ form.storesuite-dashboard-date-range-form button.my-storesuite-button.storesuite
   margin: 1rem 0 0.5rem;
   font-size: 0.95rem;
   font-weight: 600;
-  color: #1f2937;
+  color: var(--storesuite-text-black);
 }
 
 .storesuite-product-bulk-edit-scroll .storesuite-product-bulk-edit-core .storesuite-form-group > .storesuite-form-label,
@@ -5902,7 +6231,7 @@ form.storesuite-dashboard-date-range-form button.my-storesuite-button.storesuite
   display: block;
   margin-bottom: 6px;
   font-weight: 500;
-  color: #495057;
+  color: var(--storesuite-text-color);
   font-size: 14px;
 }
 
@@ -6410,9 +6739,14 @@ body,
 [data-theme="dark"] .storesuite-dashboard-header,
 [data-theme="dark"] .storesuite-header-right,
 [data-theme="dark"] .storesuite-kpi-summary,
-[data-theme="dark"] .storesuite-modal-fade,
 [data-theme="dark"] table.storesuite-downloadable-files {
   background-color: var(--storesuite-surface-bg);
+}
+
+/* A row's menu opens over its table, which has the same surface. */
+[data-theme="dark"] .storesuite-row-actions .storesuite-dropdown-menu {
+  background-color: var(--storesuite-surface-elevated);
+  border-color: var(--storesuite-border-color) !important;
 }
 
 /*
@@ -6446,10 +6780,17 @@ body,
   border-top-color: var(--storesuite-border-color);
 }
 
+[data-theme="dark"] .storesuite-product-export-intro {
+  color: var(--storesuite-text-color-light);
+}
+
 /* Modal notices and warnings hardcode pale pastel fills. */
 [data-theme="dark"] .storesuite-export-bulk-notice {
   background-color: var(--storesuite-surface-elevated);
   color: var(--storesuite-text-color);
+}
+[data-theme="dark"] .storesuite-export-clear-selection {
+  color: var(--storesuite-text-black);
 }
 [data-theme="dark"] .storesuite-wc-quick-edit-warning {
   background: rgba(245, 158, 11, 0.12);
@@ -7312,6 +7653,10 @@ body,
 [data-theme="dark"] .swal2-popup {
   background: var(--storesuite-surface-bg);
 }
+/* A toast has no backdrop, so a border sets it apart from a card below it. */
+[data-theme="dark"] .swal2-popup.swal2-toast {
+  border: 1px solid var(--storesuite-border-color);
+}
 [data-theme="dark"] .swal2-styled.swal2-cancel {
   background: var(--storesuite-surface-elevated);
 }
@@ -7588,6 +7933,16 @@ body,
   border-left-color: rgb(248 113 113);
   color: rgb(252 165 165);
 }
+
+/* Bulk action result on the Products and Orders lists. */
+[data-theme="dark"] .storesuite-bulk-edit-feedback {
+  background: var(--storesuite-surface-elevated);
+  border-color: var(--storesuite-border-color);
+}
+[data-theme="dark"] .storesuite-bulk-edit-feedback .storesuite-text-success {
+  color: rgb(52 211 153);
+}
+
 /* AI "Generate with AI" buttons on the product form. */
 .my-storesuite-container .storesuite-form-group label:has(.storesuite-ai-generate) {
   display: flex;

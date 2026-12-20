@@ -9,6 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+use PluginizeLab\StoreSuite\ListTable\ColumnManager;
 use PluginizeLab\StoreSuite\Order\OrderManager;
 $orders_obj = new OrderManager();
 
@@ -22,7 +23,8 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 		<?php do_action( 'storesuite_dashboard_content_before' ); ?>
 		<main class="my-storesuite-page-content">
 			<?php do_action( 'storesuite_dashboard_before_main_content' ); ?>
-			<div class="storesuite-table-header-part">
+			<?php storesuite_get_template_part( 'orders/order-bulk-notice' ); ?>
+			<div class="storesuite-table-header-part storesuite-list-toolbar">
 				<div class="row align-items-center g-2">
 					<?php
 					/**
@@ -42,9 +44,10 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 							'mark_completed'  => __( 'Change status to completed', 'storesuite' ),
 							'mark_cancelled'  => __( 'Change status to cancelled', 'storesuite' ),
 							'trash'           => __( 'Move to Trash', 'storesuite' ),
+							'export'          => __( 'Export', 'storesuite' ),
 						)
 					);
-					// Offer only what the user may do: status changes need edit (plus refund for mark_refunded), the trash needs delete.
+					// Offer only what the user may do: status changes need edit (plus refund for mark_refunded), the trash needs delete, the export needs export.
 					$storesuite_order_bulk_actions = array_filter(
 						$storesuite_order_bulk_actions,
 						static function ( $storesuite_action_value ) {
@@ -66,16 +69,26 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 							<select name="action" id="bulk-action-selector-top" class="storesuite-form-control" form="storesuite-order-bulk-actions" aria-label="<?php esc_attr_e( 'Bulk actions', 'storesuite' ); ?>">
 								<option value="-1"><?php esc_html_e( 'Bulk actions', 'storesuite' ); ?></option>
 								<?php foreach ( $storesuite_order_bulk_actions as $storesuite_action_value => $storesuite_action_label ) : ?>
-									<option value="<?php echo esc_attr( $storesuite_action_value ); ?>"><?php echo esc_html( $storesuite_action_label ); ?></option>
+									<option value="<?php echo esc_attr( $storesuite_action_value ); ?>"<?php echo 'export' === $storesuite_action_value ? ' data-allows-empty-selection' : ''; ?>><?php echo esc_html( $storesuite_action_label ); ?></option>
 								<?php endforeach; ?>
 							</select>
 							<button type="submit" id="doaction" class="my-storesuite-button" form="storesuite-order-bulk-actions" disabled><?php esc_html_e( 'Apply', 'storesuite' ); ?></button>
 						</div>
 					</div>
 					<?php endif; ?>
-					<div class="col-md storesuite-toolbar-search">
-						<form action="" method="get" role="search" class="storesuite-search-form storesuite-order-search-form">
-							<?php storesuite_get_template_part( 'shared/list-search-input', '', array( 'label' => __( 'Search Order', 'storesuite' ) ) ); ?>
+					<div class="col storesuite-toolbar-search">
+						<form action="<?php echo esc_url( storesuite_get_navigation_url( 'orders' ) ); ?>" method="get" role="search" class="storesuite-search-form storesuite-order-search-form">
+							<?php
+							storesuite_get_template_part(
+								'shared/list-search-input',
+								'',
+								array(
+									'label' => __( 'Search Order', 'storesuite' ),
+									// The form has its own field for where to search.
+									'keep'  => array_diff_key( $orders_obj->get_address_values( wp_unslash( $_GET ) ), array_flip( array( 'search_by', 'search-filter' ) ) ), // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only list values, sanitized by the method; no state change.
+								)
+							);
+							?>
 							<div class="storesuite-order-search-filters">
 								<?php
 								$options = array(
@@ -110,10 +123,11 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 							</div>
 						</form>
 					</div>
-					<div class="col-md-auto text-md-end storesuite-toolbar-add storesuite-toolbar-actions">
+					<?php // On small screens Add, Export and Filter are beside the page title instead (OrderController::render_title_order_actions()). ?>
+					<div class="col-auto text-md-end storesuite-toolbar-actions">
 						<div class="row justify-content-end">
 							<?php if ( storesuite_current_user_can( 'orders', 'create' ) ) : ?>
-							<div class="col-md-auto">
+							<div class="col-auto storesuite-toolbar-add">
 								<?php
 								storesuite_get_template_part(
 									'shared/list-add-button',
@@ -126,8 +140,19 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 								?>
 							</div>
 							<?php endif; ?>
-							<div class="col-md-auto">
-								<button type="button" class="my-storesuite-button storesuite-filter-toggle" id="storesuite-order-filter-toggle" aria-label="<?php esc_attr_e( 'Filter', 'storesuite' ); ?>" aria-controls="storesuite-order-filter-offcanvas" aria-expanded="false">
+							<?php if ( storesuite_current_user_can( 'orders', 'export' ) ) : ?>
+							<div class="col-auto storesuite-toolbar-add">
+								<?php storesuite_get_template_part( 'orders/order-export-button' ); ?>
+							</div>
+							<?php endif; ?>
+							<div class="col-auto">
+								<?php storesuite_get_template_part( 'shared/saved-filters', '', array( 'list' => 'orders' ) ); ?>
+							</div>
+							<div class="col-auto">
+								<?php storesuite_get_template_part( 'shared/column-manager', '', array( 'list' => 'orders' ) ); ?>
+							</div>
+							<div class="col-auto storesuite-toolbar-add">
+								<button type="button" class="my-storesuite-button storesuite-filter-toggle" id="storesuite-order-filter-toggle" aria-label="<?php esc_attr_e( 'Filter', 'storesuite' ); ?>" title="<?php esc_attr_e( 'Filter', 'storesuite' ); ?>" aria-controls="storesuite-order-filter-offcanvas" aria-expanded="false">
 									<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
 										<path d="M1.5 1.5A.5.5 0 0 1 2 1h12a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-.128.334L10 8.692V13.5a.5.5 0 0 1-.342.474l-3 1A.5.5 0 0 1 6 14.5V8.692L1.628 3.834A.5.5 0 0 1 1.5 3.5zm1 .5v1.308l4.372 4.858A.5.5 0 0 1 7 8.5v5.306l2-.666V8.5a.5.5 0 0 1 .128-.334L13.5 3.308V2z"/>
 									</svg>
@@ -140,6 +165,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 			</div>
 			<!-- Off-canvas Order Filter -->
 			<?php storesuite_get_template_part( 'orders/order-filters-offcanvas' ); ?>
+			<?php storesuite_get_template_part( 'orders/order-export-modal' ); ?>
 			<form id="storesuite-order-bulk-actions" method="post">
 				<?php wp_nonce_field( 'storesuite_order_bulk_action', 'storesuite_bulk_action_nonce' ); ?>
 				<?php
@@ -170,15 +196,15 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 								}
 								?>
 							</th>
-							<th><?php echo esc_html__( 'Order', 'storesuite' ); ?></th>
-							<th><?php echo esc_html__( 'Status', 'storesuite' ); ?></th>
-							<th><?php echo esc_html__( 'Order Total', 'storesuite' ); ?></th>
-							<th><?php echo esc_html__( 'Total Items', 'storesuite' ); ?></th>
-							<th><?php echo esc_html__( 'Customer', 'storesuite' ); ?></th>
-							<th><?php echo esc_html__( 'Billing Phone', 'storesuite' ); ?></th>
-							<th><?php echo esc_html__( 'Date', 'storesuite' ); ?></th>
-							<?php foreach ( $extra_columns as $column_label ) : ?>
-								<th><?php echo esc_html( $column_label ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'orders', 'order' ); ?>><?php echo esc_html__( 'Order', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'orders', 'status' ); ?>><?php echo esc_html__( 'Status', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'orders', 'total' ); ?>><?php echo esc_html__( 'Order Total', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'orders', 'items' ); ?>><?php echo esc_html__( 'Total Items', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'orders', 'customer' ); ?>><?php echo esc_html__( 'Customer', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'orders', 'phone' ); ?>><?php echo esc_html__( 'Billing Phone', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'orders', 'date' ); ?>><?php echo esc_html__( 'Date', 'storesuite' ); ?></th>
+							<?php foreach ( $extra_columns as $column_key => $column_label ) : ?>
+								<th<?php storesuite_list_column_attrs( 'orders', ColumnManager::added_order_column_key( $column_key ) ); ?>><?php echo esc_html( $column_label ); ?></th>
 							<?php endforeach; ?>
 							<th class="text-right"><?php echo esc_html__( 'Actions', 'storesuite' ); ?></th>
 						</tr>
@@ -188,17 +214,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 							$current_page    = ( get_query_var( 'paged' ) ) ? absint( get_query_var( 'paged' ) ) : 1;
 							$orders_per_page = apply_filters( 'storesuite_orders_per_page', 10 );
 
-							// Build filters array. Nonce not required: read-only filter parameters; no state change.
-							// phpcs:disable WordPress.Security.NonceVerification.Recommended
-							$filters = array(
-								'search_term'    => isset( $_GET['search_by'] ) ? sanitize_text_field( wp_unslash( $_GET['search_by'] ) ) : '',
-								'search_filter'  => isset( $_GET['search-filter'] ) ? sanitize_text_field( wp_unslash( $_GET['search-filter'] ) ) : 'all',
-								'order_status'   => isset( $_GET['order_status'] ) ? sanitize_text_field( wp_unslash( $_GET['order_status'] ) ) : '',
-								'_customer_user' => isset( $_GET['_customer_user'] ) ? sanitize_text_field( wp_unslash( $_GET['_customer_user'] ) ) : '',
-								'order_channel'  => isset( $_GET['order_channel'] ) ? sanitize_text_field( wp_unslash( $_GET['order_channel'] ) ) : '',
-								'm'              => isset( $_GET['m'] ) ? sanitize_text_field( wp_unslash( $_GET['m'] ) ) : '',
-							);
-							// phpcs:enable
+							$filters = $orders_obj->get_filters_from_address( wp_unslash( $_GET ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only filter values, sanitized by the method; no state change.
 							$orders = $orders_obj->get_all_orders( $orders_per_page, $current_page, $filters );
 
 							if ( empty( $orders->orders ) ) {
@@ -230,24 +246,24 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 										</label>
 										<?php endif; ?>
 									</td>
-									<td data-title="<?php echo esc_attr__( 'Order', 'storesuite' ); ?>">
+									<td data-title="<?php echo esc_attr__( 'Order', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'orders', 'order' ); ?>>
 										<?php $orders_obj->get_order_number_column_value( $order ); ?>
 									</td>
-									<td data-title="<?php echo esc_attr__( 'Status', 'storesuite' ); ?>">
+									<td data-title="<?php echo esc_attr__( 'Status', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'orders', 'status' ); ?>>
 										<span class="storesuite-badge storesuite-badge-<?php echo esc_attr( storesuite_get_order_status_class( $order->get_status() ) ); ?>">
 											<?php echo esc_html( wc_get_order_status_name( $order->get_status() ) ); ?>
 										</span>
 									</td>
-									<td data-title="<?php echo esc_attr__( 'Total', 'storesuite' ); ?>">
+									<td data-title="<?php echo esc_attr__( 'Total', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'orders', 'total' ); ?>>
 										<?php echo wp_kses_post( $order->get_formatted_order_total() ); ?>
 									</td>
-									<td data-title="<?php echo esc_html__( 'Total Items', 'storesuite' ); ?>">
+									<td data-title="<?php echo esc_html__( 'Total Items', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'orders', 'items' ); ?>>
 										<?php echo esc_html( $order->get_item_count() ); ?>
 									</td>
-									<td data-title="<?php echo esc_attr__( 'Customer', 'storesuite' ); ?>">
+									<td data-title="<?php echo esc_attr__( 'Customer', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'orders', 'customer' ); ?>>
 										<?php $orders_obj->get_order_customer_column_value( $order ); ?>
 									</td>
-									<td data-title="<?php echo esc_attr__( 'Billing Phone', 'storesuite' ); ?>">
+									<td data-title="<?php echo esc_attr__( 'Billing Phone', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'orders', 'phone' ); ?>>
 										<?php
 										if ( $order->get_billing_phone() ) {
 											echo esc_html( $order->get_billing_phone() );
@@ -256,11 +272,11 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 										}
 										?>
 									</td>
-									<td data-title="<?php echo esc_attr__( 'Date', 'storesuite' ); ?>">
+									<td data-title="<?php echo esc_attr__( 'Date', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'orders', 'date' ); ?>>
 										<?php echo wp_kses_post( $orders_obj->get_order_date_column_value( $order ) ); ?>
 									</td>
 									<?php foreach ( $extra_columns as $column_key => $column_label ) : ?>
-										<td data-title="<?php echo esc_attr( $column_label ); ?>">
+										<td data-title="<?php echo esc_attr( $column_label ); ?>"<?php storesuite_list_column_attrs( 'orders', ColumnManager::added_order_column_key( $column_key ) ); ?>>
 											<?php
 											/**
 											 * Fires inside an extra orders list column cell.

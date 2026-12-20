@@ -71,6 +71,17 @@ class RolesTest extends WP_UnitTestCase {
 		}
 	}
 
+	public function test_shop_manager_and_read_only_start_with_history_view() {
+		$with_history = array();
+		foreach ( array_keys( Roles::predefined() ) as $slug ) {
+			if ( in_array( array( 'history', 'view' ), Roles::held_permissions( $slug ), true ) ) {
+				$with_history[] = $slug;
+			}
+		}
+
+		$this->assertEqualsCanonicalizing( array( 'storesuite_shop_manager', 'storesuite_read_only' ), $with_history );
+	}
+
 	/**
 	 * @dataProvider previous_role_definitions
 	 */
@@ -98,6 +109,19 @@ class RolesTest extends WP_UnitTestCase {
 			'with Product Reviews only' => array( '3', true, false ),
 			'with Inventory export only' => array( '3', false, true ),
 		);
+	}
+
+	public function test_only_the_ready_made_shop_manager_may_export_orders_also_after_an_update() {
+		$this->assertTrue( Registry::offers( 'orders', 'export' ), 'The role editor offers it.' );
+
+		get_role( 'storesuite_shop_manager' )->remove_cap( 'storesuite_orders_export' );
+		update_option( Roles::VERSION_OPTION, '5' );
+		Roles::maybe_upgrade();
+
+		$this->assertTrue( get_role( 'storesuite_shop_manager' )->has_cap( 'storesuite_orders_export' ) );
+		foreach ( array( 'storesuite_order_fulfiller', 'storesuite_read_only', 'storesuite_product_editor' ) as $slug ) {
+			$this->assertFalse( get_role( $slug )->has_cap( 'storesuite_orders_export' ), $slug );
+		}
 	}
 
 	public function test_a_save_with_a_slug_only_reaches_existing_custom_roles() {

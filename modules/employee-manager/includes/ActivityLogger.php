@@ -41,15 +41,18 @@ class ActivityLogger {
 
 		// StoreSuite domain events.
 		add_action( 'storesuite_new_product_added', array( $this, 'on_product_added' ), 10, 1 );
+		add_action( 'storesuite_product_duplicated', array( $this, 'on_product_added' ), 10, 1 );
 		add_action( 'storesuite_product_updated', array( $this, 'on_product_updated' ), 10, 1 );
 		add_action( 'storesuite_product_quick_edit_updated', array( $this, 'on_product_updated' ), 10, 1 );
 		add_action( 'storesuite_product_deleted', array( $this, 'on_product_deleted' ), 10, 1 );
+		add_action( 'storesuite_edit_undone', array( $this, 'on_edit_undone' ), 10, 5 );
 
 		// WooCommerce order status changes.
 		add_action( 'woocommerce_order_status_changed', array( $this, 'on_order_status_changed' ), 10, 3 );
 		add_action( 'storesuite_order_created', array( $this, 'on_order_created' ), 10, 1 );
 		add_action( 'storesuite_order_updated', array( $this, 'on_order_updated' ), 10, 1 );
 		add_action( 'storesuite_order_deleted', array( $this, 'on_order_deleted' ), 10, 1 );
+		add_action( 'storesuite_orders_exported', array( $this, 'on_orders_exported' ), 10, 1 );
 		add_action( 'woocommerce_order_refunded', array( $this, 'on_order_refunded' ), 10, 2 );
 
 		// Employee lifecycle.
@@ -146,7 +149,7 @@ class ActivityLogger {
 				'action'      => substr( (string) $action, 0, 64 ),
 				'object_type' => substr( (string) $object_type, 0, 32 ),
 				'object_id'   => (int) $object_id,
-				'summary'     => substr( (string) $summary, 0, 255 ),
+				'summary'     => mb_substr( (string) $summary, 0, 255 ),
 				'meta'        => empty( $meta ) ? null : wp_json_encode( $meta ),
 				'ip'          => self::client_ip(),
 				'created_at'  => current_time( 'mysql' ),
@@ -217,11 +220,13 @@ class ActivityLogger {
 			'product.create'         => __( 'Product added', 'storesuite' ),
 			'product.update'         => __( 'Product updated', 'storesuite' ),
 			'product.delete'         => __( 'Product deleted', 'storesuite' ),
+			'edit.undo'              => __( 'Change undone', 'storesuite' ),
 			'order.create'           => __( 'Order created', 'storesuite' ),
 			'order.update'           => __( 'Order updated', 'storesuite' ),
 			'order.delete'           => __( 'Order deleted', 'storesuite' ),
 			'order.refund'           => __( 'Order refunded', 'storesuite' ),
 			'order.status_change'    => __( 'Order status changed', 'storesuite' ),
+			'order.export'           => __( 'Orders exported', 'storesuite' ),
 			'employee.create'        => __( 'Team member added', 'storesuite' ),
 			'employee.update'        => __( 'Team member updated', 'storesuite' ),
 			'employee.status'        => __( 'Team member status changed', 'storesuite' ),
@@ -297,6 +302,28 @@ class ActivityLogger {
 	}
 
 	/**
+	 * @param int    $entry_id    The Edit history entry that was undone.
+	 * @param int    $undo_id     The entry the undo is recorded as.
+	 * @param string $object_type Type of the records changed.
+	 * @param int[]  $object_ids  Record IDs.
+	 * @param string $summary     The records by name.
+	 * @return void
+	 */
+	public function on_edit_undone( $entry_id, $undo_id, $object_type, $object_ids, $summary ) {
+		$this->log(
+			'edit.undo',
+			$object_type,
+			1 === count( $object_ids ) ? (int) $object_ids[0] : 0,
+			/* translators: %s: name of a product or other record. */
+			sprintf( __( 'undid an edit of %s', 'storesuite' ), $summary ),
+			array(
+				'entry_id' => (int) $entry_id,
+				'undo_id'  => (int) $undo_id,
+			)
+		);
+	}
+
+	/**
 	 * @param int $order_id Order ID.
 	 * @return void
 	 */
@@ -321,6 +348,15 @@ class ActivityLogger {
 	public function on_order_deleted( $order_id ) {
 		/* translators: %d: order ID. */
 		$this->log( 'order.delete', 'order', (int) $order_id, sprintf( __( 'deleted order #%d', 'storesuite' ), $order_id ) );
+	}
+
+	/**
+	 * @param int $count Number of orders in the file.
+	 * @return void
+	 */
+	public function on_orders_exported( $count ) {
+		/* translators: %s: number of orders. */
+		$this->log( 'order.export', 'order', 0, sprintf( _n( 'exported %s order to a CSV file', 'exported %s orders to a CSV file', (int) $count, 'storesuite' ), number_format_i18n( (int) $count ) ) );
 	}
 
 	/**

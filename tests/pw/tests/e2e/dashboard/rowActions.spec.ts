@@ -24,10 +24,15 @@ for ( const [ device, viewport ] of Object.entries( viewports ) ) {
 		const view = row.getByRole( 'link', { name: 'View', exact: true } );
 		const edit = row.getByRole( 'link', { name: 'Edit', exact: true } );
 		const quickEdit = row.getByRole( 'button', { name: 'Quick edit' } );
+		const duplicate = row.getByRole( 'button', { name: 'Duplicate', exact: true } );
 		const deleteItem = row.getByRole( 'button', { name: 'Delete', exact: true } );
 
 		await selectItem.check();
-		await row.getByRole( 'link' ).last().focus();
+		// Leave and come back by keyboard: what precedes the trigger depends on
+		// which cells of the row can be edited in place.
+		await trigger.focus();
+		await page.keyboard.press( 'Shift+Tab' );
+		await expect( trigger ).not.toBeFocused();
 		await page.keyboard.press( 'Tab' );
 		await expect( trigger ).toBeFocused();
 		await expect( trigger ).toBeInViewport( { ratio: 1 } );
@@ -37,17 +42,17 @@ for ( const [ device, viewport ] of Object.entries( viewports ) ) {
 
 		await page.keyboard.press( 'Enter' );
 		await expect( trigger ).toHaveAttribute( 'aria-expanded', 'true' );
-		for ( const action of [ view, edit, quickEdit, deleteItem ] ) {
+		for ( const action of [ view, edit, quickEdit, duplicate, deleteItem ] ) {
 			await page.keyboard.press( 'Tab' );
 			await expect( action ).toBeFocused();
 			await expect( action ).toBeInViewport( { ratio: 1 } );
 		}
 		await page.keyboard.press( 'Shift+Tab' );
-		await expect( quickEdit ).toBeFocused();
+		await expect( duplicate ).toBeFocused();
 		await page.keyboard.press( 'Escape' );
 		await expect( trigger ).toBeFocused();
 		await expect( trigger ).toHaveAttribute( 'aria-expanded', 'false' );
-		await expect( quickEdit ).toBeHidden();
+		await expect( duplicate ).toBeHidden();
 
 		await page.keyboard.press( 'Space' );
 		await expect( trigger ).toHaveAttribute( 'aria-expanded', 'true' );

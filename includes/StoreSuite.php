@@ -178,6 +178,7 @@ final class StoreSuite {
 	public function deactivate() {
 		wp_clear_scheduled_hook( Notification\NotificationHooks::CLEANUP_HOOK );
 		wp_clear_scheduled_hook( 'storesuite_scheduled_auto_draft_delete' );
+		wp_clear_scheduled_hook( Export\ExportCleanup::HOOK );
 
 		$modules = isset( $this->container['modules'] ) ? $this->container['modules'] : new Module\Manager();
 		$modules->deactivate_all();
@@ -292,20 +293,27 @@ final class StoreSuite {
 		$this->container['storesuite_product_tag_controller']      = new ProductTag\TagController();
 		$this->container['storesuite_product_attribute_controller'] = new ProductAttribute\AttributeController();
 		$this->container['storesuite_list_actions']                = new ListTable\ListActions();
+		$this->container['storesuite_column_manager']              = new ListTable\ColumnManager();
+		$this->container['storesuite_saved_filters']               = new ListTable\SavedFilters();
 		$this->container['storesuite_product_bulk_edit']           = new Product\ProductBulkEdit();
 		$this->container['storesuite_product_quick_edit']          = new Product\ProductQuickEdit();
+		$this->container['storesuite_product_inline_edit']         = new Product\ProductInlineEdit();
 		$this->container['storesuite_product_controller']          = new Product\ProductController();
 		$this->container['storesuite_product_ai']                  = new Product\ProductAI();
+		$this->container['storesuite_product_ai_search']           = new Product\ProductAiSearch();
 		$this->container['storesuite_product_image_ai']            = new Product\ProductImageAI();
 		$this->container['storesuite_product_export_controller']   = new Product\ProductExportController();
+		$this->container['storesuite_export_cleanup']              = new Export\ExportCleanup();
 		$this->container['storesuite_product_import_controller']   = new Product\ProductImportController();
 		$this->container['storesuite_product_hooks']               = new Product\ProductHooks();
 		$this->container['storesuite_variation_ajax']              = new Product\VariationAjax();
 		$this->container['storesuite_order_controller']            = new Order\OrderController();
+		$this->container['storesuite_order_export_controller']     = new Order\OrderExportController();
 		$this->container['storesuite_create_new_order']            = new Order\CreateNewOrder();
 		$this->container['storesuite_order_manager']               = new Order\OrderManager();
 		$this->container['storesuite_order_hooks']                 = new Order\OrderHooks();
 		$this->container['storesuite_order_permissions']           = new Order\OrderPermissions();
+		$this->container['storesuite_order_item_filters']          = new Order\OrderItemFilters();
 		$this->container['storesuite_pdf_invoices_integration']    = new Integration\PdfInvoicesIntegration();
 		$this->container['storesuite_yoast_seo_integration']       = new Integration\YoastSeoIntegration();
 		$this->container['storesuite_yoast_seo_term_integration']  = new Integration\YoastSeoTermIntegration();

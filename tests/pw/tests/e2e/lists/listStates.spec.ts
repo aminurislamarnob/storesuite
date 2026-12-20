@@ -249,3 +249,26 @@ test( 'the Product List explains a completed search with no matches', async ( {
 		page.getByRole( 'heading', { name: 'No products yet.' } )
 	).toBeHidden();
 } );
+
+for ( const list of [ 'products', 'orders' ] ) {
+	test( `the ${ list } toolbar takes one row on a laptop and never widens a small screen`, async ( { page } ) => {
+		const button = ( name: string ) => page.getByRole( 'button', { name, exact: true } );
+		await page.goto( `${ dashboardPath }/${ list }/` );
+
+		for ( const width of [ 1280, 1440 ] ) {
+			await page.setViewportSize( { width, height: 800 } );
+			const centers = [];
+			for ( const control of [ button( 'Apply' ), page.getByRole( 'search' ).getByRole( 'textbox', { name: /^Search (Product|Order)$/ } ), button( 'Saved filters' ), button( 'Filter' ) ] ) {
+				const box = await control.boundingBox();
+				centers.push( box!.y + box!.height / 2 );
+			}
+			expect( Math.max( ...centers ) - Math.min( ...centers ), `${ width }px` ).toBeLessThan( 5 );
+		}
+
+		for ( const width of [ 320, 768, 1024 ] ) {
+			await page.setViewportSize( { width, height: 800 } );
+			await expect( button( 'Columns' ) ).toBeInViewport( { ratio: 1 } );
+			expect( await page.evaluate( () => document.documentElement.scrollWidth - window.innerWidth ), `${ width }px` ).toBeLessThanOrEqual( 0 );
+		}
+	} );
+}

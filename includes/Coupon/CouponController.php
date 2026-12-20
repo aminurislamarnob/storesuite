@@ -20,6 +20,7 @@ class CouponController {
 		add_action( 'wp_ajax_storesuite_add_coupon', array( $this, 'handle_add_coupon' ) );
 		add_action( 'wp_ajax_storesuite_edit_coupon', array( $this, 'handle_edit_coupon' ) );
 		add_action( 'wp_ajax_storesuite_delete_coupon', array( $this, 'handle_delete_coupon' ) );
+		add_action( 'wp_ajax_storesuite_duplicate_coupon', array( $this, 'handle_duplicate_coupon' ) );
 		add_action( 'storesuite_dashboard_title_after', array( $this, 'render_title_add_coupon_button' ) );
 	}
 
@@ -222,6 +223,33 @@ class CouponController {
 		}
 
 		wp_send_json_success( array( 'message' => __( 'Coupon successfully deleted', 'storesuite' ) ) );
+	}
+
+	/**
+	 * Handle the AJAX request for duplicating a coupon as a draft.
+	 */
+	public function handle_duplicate_coupon() {
+		storesuite_ajax_require( 'coupons', 'create' );
+
+		if ( ! isset( $_POST['storesuite_duplicate_coupon_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['storesuite_duplicate_coupon_nonce'] ) ), '_storesuite_duplicate_coupon_' ) ) {
+			wp_send_json_error( array( 'error' => __( 'Nonce verification failed', 'storesuite' ) ) );
+		}
+
+		$copy_id = ( new CouponManager() )->duplicate_coupon( isset( $_POST['id'] ) ? absint( $_POST['id'] ) : 0 );
+
+		if ( is_wp_error( $copy_id ) ) {
+			wp_send_json_error( array( 'error' => $copy_id->get_error_message() ) );
+		}
+
+		wp_send_json_success(
+			array(
+				'message'  => __( 'Coupon successfully duplicated', 'storesuite' ),
+				'id'       => $copy_id,
+				'edit_url' => storesuite_get_navigation_url( 'edit-coupon' ) . $copy_id,
+				// Coupons create alone does not open the edit page.
+				'can_edit' => storesuite_current_user_can( 'coupons', 'edit', $copy_id ),
+			)
+		);
 	}
 
 	/**

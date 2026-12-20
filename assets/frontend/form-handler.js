@@ -55,6 +55,7 @@
 			this.handleCouponAdd();
 			this.handleCouponEdit();
 			this.handleCouponDelete();
+			this.handleItemDuplicate();
 			this.handleGenerateCouponCode();
 			this.handleEditAccount();
 			this.bindEditAccountPasswordLiveValidation();
@@ -1780,6 +1781,58 @@
 
 				return false;
 			} );
+		},
+
+		/**
+		 * Duplicate a product or coupon from its list row, then open the
+		 * draft copy. Users who may not edit it stay on the list, which then
+		 * shows the copy.
+		 */
+		handleItemDuplicate: function () {
+			var self = this;
+
+			$( document ).on(
+				'click',
+				'.storesuite-duplicate-item',
+				function ( e ) {
+					e.preventDefault();
+
+					var $button = $( this );
+					var request = 'storesuite_duplicate_' + $button.data( 'object' );
+					var data = { action: request, id: $button.data( 'id' ) };
+					data[ request + '_nonce' ] = $button.data( 'nonce' );
+
+					self.showLoading( storeSuiteFormHandler.i18n.duplicating );
+
+					$.ajax( {
+						url: storeSuiteFormHandler.ajax_url,
+						type: 'POST',
+						data: data,
+						success: function ( response ) {
+							if ( ! response.success ) {
+								self.showError(
+									response.data && response.data.error
+								);
+								return;
+							}
+
+							if ( response.data.can_edit ) {
+								window.location.href = response.data.edit_url;
+								return;
+							}
+
+							self.showSuccess( response.data.message ).then(
+								function () {
+									window.location.reload();
+								}
+							);
+						},
+						error: function () {
+							self.showError();
+						},
+					} );
+				}
+			);
 		},
 
 		/**

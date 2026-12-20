@@ -5,7 +5,28 @@
 			this.handleSubmenuToggle();
 			this.handleDropdown();
 			this.handleRowActions();
+			this.handleToolbarMenus();
 			this.handleThemeToggle();
+			this.forgetOneTimeQueryArgs();
+		},
+
+		// The result of a bulk action is in the address for one page load only:
+		// a reload, which the product bulk actions end with, must not repeat it.
+		forgetOneTimeQueryArgs: function () {
+			var url = new URL( window.location.href );
+			var args = ( window.storeSuiteGlobal || {} ).oneTimeQueryArgs || [];
+			var present = args.filter( function ( arg ) {
+				return url.searchParams.has( arg );
+			} );
+
+			if ( ! present.length ) {
+				return;
+			}
+
+			present.forEach( function ( arg ) {
+				url.searchParams.delete( arg );
+			} );
+			window.history.replaceState( window.history.state, '', url.href );
 		},
 
 		handleThemeToggle: function () {
@@ -498,6 +519,65 @@
 					}
 				}
 			);
+		},
+
+		// A menu in a list's toolbar: the element right after its
+		// `.storesuite-toolbar-menu-toggle` button. Its content stays usable
+		// while it is open; a click elsewhere or Escape closes it.
+		handleToolbarMenus() {
+			const toggles = '.storesuite-toolbar-menu-toggle';
+			const releases = new WeakMap();
+
+			function openToggles() {
+				return document.querySelectorAll(
+					toggles + '[aria-expanded="true"]'
+				);
+			}
+
+			function setOpen( toggle, open ) {
+				const menu = toggle.nextElementSibling;
+
+				toggle.setAttribute( 'aria-expanded', String( open ) );
+				menu.hidden = ! open;
+
+				if ( releases.has( menu ) ) {
+					releases.get( menu )();
+					releases.delete( menu );
+				}
+				if ( open ) {
+					releases.set( menu, floatRowMenu( toggle, menu ) );
+				}
+			}
+
+			document.addEventListener( 'click', function ( event ) {
+				const clicked = event.target.closest( toggles );
+
+				openToggles().forEach( function ( toggle ) {
+					if (
+						toggle !== clicked &&
+						! toggle.nextElementSibling.contains( event.target )
+					) {
+						setOpen( toggle, false );
+					}
+				} );
+
+				if ( clicked ) {
+					setOpen(
+						clicked,
+						clicked.getAttribute( 'aria-expanded' ) !== 'true'
+					);
+				}
+			} );
+
+			document.addEventListener( 'keydown', function ( event ) {
+				if ( event.key !== 'Escape' || event.isComposing ) {
+					return;
+				}
+				openToggles().forEach( function ( toggle ) {
+					setOpen( toggle, false );
+					toggle.focus();
+				} );
+			} );
 		},
 	};
 

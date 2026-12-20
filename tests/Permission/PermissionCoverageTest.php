@@ -29,16 +29,16 @@ use WP_REST_Response;
  * request or form post is not refused (it then fails its nonce, which the
  * test never sends).
  *
- * The Customers, Inventory, Employee Manager and Product Reviews modules are
- * booted for each test, so their areas, pages, routes and list entries are
- * live.
+ * The Customers, Inventory, Employee Manager, Product Reviews and Edit History
+ * modules are booted for each test, so their areas, pages, routes and list
+ * entries are live.
  */
 class PermissionCoverageTest extends StoreSuiteAjaxTestCase {
 
 	/**
 	 * Modules whose requests are on the list.
 	 */
-	const MODULES = array( 'customers', 'inventory-manager', 'employee-manager', 'product-reviews' );
+	const MODULES = array( 'customers', 'inventory-manager', 'employee-manager', 'product-reviews', 'edit-history' );
 
 	/**
 	 * What a REST handler returns once the test stops it after the check.
@@ -63,6 +63,7 @@ class PermissionCoverageTest extends StoreSuiteAjaxTestCase {
 		\PluginizeLab\StoreSuite\Modules\Customers\Installer::install();
 		\PluginizeLab\StoreSuite\Modules\InventoryManager\Installer::install();
 		\PluginizeLab\StoreSuite\Modules\EmployeeManager\Installer::install();
+		\PluginizeLab\StoreSuite\Modules\EditHistory\Installer::install();
 		if ( class_exists( '\WC_Advanced_Shipment_Tracking_Install' ) ) {
 			\WC_Advanced_Shipment_Tracking_Install::get_instance()->create_shippment_tracking_table();
 		}
@@ -669,7 +670,62 @@ class PermissionCoverageTest extends StoreSuiteAjaxTestCase {
 			'@draft_order'      => $draft->get_id(),
 			'@order_note'       => $order->add_order_note( 'Packed.' ),
 			'@draft_order_note' => $draft->add_order_note( 'Started.' ),
+			'@product_edit'     => $this->create_product_edit(),
+			'@order_edit'       => $this->create_order_edit( 'processing' ),
+			'@refunded_edit'    => $this->create_order_edit( 'refunded' ),
 		);
+	}
+
+	/**
+	 * An Edit history entry of a product, made by a store owner.
+	 *
+	 * @return int Entry ID.
+	 */
+	private function create_product_edit() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'shop_manager' ) ) );
+		$entry_id = \PluginizeLab\StoreSuite\Modules\EditHistory\EntryRepository::record(
+			'inline_edit',
+			'product',
+			'Beanie',
+			array(
+				array(
+					'object_id' => self::factory()->product->create()->get_id(),
+					'field'     => 'status',
+					'old_value' => 'draft',
+					'new_value' => 'publish',
+				),
+			)
+		);
+		wp_set_current_user( 0 );
+
+		return $entry_id;
+	}
+
+	/**
+	 * An Edit history entry of an order, made by a store owner.
+	 *
+	 * @param string $old_status Status an undo sets the order back to.
+	 * @return int Entry ID.
+	 */
+	private function create_order_edit( $old_status ) {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'shop_manager' ) ) );
+		$order_id = self::factory()->order->create( array( 'status' => 'completed' ) )->get_id();
+		$entry_id = \PluginizeLab\StoreSuite\Modules\EditHistory\EntryRepository::record(
+			'bulk_status_change',
+			'order',
+			"Order #{$order_id}",
+			array(
+				array(
+					'object_id' => $order_id,
+					'field'     => 'status',
+					'old_value' => $old_status,
+					'new_value' => 'completed',
+				),
+			)
+		);
+		wp_set_current_user( 0 );
+
+		return $entry_id;
 	}
 
 	/**

@@ -24,12 +24,32 @@ Every order appears here, newest first.
 
 At the bottom you'll see the total count (for example, *"Showing 1 to 11 of 50"*) and page controls.
 
-### Searching and quick filtering
+The buttons above the list are **Add Order**, **Export**, **Saved filters**, **Columns**, and **Filter**. On most screens all but the first show only an icon to save space. Hover over one to see its name.
 
-- Type into the **Search Order** box and click **Search** to find an order by number or customer.
-- The dropdown next to the search box (set to **All** by default) lets you quickly limit the list by status.
+### Searching and acting on an order
+
+- Type into the **Search Order** box and click **Search**. The dropdown next to it chooses where to look: **Order ID**, **Customer Email**, **Customers**, **Products**, or **All** of them. Any filters you've set stay in place.
 - The **⋯** menu at the end of each row lets you open or act on that order.
-- Select rows with the checkboxes and use **Bulk actions → Apply** to update several orders at once.
+
+### Choosing which columns you see
+
+Click **Columns** and untick the ones you don't need. StoreSuite remembers your choice for this list, on every device you sign in on, and your teammates keep their own view. **Order** always stays. Columns added by other features, such as **Shipment Tracking**, are in the menu too.
+
+### Updating several orders at once
+
+![The result of a bulk status change on the Orders list](screenshots/screenshot-86.png)
+
+Tick the orders you want, pick an action from **Bulk actions**, and click **Apply**:
+
+- **Change status to processing**, **on-hold**, **completed**, or **cancelled**
+- **Move to Trash**
+- **Export** — download the ticked orders (see [Exporting Orders](#exporting-orders))
+
+When it's done, a message above the list tells you how many orders were updated. Orders that already had that status are counted as skipped. Your search and filters stay as they were, so you can carry on with the next batch.
+
+Changing a status in bulk is the same as changing it on each order, so WooCommerce sends any emails that go with it.
+
+> **Tip:** Picked the wrong status? With the **Edit History** module on, the message has an **Undo** button that puts the old statuses back. That's a status change too, so WooCommerce sends any emails for the old status again. See [Edit History](../edit-history/edit-history.md).
 
 ---
 
@@ -41,12 +61,47 @@ Click **Filter** at the top right and a panel slides in with more precise contro
 
 - **Order Status** — show only orders in a specific state.
 - **Registered Customer** — narrow to a single customer's orders.
-- **Sales Channel** — filter by where the order came from.
-- **Date** — limit to a date range.
+- **Sales Channel** — filter by where the order came from: **Admin**, **Checkout**, or **Point of Sale**.
+- **Shipping Method** — for example, only the local pickups.
+- **Coupon Used** — orders placed with one coupon. Type its full code.
+- **Payment Method** — every payment method your store knows, including ones you've since switched off.
+- **Created from** / **Created to** — orders placed in a period. Fill in both, or leave one open.
 
-Click **Apply Filters** to narrow the list, or **Reset** to clear everything.
+Click **Apply Filters** to narrow the list, or **Reset** to clear everything. Your filters stay on while you search and move through the pages. They're part of the page's address, so you can bookmark a filtered list.
 
-> **Tip:** Filtering by **Processing** status is the fastest way to see exactly what still needs to be packed and shipped.
+### Saving filters you use often
+
+Filter or search the list, click **Saved filters**, type a **Name**, and click **Save current filters**. From then on that view is one click away in the same menu. Saved filters are private to your account, and you can keep up to 20 for this list. The **✕** next to a name deletes it.
+
+> **Tip:** Filtering by **Processing** status is the fastest way to see exactly what still needs to be packed and shipped. Save it as *To pack* and it's the first thing you open each morning.
+
+---
+
+## Exporting Orders
+
+![The order export window](screenshots/screenshot-87.png)
+
+Need your orders in a spreadsheet, for your accountant or a courier? Click **Export** above the list and choose what goes in the file:
+
+| Field | What to choose |
+|-------|----------------|
+| **Which columns should be exported?** | Pick the columns you need, or leave it empty for all of them: order details, billing and shipping address, payment and shipping method, items, coupons, totals, and more |
+| **Which order statuses should be exported?** | Pick one or more, or leave it empty for every status |
+| **Created from** / **Created to** | Limit the file to orders placed in a period |
+
+Click **Generate CSV** and keep the page open while the progress bar fills. The file downloads by itself when it's ready.
+
+To export particular orders instead, tick them in the list and choose **Bulk actions → Export**. The window then says how many orders you picked. The statuses and dates don't apply to them, and only the columns are yours to choose. **clear your selection** takes you back to exporting all orders.
+
+A few things to know:
+
+- Each order is one row, newest first. Its products are listed together in the **Items** column, for example *Blue Mug [MUG-1] × 2*.
+- The search and filters on the list don't change the export. Use the fields in the window for that.
+- Refunds don't get a row of their own.
+- The file holds the orders that matched when you clicked **Generate CSV**, even if some change while it is being made. Orders placed after that are not in it.
+- A file you never download is deleted from your site within a few hours.
+
+> **Good to know:** The file holds your customers' names, addresses, emails, and phone numbers, so store and share it with care. Team members need the **Orders → Export** permission. Among the ready-made roles, only **Shop Manager** has it.
 
 ---
 
@@ -156,7 +211,7 @@ The same **Shipment Tracking** card sits in the right-hand column of the **Edit 
 
 ![Shipment Tracking column in the orders list](screenshots/screenshot-54.png)
 
-The orders list gains a **Shipment Tracking** column. Each shipment gets its own small block showing the carrier, the tracking number as a link to the carrier's tracking page, the date it shipped, and who added it and from where. When an order has more than one shipment, the first is shown and the rest fold away behind a **Show more shipments** link; click it to open them and **Show less** to fold them back. To add tracking without opening the order, open the **⋯** menu at the end of the row and choose **Add Tracking**; the same form appears.
+The orders list gains a **Shipment Tracking** column, which you can hide under **Columns**. Each shipment gets its own small block showing the carrier, the tracking number as a link to the carrier's tracking page, the date it shipped, and who added it and from where. When an order has more than one shipment, the first is shown and the rest fold away behind a **Show more shipments** link; click it to open them and **Show less** to fold them back. To add tracking without opening the order, open the **⋯** menu at the end of the row and choose **Add Tracking**; the same form appears.
 
 > **Good to know:** Carriers, tracking emails and extra order statuses such as *Partially Shipped* are set up by an administrator under **WooCommerce → Shipment Tracking** in the WordPress admin. If the carrier you need is missing from the list, ask an administrator to enable it there. The Pro edition of the plugin is not supported in the dashboard yet.
 

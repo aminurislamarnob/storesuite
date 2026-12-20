@@ -1076,7 +1076,7 @@
 								if ( suiteModal && $bulkEditModal.length ) {
 									suiteModal.close( $bulkEditModal );
 								}
-								Swal.fire( {
+								var bulkResultDialog = {
 									icon: 'success',
 									title: bulkEditConfig.success_title,
 									text:
@@ -1086,9 +1086,27 @@
 											: '',
 									confirmButtonText:
 										storeSuiteFormHandler.i18n.ok_button,
-								} ).then( function () {
-									window.location.reload();
-								} );
+								};
+								// With what `storesuite_dashboard_edit_response`
+								// added, and the options of the dialog that
+								// reports the edit, which a listener may extend.
+								document.dispatchEvent(
+									new window.CustomEvent(
+										'storesuite:dashboard-edit',
+										{
+											detail: $.extend(
+												{},
+												bulkSaveResponse.data,
+												{ dialog: bulkResultDialog }
+											),
+										}
+									)
+								);
+								Swal.fire( bulkResultDialog ).then(
+									function () {
+										window.location.reload();
+									}
+								);
 							} else {
 								var bulkSaveErrorMessage;
 								if ( bulkSaveResponse.data ) {

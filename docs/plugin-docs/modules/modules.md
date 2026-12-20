@@ -1,6 +1,6 @@
 # Opt-In Modules in StoreSuite
 
-Every store works a little differently. StoreSuite ships extra workspaces — **Customer CRM**, **Inventory Manager**, **Employee Manager**, and **Product Reviews** — as **opt-in modules**. They start switched off on a fresh install, so your dashboard stays focused on the tools your team actually uses.
+Every store works a little differently. StoreSuite ships extra workspaces — **Customer CRM**, **Edit History**, **Employee Manager**, **Inventory Manager**, and **Product Reviews** — as **opt-in modules**. They start switched off on a fresh install, so your dashboard stays focused on the tools your team actually uses.
 
 To manage them, go to **WooCommerce → StoreSuite** in the WordPress admin and open the **Modules** tab at the top.
 
@@ -17,6 +17,7 @@ Each module appears as a card with its name, version, a short summary of what it
 | Module | What it adds to your dashboard |
 |--------|--------------------------------|
 | **Customer CRM** | A **Customers** directory for registered and guest buyers, full customer profiles, order history, reusable tags, private notes, and CSV export ([Customer CRM guide](../customers/customers.md)) |
+| **Edit History** | A **History** page with the old and new value of every inline and bulk edit of products and every bulk status change of orders, and an **Undo** button for each ([Edit History guide](../edit-history/edit-history.md)) |
 | **Employee Manager** | A **Team** workspace for staff accounts, predefined and custom roles, granular permissions, a frontend **Team Login** page, and an activity log ([Team & Permissions guide](../team/team.md)) |
 | **Inventory Manager** | An **Inventory** workspace with a central **Stock list** (managed and unmanaged products), inline and bulk stock edits, low-stock alerts, CSV export, and a **Movement log** ([Inventory Manager guide](../inventory/inventory.md)) |
 | **Product Reviews** | A **Reviews** workspace with a store rating summary, live pending badge, slide-over moderation panel, official store replies, and **Ratings by product** ([Product Reviews guide](../reviews/reviews.md)) |
@@ -41,6 +42,7 @@ When you turn **Employee Manager** off, StoreSuite asks you to confirm first, be
 Once a module is **Active**, click the **Settings** button on its card to jump straight to its configuration under **Settings**:
 
 - **Customer CRM** opens **Settings → Customers** (and adds **Customers Per Page** under **Settings → Pagination**).
+- **Edit History** opens **Settings → Edit History**.
 - **Inventory Manager** opens **Settings → Inventory**.
 - **Employee Manager** opens **Settings → Team**.
 - **Product Reviews** opens **Settings → Pagination** where **Reviews Per Page** lives.
