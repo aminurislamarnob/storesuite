@@ -137,6 +137,7 @@ class PermissionList {
 			'storesuite_add_coupon'                  => 'coupons.create',
 			'storesuite_edit_coupon'                 => 'coupons.edit',
 			'storesuite_delete_coupon'               => 'coupons.delete',
+			'storesuite_duplicate_coupon'            => 'coupons.create',
 			'storesuite_bulk_edit_coupons'           => 'coupons.edit',
 			'storesuite_bulk_trash_coupons'          => 'coupons.delete',
 			// Categories, tags, brands and attributes.

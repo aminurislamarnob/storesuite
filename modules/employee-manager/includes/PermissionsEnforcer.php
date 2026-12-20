@@ -354,6 +354,7 @@ class PermissionsEnforcer {
 			'storesuite_add_coupon'                  => 'coupons',
 			'storesuite_edit_coupon'                 => 'coupons',
 			'storesuite_delete_coupon'               => 'coupons',
+			'storesuite_duplicate_coupon'            => 'coupons',
 			'storesuite_bulk_edit_coupons'           => 'coupons',
 			'storesuite_bulk_trash_coupons'          => 'coupons',
 			// Categories, tags, brands and attributes.
