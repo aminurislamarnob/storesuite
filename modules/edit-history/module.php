@@ -16,6 +16,7 @@ require_once __DIR__ . '/includes/Installer.php';
 require_once __DIR__ . '/includes/Settings.php';
 require_once __DIR__ . '/includes/TrackedObject.php';
 require_once __DIR__ . '/includes/ProductFields.php';
+require_once __DIR__ . '/includes/OrderStatus.php';
 require_once __DIR__ . '/includes/ObjectTypes.php';
 require_once __DIR__ . '/includes/EntryRepository.php';
 require_once __DIR__ . '/includes/Recorder.php';

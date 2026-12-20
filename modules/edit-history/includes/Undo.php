@@ -40,6 +40,18 @@ class Undo {
 	}
 
 	/**
+	 * Whether to offer the current user to undo an entry: they may, and it is
+	 * not undone yet.
+	 *
+	 * @param object   $entry   Entry row.
+	 * @param object[] $changes Its change rows.
+	 * @return bool
+	 */
+	public static function is_offered( $entry, array $changes ) {
+		return null === $entry->undone_at && self::is_allowed( $entry, $changes );
+	}
+
+	/**
 	 * Undo an entry: each change whose field still holds the value the entry
 	 * wrote goes back to its old value, the others are skipped.
 	 *

@@ -48,9 +48,10 @@ defined( 'ABSPATH' ) || exit;
  * `@draft_order` (a new, never saved order), `@order_note` and
  * `@draft_order_note` (a note on each), `@customer` (a customer's user ID),
  * `@customer_profile` (the same kind of account as the Customers routes name
- * it, `r-{ID}`), `@employee` (a staff member's user ID) and `@product_edit`
- * (an Edit history entry of a product, made by a store owner). A requirement
- * is one of:
+ * it, `r-{ID}`), `@employee` (a staff member's user ID), `@product_edit` and
+ * `@order_edit` (an Edit history entry of a product and of an order, made by a
+ * store owner) and `@refunded_edit` (one of an order that was refunded
+ * before). A requirement is one of:
  *
  * - `'products.view'`                                   one area and action;
  * - `array( 'any' => array( 'products.create', ... ) )`  any of several;

@@ -4,6 +4,15 @@
 	color: var(--storesuite-text-color);
 }
 
+.storesuite-history-back {
+	margin: 0 0 16px;
+}
+
+.storesuite-history-more {
+	margin: 10px 0 0;
+	color: var(--storesuite-text-color);
+}
+
 /* Fills the cell, also where list tables turn into stacked cards. */
 .storesuite-history-edit {
 	flex: 1 1 auto;
@@ -86,6 +95,23 @@
 	white-space: nowrap;
 }
 
+/* Orders list: Undo beside the lines of the bulk action's result. */
+.storesuite-bulk-edit-feedback:has(> .storesuite-history-undo) {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	align-items: center;
+	column-gap: 16px;
+}
+
+.storesuite-bulk-edit-feedback > .storesuite-history-undo {
+	grid-column: 2;
+	grid-row: 1;
+}
+
+.storesuite-bulk-edit-feedback-line + .storesuite-bulk-edit-feedback-line + .storesuite-history-undo {
+	grid-row: 1 / span 2;
+}
+
 /* Product edit page: the Edit History card. */
 .storesuite-history-scroll {
 	max-height: 420px;
@@ -135,6 +161,11 @@
 
 .storesuite-history-link:hover {
 	text-decoration: underline;
+}
+
+.storesuite-history-back .storesuite-history-link,
+.storesuite-history-more .storesuite-history-link {
+	margin-top: 0;
 }
 
 /* The accent is too dark to read on the dark card. */

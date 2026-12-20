@@ -84,10 +84,11 @@ class HistoryPage {
 	/**
 	 * The entries of this page.
 	 *
-	 * @return array[] Each with `id`, `action`, `summary`, `who`, `time` (ISO 8601), `when`, `fields` (names of the
-	 *                 changed fields), `change_count`, `undone` (whether it was undone), `can_undo` (whether the user may
-	 *                 undo it), `all_url` (address with all its changes, empty when they are all here), and `objects`:
-	 *                 per changed record its `name`, `url` (empty for none) and `changes` (`field`, `old`, `new`).
+	 * @return array[] Each with `id`, `object_type`, `action`, `summary`, `who`, `time` (ISO 8601), `when`, `fields`
+	 *                 (names of the changed fields), `change_count`, `undone` (whether it was undone), `can_undo`
+	 *                 (whether the user may undo it), `all_url` (address with all its changes, empty when they are all
+	 *                 here), and `objects`: per changed record its `name`, `url` (empty for none) and `changes`
+	 *                 (`field`, `old`, `new`).
 	 */
 	public function rows() {
 		$entries = $this->entries();
@@ -160,12 +161,13 @@ class HistoryPage {
 
 		return self::byline( $entry ) + array(
 			'id'           => (int) $entry->id,
+			'object_type'  => $entry->object_type,
 			'action'       => self::action_label( $entry->action ),
 			'summary'      => $entry->summary,
 			'change_count' => (int) $entry->change_count,
 			'fields'       => array_values( $fields ),
 			'undone'       => null !== $entry->undone_at,
-			'can_undo'     => null === $entry->undone_at && Undo::is_allowed( $entry, $changes ),
+			'can_undo'     => Undo::is_offered( $entry, $changes ),
 		);
 	}
 
@@ -234,9 +236,10 @@ class HistoryPage {
 	 */
 	private static function action_label( $action ) {
 		$labels = array(
-			'inline_edit' => __( 'Inline edit', 'storesuite' ),
-			'bulk_edit'   => __( 'Bulk edit', 'storesuite' ),
-			Undo::ACTION  => __( 'Undo', 'storesuite' ),
+			'inline_edit'        => __( 'Inline edit', 'storesuite' ),
+			'bulk_edit'          => __( 'Bulk edit', 'storesuite' ),
+			'bulk_status_change' => __( 'Bulk status change', 'storesuite' ),
+			Undo::ACTION         => __( 'Undo', 'storesuite' ),
 		);
 
 		return $labels[ $action ] ?? $action;

@@ -76,9 +76,12 @@ class HistoryPageTest extends StoreSuiteTestCase {
 		$this->edited_product( 'Beanie' );
 
 		$this->sign_in_as_staff( 'history.view', 'orders.view' );
+		$this->assertStringNotContainsString( 'Beanie', $this->history_page() );
+
+		$this->sign_in_as_staff( 'history.view', 'coupons.view' );
 		$html = $this->history_page();
 		$this->assertStringNotContainsString( 'Beanie', $html );
-		$this->assertStringContainsString( 'Your role does not include viewing the products these edits are about.', $html );
+		$this->assertStringContainsString( 'Your role does not include viewing the products or orders these edits are about.', $html );
 
 		$this->sign_in_as_staff( 'history.view', 'products.view' );
 		$this->assertSame( 'Beanie', $this->history_entries()[0]['summary'] );
@@ -256,12 +259,16 @@ class HistoryPageTest extends StoreSuiteTestCase {
 	public function test_the_undo_script_loads_where_an_edit_can_be_undone() {
 		$this->assertTrue( $this->visit_loads_undo( 'edit-history' ) );
 		$this->assertTrue( $this->visit_loads_undo( 'products' ) );
+		$this->assertTrue( $this->visit_loads_undo( 'orders' ) );
+		$this->assertStringContainsString( 'the WooCommerce emails and stock changes for that status run again.', wp_scripts()->get_data( 'storesuite-edit-history', 'data' ) );
 		$this->assertFalse( $this->visit_loads_undo( 'coupons' ) );
 
-		$this->sign_in_as_staff( 'products.view', 'products.edit' );
+		$this->sign_in_as_staff( 'products.view', 'products.edit', 'orders.view' );
 		$this->assertTrue( $this->visit_loads_undo( 'products' ) );
+		$this->assertFalse( $this->visit_loads_undo( 'orders' ) );
 
-		$this->sign_in_as_staff( 'products.view' );
+		$this->sign_in_as_staff( 'orders.view', 'orders.edit', 'products.view' );
+		$this->assertTrue( $this->visit_loads_undo( 'orders' ) );
 		$this->assertFalse( $this->visit_loads_undo( 'products' ) );
 	}
 }
