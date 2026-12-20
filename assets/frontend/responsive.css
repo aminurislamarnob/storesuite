@@ -438,8 +438,19 @@
 		transform: none;
 	}
 
+	.storesuite-inline-editing::before {
+		visibility: visible;
+	}
+
+	/* Over the value, at the end of the card's row. */
+	.storesuite-inline-editor {
+		right: 0;
+		left: auto;
+		max-width: 100%;
+	}
+
 	.storesuite-inline-editor:has( .storesuite-inline-editor-field ) {
-		min-width: 0;
+		width: 100%;
 	}
 
 	.storesuite-list-table tr.storesuite-list-row td.check-column {
