@@ -31,6 +31,7 @@ class OrderManager {
 	 *     @type string $order_channel Filter by sales channel (online, pos).
 	 *     @type string $date_from Filter by creation date: first day (YYYY-MM-DD).
 	 *     @type string $date_to Filter by creation date: last day (YYYY-MM-DD).
+	 *     @type string $payment_method Filter by payment gateway ID.
 	 *     @type string $m WooCommerce-style month filter in YYYYMM format, used when there is no date range.
 	 * }
 	 * @return object
@@ -85,6 +86,12 @@ class OrderManager {
 			$args['date_created'] = '<=' . $date_range['to'];
 		}
 
+		// Filter by payment method, ignoring one the store does not have.
+		$payment_method = $filters['payment_method'] ?? '';
+		if ( is_string( $payment_method ) && isset( $this->get_payment_method_options()[ $payment_method ] ) ) {
+			$args['payment_method'] = $payment_method;
+		}
+
 		// Filter by sales channel (using WooCommerce created_via arg; supports comma-separated values)
 		if ( ! empty( $order_channel ) ) {
 			$created_via         = array_map( 'trim', explode( ',', sanitize_text_field( wp_unslash( $order_channel ) ) ) );
@@ -131,6 +138,23 @@ class OrderManager {
 			&& checkdate( (int) $parts[2], (int) $parts[3], (int) $parts[1] );
 
 		return $is_day ? $value : '';
+	}
+
+	/**
+	 * Get the payment methods orders can be filtered by: every registered
+	 * gateway, since past orders may have used one that is now disabled.
+	 *
+	 * @return array<string,string> Gateway ID => label.
+	 */
+	public function get_payment_method_options() {
+		$options = array();
+
+		foreach ( WC()->payment_gateways()->payment_gateways() as $id => $gateway ) {
+			$titles         = array( $gateway->get_title(), $gateway->get_method_title(), $id );
+			$options[ $id ] = current( array_filter( array_map( 'wp_strip_all_tags', $titles ) ) );
+		}
+
+		return $options;
 	}
 
 	/**

@@ -133,24 +133,41 @@ class OrderFiltersTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The filter drawer's fields and the value each one holds.
+	 * The filter drawer's fields.
+	 *
+	 * @param string $html Page HTML.
+	 * @return array<string,\DOMElement> Field name => element.
+	 */
+	private function drawer_fields( $html ) {
+		$document = new \DOMDocument();
+		$document->loadHTML( '<?xml encoding="utf-8"?>' . $html, LIBXML_NOERROR );
+		$fields = array();
+
+		foreach ( ( new \DOMXPath( $document ) )->query( '//*[@id="storesuite-order-filter-offcanvas"]//*[@name]' ) as $field ) {
+			$fields[ $field->getAttribute( 'name' ) ] = $field;
+		}
+
+		return $fields;
+	}
+
+	/**
+	 * The value each filter drawer field holds.
 	 *
 	 * @param string $html Page HTML.
 	 * @return array<string,string> Field name => value.
 	 */
 	private function drawer_values( $html ) {
-		$document = new \DOMDocument();
-		$document->loadHTML( '<?xml encoding="utf-8"?>' . $html, LIBXML_NOERROR );
-		$xpath  = new \DOMXPath( $document );
-		$values = array();
-
-		foreach ( $xpath->query( '//*[@id="storesuite-order-filter-offcanvas"]//*[@name]' ) as $field ) {
-			$option = $xpath->query( './/option[@selected]', $field )->item( 0 );
-
-			$values[ $field->getAttribute( 'name' ) ] = ( $option ? $option : $field )->getAttribute( 'value' );
-		}
-
-		return $values;
+		return array_map(
+			static function ( $field ) {
+				foreach ( $field->getElementsByTagName( 'option' ) as $option ) {
+					if ( $option->hasAttribute( 'selected' ) ) {
+						return $option->getAttribute( 'value' );
+					}
+				}
+				return $field->getAttribute( 'value' );
+			},
+			$this->drawer_fields( $html )
+		);
 	}
 
 	/**
@@ -328,5 +345,146 @@ class OrderFiltersTest extends WP_UnitTestCase {
 		);
 
 		$this->assertSame( array( $march ), $this->listed_orders( $html ) );
+	}
+
+	/**
+	 * @dataProvider order_storages
+	 *
+	 * @param string $hpos 'yes' for high-performance order storage.
+	 */
+	public function test_a_payment_method_lists_the_orders_paid_with_it( $hpos ) {
+		$this->use_order_storage( $hpos );
+		$cod = $this->create_order( '2026-01-10 12:00:00', array( 'payment_method' => 'cod' ) );
+		$this->create_order( '2026-01-11 12:00:00', array( 'payment_method' => 'bacs' ) );
+		$this->create_order( '2026-01-12 12:00:00' );
+
+		$this->assertSame( array( $cod ), $this->listed_orders( $this->open_orders( array( 'payment_method' => 'cod' ) ) ) );
+	}
+
+	public function test_the_drawer_offers_registered_payment_methods_enabled_or_not() {
+		$this->assertSame( 'no', WC()->payment_gateways()->payment_gateways()['bacs']->enabled );
+		add_filter(
+			'woocommerce_gateway_title',
+			static function ( $title, $id ) {
+				$titles = array(
+					'cod'    => 'Pay the <em>courier</em>',
+					'cheque' => '',
+				);
+				return $titles[ $id ] ?? $title;
+			},
+			10,
+			2
+		);
+
+		$html   = $this->open_orders( array( 'payment_method' => 'bacs' ) );
+		$select = $this->drawer_fields( $html )['payment_method'];
+		$offers = array();
+		foreach ( $select->getElementsByTagName( 'option' ) as $option ) {
+			$offers[ $option->getAttribute( 'value' ) ] = $option->textContent;
+		}
+
+		$this->assertSame( 'All payment methods', $offers[''] );
+		$this->assertSame( 'Pay the courier', $offers['cod'] );
+		$this->assertSame( 'Direct bank transfer', $offers['bacs'], 'A disabled one.' );
+		$this->assertSame( 'Check payments', $offers['cheque'], 'One without a title for customers.' );
+		$this->assertSame( 'bacs', $this->drawer_values( $html )['payment_method'], 'The one in use is selected.' );
+	}
+
+	public function test_an_unknown_payment_method_is_ignored() {
+		$order = $this->create_order( '2026-01-10 12:00:00', array( 'payment_method' => 'removed_gateway' ) );
+		$other = $this->create_order( '2026-01-09 12:00:00', array( 'payment_method' => 'cod' ) );
+
+		foreach ( array( array( 'payment_method' => 'removed_gateway' ), array( 'payment_method[]' => 'cod' ) ) as $address ) {
+			$html = $this->open_orders( $address );
+
+			$this->assertSame( array( $order, $other ), $this->listed_orders( $html ) );
+			$this->assertSame( '', $this->drawer_values( $html )['payment_method'] );
+		}
+	}
+
+	/**
+	 * Each of the other orders misses exactly one of the filters.
+	 */
+	public function test_the_filters_combine_with_the_other_filters_and_search() {
+		$this->use_order_storage( 'yes' );
+		$customer_id = self::factory()->user->create( array( 'role' => 'customer' ) );
+		$wanted      = array(
+			'status'         => 'processing',
+			'customer_id'    => $customer_id,
+			'created_via'    => 'admin',
+			'payment_method' => 'cod',
+			'billing_email'  => 'wanted@example.com',
+		);
+		$match       = $this->create_order( '2026-01-10 12:00:00', $wanted );
+		$this->create_order( '2026-01-20 12:00:00', $wanted );
+		$this->create_order( '2026-01-10 12:00:00', array_merge( $wanted, array( 'payment_method' => 'bacs' ) ) );
+		$this->create_order( '2026-01-10 12:00:00', array_merge( $wanted, array( 'status' => 'completed' ) ) );
+		$this->create_order( '2026-01-10 12:00:00', array_merge( $wanted, array( 'customer_id' => 0 ) ) );
+		$this->create_order( '2026-01-10 12:00:00', array_merge( $wanted, array( 'created_via' => 'pos-rest-api' ) ) );
+		$this->create_order( '2026-01-10 12:00:00', array_merge( $wanted, array( 'billing_email' => 'other@example.com' ) ) );
+
+		$html = $this->open_orders(
+			array(
+				'date_from'      => '2026-01-09',
+				'date_to'        => '2026-01-11',
+				'payment_method' => 'cod',
+				'order_status'   => 'processing',
+				'_customer_user' => (string) $customer_id,
+				'order_channel'  => 'admin',
+				'search_by'      => 'wanted@example.com',
+				'search-filter'  => 'customer_email',
+			)
+		);
+
+		$this->assertSame( array( $match ), $this->listed_orders( $html ) );
+	}
+
+	public function test_the_drawer_keeps_the_search() {
+		$drawer = $this->drawer_values(
+			$this->open_orders(
+				array(
+					'search_by'     => 'Jane "JD" Doe',
+					'search-filter' => 'customers',
+				)
+			)
+		);
+		$this->assertSame( 'Jane "JD" Doe', $drawer['search_by'] );
+		$this->assertSame( 'customers', $drawer['search-filter'] );
+
+		$drawer = $this->drawer_values( $this->open_orders() );
+		$this->assertArrayNotHasKey( 'search_by', $drawer );
+		$this->assertArrayNotHasKey( 'search-filter', $drawer );
+	}
+
+	public function test_staff_with_orders_view_use_the_filters_under_the_same_customer_rule() {
+		$owner_id    = get_current_user_id();
+		$customer_id = self::factory()->user->create( array( 'role' => 'customer' ) );
+		$cod         = array( 'payment_method' => 'cod' );
+		$owners      = $this->create_order( '2026-01-10 12:00:00', array_merge( $cod, array( 'customer_id' => $owner_id ) ) );
+		$customers   = $this->create_order( '2026-01-09 12:00:00', array_merge( $cod, array( 'customer_id' => $customer_id ) ) );
+		$this->create_order( '2026-01-10 12:00:00', array( 'payment_method' => 'bacs' ) );
+		$this->create_order( '2026-01-20 12:00:00', $cod );
+		$filters = array(
+			'date_to'        => '2026-01-11',
+			'payment_method' => 'cod',
+		);
+
+		$this->sign_in_as_staff( 'orders.view' );
+
+		$html = $this->open_orders( $filters );
+		$this->assertSame( array( $owners, $customers ), $this->listed_orders( $html ) );
+		$this->assertSame( '2026-01-11', $this->drawer_values( $html )['date_to'] );
+		$this->assertSame( 'cod', $this->drawer_values( $html )['payment_method'] );
+
+		$this->assertSame(
+			array( $customers ),
+			$this->listed_orders( $this->open_orders( $filters + array( '_customer_user' => (string) $customer_id ) ) ),
+			'Staff filter by a customer account.'
+		);
+		$this->assertSame(
+			array( $owners, $customers ),
+			$this->listed_orders( $this->open_orders( $filters + array( '_customer_user' => (string) $owner_id ) ) ),
+			'An account that is not a customer is still ignored for staff.'
+		);
 	}
 }
