@@ -31,8 +31,10 @@ class OrderManager {
 	 *     @type string $order_channel Filter by sales channel (online, pos).
 	 *     @type string $shipping_method Filter by shipping method type, such as flat_rate.
 	 *     @type string $coupon_code Filter by the code of a coupon the order used.
-	 *     @type string $m WooCommerce-style month filter in YYYYMM format.
-	 *     @type string $order_date Legacy presets for date range (today, week, month, quarter, year).
+	 *     @type string $date_from Filter by creation date: first day (YYYY-MM-DD).
+	 *     @type string $date_to Filter by creation date: last day (YYYY-MM-DD).
+	 *     @type string $payment_method Filter by payment gateway ID.
+	 *     @type string $m WooCommerce-style month filter in YYYYMM format, used when there is no date range.
 	 * }
 	 * @return object
 	 */
@@ -53,7 +55,6 @@ class OrderManager {
 		$order_status  = isset( $filters['order_status'] ) ? $filters['order_status'] : '';
 		$customer_id   = isset( $filters['_customer_user'] ) ? (int) $filters['_customer_user'] : 0;
 		$order_channel = isset( $filters['order_channel'] ) ? $filters['order_channel'] : '';
-		$order_month   = isset( $filters['m'] ) ? $filters['m'] : '';
 
 		$allowed_search_filters = array( 'order_id', 'customer_email', 'customers', 'products', 'all' );
 		if ( ! in_array( $search_filter, $allowed_search_filters, true ) ) {
@@ -77,18 +78,20 @@ class OrderManager {
 			$args['customer'] = $customer_id;
 		}
 
-		// Filter by month (WooCommerce-style "m" param: YYYYMM)
-		if ( ! empty( $order_month ) ) {
-			$year_month = sanitize_text_field( wp_unslash( $order_month ) );
-			if ( preg_match( '/^[0-9]{6}$/', $year_month ) ) {
-				$year  = (int) substr( $year_month, 0, 4 );
-				$month = (int) substr( $year_month, 4, 2 );
-				if ( $month >= 1 && $month <= 12 ) {
-					$start_date           = sprintf( '%04d-%02d-01', $year, $month );
-					$last_day_of_month    = gmdate( 'Y-m-t', gmmktime( 0, 0, 0, $month, 1, $year ) );
-					$args['date_created'] = $start_date . '...' . $last_day_of_month;
-				}
-			}
+		// Filter by creation date.
+		$date_range = $this->get_date_range( $filters );
+		if ( $date_range['from'] && $date_range['to'] ) {
+			$args['date_created'] = $date_range['from'] . '...' . $date_range['to'];
+		} elseif ( $date_range['from'] ) {
+			$args['date_created'] = '>=' . $date_range['from'];
+		} elseif ( $date_range['to'] ) {
+			$args['date_created'] = '<=' . $date_range['to'];
+		}
+
+		// Filter by payment method, ignoring one the store does not have.
+		$payment_method = $filters['payment_method'] ?? '';
+		if ( is_string( $payment_method ) && isset( $this->get_payment_method_options()[ $payment_method ] ) ) {
+			$args['payment_method'] = $payment_method;
 		}
 
 		// Filter by sales channel (using WooCommerce created_via arg; supports comma-separated values)
@@ -105,7 +108,65 @@ class OrderManager {
 	}
 
 	/**
+	 * The creation dates the filters ask for.
+	 *
+	 * An invalid date counts as not given. Without a date range the month of an
+	 * old link is used.
+	 *
+	 * @param array $filters Filter values, see get_all_orders().
+	 * @return array{from:string,to:string} First and last day as YYYY-MM-DD, each an empty string when open.
+	 */
+	public function get_date_range( array $filters ) {
+		$from = self::parse_day( $filters['date_from'] ?? '' );
+		$to   = self::parse_day( $filters['date_to'] ?? '' );
+
+		if ( ! $from && ! $to && preg_match( '/^(\d{4})(\d{2})$/D', (string) ( $filters['m'] ?? '' ), $month ) ) {
+			$from = self::parse_day( $month[1] . '-' . $month[2] . '-01' );
+			$to   = $from ? gmdate( 'Y-m-t', strtotime( $from . ' UTC' ) ) : '';
+		}
+
+		return array(
+			'from' => $from,
+			'to'   => $to,
+		);
+	}
+
+	/**
+	 * Read a day from a filter value.
+	 *
+	 * @param mixed $value Filter value.
+	 * @return string The day as YYYY-MM-DD, or an empty string when the value is not one.
+	 */
+	private static function parse_day( $value ) {
+		$is_day = is_string( $value )
+			&& preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/D', $value, $parts )
+			&& checkdate( (int) $parts[2], (int) $parts[3], (int) $parts[1] );
+
+		return $is_day ? $value : '';
+	}
+
+	/**
+	 * Get the payment methods orders can be filtered by: every registered
+	 * gateway, since past orders may have used one that is now disabled.
+	 *
+	 * @return array<string,string> Gateway ID => label.
+	 */
+	public function get_payment_method_options() {
+		$options = array();
+
+		foreach ( WC()->payment_gateways()->payment_gateways() as $id => $gateway ) {
+			$titles         = array( $gateway->get_title(), $gateway->get_method_title(), $id );
+			$options[ $id ] = current( array_filter( array_map( 'wp_strip_all_tags', $titles ) ) );
+		}
+
+		return $options;
+	}
+
+	/**
 	 * Get month options for date filter (WooCommerce-style), mirroring core list table.
+	 *
+	 * The filter drawer now has a date range. This stays for themes that
+	 * override its template with the earlier month dropdown.
 	 *
 	 * @return array
 	 */
