@@ -29,7 +29,7 @@ class Rewrites {
 		add_action( 'init', array( $this, 'add_endpoints' ) );
 		add_filter( 'query_vars', array( $this, 'add_query_vars' ), 0 );
 		add_filter( 'woocommerce_get_query_vars', array( $this, 'resolve_wocommerce_my_acc_query_conflict' ) );
-		add_filter( 'request', array( $this, 'keep_order_month_from_page_query' ) );
+		add_filter( 'request', array( $this, 'keep_month_from_dashboard_page_query' ) );
 		$this->init_query_vars();
 	}
 
@@ -93,20 +93,35 @@ class Rewrites {
 	}
 
 	/**
-	 * Keep the orders list's month filter (`m`) out of the query for the page itself.
+	 * Keep the orders list's month filter (`m`) out of the query for the dashboard page.
 	 *
-	 * WordPress reads `m` as the month a page was published in, so the dashboard
-	 * page is not found for any other month. The list reads it from the address.
+	 * WordPress reads `m` as the month a page was published in, so it would not
+	 * find the dashboard page. The list reads the month from the address.
 	 *
 	 * @param array $query_vars Requested query vars.
 	 * @return array
 	 */
-	public function keep_order_month_from_page_query( $query_vars ) {
-		if ( isset( $query_vars['orders'], $query_vars['pagename'] ) ) {
-			unset( $query_vars['m'] );
+	public function keep_month_from_dashboard_page_query( $query_vars ) {
+		if ( isset( $query_vars['m'], $query_vars['pagename'] ) && is_string( $query_vars['pagename'] ) ) {
+			$page = get_page_by_path( $query_vars['pagename'] );
+
+			if ( $page && $page->ID === $this->get_dashboard_page_id() ) {
+				unset( $query_vars['m'] );
+			}
 		}
 
 		return $query_vars;
+	}
+
+	/**
+	 * Get the dashboard page ID.
+	 *
+	 * @return int Page ID, below 1 when there is none.
+	 */
+	protected function get_dashboard_page_id() {
+		$page_id = (int) storesuite_get_option_by_key( 'storesuite_dashboard_page_id' );
+
+		return $page_id ? $page_id : (int) Helper::storesuite_get_page_id( 'myshopdashboard' );
 	}
 
 	/**
@@ -115,10 +130,7 @@ class Rewrites {
 	 * @return string
 	 */
 	protected function get_dashboard_page_slug() {
-		$page_id = (int) storesuite_get_option_by_key( 'storesuite_dashboard_page_id' );
-		if ( ! $page_id ) {
-			$page_id = (int) Helper::storesuite_get_page_id( 'myshopdashboard' );
-		}
+		$page_id = $this->get_dashboard_page_id();
 		if ( ! $page_id ) {
 			return 'storesuite-dashboard';
 		}

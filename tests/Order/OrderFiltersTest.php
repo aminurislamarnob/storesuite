@@ -278,6 +278,13 @@ class OrderFiltersTest extends WP_UnitTestCase {
 		);
 	}
 
+	public function test_the_month_of_other_pages_is_left_to_wordpress() {
+		$account = self::factory()->post->create_and_get( array( 'post_type' => 'page' ) );
+
+		$this->go_to( home_url( '/?pagename=' . $account->post_name . '&orders=&m=202602' ) );
+		$this->assertSame( '202602', get_query_var( 'm' ), 'WooCommerce has an orders endpoint on its account page too.' );
+	}
+
 	/**
 	 * Addresses and the date range their list and drawer use.
 	 *
