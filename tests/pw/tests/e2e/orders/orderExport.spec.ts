@@ -1,0 +1,127 @@
+import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
+import type { Page } from '@playwright/test';
+import { test, expect } from '../../../utils/test';
+import { MANAGER_STATE, STAFF_STATES } from '../../../utils/authStates';
+import { adminAuth, apiContext, createProductViaApi, parseJson } from '../../../utils/apiUtils';
+import { dashboardPath } from '../../../utils/testData';
+
+/**
+ * The Orders list's Export dialog: it builds a CSV file of the orders that
+ * match the chosen statuses and dates, and downloads it. The button is shown
+ * per role in access/staffRoles.spec.ts.
+ */
+
+/** Yesterday, so that the site's time zone makes no difference. */
+const YESTERDAY = new Date( Date.now() - 24 * 60 * 60 * 1000 ).toISOString().slice( 0, 10 );
+
+/**
+ * Open the Export dialog on the Orders list.
+ *
+ * @param page The page.
+ */
+async function openDialog( page: Page ) {
+	await page.goto( `${ dashboardPath }/orders/` );
+	await page.getByRole( 'button', { name: 'Export', exact: true } ).click();
+	const dialog = page.getByRole( 'dialog', { name: 'Export orders to a CSV file' } );
+	await expect( dialog ).toBeVisible();
+
+	return dialog;
+}
+
+for ( const [ who, storageState ] of [
+	[ 'a store owner', MANAGER_STATE ],
+	[ 'Shop Manager staff', STAFF_STATES.shopManager ],
+] ) {
+	test.describe( who, () => {
+		test.use( { storageState } );
+
+		test( 'downloads the orders of the chosen status and dates', async ( { page } ) => {
+			const api = await apiContext( adminAuth() );
+			const run = randomUUID();
+			const mug = `Export Mug ${ run }`;
+			const orderIds: number[] = [];
+			let productId = 0;
+
+			try {
+				productId = await createProductViaApi( mug, { sku: `EXP-${ run }` } );
+				for ( const [ status, name ] of [
+					[ 'failed', 'Older' ],
+					[ 'failed', 'Newer' ],
+					[ 'cancelled', 'Cancelled' ],
+				] ) {
+					const response = await api.post( '/wp-json/wc/v3/orders', {
+						data: {
+							status,
+							billing: { first_name: name, last_name: run },
+							line_items: [ { product_id: productId, quantity: 2 } ],
+						},
+					} );
+					expect( response.ok(), await response.text() ).toBeTruthy();
+					orderIds.push( ( await parseJson< { id: number } >( response ) ).id );
+				}
+
+				const dialog = await openDialog( page );
+				await dialog.getByLabel( 'Which order statuses should be exported?' ).selectOption( { label: 'Failed' } );
+				await dialog.getByLabel( 'Created from' ).fill( YESTERDAY );
+				const download = page.waitForEvent( 'download' );
+				await dialog.getByRole( 'button', { name: 'Generate CSV' } ).click();
+				const file = await download;
+
+				expect( file.suggestedFilename() ).toMatch( /^storesuite-order-export-\d{4}-\d{2}-\d{2}\.csv$/ );
+				const [ header, ...rows ] = ( await readFile( await file.path(), 'utf8' ) ).trim().split( '\n' );
+				expect( header ).toContain( '"Order ID","Order number",Status' );
+
+				// One row per order, newest first, with its products in one cell.
+				const mine = rows.filter( ( row ) => row.includes( run ) );
+				expect( mine ).toHaveLength( 2 );
+				expect( mine[ 0 ] ).toContain( `${ orderIds[ 1 ] },` );
+				expect( mine[ 1 ] ).toContain( `${ orderIds[ 0 ] },` );
+				expect( mine[ 0 ] ).toContain( `${ mug } [EXP-${ run }] × 2` );
+
+				// The dialog closes by itself once the download has started.
+				await expect( dialog ).toBeHidden();
+			} finally {
+				for ( const id of orderIds ) {
+					await api.delete( `/wp-json/wc/v3/orders/${ id }?force=true` );
+				}
+				if ( productId ) {
+					await api.delete( `/wp-json/wc/v3/products/${ productId }?force=true` );
+				}
+				await api.dispose();
+			}
+		} );
+	} );
+}
+
+test.describe( 'the Export dialog', () => {
+	test.use( { storageState: MANAGER_STATE } );
+
+	test( 'says why an export was refused and stays open', async ( { page } ) => {
+		await page.route( '**/admin-ajax.php', ( route ) =>
+			( route.request().postData() ?? '' ).includes( 'action=storesuite_order_export' )
+				? route.fulfill( { status: 400, json: { success: false, data: { error: 'Refused for this test.' } } } )
+				: route.continue()
+		);
+
+		const dialog = await openDialog( page );
+		const submit = dialog.getByRole( 'button', { name: 'Generate CSV' } );
+		await submit.click();
+
+		await expect( page.getByText( 'Refused for this test.' ) ).toBeVisible();
+		await page.getByRole( 'button', { name: 'OK', exact: true } ).click();
+		await expect( dialog ).toBeVisible();
+		await expect( submit ).toBeEnabled();
+	} );
+
+	test( 'gives focus back to its button when dismissed', async ( { page } ) => {
+		const dialog = await openDialog( page );
+		const button = page.locator( '[aria-controls="storesuite-order-export-modal"]:visible' );
+		await expect( button ).toHaveAttribute( 'aria-expanded', 'true' );
+
+		await page.keyboard.press( 'Escape' );
+		await expect( dialog ).toBeHidden();
+		await expect( button ).toHaveAttribute( 'aria-expanded', 'false' );
+		await expect( button ).toBeFocused();
+	} );
+} );

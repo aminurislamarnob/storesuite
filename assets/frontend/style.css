@@ -4748,7 +4748,8 @@ body:has(.storesuite-filter-offcanvas-overlay:not([hidden])) {
 }
 
 /* The browser's own date picker follows the dark theme. */
-[data-theme="dark"] .storesuite-filter-offcanvas input[type="date"] {
+[data-theme="dark"] .storesuite-filter-offcanvas input[type="date"],
+[data-theme="dark"] .storesuite-product-bulk-modal-dialog input[type="date"] {
   color-scheme: dark;
 }
 
@@ -6597,6 +6598,10 @@ body,
 }
 [data-theme="dark"] .storesuite-quick-edit-hr {
   border-top-color: var(--storesuite-border-color);
+}
+
+[data-theme="dark"] .storesuite-product-export-intro {
+  color: var(--storesuite-text-color-light);
 }
 
 /* Modal notices and warnings hardcode pale pastel fills. */

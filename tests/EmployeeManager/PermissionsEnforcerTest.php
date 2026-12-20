@@ -101,6 +101,16 @@ class PermissionsEnforcerTest extends WP_UnitTestCase {
 		$this->assertFalse( current_user_can( 'edit_others_shop_orders' ) );
 	}
 
+	public function test_exporting_orders_lends_reading_them_and_no_more() {
+		$this->sign_in_with( array( 'orders' => array( 'export' ) ) );
+
+		foreach ( array( 'storesuite_order_export', 'storesuite_download_order_csv' ) as $action ) {
+			$this->during( $action );
+			$this->assertTrue( current_user_can( 'read_private_shop_orders' ), $action );
+			$this->assertFalse( current_user_can( 'edit_shop_orders' ), $action );
+		}
+	}
+
 	public function test_no_woocommerce_caps_outside_dashboard_requests() {
 		$this->sign_in_with( array( 'products' => array( 'view', 'edit' ) ) );
 
