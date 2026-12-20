@@ -827,4 +827,51 @@ class ProductManager {
 
 		return $brands;
 	}
+
+	/**
+	 * Duplicate a product as a draft with WooCommerce's own duplicator.
+	 *
+	 * @param int $product_id Product to copy.
+	 * @return int|WP_Error ID of the copy, or why there is none.
+	 */
+	public function duplicate_product( $product_id ) {
+		$product = $product_id ? wc_get_product( $product_id ) : false;
+
+		if ( $product instanceof \WC_Product_Variation ) {
+			return new WP_Error( 'storesuite_product_variation', __( 'A variation cannot be duplicated on its own.', 'storesuite' ) );
+		}
+
+		if ( ! $product || 'trash' === $product->get_status() ) {
+			return new WP_Error( 'storesuite_product_not_found', __( 'Product not found', 'storesuite' ) );
+		}
+
+		if ( ! class_exists( 'WC_Admin_Duplicate_Product', false ) ) {
+			require_once WC_ABSPATH . 'includes/admin/class-wc-admin-duplicate-product.php';
+		}
+
+		try {
+			$copy = ( new \WC_Admin_Duplicate_Product() )->product_duplicate( $product );
+		} catch ( \Exception $e ) {
+			return new WP_Error( 'storesuite_product_not_duplicated', $e->getMessage() );
+		}
+
+		$copy_id = $copy->get_id();
+		if ( ! $copy_id ) {
+			return new WP_Error( 'storesuite_product_not_duplicated', __( 'The product could not be duplicated. Please try again.', 'storesuite' ) );
+		}
+
+		// WooCommerce's wp-admin action fires this after the duplicator ran;
+		// extensions copy their own product data on it.
+		do_action( 'woocommerce_product_duplicate', $copy, $product );
+
+		/**
+		 * Fires after a product was duplicated from the dashboard.
+		 *
+		 * @param int $copy_id    ID of the copy, a draft.
+		 * @param int $product_id ID of the product it was copied from.
+		 */
+		do_action( 'storesuite_product_duplicated', $copy_id, $product->get_id() );
+
+		return $copy_id;
+	}
 }

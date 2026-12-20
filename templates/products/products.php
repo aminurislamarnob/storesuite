@@ -170,6 +170,9 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 							</div>
 							<?php endif; ?>
 							<div class="col-auto">
+								<?php storesuite_get_template_part( 'shared/column-manager', '', array( 'list' => 'products' ) ); ?>
+							</div>
+							<div class="col-auto">
 								<button type="button" class="my-storesuite-button storesuite-filter-toggle" id="storesuite-filter-toggle" aria-label="<?php esc_attr_e( 'Filter', 'storesuite' ); ?>" aria-controls="storesuite-filter-offcanvas" aria-expanded="false">
 									<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
 										<path d="M1.5 1.5A.5.5 0 0 1 2 1h12a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-.128.334L10 8.692V13.5a.5.5 0 0 1-.342.474l-3 1A.5.5 0 0 1 6 14.5V8.692L1.628 3.834A.5.5 0 0 1 1.5 3.5zm1 .5v1.308l4.372 4.858A.5.5 0 0 1 7 8.5v5.306l2-.666V8.5a.5.5 0 0 1 .128-.334L13.5 3.308V2z"/>
@@ -231,14 +234,14 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 								</label>
 							</th>
 							<?php endif; ?>
-							<th><?php esc_html_e( 'Image', 'storesuite' ); ?></th>
-							<th<?php $storesuite_aria_sort( 'title' ); ?>><?php $storesuite_sort_link( 'title', __( 'Name', 'storesuite' ) ); ?></th>
-							<th><?php esc_html_e( 'Category', 'storesuite' ); ?></th>
-							<th><?php esc_html_e( 'Status', 'storesuite' ); ?></th>
-							<th<?php $storesuite_aria_sort( 'sku' ); ?>><?php $storesuite_sort_link( 'sku', __( 'SKU', 'storesuite' ) ); ?></th>
-							<th<?php $storesuite_aria_sort( 'stock' ); ?>><?php $storesuite_sort_link( 'stock', __( 'Stock', 'storesuite' ) ); ?></th>
-							<th<?php $storesuite_aria_sort( 'price' ); ?>><?php $storesuite_sort_link( 'price', __( 'Price', 'storesuite' ) ); ?></th>
-							<th><?php esc_html_e( 'Type', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'products', 'image' ); ?>><?php esc_html_e( 'Image', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'products', 'name' ); ?><?php $storesuite_aria_sort( 'title' ); ?>><?php $storesuite_sort_link( 'title', __( 'Name', 'storesuite' ) ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'products', 'category' ); ?>><?php esc_html_e( 'Category', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'products', 'status' ); ?>><?php esc_html_e( 'Status', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'products', 'sku' ); ?><?php $storesuite_aria_sort( 'sku' ); ?>><?php $storesuite_sort_link( 'sku', __( 'SKU', 'storesuite' ) ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'products', 'stock' ); ?><?php $storesuite_aria_sort( 'stock' ); ?>><?php $storesuite_sort_link( 'stock', __( 'Stock', 'storesuite' ) ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'products', 'price' ); ?><?php $storesuite_aria_sort( 'price' ); ?>><?php $storesuite_sort_link( 'price', __( 'Price', 'storesuite' ) ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'products', 'type' ); ?>><?php esc_html_e( 'Type', 'storesuite' ); ?></th>
 							<th class="text-right"><?php esc_html_e( 'Actions', 'storesuite' ); ?></th>
 						</tr>
 					</thead>

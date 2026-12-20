@@ -143,6 +143,7 @@ for ( const [ key, role ] of Object.entries( ROLES ) as [ Role, ( typeof ROLES )
 				await expect( row.getByRole( 'link', { name: 'View', exact: true } ) ).toBeVisible();
 				await expectShown( row.getByRole( 'link', { name: 'Edit', exact: true } ), products.edit );
 				await expectShown( row.getByRole( 'button', { name: 'Quick edit', exact: true } ), products.edit );
+				await expectShown( row.getByRole( 'button', { name: 'Duplicate', exact: true } ), products.add );
 				await expectShown( row.getByRole( 'button', { name: 'Delete', exact: true } ), products.delete );
 
 				const exportButton = page.getByRole( 'button', { name: 'Export', exact: true } );
@@ -177,12 +178,14 @@ for ( const [ key, role ] of Object.entries( ROLES ) as [ Role, ( typeof ROLES )
 				await expectShown( page.getByRole( 'link', { name: 'Add Coupon', exact: true } ), coupons.add );
 				await expectShown( page.getByRole( 'combobox', { name: 'Bulk actions' } ), coupons.edit || coupons.delete );
 				await expectShown( listRow( page, seed.coupon ).getByRole( 'checkbox' ), coupons.edit || coupons.delete );
-				// Edit and Delete are a coupon row's only actions, so view-only has no column for them.
-				await expectShown( page.getByRole( 'columnheader', { name: 'Actions', exact: true } ), coupons.edit || coupons.delete );
+				// Edit, Duplicate and Delete are a coupon row's only actions, so view-only has no column for them.
+				const hasRowActions = coupons.add || coupons.edit || coupons.delete;
+				await expectShown( page.getByRole( 'columnheader', { name: 'Actions', exact: true } ), hasRowActions );
 
-				if ( coupons.edit || coupons.delete ) {
+				if ( hasRowActions ) {
 					const row = await openRowActions( page, seed.coupon );
 					await expectShown( row.getByRole( 'link', { name: 'Edit', exact: true } ), coupons.edit );
+					await expectShown( row.getByRole( 'button', { name: 'Duplicate', exact: true } ), coupons.add );
 					await expectShown( row.getByRole( 'button', { name: 'Delete', exact: true } ), coupons.delete );
 				} else {
 					// A coupon row has no View action, so there is no menu at all.

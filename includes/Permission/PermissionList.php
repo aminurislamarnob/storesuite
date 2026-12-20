@@ -7,6 +7,7 @@
 
 namespace PluginizeLab\StoreSuite\Permission;
 
+use PluginizeLab\StoreSuite\ListTable\ColumnManager;
 use PluginizeLab\StoreSuite\ListTable\ListActions;
 use PluginizeLab\StoreSuite\Order\OrderPermissions;
 
@@ -121,8 +122,10 @@ class PermissionList {
 			'storesuite_add_product_action'          => 'products.create',
 			'storesuite_edit_product_action'         => 'products.edit',
 			'storesuite_delete_product'              => 'products.delete',
+			'storesuite_duplicate_product'           => 'products.create',
 			'storesuite_get_product_quick_edit_form' => 'products.edit',
 			'storesuite_product_quick_edit'          => 'products.edit',
+			'storesuite_product_inline_edit'         => 'products.edit',
 			'storesuite_bulk_edit_products'          => 'products.edit',
 			'storesuite_bulk_trash_products'         => 'products.delete',
 			'storesuite_load_variations'             => 'products.edit',
@@ -136,6 +139,7 @@ class PermissionList {
 			'storesuite_add_coupon'                  => 'coupons.create',
 			'storesuite_edit_coupon'                 => 'coupons.edit',
 			'storesuite_delete_coupon'               => 'coupons.delete',
+			'storesuite_duplicate_coupon'            => 'coupons.create',
 			'storesuite_bulk_edit_coupons'           => 'coupons.edit',
 			'storesuite_bulk_trash_coupons'          => 'coupons.delete',
 			// Categories, tags, brands and attributes.
@@ -329,6 +333,25 @@ class PermissionList {
 				),
 			),
 		);
+
+		// Hiding a list's columns, for anyone who may open the list. A list
+		// that is not registered, or names no registered area, is refused to
+		// all but store owners.
+		$column_variants = array(
+			array(
+				'label'   => 'unknown list',
+				'request' => array( 'list' => 'unknown' ),
+				'needs'   => 'owner',
+			),
+		);
+		foreach ( ColumnManager::lists() as $list => $config ) {
+			$column_variants[] = array(
+				'label'   => $list,
+				'request' => array( 'list' => $list ),
+				'needs'   => Registry::offers( $config['area'], 'view' ) ? $config['area'] . '.view' : 'owner',
+			);
+		}
+		$entries[ 'ajax:' . ColumnManager::SAVE_ACTION ] = array( 'variants' => $column_variants );
 
 		return self::order_entries( self::term_list_entries( $entries ) );
 	}

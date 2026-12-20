@@ -1017,6 +1017,56 @@ form.storesuite-filters-form .row {
   color: rgb(99 102 241);
 }
 
+/* Products list: cells edited in place. */
+.my-storesuite-product-list-table td:has(.storesuite-inline-edit-button) {
+  position: relative;
+  padding-right: 30px;
+  cursor: pointer;
+}
+.storesuite-inline-edit-button {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: inline-flex;
+  padding: 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--storesuite-icon-color);
+  opacity: 0.6;
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+td:hover > .storesuite-inline-edit-button,
+.storesuite-inline-edit-button:focus-visible {
+  opacity: 1;
+  color: var(--storesuite-primary-bg);
+}
+.storesuite-inline-edit-button:focus-visible {
+  outline: 2px solid var(--storesuite-primary-bg);
+  outline-offset: 2px;
+}
+.storesuite-inline-editor {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 190px;
+}
+.my-storesuite-wrapper .storesuite-inline-editor .storesuite-form-control {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 34px;
+  padding: 4px 8px;
+}
+.storesuite-inline-editor .storesuite-inline-edit-save {
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 12px;
+}
+td[aria-busy="true"] > .storesuite-inline-editor {
+  opacity: 0.55;
+}
+
 /*Checkbox Style*/
 .my-storesuite-checkbox {
   position: relative;
@@ -5027,9 +5077,93 @@ form.storesuite-dashboard-date-range-form button.my-storesuite-button.storesuite
 }
 
 .my-storesuite-button.storesuite-export-toggle svg,
+.my-storesuite-button.storesuite-column-manager-toggle svg,
 .my-storesuite-button.storesuite-import-link svg {
   width: 13px;
   height: 13px;
+}
+
+/* Column manager: the "Columns" menu in a list's toolbar. The phone cards set
+   their own display on each cell, so hiding a column has to win over it. */
+[data-list-column][hidden] {
+  display: none !important;
+}
+
+.storesuite-column-manager {
+  position: relative;
+}
+
+.storesuite-column-manager-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 9;
+  width: 220px;
+  padding: 8px 0;
+  border: 1px solid var(--storesuite-border-color);
+  border-radius: 6px;
+  background: var(--storesuite-surface-elevated);
+  box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+  text-align: left;
+}
+
+.storesuite-column-manager-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 16px;
+  color: var(--storesuite-text-color);
+  cursor: pointer;
+}
+
+.storesuite-column-manager-option:has(:disabled) {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.storesuite-column-manager-option:not(:has(:disabled)):hover,
+.storesuite-column-manager-reset:hover {
+  background: var(--storesuite-bg-color-muted);
+}
+
+.storesuite-column-manager-option .my-storesuite-checkbox {
+  flex: 0 0 16px;
+}
+
+.storesuite-column-manager-option .my-storesuite-checkbox-input {
+  cursor: inherit;
+}
+
+.storesuite-column-manager-option .my-storesuite-checkbox-input:focus-visible ~ .my-storesuite-checkbox-back {
+  outline: 2px solid var(--storesuite-primary-bg);
+  outline-offset: 1px;
+}
+
+.storesuite-column-manager-reset {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 12px 16px 6px;
+  border: 0;
+  border-top: 1px solid var(--storesuite-border-color);
+  background: transparent;
+  color: var(--storesuite-text-black);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.storesuite-column-manager-reset:focus-visible {
+  outline: 2px solid var(--storesuite-primary-bg);
+  outline-offset: -2px;
+}
+
+.storesuite-column-manager-error {
+  margin: 0;
+  padding: 8px 16px;
+  color: var(--storesuite-field-error-color);
+  font-size: 13px;
 }
 
 /* The import wizard's "Show advanced options" toggle hides rows via the wp-admin `.hidden` utility,
@@ -7607,6 +7741,16 @@ body,
   border-left-color: rgb(248 113 113);
   color: rgb(252 165 165);
 }
+
+/* Bulk action result on the Products and Orders lists. */
+[data-theme="dark"] .storesuite-bulk-edit-feedback {
+  background: var(--storesuite-surface-elevated);
+  border-color: var(--storesuite-border-color);
+}
+[data-theme="dark"] .storesuite-bulk-edit-feedback .storesuite-text-success {
+  color: rgb(52 211 153);
+}
+
 /* AI "Generate with AI" buttons on the product form. */
 .my-storesuite-container .storesuite-form-group label:has(.storesuite-ai-generate) {
   display: flex;
