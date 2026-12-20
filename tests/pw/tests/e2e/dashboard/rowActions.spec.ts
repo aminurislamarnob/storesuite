@@ -28,7 +28,11 @@ for ( const [ device, viewport ] of Object.entries( viewports ) ) {
 		const deleteItem = row.getByRole( 'button', { name: 'Delete', exact: true } );
 
 		await selectItem.check();
-		await row.getByRole( 'link' ).last().focus();
+		// Leave and come back by keyboard: what precedes the trigger depends on
+		// which cells of the row can be edited in place.
+		await trigger.focus();
+		await page.keyboard.press( 'Shift+Tab' );
+		await expect( trigger ).not.toBeFocused();
 		await page.keyboard.press( 'Tab' );
 		await expect( trigger ).toBeFocused();
 		await expect( trigger ).toBeInViewport( { ratio: 1 } );

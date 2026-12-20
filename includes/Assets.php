@@ -118,6 +118,7 @@ class Assets {
 		wp_register_script( 'wc-accounting', WC()->plugin_url() . '/assets/js/accounting/accounting.min.js', array( 'jquery' ), '0.4.2', true );
 		wp_register_script( 'storesuite_variation_script', $frontend_variation_script, array( 'jquery', 'storesuite_selectWoo', 'storesuite_sweetalert2_script', 'jquery-ui-sortable', 'jquery-ui-datepicker' ), STORESUITE_PLUGIN_VERSION, true );
 		wp_register_script( 'storesuite_product_export_script', $frontend_product_export, array( 'jquery', 'storesuite_product_script', 'storesuite_selectWoo', 'storesuite_sweetalert2_script' ), STORESUITE_PLUGIN_VERSION, true );
+		wp_register_script( 'storesuite_product_inline_edit_script', STORESUITE_PLUGIN_ASSET . '/frontend/product-inline-edit.js', array( 'jquery', 'storesuite_sweetalert2_script' ), self::asset_version( STORESUITE_DIR . '/assets/frontend/product-inline-edit.js' ), true );
 
 		// WooCommerce's product CSV import wizard JS (reused verbatim; drives the AJAX batch import).
 		wp_register_script( 'wc-product-import', WC()->plugin_url() . '/assets/js/admin/wc-product-import.js', array( 'jquery' ), WC_VERSION, true );
@@ -833,6 +834,27 @@ class Assets {
 					),
                 )
             );
+
+			if ( storesuite_is_endpoint_url( 'products' ) && storesuite_current_user_can( 'products', 'edit' ) ) {
+				wp_enqueue_script( 'storesuite_product_inline_edit_script' );
+				wp_localize_script(
+					'storesuite_product_inline_edit_script',
+					'StoreSuite_ProductInlineEdit',
+					array(
+						'ajax_url' => admin_url( 'admin-ajax.php' ),
+						'nonce'    => wp_create_nonce( 'storesuite_product_inline_edit' ),
+						'statuses' => array_intersect_key( (array) storesuite_get_post_status(), array_flip( \PluginizeLab\StoreSuite\Product\ProductManager::ALLOWED_STATUSES ) ),
+						'i18n'     => array(
+							'status'           => __( 'Status', 'storesuite' ),
+							'sku'              => __( 'SKU', 'storesuite' ),
+							'save'             => __( 'Save', 'storesuite' ),
+							'error_title'      => __( 'Error!', 'storesuite' ),
+							'ok_button'        => __( 'OK', 'storesuite' ),
+							'unexpected_error' => __( 'An unexpected error occurred. Please try again.', 'storesuite' ),
+						),
+					)
+				);
+			}
 
 			if ( storesuite_current_user_can( 'products', 'export' ) ) {
 				wp_enqueue_script( 'storesuite_product_export_script' );

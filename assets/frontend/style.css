@@ -1017,6 +1017,56 @@ form.storesuite-filters-form .row {
   color: rgb(99 102 241);
 }
 
+/* Products list: cells edited in place. */
+.my-storesuite-product-list-table td:has(.storesuite-inline-edit-button) {
+  position: relative;
+  padding-right: 30px;
+  cursor: pointer;
+}
+.storesuite-inline-edit-button {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  display: inline-flex;
+  padding: 4px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--storesuite-icon-color);
+  opacity: 0.6;
+  transform: translateY(-50%);
+  cursor: pointer;
+}
+td:hover > .storesuite-inline-edit-button,
+.storesuite-inline-edit-button:focus-visible {
+  opacity: 1;
+  color: var(--storesuite-primary-bg);
+}
+.storesuite-inline-edit-button:focus-visible {
+  outline: 2px solid var(--storesuite-primary-bg);
+  outline-offset: 2px;
+}
+.storesuite-inline-editor {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 190px;
+}
+.my-storesuite-wrapper .storesuite-inline-editor .storesuite-form-control {
+  flex: 1 1 auto;
+  min-width: 0;
+  height: 34px;
+  padding: 4px 8px;
+}
+.storesuite-inline-editor .storesuite-inline-edit-save {
+  flex: 0 0 auto;
+  height: 34px;
+  padding: 0 12px;
+}
+td[aria-busy="true"] > .storesuite-inline-editor {
+  opacity: 0.55;
+}
+
 /*Checkbox Style*/
 .my-storesuite-checkbox {
   position: relative;
