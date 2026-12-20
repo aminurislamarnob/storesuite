@@ -13,9 +13,19 @@ if ( $total_pages > 1 ) {
 	$start_item = ( $current_page - 1 ) * $per_page + 1;
 	$end_item   = min( $total_items, $current_page * $per_page );
 	$big_num    = 999999999;
+
+	// The stand-in for the page number must not be part of a value in the address, such as a searched phone number.
+	$storesuite_list_link = get_pagenum_link( 1, false );
+	while ( false !== strpos( $storesuite_list_link, (string) $big_num ) ) {
+		--$big_num;
+	}
+
 	$page_links = paginate_links(
 		array(
-			'base'      => str_replace( $big_num, '%#%', esc_url( get_pagenum_link( $big_num ) ) ),
+			// Unescaped, so the query string of the request (filters, search, sort) stays whole:
+			// in an escaped link the '#' of '&#038;' reads as the start of a fragment.
+			// paginate_links() escapes each link it prints.
+			'base'      => str_replace( $big_num, '%#%', get_pagenum_link( $big_num, false ) ),
 			'format'    => '?page=%#%',
 			'add_args'  => false,
 			'current'   => $current_page,
