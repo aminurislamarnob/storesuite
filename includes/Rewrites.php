@@ -29,6 +29,7 @@ class Rewrites {
 		add_action( 'init', array( $this, 'add_endpoints' ) );
 		add_filter( 'query_vars', array( $this, 'add_query_vars' ), 0 );
 		add_filter( 'woocommerce_get_query_vars', array( $this, 'resolve_wocommerce_my_acc_query_conflict' ) );
+		add_filter( 'request', array( $this, 'keep_order_month_from_page_query' ) );
 		$this->init_query_vars();
 	}
 
@@ -86,6 +87,23 @@ class Rewrites {
 
 		if ( ! empty( $post->ID ) && apply_filters( 'storesuite_get_current_page_id', $post->ID ) === absint( $dashboard_id ) ) {
 			unset( $query_vars['orders'] );
+		}
+
+		return $query_vars;
+	}
+
+	/**
+	 * Keep the orders list's month filter (`m`) out of the query for the page itself.
+	 *
+	 * WordPress reads `m` as the month a page was published in, so the dashboard
+	 * page is not found for any other month. The list reads it from the address.
+	 *
+	 * @param array $query_vars Requested query vars.
+	 * @return array
+	 */
+	public function keep_order_month_from_page_query( $query_vars ) {
+		if ( isset( $query_vars['orders'], $query_vars['pagename'] ) ) {
+			unset( $query_vars['m'] );
 		}
 
 		return $query_vars;
