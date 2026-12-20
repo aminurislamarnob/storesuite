@@ -218,7 +218,7 @@ class OrderHistoryTest extends StoreSuiteAjaxTestCase {
 		$response = $this->undo( $entry_id );
 
 		$this->assertTrue( $response['success'], wp_json_encode( $response ) );
-		$this->assertSame( '2 changes reverted, 0 skipped.', $response['data']['message'] );
+		$this->assertSame( '2 changes reverted.', $response['data']['message'] );
 		$this->assertSame( array( 'processing', 'on-hold' ), $this->statuses( $processing, $on_hold ) );
 
 		$note = wc_get_order_notes( array( 'order_id' => $on_hold ) )[0];

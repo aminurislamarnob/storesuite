@@ -74,7 +74,7 @@ test.describe( 'as a store owner', () => {
 		await expect( orderRow( page, onHold ).locator( 'td[data-title="Status"]' ) ).toHaveText( /completed/i );
 
 		await notice( page ).getByRole( 'button', { name: /^Undo the edit of Order #/ } ).click();
-		await confirmUndo( page, '2 changes reverted, 0 skipped.' );
+		await confirmUndo( page, '2 changes reverted.' );
 
 		// Back on the same list, without the notice.
 		expect( new URL( page.url() ).searchParams.get( 'search_by' ) ).toBe( customer );
@@ -116,7 +116,7 @@ test.describe( 'as Order Fulfiller staff, with Orders edit but not refund', () =
 		await completeTogether( page );
 
 		await notice( page ).getByRole( 'button', { name: /^Undo/ } ).click();
-		await confirmUndo( page, '1 change reverted, 0 skipped.' );
+		await confirmUndo( page, '1 change reverted.' );
 
 		expect( await storedStatus( order ) ).toBe( 'processing' );
 	} );

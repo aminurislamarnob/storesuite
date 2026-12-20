@@ -83,7 +83,7 @@ it( 'offers to undo an edit and refreshes its row in place', async () => {
 		data: {
 			reverted: 1,
 			skipped: 0,
-			message: '1 change reverted, 0 skipped.',
+			message: '1 change reverted.',
 			rows: [
 				'\n<tr id="product-row-7"><td><input type="checkbox" /></td><td>Online</td></tr>\n',
 			],
@@ -104,7 +104,7 @@ it( 'offers to undo an edit and refreshes its row in place', async () => {
 		rows: '1',
 	} );
 	expect(
-		await screen.findByText( '1 change reverted, 0 skipped.' )
+		await screen.findByText( '1 change reverted.' )
 	).toBeInTheDocument();
 } );
 
@@ -206,7 +206,7 @@ it( 'warns of emails and stock before undoing an entry about orders', async () =
 		data: {
 			reverted: 2,
 			skipped: 0,
-			message: '2 changes reverted, 0 skipped.',
+			message: '2 changes reverted.',
 		},
 	} );
 
@@ -223,7 +223,7 @@ it( 'warns of emails and stock before undoing an entry about orders', async () =
 	);
 
 	expect(
-		await screen.findByText( '2 changes reverted, 0 skipped.' )
+		await screen.findByText( '2 changes reverted.' )
 	).toBeInTheDocument();
 	expect( sent() ).toMatchObject( { entry_id: '34' } );
 
@@ -271,7 +271,7 @@ it( 'offers Undo in the dialog of a bulk edit and shows what it did there', asyn
 			reverted: 2,
 			skipped: 0,
 			message:
-				'2 changes reverted, 0 skipped. Other fields are not covered.',
+				'2 changes reverted. Other fields are not covered.',
 		},
 	} );
 
@@ -287,7 +287,7 @@ it( 'offers Undo in the dialog of a bulk edit and shows what it did there', asyn
 
 	await waitFor( () =>
 		expect( dialog ).toHaveTextContent(
-			'2 changes reverted, 0 skipped. Other fields are not covered.'
+			'2 changes reverted. Other fields are not covered.'
 		)
 	);
 	expect( dialog ).not.toHaveTextContent( '2 products updated.' );

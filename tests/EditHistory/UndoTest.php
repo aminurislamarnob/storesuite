@@ -247,7 +247,7 @@ class UndoTest extends StoreSuiteAjaxTestCase {
 		}
 		$response = $this->undo( $entry_id );
 
-		$this->assertSame( '20 changes reverted, 0 skipped.', $response['data']['message'] );
+		$this->assertSame( '20 changes reverted.', $response['data']['message'] );
 		$this->assertSame( $original, $this->stored( $product_id ) );
 	}
 
@@ -293,7 +293,7 @@ class UndoTest extends StoreSuiteAjaxTestCase {
 
 		$response = $this->undo( $entry_id );
 
-		$this->assertSame( '2 changes reverted, 0 skipped.', $response['data']['message'] );
+		$this->assertSame( '2 changes reverted.', $response['data']['message'] );
 		$this->assertSame( '25', wc_get_product( $product_id )->get_price() );
 	}
 
@@ -417,7 +417,7 @@ class UndoTest extends StoreSuiteAjaxTestCase {
 		$entry_id = $this->edit_cell( $product_id, 'stock_quantity', '0' );
 		$this->assertSame( array( true, 0, 'outofstock', 'no' ), $this->stock( $product_id ) );
 
-		$this->assertSame( '2 changes reverted, 0 skipped.', $this->undo( $entry_id )['data']['message'] );
+		$this->assertSame( '2 changes reverted.', $this->undo( $entry_id )['data']['message'] );
 		$this->assertSame( array( true, 5, 'instock', 'no' ), $this->stock( $product_id ) );
 	}
 

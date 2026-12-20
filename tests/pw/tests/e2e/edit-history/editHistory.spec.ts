@@ -77,7 +77,7 @@ test.describe( 'as a store owner', () => {
 
 		await expect( row.locator( 'td[data-title="Status"]' ) ).toHaveText( 'Online' );
 		await expect( row.getByRole( 'checkbox' ) ).toBeChecked();
-		await expect( toast( page, '1 change reverted, 0 skipped.' ) ).toBeVisible();
+		await expect( toast( page, '1 change reverted.' ) ).toBeVisible();
 		await expect( page.locator( 'body[data-same-page]' ) ).toHaveCount( 1 );
 		expect( await storedStatus() ).toBe( 'publish' );
 	} );
@@ -85,7 +85,7 @@ test.describe( 'as a store owner', () => {
 	test( 'undoes an entry from the History page once', async ( { page } ) => {
 		await draftInline( page );
 		await page.goto( `${ dashboardPath }/edit-history/` );
-		await undoFromHistory( page, listRow( page, name ), '1 change reverted, 0 skipped.' );
+		await undoFromHistory( page, listRow( page, name ), '1 change reverted.' );
 
 		const entries = listRow( page, name );
 		await expect( entries ).toHaveCount( 2 );
@@ -207,7 +207,7 @@ test.describe( 'as Product Editor staff', () => {
 	test( 'undoes their own edit without seeing the history', async ( { page } ) => {
 		await draftInline( page );
 		await toast( page, 'Product updated.' ).getByRole( 'button', { name: 'Undo' } ).click();
-		await expect( toast( page, '1 change reverted, 0 skipped.' ) ).toBeVisible();
+		await expect( toast( page, '1 change reverted.' ) ).toBeVisible();
 		expect( await storedStatus() ).toBe( 'publish' );
 
 		await page.goto( `${ dashboardPath }/edit-history/` );
@@ -259,7 +259,7 @@ test.describe( 'a bulk edit of two products', () => {
 			const result = await bulkEdit( page );
 
 			await result.getByRole( 'button', { name: 'Undo' } ).click();
-			await expect( result ).toContainText( '4 changes reverted, 0 skipped.' );
+			await expect( result ).toContainText( '4 changes reverted.' );
 			await expect( result ).toContainText( 'Fields that other plugins add to bulk edit are not covered.' );
 			await expect( result.getByRole( 'button', { name: 'Undo' } ) ).toHaveCount( 0 );
 			await Promise.all( [ page.waitForEvent( 'load' ), result.getByRole( 'button', { name: 'OK' } ).click() ] );
@@ -292,7 +292,7 @@ test.describe( 'a bulk edit of two products', () => {
 			const result = await bulkEdit( page );
 
 			await result.getByRole( 'button', { name: 'Undo' } ).click();
-			await expect( result ).toContainText( '4 changes reverted, 0 skipped.' );
+			await expect( result ).toContainText( '4 changes reverted.' );
 			expect( await storedStatus() ).toBe( 'publish' );
 		} );
 	} );
