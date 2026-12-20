@@ -163,6 +163,8 @@ class PermissionList {
 			// Export.
 			'storesuite_product_export'              => 'products.export',
 			'storesuite_download_product_csv'        => 'products.export',
+			'storesuite_order_export'                => 'orders.export',
+			'storesuite_download_order_csv'          => 'orders.export',
 			// AI product search on the Products list.
 			'storesuite_ai_product_search'           => 'products.view',
 			// AI on the product form.

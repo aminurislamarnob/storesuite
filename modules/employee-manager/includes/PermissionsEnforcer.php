@@ -261,6 +261,7 @@ class PermissionsEnforcer {
 				'edit'   => array( 'edit_shop_orders', 'edit_others_shop_orders', 'edit_published_shop_orders', 'edit_private_shop_orders', 'read_private_shop_orders', 'publish_shop_orders' ),
 				'delete' => array( 'delete_shop_orders', 'delete_others_shop_orders', 'delete_published_shop_orders', 'delete_private_shop_orders' ),
 				'refund' => array( 'edit_shop_orders' ),
+				'export' => array( 'read_private_shop_orders' ),
 			),
 			'coupons'    => array(
 				'view'   => array( 'read_private_shop_coupons' ),
@@ -336,6 +337,8 @@ class PermissionsEnforcer {
 			'storesuite_delete_order_note'           => 'orders',
 			'storesuite_add_shipping_to_order'       => 'orders',
 			'storesuite_create_order'                => 'orders',
+			'storesuite_order_export'                => 'orders',
+			'storesuite_download_order_csv'          => 'orders',
 			'storesuite_add_order_tracking'          => 'orders',
 			'storesuite_delete_order_tracking'       => 'orders',
 			'woocommerce_add_order_item'             => 'orders',
