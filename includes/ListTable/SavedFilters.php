@@ -25,6 +25,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class SavedFilters {
 
+	use RequestedList;
+
 	/**
 	 * User meta holding the user's saved filters, per list: list key =>
 	 * saved filter ID => array{name:string,values:array<string,string>}.
@@ -203,26 +205,6 @@ class SavedFilters {
 		self::store( $stored );
 
 		wp_send_json_success();
-	}
-
-	/**
-	 * The list a request names. Ends the request unless the current user may
-	 * view it.
-	 *
-	 * @return string List key.
-	 */
-	private static function requested_list() {
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Decides the permission only; the handlers verify the nonce next.
-		$list  = isset( $_POST['list'] ) ? sanitize_key( wp_unslash( $_POST['list'] ) ) : '';
-		$lists = self::lists();
-
-		// An unknown list has no area, which only store owners get past.
-		storesuite_ajax_require( $lists[ $list ]['area'] ?? '', 'view' );
-		if ( ! isset( $lists[ $list ] ) ) {
-			wp_send_json_error( array( 'error' => __( 'Invalid request.', 'storesuite' ) ), 400 );
-		}
-
-		return $list;
 	}
 
 	/**

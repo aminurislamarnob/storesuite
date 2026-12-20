@@ -26,6 +26,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class ColumnManager {
 
+	use RequestedList;
+
 	/**
 	 * User meta holding the keys of the columns the user hid, per list:
 	 * list key => column keys.
@@ -231,17 +233,8 @@ class ColumnManager {
 	 * @return void
 	 */
 	public function handle_save() {
-		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Decides the permission only; the nonce is verified next.
-		$list  = isset( $_POST['list'] ) ? sanitize_key( wp_unslash( $_POST['list'] ) ) : '';
-		$lists = self::lists();
-
-		// An unknown list has no area, which only store owners get past.
-		storesuite_ajax_require( $lists[ $list ]['area'] ?? '', 'view' );
+		$list = self::requested_list();
 		check_ajax_referer( self::SAVE_ACTION, 'security' );
-
-		if ( ! isset( $lists[ $list ] ) ) {
-			wp_send_json_error( array( 'error' => __( 'Invalid request.', 'storesuite' ) ), 400 );
-		}
 
 		$hidden = isset( $_POST['hidden'] ) ? array_map( 'sanitize_key', (array) wp_unslash( $_POST['hidden'] ) ) : array();
 
