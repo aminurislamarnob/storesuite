@@ -70,12 +70,12 @@ StoreSuite includes four locked predefined roles designed for common store jobs:
 
 | Role | What they can do |
 |------|------------------|
-| **Shop Manager** | Full day-to-day store management across products (including export), orders (including refunds), coupons, taxonomies, customers, inventory, reviews, analytics, and team/roles |
+| **Shop Manager** | Full day-to-day store management across products (including export), orders (including refunds and export), coupons, taxonomies, customers, inventory, reviews, analytics, edit history, and team/roles |
 | **Order Fulfiller** | View and edit orders (including generating invoices and packing slips) |
 | **Product Editor** | Manage products (including export and image uploads), categories, tags, brands, attributes, inventory stock, and reply to product reviews |
-| **Read Only** | View-only access across products, orders, coupons, taxonomies, customers, inventory, reviews, and analytics — no editing, creating, deleting, or generating new invoices |
+| **Read Only** | View-only access across products, orders, coupons, taxonomies, customers, inventory, reviews, analytics, and edit history — no editing, creating, deleting, or generating new invoices |
 
-Predefined roles are locked so their baseline stays predictable. Need something tailored? Create a custom role instead.
+Predefined roles are locked so their baseline stays predictable. When StoreSuite gains a new permission, it adds it to the roles it fits by itself. Custom roles never change on their own, so tick new permissions there yourself. Need something tailored? Create a custom role instead.
 
 ### Creating a custom role
 
@@ -85,7 +85,7 @@ Click **Add custom role** to build a role with exact per-area, per-action permis
 
 1. Enter a **Role name**.
 2. Tick the exact actions you want under each area card — **View**, **Add**, **Moderate**, **Edit**, **Reply**, **Delete**, **Refund**, or **Export** (depending on the area). Ticking any write action automatically includes **View** for that area.
-3. Click **Create role** to save.
+3. Click **Add role** to save.
 
 Custom roles can be edited or deleted anytime from their `⋯` menu.
 
@@ -95,6 +95,8 @@ Permissions are enforced both in the interface and on the server:
 
 - **Navigation & controls:** Team members only see sidebar links, toolbar buttons, bulk menus, and row actions for areas they're allowed to use.
 - **Analytics:** **Analytics → View** unlocks aggregate sales, revenue, product, variation, category, tax, and stock reports. **Customers**, **Orders**, **Downloads**, and **Coupons** reports additionally require the matching area's **View** permission. On the Analytics Overview, restricted charts are hidden and their summary tiles stay unlinked — no error cards or 403s.
+- **Order export:** **Orders → Export** lets someone download orders as a CSV file with your customers' names, addresses, emails, and phone numbers. **Orders → View** alone doesn't include it, and of the ready-made roles only **Shop Manager** has it.
+- **Edit history:** **History → View** opens the [History page](../edit-history/edit-history.md). It shows product edits only to people who can view products, and order edits only to people who can view orders. Undoing takes **Products → Edit** or **Orders → Edit**.
 - **Media uploads:** Staff with create or edit permission on products, categories, tags, or brands can upload new images right inside the dashboard media modal, even while locked out of `wp-admin`.
 - **CSV imports & orders:** Staff CSV imports skip creating new categories, tags, brands, attributes, or shipping classes unless the role holds permission to create them, and list any skipped values in the import report. Staff without **Orders → Edit** can download existing PDF invoices and packing slips, but cannot generate new invoice numbers.
 
@@ -110,8 +112,10 @@ Click **Activity log** in the sidebar to review what your team has changed in th
 |--------|-------------------|
 | **When** | Date and time of the action |
 | **Employee** | Who performed the action |
-| **Action** | Category badge (for example, **Product updated**, **Review approved**, **Reply posted**, **Signed in**) |
+| **Action** | Category badge (for example, **Product updated**, **Order status changed**, **Orders exported**, **Change undone**, **Review approved**, **Signed in**) |
 | **Details** | Human-readable summary naming the product, order, review, employee, or role |
+
+A value changed right in the Products list is logged as **Product updated**, and a duplicated product as **Product added**. Bulk edits of products aren't in this log. With the **Edit History** module on you'll find those, with their old and new values, on the [History page](../edit-history/edit-history.md).
 
 Filter the log using **All employees** and **All actions**. Both filters stay in the address bar so you can bookmark or share a filtered view.
 

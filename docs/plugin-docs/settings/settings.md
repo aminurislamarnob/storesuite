@@ -4,7 +4,7 @@ While your team works in the frontend dashboard, *you* control how that dashboar
 
 To find it, log in to WordPress and go to **WooCommerce → StoreSuite**. The top bar has three tabs — **Settings**, **Modules**, and **Changelog**.
 
-Inside **Settings**, one unified left sidebar organizes both core settings (**General**, **Appearance**, **Pagination**, **AI**, and **Notifications**) and settings for any active modules (**Customers**, **Inventory**, and **Team**). On narrow screens, the sidebar switches to a compact section dropdown.
+Inside **Settings**, one unified left sidebar organizes both core settings (**General**, **Appearance**, **Pagination**, **AI**, and **Notifications**) and settings for any active modules (**Customers**, **Edit History**, **Inventory**, and **Team**). On narrow screens, the sidebar switches to a compact section dropdown.
 
 > Up in the top-right corner you'll also find a **Documentation** button (which brings you to guides like this one) and a **Support Me** button if StoreSuite is making your life easier and you'd like to say thanks.
 
@@ -120,7 +120,9 @@ Optional modules add their own page-size controls here while they're active:
 
 ![AI Settings — field toggles](screenshots/screenshot-36.png)
 
-StoreSuite can help draft product content right on the frontend product form. This tab decides **where** those AI helpers appear and **how** they write.
+StoreSuite can help draft product content right on the frontend product form, and find products on the Products list from a sentence. This tab decides **where** those AI helpers appear and **how** they write.
+
+The helpers need an AI provider connected under **Settings → Connectors** in the WordPress admin, on WordPress 7.0 or newer. Until one is connected, this section shows a link to that page instead of the switches below.
 
 ### Which fields offer AI
 
@@ -134,6 +136,10 @@ Toggle the **Generate with AI** helper on or off for each part of the product fo
 - **Product Global Generate with AI button** — the header button that drafts the title and both descriptions together in one go.
 
 Turn off any you'd rather your team write themselves.
+
+### AI product search
+
+**AI product search** shows a box above the Products list that turns a sentence, such as *out-of-stock hoodies under $10*, into the list's filters. It's on by default and only appears once a provider is connected. The [Products guide](../products/products.md#searching-with-ai) lists the filters it can set.
 
 ### System Instructions — steering the AI
 
@@ -180,11 +186,12 @@ Notifications go only to people who can manage WooCommerce, and each of them get
 
 ---
 
-## Module Settings — Customers, Inventory, and Team
+## Module Settings — Customers, Edit History, Inventory, and Team
 
 When optional modules are enabled under the **Modules** tab, their settings sections appear automatically in the same left sidebar:
 
 - **Customers** — choose the default sort order and whether guest customers appear ([Customer CRM guide](../customers/customers.md)).
+- **Edit History** — choose how many days recorded edits are kept, and can be undone ([Edit History guide](../edit-history/edit-history.md)).
 - **Inventory** — manage low-stock alert emails, daily digest emails, movement logging, and log retention ([Inventory Manager guide](../inventory/inventory.md)).
 - **Team** — control the activity log, log retention, maximum employee cap, welcome email subject, and `wp-admin` lockout ([Team & Permissions guide](../team/team.md)).
 
