@@ -1,7 +1,7 @@
 /* global StoreSuiteEditHistory, Swal */
 /**
- * Undo of recorded edits: from a toast right after an edit on a dashboard
- * list, and from the buttons on the History page.
+ * Undo of recorded edits: from a toast or the result dialog right after an
+ * edit on a dashboard list, and from the buttons on the History page.
  */
 ( function () {
 	'use strict';
@@ -80,6 +80,61 @@
 	}
 
 	/**
+	 * How a dialog tells what an undo did.
+	 *
+	 * @param {Object} result What it did.
+	 * @return {Object} SweetAlert2 options.
+	 */
+	function resultDialog( result ) {
+		return {
+			icon: resultIcon( result ),
+			titleText: i18n.result_title,
+			text: result.message,
+		};
+	}
+
+	/**
+	 * Add Undo to the dialog that reports an edit. The dialog then tells what
+	 * the undo did; closing it is up to the user, and what follows to the list.
+	 *
+	 * @param {Object}        dialog  SweetAlert2 options of the dialog, not shown yet.
+	 * @param {number|string} entryId Entry ID.
+	 */
+	function addUndo( dialog, entryId ) {
+		const whenIdle = () => ! Swal.isLoading();
+
+		Object.assign( dialog, {
+			showDenyButton: true,
+			denyButtonText: i18n.undo,
+			customClass: { denyButton: 'storesuite-undo-button' },
+			showLoaderOnDeny: true,
+			allowOutsideClick: whenIdle,
+			allowEscapeKey: whenIdle,
+			preDeny: () =>
+				undo( entryId )
+					.then(
+						( result ) => ( {
+							...resultDialog( result ),
+							showDenyButton: false,
+						} ),
+						( error ) => ( {
+							icon: 'error',
+							titleText: i18n.error_title,
+							text: error.message,
+						} )
+					)
+					.then( function ( told ) {
+						// Once the loader is gone, which brings back the button it replaced.
+						window.setTimeout( function () {
+							Swal.update( told );
+							Swal.getConfirmButton().focus();
+						} );
+						return false; // Keeps the dialog open.
+					} ),
+		} );
+	}
+
+	/**
 	 * Swap in a list row as the server now renders it, keeping its bulk
 	 * selection.
 	 *
@@ -105,8 +160,12 @@
 
 	// An edit was saved on a list: offer to undo it.
 	document.addEventListener( 'storesuite:dashboard-edit', function ( event ) {
-		const { message, undo: offer } = event.detail;
+		const { message, undo: offer, dialog } = event.detail;
 		if ( ! offer ) {
+			return;
+		}
+		if ( dialog ) {
+			addUndo( dialog, offer.entry_id );
 			return;
 		}
 
@@ -163,8 +222,7 @@
 				}
 
 				return Swal.fire( {
-					icon: resultIcon( value.result ),
-					titleText: value.result.message,
+					...resultDialog( value.result ),
 					confirmButtonText: i18n.ok_button,
 				} );
 			} )

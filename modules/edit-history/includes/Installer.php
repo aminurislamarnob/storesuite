@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 class Installer {
 
-	const SCHEMA_VERSION        = '1.0.0';
+	const SCHEMA_VERSION        = '1.1.0';
 	const SCHEMA_VERSION_OPTION = 'storesuite_edit_history_db_version';
 
 	/**
@@ -44,7 +44,8 @@ class Installer {
 	 * Create or upgrade the schema. Idempotent. Times are UTC.
 	 *
 	 * `undo_of` is the entry an entry takes back, `undone_at` when an entry
-	 * was itself taken back.
+	 * was itself taken back, and `undoing_at` when the undo now running on it
+	 * last made progress.
 	 *
 	 * @return void
 	 */
@@ -67,6 +68,7 @@ class Installer {
 			change_count INT(10) UNSIGNED NOT NULL DEFAULT 0,
 			undo_of BIGINT(20) UNSIGNED NULL,
 			undone_at DATETIME NULL,
+			undoing_at DATETIME NULL,
 			created_at DATETIME NOT NULL DEFAULT '0000-00-00 00:00:00',
 			PRIMARY KEY  (id),
 			KEY object_type (object_type),

@@ -178,3 +178,15 @@
 	padding: 7px 14px;
 	font-size: 14px;
 }
+
+/* Undo in the dialog that reports a bulk edit: second to its OK button. */
+.swal2-styled.swal2-deny.storesuite-undo-button {
+	border: 1px solid var(--storesuite-border-color);
+	background: var(--storesuite-surface-elevated);
+	color: var(--storesuite-text-color);
+}
+
+.swal2-styled.swal2-deny.storesuite-undo-button:hover,
+.swal2-styled.swal2-deny.storesuite-undo-button:focus {
+	background: var(--storesuite-bg-color-muted);
+}

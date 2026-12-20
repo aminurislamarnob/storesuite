@@ -12,12 +12,25 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * One page of the History list: the entries the current user may see, turned
- * into what the template prints.
+ * One page of the History list, or one entry on its own: the entries the
+ * current user may see, turned into what the template prints.
  */
 class HistoryPage {
 
 	const PER_PAGE = 20;
+
+	/**
+	 * Changes the list prints per entry. A bulk edit can make hundreds, which
+	 * the entry shown on its own prints in full.
+	 */
+	const CHANGES_SHOWN = 50;
+
+	/**
+	 * The one entry to show, 0 for the list.
+	 *
+	 * @var int
+	 */
+	public $entry_id;
 
 	/**
 	 * Object types whose entries the current user may see.
@@ -48,9 +61,11 @@ class HistoryPage {
 	public $current_page;
 
 	/**
-	 * @param int $page Requested page number.
+	 * @param int $page     Requested page number.
+	 * @param int $entry_id The one entry to show, 0 for the list.
 	 */
-	public function __construct( $page ) {
+	public function __construct( $page, $entry_id = 0 ) {
+		$this->entry_id     = $entry_id;
 		$this->object_types = ObjectTypes::viewable();
 		$this->total_items  = EntryRepository::count( $this->object_types );
 		$this->total_pages  = (int) ceil( $this->total_items / self::PER_PAGE );
@@ -71,31 +86,64 @@ class HistoryPage {
 	 *
 	 * @return array[] Each with `id`, `action`, `summary`, `who`, `time` (ISO 8601), `when`, `fields` (names of the
 	 *                 changed fields), `change_count`, `undone` (whether it was undone), `can_undo` (whether the user may
-	 *                 undo it), and `objects`: per changed record its `name`, `url` (empty for none) and `changes`
-	 *                 (`field`, `old`, `new`).
+	 *                 undo it), `all_url` (address with all its changes, empty when they are all here), and `objects`:
+	 *                 per changed record its `name`, `url` (empty for none) and `changes` (`field`, `old`, `new`).
 	 */
 	public function rows() {
-		$entries = EntryRepository::query( $this->object_types, $this->current_page, self::PER_PAGE );
-		$changes = EntryRepository::changes_of( wp_list_pluck( $entries, 'id' ) );
+		$entries = $this->entries();
 
+		// A large entry is read on its own, so that the page never holds all changes of several.
+		$small   = wp_list_filter( $entries, array( 'is_large' => false ) );
+		$changes = EntryRepository::changes_of( wp_list_pluck( $small, 'id' ) );
+
+		$rows       = array();
+		$shown      = array();
 		$object_ids = array();
-		foreach ( array_merge( ...array_values( $changes ) ) as $change ) {
-			$object_ids[ $change->object_type ][] = (int) $change->object_id;
+		foreach ( $entries as $entry ) {
+			$entry_id      = (int) $entry->id;
+			$entry_changes = $changes[ $entry_id ] ?? EntryRepository::changes_of_entry( $entry_id );
+
+			$rows[ $entry_id ]  = self::row( $entry, $entry_changes );
+			$shown[ $entry_id ] = $entry->is_large && ! $this->entry_id ? array_slice( $entry_changes, 0, self::CHANGES_SHOWN ) : $entry_changes;
+			foreach ( $shown[ $entry_id ] as $change ) {
+				$object_ids[ $change->object_type ][] = (int) $change->object_id;
+			}
 		}
 		foreach ( $object_ids as $object_type => $ids ) {
 			ObjectTypes::get( $object_type )->preload( array_unique( $ids ) );
 		}
 
-		$rows = array();
 		foreach ( $entries as $entry ) {
-			$rows[] = self::row( $entry, $changes[ (int) $entry->id ] ?? array() );
+			$rows[ (int) $entry->id ]['objects'] = self::objects( ObjectTypes::get( $entry->object_type ), $shown[ (int) $entry->id ] );
+			$rows[ (int) $entry->id ]['all_url'] = $entry->is_large && ! $this->entry_id ? add_query_arg( 'entry_id', (int) $entry->id, storesuite_get_navigation_url( Module::ENDPOINT ) ) : '';
 		}
 
-		return $rows;
+		return array_values( $rows );
 	}
 
 	/**
-	 * One entry as the page prints it.
+	 * The entry rows to show, each with `is_large`: whether it made more
+	 * changes than the list prints.
+	 *
+	 * @return object[]
+	 */
+	private function entries() {
+		if ( $this->entry_id ) {
+			$entry   = EntryRepository::find( $this->entry_id );
+			$entries = $entry && in_array( $entry->object_type, $this->object_types, true ) ? array( $entry ) : array();
+		} else {
+			$entries = EntryRepository::query( $this->object_types, $this->current_page, self::PER_PAGE );
+		}
+
+		foreach ( $entries as $entry ) {
+			$entry->is_large = (int) $entry->change_count > self::CHANGES_SHOWN;
+		}
+
+		return $entries;
+	}
+
+	/**
+	 * One entry as the page prints it, without its changes.
 	 *
 	 * @param object   $entry   Entry row.
 	 * @param object[] $changes Its change rows.
@@ -103,22 +151,11 @@ class HistoryPage {
 	 */
 	private static function row( $entry, array $changes ) {
 		$tracker = ObjectTypes::get( $entry->object_type );
-		$objects = array();
 		$fields  = array();
-
-		foreach ( $changes as $change ) {
-			$object_id = (int) $change->object_id;
-			if ( ! isset( $objects[ $object_id ] ) ) {
-				$objects[ $object_id ] = array(
-					'name'    => $tracker->name( $object_id ),
-					'url'     => $tracker->url( $object_id ),
-					'changes' => array(),
-				);
-			}
-
-			$values                             = self::values( $tracker, $change );
-			$fields[ $change->field ]           = $values['field'];
-			$objects[ $object_id ]['changes'][] = $values;
+		foreach ( array_unique( wp_list_pluck( $changes, 'field' ) ) as $field ) {
+			// What follows a colon tells several fields of one kind apart.
+			$kind            = strtok( $field, ':' );
+			$fields[ $kind ] = $tracker->field_label( $kind );
 		}
 
 		return self::byline( $entry ) + array(
@@ -129,8 +166,32 @@ class HistoryPage {
 			'fields'       => array_values( $fields ),
 			'undone'       => null !== $entry->undone_at,
 			'can_undo'     => null === $entry->undone_at && Undo::is_allowed( $entry, $changes ),
-			'objects'      => array_values( $objects ),
 		);
+	}
+
+	/**
+	 * Some changes of an entry by the record they were made to.
+	 *
+	 * @param TrackedObject $tracker Tracker of the records' type.
+	 * @param object[]      $changes Change rows.
+	 * @return array[] The `objects` of rows().
+	 */
+	private static function objects( TrackedObject $tracker, array $changes ) {
+		$objects = array();
+		foreach ( $changes as $change ) {
+			$object_id = (int) $change->object_id;
+			if ( ! isset( $objects[ $object_id ] ) ) {
+				$objects[ $object_id ] = array(
+					'name'    => $tracker->name( $object_id ),
+					'url'     => $tracker->url( $object_id ),
+					'changes' => array(),
+				);
+			}
+
+			$objects[ $object_id ]['changes'][] = self::values( $tracker, $change );
+		}
+
+		return array_values( $objects );
 	}
 
 	/**
@@ -174,6 +235,7 @@ class HistoryPage {
 	private static function action_label( $action ) {
 		$labels = array(
 			'inline_edit' => __( 'Inline edit', 'storesuite' ),
+			'bulk_edit'   => __( 'Bulk edit', 'storesuite' ),
 			Undo::ACTION  => __( 'Undo', 'storesuite' ),
 		);
 

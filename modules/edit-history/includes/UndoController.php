@@ -142,6 +142,9 @@ class UndoController {
 		}
 
 		$result['message'] = self::result_message( $result['reverted'], $result['skipped'] );
+		if ( 'bulk_edit' === $entry->action ) {
+			$result['message'] .= ' ' . __( 'Fields that other plugins add to bulk edit are not covered.', 'storesuite' );
+		}
 		if ( ! empty( $_POST['rows'] ) ) {
 			$result['rows'] = self::list_rows( $entry->object_type, $changes );
 		}
