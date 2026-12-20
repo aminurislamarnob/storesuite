@@ -121,6 +121,7 @@ class PermissionList {
 			'storesuite_add_product_action'          => 'products.create',
 			'storesuite_edit_product_action'         => 'products.edit',
 			'storesuite_delete_product'              => 'products.delete',
+			'storesuite_duplicate_product'           => 'products.create',
 			'storesuite_get_product_quick_edit_form' => 'products.edit',
 			'storesuite_product_quick_edit'          => 'products.edit',
 			'storesuite_bulk_edit_products'          => 'products.edit',
