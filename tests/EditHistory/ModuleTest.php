@@ -11,6 +11,7 @@ namespace PluginizeLab\StoreSuite\Tests\EditHistory;
 use PluginizeLab\StoreSuite\DashboardMenu;
 use PluginizeLab\StoreSuite\Module\Manager;
 use PluginizeLab\StoreSuite\Modules\EditHistory\Installer;
+use PluginizeLab\StoreSuite\Modules\EditHistory\Retention;
 use PluginizeLab\StoreSuite\Permission\PermissionList;
 use PluginizeLab\StoreSuite\Permission\Registry;
 use PluginizeLab\StoreSuite\Test\EditHistoryPage;
@@ -39,11 +40,12 @@ class ModuleTest extends StoreSuiteAjaxTestCase {
 	}
 
 	/**
-	 * Start with every module off, signed in as a store owner.
+	 * Start with every module off and no job scheduled, signed in as a store owner.
 	 */
 	public function set_up() {
 		parent::set_up();
 		delete_option( Manager::ACTIVE_OPTION );
+		as_unschedule_all_actions( Retention::HOOK );
 		$this->create_dashboard_page();
 		$this->create_storesuite_users();
 		wp_set_current_user( $this->shop_manager_id );
@@ -110,16 +112,114 @@ class ModuleTest extends StoreSuiteAjaxTestCase {
 		$this->assertSame( 'History', apply_filters( 'storesuite_endpoint_edit-history_title', '' ) );
 	}
 
-	public function test_activating_creates_the_tables_and_deactivating_keeps_the_history() {
+	/**
+	 * Let modules be switched on as on the Modules screen, with WooCommerce
+	 * counted as active.
+	 *
+	 * @return Manager
+	 */
+	private function manager() {
 		update_option( 'active_plugins', array( 'woocommerce/woocommerce.php' ) );
-		$manager = pluginizelab_storesuite()->modules;
+
+		return pluginizelab_storesuite()->modules;
+	}
+
+	/**
+	 * Go through a new page request: whatever is done in it meets only the
+	 * hooks of the modules that are active when it starts.
+	 *
+	 * @param callable $request What happens in the request.
+	 * @return mixed What it returns.
+	 */
+	private function in_a_new_request( callable $request ) {
+		global $wp_filter;
+
+		$copy = static function ( $hooks ) {
+			return array_map(
+				static function ( $hook ) {
+					return clone $hook;
+				},
+				$hooks
+			);
+		};
+		$kept = $copy( $wp_filter );
+
+		// Only the modules act on this `init`, the rest of the site has booted.
+		$wp_filter['init'] = new \WP_Hook();
+		( new Manager() )->boot_active();
+		do_action( 'init' );
+
+		try {
+			return $request();
+		} finally {
+			$wp_filter = $kept;
+		}
+	}
+
+	/**
+	 * When the daily clean-up runs next.
+	 *
+	 * @return int|bool Timestamp, false when it is not scheduled.
+	 */
+	private function next_cleanup() {
+		return as_next_scheduled_action( Retention::HOOK, array(), 'storesuite' );
+	}
+
+	public function test_deactivating_keeps_the_history_and_stops_recording() {
+		$manager = $this->manager();
 
 		$this->assertTrue( $manager->activate( 'edit-history' ) );
-		$this->switch_module_on();
-		$this->edit_status_inline( 'Beanie', 'draft' );
-		$manager->deactivate( 'edit-history' );
-		$manager->activate( 'edit-history' );
+		$this->in_a_new_request(
+			function () {
+				$this->edit_status_inline( 'Beanie', 'draft' );
+			}
+		);
 
-		$this->assertSame( 'Beanie', $this->history_entries()[0]['summary'] );
+		$manager->deactivate( 'edit-history' );
+		$this->in_a_new_request(
+			function () {
+				$this->edit_status_inline( 'Cap', 'draft' );
+				$this->assertStringNotContainsString( 'Beanie', $this->history_page() );
+			}
+		);
+
+		$manager->activate( 'edit-history' );
+		$listed = $this->in_a_new_request( array( $this, 'history_entries' ) );
+		$this->assertSame( array( 'Beanie' ), wp_list_pluck( $listed, 'summary' ) );
+	}
+
+	public function test_the_daily_cleanup_is_scheduled_while_the_module_is_on() {
+		$manager = $this->manager();
+		$this->assertFalse( $this->next_cleanup() );
+
+		$manager->activate( 'edit-history' );
+		$this->assertIsInt( $this->next_cleanup() );
+
+		$manager->deactivate( 'edit-history' );
+		$this->assertFalse( $this->next_cleanup() );
+
+		$this->in_a_new_request( '__return_true' );
+		$this->assertFalse( $this->next_cleanup(), 'Nothing schedules it again while the module is off.' );
+	}
+
+	public function test_a_module_switched_on_before_there_was_a_cleanup_gets_one_on_the_next_request() {
+		$this->manager()->activate( 'edit-history' );
+		as_unschedule_all_actions( Retention::HOOK );
+		$this->assertFalse( $this->next_cleanup() );
+
+		$this->in_a_new_request( '__return_true' );
+		$scheduled = $this->next_cleanup();
+		$this->assertIsInt( $scheduled );
+		$this->assertLessThanOrEqual( time() + DAY_IN_SECONDS, $scheduled );
+
+		$this->in_a_new_request( '__return_true' );
+		$jobs = as_get_scheduled_actions(
+			array(
+				'hook'   => Retention::HOOK,
+				'status' => \ActionScheduler_Store::STATUS_PENDING,
+			)
+		);
+		$this->assertCount( 1, $jobs, 'A later request adds no second one.' );
+		$this->assertSame( DAY_IN_SECONDS, (int) reset( $jobs )->get_schedule()->get_recurrence() );
 	}
 }
