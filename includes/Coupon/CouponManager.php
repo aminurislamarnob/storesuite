@@ -254,9 +254,11 @@ class CouponManager {
 	private function unused_copy_code( $code ) {
 		$base   = $code . '-copy';
 		$unused = wc_format_coupon_code( $base );
+		$number = 2;
 
-		for ( $number = 2; $this->is_code_taken( $unused ); $number++ ) {
+		while ( $this->is_code_taken( $unused ) ) {
 			$unused = wc_format_coupon_code( $base . '-' . $number );
+			++$number;
 		}
 
 		return $unused;
