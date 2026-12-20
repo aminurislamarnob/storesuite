@@ -96,6 +96,7 @@ class Module extends BaseModule {
 		add_filter( 'storesuite_permission_list', array( $this, 'register_permission_list' ) );
 
 		( new Recorder() )->register();
+		( new UndoController() )->register();
 	}
 
 	/**

@@ -13,6 +13,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+$storesuite_rows     = $storesuite_history->rows();
+$storesuite_has_undo = in_array( true, wp_list_pluck( $storesuite_rows, 'can_undo' ), true );
+
 do_action( 'storesuite_dashboard_wrapper_start' );
 ?>
 <div class="my-storesuite-container">
@@ -24,7 +27,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 		<main class="my-storesuite-page-content">
 			<?php do_action( 'storesuite_dashboard_before_main_content' ); ?>
 			<p class="storesuite-history-note"><?php esc_html_e( 'This page lists inline edits and bulk edits only. Changes made on a product or order page, in WP Admin or by an import are not listed.', 'storesuite' ); ?></p>
-			<?php if ( $storesuite_history->total_items ) : ?>
+			<?php if ( $storesuite_rows ) : ?>
 			<div class="storesuite-table-responsive">
 				<table class="my-storesuite-tbl storesuite-list-table storesuite-history-table">
 					<thead>
@@ -32,16 +35,22 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 							<th><?php esc_html_e( 'What changed', 'storesuite' ); ?></th>
 							<th><?php esc_html_e( 'Who', 'storesuite' ); ?></th>
 							<th><?php esc_html_e( 'When', 'storesuite' ); ?></th>
+							<?php if ( $storesuite_has_undo ) : ?>
+							<th class="text-right"><?php esc_html_e( 'Actions', 'storesuite' ); ?></th>
+							<?php endif; ?>
 						</tr>
 					</thead>
 					<tbody>
-						<?php foreach ( $storesuite_history->rows() as $storesuite_row ) : ?>
+						<?php foreach ( $storesuite_rows as $storesuite_row ) : ?>
 						<tr class="storesuite-list-row">
 							<td>
 								<div class="storesuite-history-edit">
 									<div class="storesuite-history-heading">
 										<span class="storesuite-history-summary"><?php echo esc_html( $storesuite_row['summary'] ); ?></span>
 										<span class="storesuite-badge storesuite-badge-info"><?php echo esc_html( $storesuite_row['action'] ); ?></span>
+										<?php if ( $storesuite_row['undone'] ) : ?>
+										<span class="storesuite-badge"><?php esc_html_e( 'Undone', 'storesuite' ); ?></span>
+										<?php endif; ?>
 									</div>
 									<details class="storesuite-history-details">
 										<summary>
@@ -80,6 +89,13 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 							</td>
 							<td data-title="<?php esc_attr_e( 'Who', 'storesuite' ); ?>"><?php echo esc_html( $storesuite_row['who'] ); ?></td>
 							<td data-title="<?php esc_attr_e( 'When', 'storesuite' ); ?>"><time datetime="<?php echo esc_attr( $storesuite_row['time'] ); ?>"><?php echo esc_html( $storesuite_row['when'] ); ?></time></td>
+							<?php if ( $storesuite_has_undo ) : ?>
+							<td class="text-right" data-title="<?php esc_attr_e( 'Actions', 'storesuite' ); ?>">
+								<?php if ( $storesuite_row['can_undo'] ) : ?>
+								<button type="button" class="my-storesuite-button my-storesuite-button-light storesuite-history-undo" data-entry-id="<?php echo esc_attr( (string) $storesuite_row['id'] ); ?>" aria-label="<?php /* translators: %s: name of a product or other record */ echo esc_attr( sprintf( __( 'Undo the edit of %s', 'storesuite' ), $storesuite_row['summary'] ) ); ?>"><?php esc_html_e( 'Undo', 'storesuite' ); ?></button>
+								<?php endif; ?>
+							</td>
+							<?php endif; ?>
 						</tr>
 						<?php endforeach; ?>
 					</tbody>

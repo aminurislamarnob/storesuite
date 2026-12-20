@@ -87,12 +87,22 @@ class ProductInlineEdit {
 			wp_send_json_error( array( 'message' => $saved->get_error_message() ), 400 );
 		}
 
-		wp_send_json_success(
-			array(
-				'message' => __( 'Product updated.', 'storesuite' ),
-				'row'     => ProductQuickEdit::get_product_list_row_html( $product_id ),
-			)
+		$response = array(
+			'message' => __( 'Product updated.', 'storesuite' ),
+			'row'     => ProductQuickEdit::get_product_list_row_html( $product_id ),
 		);
+
+		/**
+		 * Filter what the dashboard gets back after an edit made on one of its
+		 * lists, announced by `storesuite_after_dashboard_edit`. The list's
+		 * script passes it on in a `storesuite:dashboard-edit` event.
+		 *
+		 * @param array  $response    Response data.
+		 * @param string $action      Kind of edit, e.g. `inline_edit`.
+		 * @param string $object_type Type of the records, e.g. `product`.
+		 * @param int[]  $object_ids  IDs of the records.
+		 */
+		wp_send_json_success( apply_filters( 'storesuite_dashboard_edit_response', $response, 'inline_edit', 'product', array( $product_id ) ) );
 	}
 
 	/**

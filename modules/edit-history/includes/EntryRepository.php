@@ -82,6 +82,47 @@ class EntryRepository {
 	}
 
 	/**
+	 * One entry.
+	 *
+	 * @param int $entry_id Entry ID.
+	 * @return object|null Entry row, null when there is no such entry.
+	 */
+	public static function find( $entry_id ) {
+		global $wpdb;
+
+		$table = Installer::entries_table();
+
+		return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $entry_id ) );
+	}
+
+	/**
+	 * Mark an entry as undone. Of several requests at once only one succeeds,
+	 * so whoever does may go on and undo it.
+	 *
+	 * @param int $entry_id Entry ID.
+	 * @return bool False when it is undone already, or gone.
+	 */
+	public static function mark_undone( $entry_id ) {
+		global $wpdb;
+
+		$table = Installer::entries_table();
+
+		return 1 === $wpdb->query( $wpdb->prepare( "UPDATE {$table} SET undone_at = %s WHERE id = %d AND undone_at IS NULL", current_time( 'mysql', true ), $entry_id ) );
+	}
+
+	/**
+	 * Take the undone mark off an entry whose undo changed nothing.
+	 *
+	 * @param int $entry_id Entry ID.
+	 * @return void
+	 */
+	public static function clear_undone( $entry_id ) {
+		global $wpdb;
+
+		$wpdb->update( Installer::entries_table(), array( 'undone_at' => null ), array( 'id' => $entry_id ) );
+	}
+
+	/**
 	 * One page of the entries about some types of record, newest first.
 	 *
 	 * @param string[] $object_types Object types.
@@ -124,6 +165,16 @@ class EntryRepository {
 		$placeholders = implode( ', ', array_fill( 0, count( $object_types ), '%s' ) );
 
 		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE object_type IN ( {$placeholders} )", $object_types ) );
+	}
+
+	/**
+	 * The changes of one entry.
+	 *
+	 * @param int $entry_id Entry ID.
+	 * @return object[] Change rows, in the order recorded.
+	 */
+	public static function changes_of_entry( $entry_id ) {
+		return self::changes_of( array( $entry_id ) )[ $entry_id ] ?? array();
 	}
 
 	/**

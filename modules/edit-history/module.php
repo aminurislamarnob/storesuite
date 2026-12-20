@@ -18,6 +18,8 @@ require_once __DIR__ . '/includes/ProductFields.php';
 require_once __DIR__ . '/includes/ObjectTypes.php';
 require_once __DIR__ . '/includes/EntryRepository.php';
 require_once __DIR__ . '/includes/Recorder.php';
+require_once __DIR__ . '/includes/Undo.php';
+require_once __DIR__ . '/includes/UndoController.php';
 require_once __DIR__ . '/includes/HistoryPage.php';
 require_once __DIR__ . '/includes/Module.php';
 
