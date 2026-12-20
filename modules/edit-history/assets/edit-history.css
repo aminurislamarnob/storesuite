@@ -85,3 +85,60 @@
 .storesuite-history-table time {
 	white-space: nowrap;
 }
+
+/* Product edit page: the Edit History card. */
+.storesuite-history-scroll {
+	max-height: 420px;
+	overflow-y: auto;
+}
+
+.storesuite-history-scroll:focus-visible {
+	outline: 2px solid var(--storesuite-primary-bg);
+}
+
+.storesuite-history-card .storesuite-history-changes {
+	margin: 0;
+}
+
+.storesuite-history-card .storesuite-history-change {
+	flex-wrap: wrap;
+	align-items: baseline;
+	gap: 4px 8px;
+	padding: 10px 0;
+	border-top: 1px solid var(--storesuite-border-color);
+}
+
+.storesuite-history-card .storesuite-history-values {
+	flex: 1 1 140px;
+}
+
+.storesuite-history-card .storesuite-badge {
+	margin-left: 6px;
+}
+
+.storesuite-history-byline {
+	flex: 0 0 100%;
+	color: var(--storesuite-text-color-light);
+}
+
+.storesuite-history-empty {
+	margin: 0;
+	color: var(--storesuite-text-color);
+}
+
+.storesuite-history-link {
+	display: inline-block;
+	margin-top: 16px;
+	color: var(--storesuite-primary-bg);
+	text-decoration: none;
+}
+
+.storesuite-history-link:hover {
+	text-decoration: underline;
+}
+
+/* The accent is too dark to read on the dark card. */
+[data-theme="dark"] .storesuite-history-link {
+	color: var(--storesuite-text-black);
+	text-decoration: underline;
+}

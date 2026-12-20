@@ -96,6 +96,7 @@ class Module extends BaseModule {
 		add_filter( 'storesuite_permission_list', array( $this, 'register_permission_list' ) );
 
 		( new Recorder() )->register();
+		( new ProductCard() )->register();
 	}
 
 	/**
@@ -224,12 +225,17 @@ class Module extends BaseModule {
 	}
 
 	/**
-	 * Load the History page's styles on that page.
+	 * Load the module's styles on the History page and on the product edit
+	 * page, which holds the Edit History card.
 	 *
 	 * @return void
 	 */
 	public function enqueue_assets() {
-		if ( ! storesuite_is_endpoint_url( self::ENDPOINT ) || ! storesuite_current_user_can( self::AREA ) ) {
+		if ( ! storesuite_is_endpoint_url( self::ENDPOINT ) && ! storesuite_is_endpoint_url( 'edit-product' ) ) {
+			return;
+		}
+
+		if ( ! storesuite_current_user_can( self::AREA ) ) {
 			return;
 		}
 
