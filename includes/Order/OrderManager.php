@@ -52,10 +52,13 @@ class OrderManager {
 		$filters = $this->get_usable_filters( $filters );
 
 		// Add search parameter if provided.
-		if ( '' !== $filters['search_term'] ) {
+		if ( '' !== $filters['search_term'] && OrderUtil::custom_orders_table_usage_is_enabled() ) {
 			// Follow WooCommerce HPOS search style: always pass the term and selected search filter.
 			$args['s']             = $filters['search_term'];
 			$args['search_filter'] = $filters['search_filter'];
+		} elseif ( '' !== $filters['search_term'] ) {
+			$found            = self::search_legacy_orders( $filters['search_term'], $filters['search_filter'] );
+			$args['post__in'] = $found ? $found : array( 0 );
 		}
 
 		// Filter by order status
@@ -93,6 +96,36 @@ class OrderManager {
 
 		$orders = wc_get_orders( $args );
 		return $orders;
+	}
+
+	/**
+	 * The orders a search finds on legacy order storage, where an order query
+	 * searches the customer notes only and knows no search filter.
+	 *
+	 * @param string $term          Search text.
+	 * @param string $search_filter Where to search: all, order_id, customer_email, customers or products.
+	 * @return int[] Order IDs.
+	 */
+	private static function search_legacy_orders( $term, $search_filter ) {
+		global $wpdb;
+
+		if ( 'all' === $search_filter ) {
+			return wc_order_search( $term );
+		}
+
+		// As on high-performance order storage, an order ID finds the order wherever the search looks.
+		$found = is_numeric( $term ) ? array( absint( $term ) ) : array();
+		$like  = $wpdb->esc_like( $term ) . '%';
+
+		if ( 'customer_email' === $search_filter ) {
+			$more = $wpdb->get_col( $wpdb->prepare( "SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_billing_email' AND meta_value LIKE %s", $like ) );
+		} elseif ( 'customers' === $search_filter ) {
+			$more = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT post_id FROM {$wpdb->postmeta} WHERE meta_key IN ( '_billing_address_index', '_shipping_address_index', '_billing_last_name', '_billing_email', '_billing_phone' ) AND meta_value LIKE %s", '%' . $like ) );
+		} elseif ( 'products' === $search_filter ) {
+			$more = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT order_id FROM {$wpdb->prefix}woocommerce_order_items WHERE order_item_name LIKE %s", '%' . $like ) );
+		}
+
+		return array_map( 'absint', array_merge( $found, $more ?? array() ) );
 	}
 
 	/**
