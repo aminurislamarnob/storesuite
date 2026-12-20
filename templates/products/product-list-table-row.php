@@ -14,6 +14,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 $storesuite_can_edit   = storesuite_current_user_can( 'products', 'edit', $product_id );
 $storesuite_can_delete = storesuite_current_user_can( 'products', 'delete', $product_id );
+$storesuite_can_create = storesuite_current_user_can( 'products', 'create' );
 $storesuite_has_bulk   = $storesuite_can_edit || $storesuite_can_delete || storesuite_current_user_can( 'products', 'export' );
 
 // Staff who can't edit the product open its storefront page instead.
@@ -86,7 +87,7 @@ if ( empty( $storesuite_wfm_thumb ) ) {
 	<td class="text-right" data-title="<?php esc_attr_e( 'Actions', 'storesuite' ); ?>">
 		<?php
 		$storesuite_product_title = get_the_title( $product_id );
-		$storesuite_render_actions = static function () use ( $product_id, $storesuite_can_edit, $storesuite_can_delete ) {
+		$storesuite_render_actions = static function () use ( $product_id, $storesuite_can_edit, $storesuite_can_create, $storesuite_can_delete ) {
 			?>
 			<li>
 				<a href="<?php echo esc_url( get_permalink( $product_id ) ); ?>" target="_blank" class="dropdown-link"><?php esc_html_e( 'View', 'storesuite' ); ?></a>
@@ -97,6 +98,11 @@ if ( empty( $storesuite_wfm_thumb ) ) {
 			</li>
 			<li>
 				<button type="button" class="inline-button dropdown-link storesuite-item-inline-edit" data-product-id="<?php echo esc_attr( (string) $product_id ); ?>"><?php esc_html_e( 'Quick edit', 'storesuite' ); ?></button>
+			</li>
+			<?php endif; ?>
+			<?php if ( $storesuite_can_create ) : ?>
+			<li>
+				<button type="button" class="inline-button dropdown-link storesuite-duplicate-item" data-object="product" data-id="<?php echo esc_attr( (string) $product_id ); ?>" data-nonce="<?php echo esc_attr( wp_create_nonce( '_storesuite_duplicate_product_' ) ); ?>"><?php esc_html_e( 'Duplicate', 'storesuite' ); ?></button>
 			</li>
 			<?php endif; ?>
 			<?php if ( $storesuite_can_delete ) : ?>

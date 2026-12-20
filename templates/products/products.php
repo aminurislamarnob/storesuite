@@ -193,15 +193,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 				$current_page = ( get_query_var( 'paged' ) ) ? get_query_var( 'paged' ) : 1;
 				$search_term  = isset( $_GET['search_by'] ) ? sanitize_text_field( wp_unslash( $_GET['search_by'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only search; no state change.
 
-				// Get filter parameters. Nonce not required: read-only filter values; no state change.
-				// phpcs:disable WordPress.Security.NonceVerification.Recommended
-				$filters = array(
-					'category'     => isset( $_GET['product_cat'] ) ? absint( $_GET['product_cat'] ) : '',
-					'product_type' => isset( $_GET['product_type'] ) ? sanitize_text_field( wp_unslash( $_GET['product_type'] ) ) : '',
-					'stock_status' => isset( $_GET['stock_status'] ) ? sanitize_text_field( wp_unslash( $_GET['stock_status'] ) ) : '',
-					'brand'        => isset( $_GET['product_brand'] ) ? absint( $_GET['product_brand'] ) : '',
-				);
-				// phpcs:enable
+				$filters       = Products::get_filters_from_address( wp_unslash( $_GET ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only filter values, sanitized by the method; no state change.
 				$products_obj  = new Products();
 				$products_data = $products_obj->get_paginated_products( $current_page, $search_term, $filters );
 				$product_query = $products_data->products;
@@ -275,7 +267,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 						);
 					}
 				} else {
-					$has_filters = '' !== $search_term || array_filter( $filters );
+					$has_filters = '' !== $search_term || array_filter( $filters, 'strlen' ); // A maximum price of 0 is a filter.
 					storesuite_get_template_part(
 						'not-found',
 						'',

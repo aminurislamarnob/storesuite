@@ -1,0 +1,196 @@
+<?php
+/**
+ * Filtered dashboard lists across pages: following a list's own page links
+ * stays inside the filter, search and sort values of the first page.
+ *
+ * @package StoreSuite
+ */
+
+namespace PluginizeLab\StoreSuite\Tests\Pagination;
+
+use PluginizeLab\StoreSuite\Test\StoreSuiteFixtures;
+use WP_UnitTestCase;
+
+/**
+ * Requests dashboard list pages the way a browser does and renders them.
+ */
+class FilteredListPagesTest extends WP_UnitTestCase {
+
+	use StoreSuiteFixtures;
+
+	/**
+	 * A store owner on a site with pretty permalinks and two rows per page.
+	 */
+	public function set_up() {
+		parent::set_up();
+		$this->create_dashboard_page();
+		$this->set_permalink_structure( '/%postname%/' );
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+
+		foreach ( array( 'products', 'orders', 'coupons', 'categories', 'tags', 'brands' ) as $list ) {
+			add_filter(
+				"storesuite_{$list}_per_page",
+				static function () {
+					return 2;
+				},
+				99
+			);
+		}
+	}
+
+	/**
+	 * Request a list page and render the list.
+	 *
+	 * @param string $url      Address to request.
+	 * @param string $template List template.
+	 * @return string
+	 */
+	private function visit( $url, $template ) {
+		$this->go_to( $url );
+
+		ob_start();
+		storesuite_get_template_part( $template );
+		return ob_get_clean();
+	}
+
+	/**
+	 * Names of the rows a rendered list shows, in order.
+	 *
+	 * @param string $html Rendered list.
+	 * @return string[]
+	 */
+	private function row_names( $html ) {
+		preg_match_all( '/aria-label="Actions for ([^"]*)"/', $html, $matches );
+		return $matches[1];
+	}
+
+	/**
+	 * The address behind a page number of a rendered list, as a browser reads it.
+	 *
+	 * @param string $html        Rendered list.
+	 * @param int    $page_number Page number.
+	 * @return string
+	 */
+	private function page_link( $html, $page_number ) {
+		$this->assertSame(
+			1,
+			preg_match( '/<a class="page-numbers" href="([^"]*)">' . $page_number . '<\/a>/', $html, $match ),
+			"The list links to page {$page_number}."
+		);
+		return html_entity_decode( $match[1], ENT_QUOTES );
+	}
+
+	public function test_page_two_of_a_filtered_products_list_shows_only_matching_products() {
+		foreach ( array( 'Mug One', 'Mug Two', 'Mug Three' ) as $name ) {
+			self::factory()->product->create( array( 'name' => $name ) );
+		}
+		$sold_out = self::factory()->product->create( array( 'name' => 'Mug Sold Out' ) );
+		$sold_out->set_stock_status( 'outofstock' );
+		$sold_out->save();
+		self::factory()->product->create( array( 'name' => 'Blue Hoodie' ) );
+
+		$page_one = $this->visit( storesuite_get_navigation_url( 'products' ) . '?search_by=mug&stock_status=instock', 'products/products' );
+		$page_two = $this->visit( $this->page_link( $page_one, 2 ), 'products/products' );
+
+		$this->assertCount( 2, $this->row_names( $page_one ) );
+		$this->assertCount( 1, $this->row_names( $page_two ) );
+		$this->assertEqualsCanonicalizing(
+			array( 'Mug One', 'Mug Two', 'Mug Three' ),
+			array_merge( $this->row_names( $page_one ), $this->row_names( $page_two ) )
+		);
+	}
+
+	public function test_page_two_of_a_filtered_orders_list_shows_only_matching_orders() {
+		$customer_id = self::factory()->user->create( array( 'role' => 'customer' ) );
+		$matching    = array();
+		for ( $i = 0; $i < 3; $i++ ) {
+			$order      = self::factory()->order->create( array( 'customer_id' => $customer_id ) );
+			$matching[] = 'order #' . $order->get_order_number();
+		}
+		self::factory()->order->create(
+			array(
+				'customer_id' => $customer_id,
+				'status'      => 'completed',
+			)
+		);
+		self::factory()->order->create();
+
+		$page_one = $this->visit( storesuite_get_navigation_url( 'orders' ) . '?order_status=processing&_customer_user=' . $customer_id, 'orders/orders' );
+		$page_two = $this->visit( $this->page_link( $page_one, 2 ), 'orders/orders' );
+
+		$this->assertCount( 2, $this->row_names( $page_one ) );
+		$this->assertCount( 1, $this->row_names( $page_two ) );
+		$this->assertEqualsCanonicalizing( $matching, array_merge( $this->row_names( $page_one ), $this->row_names( $page_two ) ) );
+	}
+
+	/**
+	 * Every list that shares the pagination, with each value its address can hold.
+	 *
+	 * The month filter of the Orders list is left out: `m` is a WordPress query
+	 * variable, so WordPress answers a month with another page than the list.
+	 *
+	 * @return array[] Endpoint, template, query string.
+	 */
+	public function lists() {
+		return array(
+			'products'   => array( 'products', 'products/products', 'search_by=row&product_cat=0&product_type=simple&stock_status=instock&product_brand=0&orderby=name&order=desc' ),
+			'orders'     => array( 'orders', 'orders/orders', 'search_by=row&search-filter=all&order_status=processing&_customer_user=0&order_channel=checkout&orderby=date&order=asc' ),
+			'coupons'    => array( 'coupons', 'coupons/coupons', 'search_by=row&orderby=name&order=desc' ),
+			'categories' => array( 'categories', 'categories/categories', 'search_by=row&orderby=name&order=desc' ),
+			'tags'       => array( 'tags', 'tags/tags', 'search_by=row&orderby=name&order=desc' ),
+			'brands'     => array( 'brands', 'brands/brands', 'search_by=row&orderby=name&order=desc' ),
+		);
+	}
+
+	/**
+	 * Three rows for a list, all matching the query strings of lists().
+	 *
+	 * @param string $endpoint List endpoint.
+	 */
+	private function create_rows( $endpoint ) {
+		$taxonomies = array(
+			'categories' => 'product_cat',
+			'tags'       => 'product_tag',
+			'brands'     => 'product_brand',
+		);
+
+		foreach ( array( 'Row One', 'Row Two', 'Row Three' ) as $name ) {
+			if ( isset( $taxonomies[ $endpoint ] ) ) {
+				self::factory()->term->create(
+					array(
+						'taxonomy' => $taxonomies[ $endpoint ],
+						'name'     => $name,
+					)
+				);
+			} elseif ( 'orders' === $endpoint ) {
+				$order = self::factory()->order->create( array( 'created_via' => 'checkout' ) );
+				// The search reads the note of an order stored as a post, the name of one in the order tables.
+				$order->set_customer_note( $name );
+				$order->set_billing_first_name( $name );
+				$order->save();
+			} elseif ( 'coupons' === $endpoint ) {
+				self::factory()->coupon->create( array( 'code' => $name ) );
+			} else {
+				self::factory()->product->create( array( 'name' => $name ) );
+			}
+		}
+	}
+
+	/**
+	 * @dataProvider lists
+	 *
+	 * @param string $endpoint List endpoint.
+	 * @param string $template List template.
+	 * @param string $query    Query string of the request.
+	 */
+	public function test_the_page_links_of_each_list_carry_every_value_of_the_request( $endpoint, $template, $query ) {
+		$this->create_rows( $endpoint );
+		$list_url = storesuite_get_navigation_url( $endpoint );
+
+		$page_one = $this->visit( "{$list_url}?{$query}", $template );
+		$this->assertSame( "{$list_url}page/2/?{$query}", $this->page_link( $page_one, 2 ) );
+
+		$page_two = $this->visit( "{$list_url}page/2/?{$query}", $template );
+		$this->assertSame( "{$list_url}page/1/?{$query}", $this->page_link( $page_two, 1 ) );
+	}
+}

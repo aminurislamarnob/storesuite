@@ -122,6 +122,7 @@ class PermissionList {
 			'storesuite_add_product_action'          => 'products.create',
 			'storesuite_edit_product_action'         => 'products.edit',
 			'storesuite_delete_product'              => 'products.delete',
+			'storesuite_duplicate_product'           => 'products.create',
 			'storesuite_get_product_quick_edit_form' => 'products.edit',
 			'storesuite_product_quick_edit'          => 'products.edit',
 			'storesuite_bulk_edit_products'          => 'products.edit',
@@ -137,6 +138,7 @@ class PermissionList {
 			'storesuite_add_coupon'                  => 'coupons.create',
 			'storesuite_edit_coupon'                 => 'coupons.edit',
 			'storesuite_delete_coupon'               => 'coupons.delete',
+			'storesuite_duplicate_coupon'            => 'coupons.create',
 			'storesuite_bulk_edit_coupons'           => 'coupons.edit',
 			'storesuite_bulk_trash_coupons'          => 'coupons.delete',
 			// Categories, tags, brands and attributes.
