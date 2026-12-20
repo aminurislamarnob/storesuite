@@ -5,10 +5,11 @@ import { MANAGER_STATE, STAFF_STATES } from '../../../utils/authStates';
 import { adminAuth, apiContext, createProductViaApi, parseJson } from '../../../utils/apiUtils';
 import { dashboardPath, seed } from '../../../utils/testData';
 import { listRow } from '../../../utils/listRows';
+import { InventoryPage } from '../inventory/inventoryPage';
 
 /**
- * Editing the Status and SKU cells of the Products list in place. Each test
- * works on a product of its own.
+ * Editing the Status, SKU, Price and Stock cells of the Products list in
+ * place. Each test works on a product of its own.
  */
 
 let productId: number;
@@ -28,11 +29,24 @@ test.afterEach( async () => {
 /** The stored product, read back through the WooCommerce REST API. */
 async function storedProduct() {
 	const api = await apiContext( adminAuth() );
-	const product = await parseJson< { status: string; sku: string } >(
-		await api.get( `/wp-json/wc/v3/products/${ productId }` )
-	);
+	const product = await parseJson< {
+		status: string;
+		sku: string;
+		regular_price: string;
+		sale_price: string;
+		stock_quantity: number | null;
+		stock_status: string;
+	} >( await api.get( `/wp-json/wc/v3/products/${ productId }` ) );
 	await api.dispose();
 	return product;
+}
+
+/** Change the test's product through the WooCommerce REST API. */
+async function updateProduct( data: Record< string, unknown > ) {
+	const api = await apiContext( adminAuth() );
+	const response = await api.put( `/wp-json/wc/v3/products/${ productId }`, { data } );
+	expect( response.ok(), await response.text() ).toBe( true );
+	await api.dispose();
 }
 
 /** Open the Products list on the test's product and return the parts of its row. */
@@ -45,10 +59,20 @@ async function openList( page: Page ) {
 		row,
 		statusCell: row.locator( 'td[data-title="Status"]' ),
 		skuCell: row.locator( 'td[data-title="SKU"]' ),
+		priceCell: row.locator( 'td[data-title="Price"]' ),
+		stockCell: row.locator( 'td[data-title="Stock"]' ),
 		editStatus: row.getByRole( 'button', { name: `Edit status of ${ name }` } ),
 		editSku: row.getByRole( 'button', { name: `Edit SKU of ${ name }` } ),
-		status: row.getByRole( 'combobox', { name: 'Status' } ),
+		editPrice: row.getByRole( 'button', { name: `Edit price of ${ name }` } ),
+		editStockQuantity: row.getByRole( 'button', { name: `Edit stock quantity of ${ name }` } ),
+		editStockStatus: row.getByRole( 'button', { name: `Edit stock status of ${ name }` } ),
+		status: row.getByRole( 'combobox', { name: 'Status', exact: true } ),
 		sku: row.getByRole( 'textbox', { name: 'SKU' } ),
+		regularPrice: row.getByRole( 'textbox', { name: 'Regular price' } ),
+		salePrice: row.getByRole( 'textbox', { name: 'Sale price' } ),
+		stockQuantity: row.getByRole( 'spinbutton', { name: 'Stock quantity' } ),
+		stockStatus: row.getByRole( 'combobox', { name: 'Stock status' } ),
+		save: row.getByRole( 'button', { name: 'Save', exact: true } ),
 	};
 }
 
@@ -106,7 +130,7 @@ test.describe( 'as a store owner', () => {
 
 		await list.skuCell.click();
 		await list.sku.fill( 'NOT-SAVED' );
-		await page.getByRole( 'columnheader', { name: 'Name', exact: true } ).click();
+		await page.getByRole( 'columnheader', { name: 'Category', exact: true } ).click();
 		await expect( list.sku ).toHaveCount( 0 );
 		await expect( list.skuCell ).toHaveText( '–' );
 
@@ -131,6 +155,103 @@ test.describe( 'as a store owner', () => {
 		await expect( list.sku ).toHaveCount( 0 );
 		expect( ( await storedProduct() ).sku ).toBe( '' );
 	} );
+
+	test( 'sets the regular and sale price together', async ( { page } ) => {
+		const list = await openList( page );
+
+		await list.priceCell.click();
+		await expect( list.regularPrice ).toBeFocused();
+		await expect( list.regularPrice ).toHaveValue( '10' );
+		await expect( list.salePrice ).toHaveValue( '' );
+		await page.keyboard.type( '24.50' );
+		await page.keyboard.press( 'Tab' );
+		await expect( list.salePrice ).toBeFocused();
+		await page.keyboard.type( '19.99' );
+		await page.keyboard.press( 'Enter' );
+
+		await expect( list.regularPrice ).toHaveCount( 0 );
+		await expect( list.priceCell ).toContainText( '24.50' );
+		await expect( list.priceCell ).toContainText( '19.99' );
+		await expect( list.editPrice ).toBeFocused();
+		expect( await storedProduct() ).toMatchObject( { regular_price: '24.50', sale_price: '19.99' } );
+	} );
+
+	test( 'a refused price shows why and puts the old prices back', async ( { page } ) => {
+		const list = await openList( page );
+		const dialog = page.getByRole( 'dialog' );
+
+		await list.priceCell.click();
+		await list.salePrice.fill( '10' );
+		await list.save.click();
+		await expect( dialog ).toContainText( 'The sale price must be lower than the regular price.' );
+		await dialog.getByRole( 'button', { name: 'OK', exact: true } ).click();
+		await expect( list.regularPrice ).toHaveCount( 0 );
+		await expect( list.priceCell ).toContainText( '10' );
+
+		await list.priceCell.click();
+		await list.regularPrice.fill( '12abc' );
+		await page.keyboard.press( 'Enter' );
+		await expect( dialog ).toContainText( '"12abc" is not a valid price.' );
+		await dialog.getByRole( 'button', { name: 'OK', exact: true } ).click();
+
+		expect( await storedProduct() ).toMatchObject( { regular_price: '10', sale_price: '' } );
+	} );
+
+	test( 'the Stock cell takes a quantity where the product manages stock, and the movement log records it', async ( { page } ) => {
+		await updateProduct( { manage_stock: true, stock_quantity: 5 } );
+		const list = await openList( page );
+
+		await expect( list.editStockStatus ).toHaveCount( 0 );
+		await list.stockCell.click();
+		await expect( list.stockQuantity ).toBeFocused();
+		await expect( list.stockQuantity ).toHaveValue( '5' );
+		await list.stockQuantity.fill( '12' );
+		await page.keyboard.press( 'Enter' );
+		await expect( list.stockCell ).toContainText( 'In stock(12)' );
+
+		// An empty quantity is refused, and the old one stays.
+		await list.stockCell.click();
+		await list.stockQuantity.fill( '' );
+		await list.save.click();
+		const dialog = page.getByRole( 'dialog' );
+		await expect( dialog ).toContainText( 'Enter a valid stock quantity.' );
+		await dialog.getByRole( 'button', { name: 'OK', exact: true } ).click();
+		await expect( list.stockCell ).toContainText( 'In stock(12)' );
+		expect( ( await storedProduct() ).stock_quantity ).toBe( 12 );
+
+		const inventory = new InventoryPage( page );
+		await inventory.goto( { view: 'log', product_id: String( productId ) } );
+		await expect( inventory.logRows().first() ).toContainText( name );
+		await expect( inventory.logRows().first().getByRole( 'cell', { name: '5 → 12', exact: true } ) ).toBeVisible();
+	} );
+
+	test( 'the Stock cell takes a stock status where the product does not manage stock', async ( { page } ) => {
+		const list = await openList( page );
+
+		await expect( list.editStockQuantity ).toHaveCount( 0 );
+		await list.stockCell.click();
+		await expect( list.stockStatus ).toBeFocused();
+		await expect( list.stockStatus ).toHaveValue( 'instock' );
+		await list.stockStatus.selectOption( { label: 'Out of stock' } );
+		await list.save.click();
+
+		await expect( list.stockCell ).toHaveText( 'Out of stock' );
+		expect( ( await storedProduct() ).stock_status ).toBe( 'outofstock' );
+	} );
+
+	test( 'the Price and Stock cells of a variable product do not open', async ( { page } ) => {
+		await updateProduct( { type: 'variable' } );
+		const list = await openList( page );
+
+		await expect( list.editStatus ).toHaveCount( 1 );
+		await expect( list.editPrice ).toHaveCount( 0 );
+		await expect( list.editStockQuantity ).toHaveCount( 0 );
+		await expect( list.editStockStatus ).toHaveCount( 0 );
+		await list.priceCell.click();
+		await expect( list.regularPrice ).toHaveCount( 0 );
+		await list.stockCell.click();
+		await expect( list.stockStatus ).toHaveCount( 0 );
+	} );
 } );
 
 test.describe( 'as staff who may only view products', () => {
@@ -141,10 +262,16 @@ test.describe( 'as staff who may only view products', () => {
 
 		await expect( list.editStatus ).toHaveCount( 0 );
 		await expect( list.editSku ).toHaveCount( 0 );
+		await expect( list.editPrice ).toHaveCount( 0 );
+		await expect( list.editStockStatus ).toHaveCount( 0 );
 		await list.statusCell.click();
 		await list.skuCell.click();
+		await list.priceCell.click();
+		await list.stockCell.click();
 		await expect( list.status ).toHaveCount( 0 );
 		await expect( list.sku ).toHaveCount( 0 );
+		await expect( list.regularPrice ).toHaveCount( 0 );
+		await expect( list.stockStatus ).toHaveCount( 0 );
 	} );
 } );
 
