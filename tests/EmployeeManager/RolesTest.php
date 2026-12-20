@@ -71,6 +71,17 @@ class RolesTest extends WP_UnitTestCase {
 		}
 	}
 
+	public function test_shop_manager_and_read_only_start_with_history_view() {
+		$with_history = array();
+		foreach ( array_keys( Roles::predefined() ) as $slug ) {
+			if ( in_array( array( 'history', 'view' ), Roles::held_permissions( $slug ), true ) ) {
+				$with_history[] = $slug;
+			}
+		}
+
+		$this->assertEqualsCanonicalizing( array( 'storesuite_shop_manager', 'storesuite_read_only' ), $with_history );
+	}
+
 	/**
 	 * @dataProvider previous_role_definitions
 	 */

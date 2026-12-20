@@ -36,7 +36,7 @@ class Roles {
 	 * Version of the predefined roles' definitions. Bump it whenever
 	 * predefined() changes, so existing sites rebuild the roles.
 	 */
-	const DEFINITION_VERSION = '6';
+	const DEFINITION_VERSION = '7';
 
 	/**
 	 * Option holding the definition version the predefined roles were built from.
@@ -46,9 +46,9 @@ class Roles {
 	/**
 	 * Predefined roles: role slug => [ label, permissions ].
 	 *
-	 * The sets name module areas (customers, inventory, reviews, team, roles)
-	 * whether or not those modules are active, so turning a module on later
-	 * needs no rebuild.
+	 * The sets name module areas (customers, inventory, reviews, history,
+	 * team, roles) whether or not those modules are active, so turning a
+	 * module on later needs no rebuild.
 	 *
 	 * @return array<string,array{label:string,permissions:array<string,string[]>}>
 	 */
@@ -72,6 +72,7 @@ class Roles {
 					'customers'  => array( 'view', 'create', 'edit', 'export' ),
 					'inventory'  => array( 'view', 'edit', 'export' ),
 					'reviews'    => array( 'view', 'moderate', 'reply', 'delete' ),
+					'history'    => $view,
 					'team'       => $crud,
 					'roles'      => $crud,
 				),
@@ -108,6 +109,7 @@ class Roles {
 					'customers'  => $view,
 					'inventory'  => $view,
 					'reviews'    => $view,
+					'history'    => $view,
 				),
 			),
 		);

@@ -1,0 +1,87 @@
+/* History page: the list of recorded edits. */
+.storesuite-history-note {
+	margin: 0 0 16px;
+	color: var(--storesuite-text-color);
+}
+
+/* Fills the cell, also where list tables turn into stacked cards. */
+.storesuite-history-edit {
+	flex: 1 1 auto;
+	min-width: 0;
+	text-align: left;
+}
+
+.storesuite-history-heading {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.storesuite-history-summary {
+	color: var(--storesuite-text-black);
+	font-weight: 500;
+	overflow-wrap: anywhere;
+}
+
+.storesuite-history-details {
+	margin-top: 6px;
+}
+
+.storesuite-history-details > summary {
+	width: fit-content;
+	border-radius: 4px;
+	color: var(--storesuite-text-color);
+	cursor: pointer;
+}
+
+.storesuite-history-details > summary:focus-visible {
+	outline: none;
+	box-shadow: var(--storesuite-control-focus-ring);
+}
+
+.storesuite-history-record {
+	margin-top: 10px;
+	padding-left: 14px;
+	border-left: 2px solid var(--storesuite-border-color);
+}
+
+.storesuite-history-changes {
+	margin: 6px 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.storesuite-history-change {
+	display: flex;
+	gap: 8px;
+	padding: 3px 0;
+}
+
+.storesuite-history-field {
+	flex: 0 0 130px;
+	color: var(--storesuite-text-color);
+}
+
+.storesuite-history-values {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.storesuite-history-change del {
+	color: var(--storesuite-text-color-light);
+}
+
+.storesuite-history-change ins {
+	color: var(--storesuite-text-black);
+	font-weight: 500;
+	text-decoration: none;
+}
+
+.storesuite-history-table td {
+	vertical-align: top;
+}
+
+.storesuite-history-table time {
+	white-space: nowrap;
+}

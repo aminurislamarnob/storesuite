@@ -1,0 +1,153 @@
+<?php
+/**
+ * Edit History — reads and writes the history tables.
+ *
+ * @package StoreSuite
+ */
+
+namespace PluginizeLab\StoreSuite\Modules\EditHistory;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Entries and their changes. The tables are the module's own and always read
+ * fresh, so nothing here is cached.
+ *
+ * phpcs:disable WordPress.DB.DirectDatabaseQuery
+ * phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table names come from the trusted $wpdb prefix and hard-coded suffixes.
+ * phpcs:disable WordPress.DB.PreparedSQLPlaceholders -- IN() lists get one placeholder per value.
+ */
+class EntryRepository {
+
+	/**
+	 * Changes written per INSERT, so a large bulk edit takes few queries.
+	 */
+	const INSERT_BATCH = 200;
+
+	/**
+	 * Store one edit with everything it changed, as made by the current user
+	 * now.
+	 *
+	 * @param string $action      Kind of edit, e.g. `inline_edit`.
+	 * @param string $object_type Type of the changed records, e.g. `product`.
+	 * @param string $summary     What was changed, in at most 255 characters.
+	 * @param array  $changes     One item per changed field of a record: `object_id`, `field`, `old_value` and `new_value`.
+	 * @param int    $undo_of     The entry this edit takes back, 0 for none.
+	 * @return int Entry ID, 0 when the entry could not be stored.
+	 */
+	public static function record( $action, $object_type, $summary, array $changes, $undo_of = 0 ) {
+		global $wpdb;
+
+		$stored = $wpdb->insert(
+			Installer::entries_table(),
+			array(
+				'user_id'      => get_current_user_id(),
+				'action'       => $action,
+				'object_type'  => $object_type,
+				'summary'      => $summary,
+				'change_count' => count( $changes ),
+				'undo_of'      => $undo_of ? $undo_of : null,
+				'created_at'   => current_time( 'mysql', true ),
+			)
+		);
+		if ( ! $stored ) {
+			return 0;
+		}
+
+		$entry_id = (int) $wpdb->insert_id;
+		$table    = Installer::changes_table();
+
+		foreach ( array_chunk( $changes, self::INSERT_BATCH ) as $batch ) {
+			$rows = array();
+			foreach ( $batch as $change ) {
+				$rows[] = $wpdb->prepare( '( %d, %s, %d, %s, %s, %s )', $entry_id, $object_type, $change['object_id'], $change['field'], $change['old_value'], $change['new_value'] );
+			}
+			// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Each row is prepared above.
+			$wpdb->query( "INSERT INTO {$table} ( entry_id, object_type, object_id, field, old_value, new_value ) VALUES " . implode( ', ', $rows ) );
+		}
+
+		/**
+		 * Fires after an edit was recorded in the edit history.
+		 *
+		 * @param int    $entry_id    Entry ID.
+		 * @param string $action      Kind of edit.
+		 * @param string $object_type Type of the changed records.
+		 * @param array  $changes     What it changed (see EntryRepository::record()).
+		 */
+		do_action( 'storesuite_edit_history_recorded', $entry_id, $action, $object_type, $changes );
+
+		return $entry_id;
+	}
+
+	/**
+	 * One page of the entries about some types of record, newest first.
+	 *
+	 * @param string[] $object_types Object types.
+	 * @param int      $page         Page number, from 1.
+	 * @param int      $per_page     Entries per page.
+	 * @return object[] Entry rows.
+	 */
+	public static function query( array $object_types, $page, $per_page ) {
+		global $wpdb;
+
+		if ( ! $object_types ) {
+			return array();
+		}
+
+		$table        = Installer::entries_table();
+		$placeholders = implode( ', ', array_fill( 0, count( $object_types ), '%s' ) );
+
+		return $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT * FROM {$table} WHERE object_type IN ( {$placeholders} ) ORDER BY id DESC LIMIT %d OFFSET %d",
+				array_merge( $object_types, array( $per_page, ( $page - 1 ) * $per_page ) )
+			)
+		);
+	}
+
+	/**
+	 * How many entries there are about some types of record.
+	 *
+	 * @param string[] $object_types Object types.
+	 * @return int
+	 */
+	public static function count( array $object_types ) {
+		global $wpdb;
+
+		if ( ! $object_types ) {
+			return 0;
+		}
+
+		$table        = Installer::entries_table();
+		$placeholders = implode( ', ', array_fill( 0, count( $object_types ), '%s' ) );
+
+		return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE object_type IN ( {$placeholders} )", $object_types ) );
+	}
+
+	/**
+	 * The changes of some entries.
+	 *
+	 * @param int[] $entry_ids Entry IDs.
+	 * @return array<int,object[]> Entry ID => change rows, in the order recorded.
+	 */
+	public static function changes_of( array $entry_ids ) {
+		global $wpdb;
+
+		if ( ! $entry_ids ) {
+			return array();
+		}
+
+		$table        = Installer::changes_table();
+		$placeholders = implode( ', ', array_fill( 0, count( $entry_ids ), '%d' ) );
+		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE entry_id IN ( {$placeholders} ) ORDER BY id ASC", $entry_ids ) );
+
+		$changes = array();
+		foreach ( $rows as $row ) {
+			$changes[ (int) $row->entry_id ][] = $row;
+		}
+
+		return $changes;
+	}
+}

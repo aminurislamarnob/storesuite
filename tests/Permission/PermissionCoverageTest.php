@@ -29,16 +29,16 @@ use WP_REST_Response;
  * request or form post is not refused (it then fails its nonce, which the
  * test never sends).
  *
- * The Customers, Inventory, Employee Manager and Product Reviews modules are
- * booted for each test, so their areas, pages, routes and list entries are
- * live.
+ * The Customers, Inventory, Employee Manager, Product Reviews and Edit History
+ * modules are booted for each test, so their areas, pages, routes and list
+ * entries are live.
  */
 class PermissionCoverageTest extends StoreSuiteAjaxTestCase {
 
 	/**
 	 * Modules whose requests are on the list.
 	 */
-	const MODULES = array( 'customers', 'inventory-manager', 'employee-manager', 'product-reviews' );
+	const MODULES = array( 'customers', 'inventory-manager', 'employee-manager', 'product-reviews', 'edit-history' );
 
 	/**
 	 * What a REST handler returns once the test stops it after the check.
@@ -63,6 +63,7 @@ class PermissionCoverageTest extends StoreSuiteAjaxTestCase {
 		\PluginizeLab\StoreSuite\Modules\Customers\Installer::install();
 		\PluginizeLab\StoreSuite\Modules\InventoryManager\Installer::install();
 		\PluginizeLab\StoreSuite\Modules\EmployeeManager\Installer::install();
+		\PluginizeLab\StoreSuite\Modules\EditHistory\Installer::install();
 		if ( class_exists( '\WC_Advanced_Shipment_Tracking_Install' ) ) {
 			\WC_Advanced_Shipment_Tracking_Install::get_instance()->create_shippment_tracking_table();
 		}

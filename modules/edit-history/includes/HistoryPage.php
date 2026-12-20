@@ -1,0 +1,155 @@
+<?php
+/**
+ * Edit History — the History page.
+ *
+ * @package StoreSuite
+ */
+
+namespace PluginizeLab\StoreSuite\Modules\EditHistory;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * One page of the History list: the entries the current user may see, turned
+ * into what the template prints.
+ */
+class HistoryPage {
+
+	const PER_PAGE = 20;
+
+	/**
+	 * Object types whose entries the current user may see.
+	 *
+	 * @var string[]
+	 */
+	private $object_types;
+
+	/**
+	 * Entries the user may see, on all pages.
+	 *
+	 * @var int
+	 */
+	public $total_items;
+
+	/**
+	 * Number of pages.
+	 *
+	 * @var int
+	 */
+	public $total_pages;
+
+	/**
+	 * The page shown: the one asked for, or the last when there are fewer.
+	 *
+	 * @var int
+	 */
+	public $current_page;
+
+	/**
+	 * @param int $page Requested page number.
+	 */
+	public function __construct( $page ) {
+		$this->object_types = ObjectTypes::viewable();
+		$this->total_items  = EntryRepository::count( $this->object_types );
+		$this->total_pages  = (int) ceil( $this->total_items / self::PER_PAGE );
+		$this->current_page = max( 1, min( $page, $this->total_pages ) );
+	}
+
+	/**
+	 * Whether the user may see any type of entry at all.
+	 *
+	 * @return bool
+	 */
+	public function has_viewable_types() {
+		return (bool) $this->object_types;
+	}
+
+	/**
+	 * The entries of this page.
+	 *
+	 * @return array[] Each with `action`, `summary`, `who`, `time` (ISO 8601), `when`, `fields` (names of the changed
+	 *                 fields), `change_count`, and `objects`: per changed record its `name`, `url` (empty for none) and
+	 *                 `changes` (`field`, `old`, `new`).
+	 */
+	public function rows() {
+		$entries = EntryRepository::query( $this->object_types, $this->current_page, self::PER_PAGE );
+		$changes = EntryRepository::changes_of( wp_list_pluck( $entries, 'id' ) );
+
+		$object_ids = array();
+		foreach ( array_merge( ...array_values( $changes ) ) as $change ) {
+			$object_ids[ $change->object_type ][] = (int) $change->object_id;
+		}
+		foreach ( $object_ids as $object_type => $ids ) {
+			ObjectTypes::get( $object_type )->preload( array_unique( $ids ) );
+		}
+
+		$rows = array();
+		foreach ( $entries as $entry ) {
+			$rows[] = self::row( $entry, $changes[ (int) $entry->id ] ?? array() );
+		}
+
+		return $rows;
+	}
+
+	/**
+	 * One entry as the page prints it.
+	 *
+	 * @param object   $entry   Entry row.
+	 * @param object[] $changes Its change rows.
+	 * @return array See rows().
+	 */
+	private static function row( $entry, array $changes ) {
+		$tracker = ObjectTypes::get( $entry->object_type );
+		$objects = array();
+		$fields  = array();
+
+		foreach ( $changes as $change ) {
+			$object_id = (int) $change->object_id;
+			if ( ! isset( $objects[ $object_id ] ) ) {
+				$objects[ $object_id ] = array(
+					'name'    => $tracker->name( $object_id ),
+					'url'     => $tracker->url( $object_id ),
+					'changes' => array(),
+				);
+			}
+
+			$label                              = $tracker->field_label( $change->field );
+			$fields[ $change->field ]           = $label;
+			$objects[ $object_id ]['changes'][] = array(
+				'field' => $label,
+				'old'   => $tracker->format_value( $change->field, $change->old_value ),
+				'new'   => $tracker->format_value( $change->field, $change->new_value ),
+			);
+		}
+
+		$user      = get_userdata( (int) $entry->user_id );
+		$timestamp = strtotime( $entry->created_at . ' UTC' );
+
+		return array(
+			'action'       => self::action_label( $entry->action ),
+			'summary'      => $entry->summary,
+			'who'          => $user ? $user->display_name : __( 'Unknown user', 'storesuite' ),
+			'time'         => gmdate( 'c', $timestamp ),
+			'when'         => wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $timestamp ),
+			'change_count' => (int) $entry->change_count,
+			'fields'       => array_values( $fields ),
+			'objects'      => array_values( $objects ),
+		);
+	}
+
+	/**
+	 * A kind of edit by name.
+	 *
+	 * @param string $action Kind of edit.
+	 * @return string
+	 */
+	private static function action_label( $action ) {
+		$labels = array(
+			'inline_edit' => __( 'Inline edit', 'storesuite' ),
+		);
+
+		return $labels[ $action ] ?? $action;
+	}
+}

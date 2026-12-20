@@ -118,7 +118,29 @@ class ProductInlineEdit {
 			return $set;
 		}
 
+		/**
+		 * Fires right before an edit made on a dashboard list is written.
+		 * `storesuite_after_dashboard_edit` follows with the same arguments
+		 * once it is, so a listener can compare the records before and after.
+		 * One edit may change several properties of each record.
+		 *
+		 * @param string $action      Kind of edit, e.g. `inline_edit`.
+		 * @param string $object_type Type of the records, e.g. `product`.
+		 * @param int[]  $object_ids  IDs of the records.
+		 */
+		do_action( 'storesuite_before_dashboard_edit', 'inline_edit', 'product', array( $product_id ) );
+
 		$product->save();
+
+		/**
+		 * Fires right after an edit made on a dashboard list was written, with
+		 * the arguments of `storesuite_before_dashboard_edit`.
+		 *
+		 * @param string $action      Kind of edit, e.g. `inline_edit`.
+		 * @param string $object_type Type of the records, e.g. `product`.
+		 * @param int[]  $object_ids  IDs of the records.
+		 */
+		do_action( 'storesuite_after_dashboard_edit', 'inline_edit', 'product', array( $product_id ) );
 
 		/**
 		 * Fires after a product was updated from the dashboard, as it does

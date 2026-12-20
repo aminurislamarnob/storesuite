@@ -14,6 +14,7 @@ use PluginizeLab\StoreSuite\ListTable\SavedFilters;
 use PluginizeLab\StoreSuite\Module\Manager;
 use PluginizeLab\StoreSuite\Modules\Customers\Installer as CustomersInstaller;
 use PluginizeLab\StoreSuite\Modules\Customers\Settings as CustomersSettings;
+use PluginizeLab\StoreSuite\Modules\EditHistory\Installer as EditHistoryInstaller;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\ActivityLogger;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Installer as EmployeeInstaller;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\LoginHandler;
@@ -179,6 +180,7 @@ class UninstallTest extends WP_UnitTestCase {
 		CustomersInstaller::install();
 		InventoryInstaller::install();
 		EmployeeInstaller::install();
+		EditHistoryInstaller::install();
 		EmployeeRoles::install();
 		LoginHandler::create_page();
 		$login_page_id = (int) get_option( LoginHandler::PAGE_OPTION );
@@ -239,6 +241,8 @@ class UninstallTest extends WP_UnitTestCase {
 				InventoryInstaller::stock_log_table(),
 				EmployeeInstaller::employees_table(),
 				EmployeeInstaller::activity_log_table(),
+				EditHistoryInstaller::entries_table(),
+				EditHistoryInstaller::changes_table(),
 			);
 
 			foreach ( $dropped_tables as $table ) {
@@ -291,6 +295,7 @@ class UninstallTest extends WP_UnitTestCase {
 			CustomersInstaller::install();
 			InventoryInstaller::install();
 			EmployeeInstaller::install();
+			EditHistoryInstaller::install();
 			EmployeeRoles::install();
 		}
 	}

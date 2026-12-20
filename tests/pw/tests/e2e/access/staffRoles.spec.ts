@@ -52,7 +52,7 @@ const ROLES: Record<
 	}
 > = {
 	shopManager: {
-		sidebar: [ 'Dashboard', 'Products', 'Orders', 'Coupons', 'Reviews', 'Analytics', 'Customers', 'Inventory', 'Team', 'Account', 'Visit Home', 'Logout' ],
+		sidebar: [ 'Dashboard', 'Products', 'Orders', 'Coupons', 'Reviews', 'Analytics', 'Customers', 'Inventory', 'History', 'Team', 'Account', 'Visit Home', 'Logout' ],
 		products: ALL,
 		orders: ALL,
 		coupons: ALL,
@@ -74,7 +74,7 @@ const ROLES: Record<
 		teamAdd: null,
 		refund: false,
 		orderExport: false,
-		denied: [ 'orders', 'coupons', 'employees' ],
+		denied: [ 'orders', 'coupons', 'edit-history', 'employees' ],
 	},
 	orderFulfiller: {
 		sidebar: [ 'Dashboard', 'Orders', 'Account', 'Visit Home', 'Logout' ],
@@ -86,10 +86,10 @@ const ROLES: Record<
 		teamAdd: null,
 		refund: false,
 		orderExport: false,
-		denied: [ 'products', 'categories', 'attributes', 'inventory', 'reviews', 'add-new-order', 'coupons' ],
+		denied: [ 'products', 'categories', 'attributes', 'inventory', 'reviews', 'edit-history', 'add-new-order', 'coupons' ],
 	},
 	readOnly: {
-		sidebar: [ 'Dashboard', 'Products', 'Orders', 'Coupons', 'Reviews', 'Analytics', 'Customers', 'Inventory', 'Account', 'Visit Home', 'Logout' ],
+		sidebar: [ 'Dashboard', 'Products', 'Orders', 'Coupons', 'Reviews', 'Analytics', 'Customers', 'Inventory', 'History', 'Account', 'Visit Home', 'Logout' ],
 		products: VIEW,
 		orders: VIEW,
 		coupons: VIEW,
