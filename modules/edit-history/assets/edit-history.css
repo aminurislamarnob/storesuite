@@ -86,6 +86,23 @@
 	white-space: nowrap;
 }
 
+/* Orders list: Undo beside the lines of the bulk action's result. */
+.storesuite-bulk-edit-feedback:has(> .storesuite-history-undo) {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	align-items: center;
+	column-gap: 16px;
+}
+
+.storesuite-bulk-edit-feedback > .storesuite-history-undo {
+	grid-column: 2;
+	grid-row: 1;
+}
+
+.storesuite-bulk-edit-feedback-line + .storesuite-bulk-edit-feedback-line + .storesuite-history-undo {
+	grid-row: 1 / span 2;
+}
+
 /* Product edit page: the Edit History card. */
 .storesuite-history-scroll {
 	max-height: 420px;

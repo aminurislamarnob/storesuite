@@ -1,7 +1,8 @@
 /* global StoreSuiteEditHistory, Swal */
 /**
  * Undo of recorded edits: from a toast right after an edit on a dashboard
- * list, and from the buttons on the History page.
+ * list, and from the buttons on the History page and in the Orders list's
+ * result notice.
  */
 ( function () {
 	'use strict';
@@ -132,7 +133,7 @@
 		} );
 	} );
 
-	// The Undo button of an entry on the History page.
+	// The Undo button of an entry, on the History page or in a list's notice.
 	document.addEventListener( 'click', function ( event ) {
 		const button = event.target.closest( '.storesuite-history-undo' );
 		if ( ! button ) {
@@ -142,7 +143,10 @@
 		Swal.fire( {
 			icon: 'warning',
 			titleText: i18n.confirm_title,
-			text: i18n.confirm_text,
+			text:
+				button.dataset.objectType === 'order'
+					? i18n.confirm_order
+					: i18n.confirm_text,
 			showCancelButton: true,
 			confirmButtonText: i18n.undo,
 			cancelButtonText: i18n.cancel,

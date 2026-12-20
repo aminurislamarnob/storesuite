@@ -611,8 +611,14 @@ class OrderController {
 		}
 
 		$order_ids = array_unique( array_map( 'absint', (array) wp_unslash( $_POST['bulk_order_ids'] ) ) );
+		$is_edit   = 'trash' !== $action;
 		$done      = 0;
 		$skipped   = 0;
+
+		if ( $is_edit ) {
+			/** This action is documented in includes/Product/ProductInlineEdit.php */
+			do_action( 'storesuite_before_dashboard_edit', 'bulk_status_change', 'order', $order_ids );
+		}
 
 		foreach ( $order_ids as $order_id ) {
 			if ( $this->apply_bulk_action( $action, $order_id ) ) {
@@ -622,13 +628,35 @@ class OrderController {
 			}
 		}
 
+		if ( $is_edit ) {
+			/** This action is documented in includes/Product/ProductInlineEdit.php */
+			do_action( 'storesuite_after_dashboard_edit', 'bulk_status_change', 'order', $order_ids );
+		}
+
 		$result = array(
 			( 'trash' === $action ? 'trashed' : 'updated' ) => $done,
 			'skipped' => $skipped,
 		);
 
 		// Back to the same filtered list, which reports the counts.
-		wp_safe_redirect( add_query_arg( array_filter( $result ), $this->current_list_url() ) );
+		$url = add_query_arg( array_filter( $result ), $this->current_list_url() );
+
+		if ( $is_edit ) {
+			/**
+			 * Filter the address the dashboard goes to after an edit made on one
+			 * of its lists that answers with a redirect, announced by
+			 * `storesuite_after_dashboard_edit`. An added key that is for that
+			 * page load only belongs in `storesuite_one_time_query_args` too.
+			 *
+			 * @param string $url         Address of the list, with the result of the edit.
+			 * @param string $action      Kind of edit, e.g. `bulk_status_change`.
+			 * @param string $object_type Type of the records, e.g. `order`.
+			 * @param int[]  $object_ids  IDs submitted; one that is not a record of the type was skipped.
+			 */
+			$url = apply_filters( 'storesuite_dashboard_edit_redirect', $url, 'bulk_status_change', 'order', $order_ids );
+		}
+
+		wp_safe_redirect( $url );
 		exit;
 	}
 }
