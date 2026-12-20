@@ -116,7 +116,7 @@ test.describe( 'as a store owner', () => {
 			.getByRole( 'link', { name: 'History', exact: true } )
 			.click();
 		await expect( page ).toHaveURL( new RegExp( `${ dashboardPath }/edit-history/?$` ) );
-		await expect( page.getByText( 'This page lists inline edits and bulk edits only.' ) ).toBeVisible();
+		await expect( page.getByText( 'This page lists inline edits, bulk edits and undos of them only.' ) ).toBeVisible();
 
 		const entry = listRow( page, name );
 		await expect( entry ).toHaveCount( 1 );
@@ -148,7 +148,7 @@ test.describe( 'the Edit History card on the product edit page', () => {
 		test( 'lists the inline edits of the product and links to the History page', async ( { page } ) => {
 			await page.goto( `${ dashboardPath }/edit-product/${ productId }/` );
 			const card = historyCard( page );
-			await expect( card.getByText( 'Lists inline edits and bulk edits only' ) ).toBeVisible();
+			await expect( card.getByText( 'Lists inline edits, bulk edits and undos of them only' ) ).toBeVisible();
 			await expect( card.getByText( 'No changes recorded yet.' ) ).toBeVisible();
 
 			await draftInline( page );

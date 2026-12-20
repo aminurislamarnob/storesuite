@@ -118,7 +118,7 @@ class HistoryPageTest extends StoreSuiteTestCase {
 	}
 
 	public function test_the_page_says_what_it_lists() {
-		$note = 'This page lists inline edits and bulk edits only.';
+		$note = 'This page lists inline edits, bulk edits and undos of them only.';
 		$this->assertStringContainsString( $note, $this->history_page() );
 		$this->assertStringContainsString( 'No edits yet', $this->history_page() );
 
