@@ -2,6 +2,8 @@
 
 namespace PluginizeLab\StoreSuite\Product;
 
+use PluginizeLab\StoreSuite\Export\PendingExport;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -31,9 +33,18 @@ class ProductExportController {
 	const PENDING_EXPORT_META = '_storesuite_pending_product_export';
 
 	/**
+	 * The export each user started and has not downloaded yet.
+	 *
+	 * @var PendingExport
+	 */
+	private $pending_exports;
+
+	/**
 	 * The constructor.
 	 */
 	public function __construct() {
+		$this->pending_exports = new PendingExport( 'storesuite-product-export', self::PENDING_EXPORT_META );
+
 		add_action( 'wp_ajax_storesuite_product_export', array( $this, 'handle_product_export' ) );
 		add_action( 'wp_ajax_storesuite_download_product_csv', array( $this, 'handle_download' ) );
 	}
@@ -51,17 +62,10 @@ class ProductExportController {
 		$step    = isset( $_POST['step'] ) ? max( 1, absint( wp_unslash( $_POST['step'] ) ) ) : 1;
 
 		if ( 1 === $step ) {
-			$this->cleanup_pending_export( $user_id, get_user_meta( $user_id, self::PENDING_EXPORT_META, true ) );
-			$pending = array(
-				'id'       => wp_generate_password( 24, false, false ),
-				'filename' => sprintf( 'storesuite-product-export-%d-%s.csv', $user_id, wp_generate_password( 24, false, false ) ),
-				'created'  => time(),
-				'ready'    => false,
-			);
-			update_user_meta( $user_id, self::PENDING_EXPORT_META, $pending );
+			$pending = $this->pending_exports->start( $user_id );
 		} else {
 			$export_id = isset( $_POST['export_id'] ) && is_string( $_POST['export_id'] ) ? sanitize_text_field( wp_unslash( $_POST['export_id'] ) ) : '';
-			$pending   = $this->resolve_pending_export( $user_id, $export_id, false );
+			$pending   = $this->pending_exports->resume( $user_id, $export_id );
 			if ( ! $pending ) {
 				$this->send_export_error();
 			}
@@ -97,14 +101,12 @@ class ProductExportController {
 
 		$exporter->set_page( $step );
 		if ( ! $exporter->write_batch() ) {
-			$this->cleanup_pending_export( $user_id, $pending );
+			$this->pending_exports->discard( $user_id, $pending );
 			$this->send_export_error();
 		}
 
 		if ( 100 === $exporter->get_percent_complete() ) {
-			$ready          = $pending;
-			$ready['ready'] = true;
-			if ( ! update_user_meta( $user_id, self::PENDING_EXPORT_META, $ready, $pending ) ) {
+			if ( ! $this->pending_exports->finish( $user_id, $pending ) ) {
 				$this->send_export_error();
 			}
 
@@ -146,10 +148,9 @@ class ProductExportController {
 			wp_die( esc_html__( 'Security verification failed.', 'storesuite' ) );
 		}
 
-		$user_id   = get_current_user_id();
 		$export_id = isset( $_GET['export_id'] ) && is_string( $_GET['export_id'] ) ? sanitize_text_field( wp_unslash( $_GET['export_id'] ) ) : '';
-		$pending   = $this->resolve_pending_export( $user_id, $export_id, true );
-		if ( ! $pending || ! delete_user_meta( $user_id, self::PENDING_EXPORT_META, $pending ) ) {
+		$pending   = $this->pending_exports->claim( get_current_user_id(), $export_id );
+		if ( ! $pending ) {
 			wp_die( esc_html__( 'Invalid export file.', 'storesuite' ) );
 		}
 
@@ -165,68 +166,5 @@ class ProductExportController {
 	 */
 	private function send_export_error() {
 		wp_send_json_error( array( 'error' => __( 'Unable to finish this export. Please try again.', 'storesuite' ) ), 400 );
-	}
-
-	/**
-	 * Resolve a file from the active export for this user and request.
-	 *
-	 * @param int    $user_id User ID.
-	 * @param string $export_id Opaque request identifier.
-	 * @param bool   $require_ready Whether the export must have completed.
-	 * @return array Active export state, or an empty array.
-	 */
-	private function resolve_pending_export( $user_id, $export_id, $require_ready ) {
-		$pending = get_user_meta( $user_id, self::PENDING_EXPORT_META, true );
-		if ( ! is_array( $pending ) || '' === $export_id || $export_id !== ( $pending['id'] ?? '' ) || $require_ready !== ( $pending['ready'] ?? null ) ) {
-			return array();
-		}
-
-		$filename = $this->pending_filename( $user_id, $pending );
-		if ( empty( $pending['created'] ) || ( time() - $pending['created'] ) > HOUR_IN_SECONDS ) {
-			$this->cleanup_pending_export( $user_id, $pending );
-			return array();
-		}
-
-		return '' !== $filename && file_exists( trailingslashit( wp_upload_dir()['basedir'] ) . $filename ) ? $pending : array();
-	}
-
-	/**
-	 * Validate the stored file name.
-	 *
-	 * @param int   $user_id User ID.
-	 * @param mixed $pending Export state read from user metadata.
-	 * @return string File name, or an empty string.
-	 */
-	private function pending_filename( $user_id, $pending ) {
-		$filename = $pending['filename'] ?? '';
-		$prefix   = 'storesuite-product-export-' . $user_id . '-';
-
-		return is_string( $filename ) && 0 === strpos( $filename, $prefix ) && preg_match( '/^storesuite-product-export-\d+-[A-Za-z0-9]+\.csv$/D', $filename ) ? $filename : '';
-	}
-
-	/**
-	 * Delete files for an abandoned or replaced user export.
-	 *
-	 * @param int   $user_id User ID.
-	 * @param mixed $pending Export state read from user metadata.
-	 * @return void
-	 */
-	private function cleanup_pending_export( $user_id, $pending ) {
-		if ( ! is_array( $pending ) || ! delete_user_meta( $user_id, self::PENDING_EXPORT_META, $pending ) ) {
-			return;
-		}
-
-		$filename = $this->pending_filename( $user_id, $pending );
-		if ( '' === $filename ) {
-			return;
-		}
-
-		$base_path = trailingslashit( wp_upload_dir()['basedir'] ) . $filename;
-		if ( file_exists( $base_path ) ) {
-			wp_delete_file( $base_path );
-		}
-		if ( file_exists( $base_path . '.headers' ) ) {
-			wp_delete_file( $base_path . '.headers' );
-		}
 	}
 }
