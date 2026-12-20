@@ -1145,6 +1145,20 @@ td[aria-busy="true"] > .storesuite-inline-editor {
   color: var(--storesuite-primary-bg);
   text-decoration: none;
 }
+/* Column headings that sort the list */
+.my-storesuite-tbl a.storesuite-sort-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.storesuite-sort-link svg {
+  flex-shrink: 0;
+  opacity: 0.6;
+}
+.storesuite-sort-link.is-sorted svg {
+  opacity: 1;
+}
 table.my-storesuite-tbl .action-buttons a, table.my-storesuite-tbl .action-buttons button{
   margin: 2px 3px!important;
   font-weight: 400!important;
