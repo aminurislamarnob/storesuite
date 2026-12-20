@@ -50,6 +50,13 @@ class OrderStatus implements TrackedObject {
 	/**
 	 * {@inheritDoc}
 	 */
+	public function is_change( $field, $old_value, $new_value ) {
+		return $old_value !== $new_value;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
 	public function can_restore( array $changes ) {
 		return $this->may_set( wp_list_pluck( $changes, 'old_value' ) );
 	}

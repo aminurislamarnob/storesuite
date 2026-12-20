@@ -100,7 +100,7 @@ class Undo {
 			$restored  = (array) $tracker->snapshot( $object_id );
 			$reverted += count( array_intersect_assoc( $values, $restored ) );
 
-			$differences = Recorder::differences( array( $object_id => $current ), array( $object_id => $restored ) );
+			$differences = Recorder::differences( $tracker, array( $object_id => $current ), array( $object_id => $restored ) );
 			if ( $differences ) {
 				$written = array_merge( $written, $differences );
 				$undo_id = $undo_id ? $undo_id : EntryRepository::start( self::ACTION, $entry->object_type, $entry_id );

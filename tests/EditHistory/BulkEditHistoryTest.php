@@ -362,6 +362,114 @@ class BulkEditHistoryTest extends StoreSuiteAjaxTestCase {
 		$this->assertSame( array( $from, $to ), array( $product->get_date_on_sale_from()->getTimestamp(), $product->get_date_on_sale_to()->getTimestamp() ) );
 	}
 
+	/**
+	 * A $100 product on sale until tomorrow whose regular price a bulk edit raises to $110, which removes the end of the sale.
+	 *
+	 * @param string $sale_price Sale price before the edit.
+	 * @return array{0:int,1:array} Product ID, and the response of the bulk edit.
+	 */
+	private function raise_regular_price_during_sale( $sale_price = '80' ) {
+		$beanie   = $this->product(
+			'Beanie',
+			static function ( $product ) use ( $sale_price ) {
+				$product->set_regular_price( '100' );
+				$product->set_sale_price( $sale_price );
+				$product->set_date_on_sale_to( strtotime( 'tomorrow' ) );
+			}
+		);
+		$response = $this->bulk_edit(
+			array( $beanie ),
+			array(
+				'change_regular_price' => '1',
+				'_regular_price'       => '110',
+			)
+		);
+		$this->assertNull( wc_get_product( $beanie )->get_date_on_sale_to(), 'WooCommerce removes the end of the sale.' );
+
+		return array( $beanie, $response );
+	}
+
+	/**
+	 * Someone starts another sale after the bulk edit. The old sale's end is not its end.
+	 *
+	 * @dataProvider newer_sales
+	 *
+	 * @param string $sale_price    Price of the newer sale.
+	 * @param string $regular_price Regular price the undo leaves.
+	 * @param int[]  $counts        Changes reverted and skipped.
+	 */
+	public function test_the_end_of_a_sale_is_not_given_to_a_newer_sale( $sale_price, $regular_price, array $counts ) {
+		list( $beanie, $response ) = $this->raise_regular_price_during_sale();
+		$product                   = wc_get_product( $beanie );
+		$product->set_sale_price( $sale_price );
+		$product->save();
+
+		$undo = $this->undo( $response );
+
+		$product = wc_get_product( $beanie );
+		$this->assertNull( $product->get_date_on_sale_to(), 'The newer sale goes on.' );
+		$this->assertSame( array( $regular_price, $sale_price ), array( $product->get_regular_price(), $product->get_sale_price() ) );
+		$this->assertSame( $counts, array( $undo['reverted'], $undo['skipped'] ) );
+	}
+
+	public static function newer_sales() {
+		return array(
+			'one the old regular price cannot have' => array( '105', '110', array( 0, 2 ) ),
+			'one the old regular price can have'    => array( '90', '100', array( 1, 1 ) ),
+			'no sale any more'                      => array( '', '100', array( 1, 1 ) ),
+		);
+	}
+
+	public function test_sale_dates_stay_out_when_their_sale_price_cannot_be_put_back() {
+		$beanie   = $this->product(
+			'Beanie',
+			static function ( $product ) {
+				$product->set_sale_price( '20' );
+				$product->set_date_on_sale_to( strtotime( 'tomorrow' ) );
+			}
+		);
+		$response = $this->bulk_edit(
+			array( $beanie ),
+			array(
+				'change_sale_price' => '1',
+				'_sale_price'       => '10',
+			)
+		);
+		$product  = wc_get_product( $beanie );
+		$product->set_regular_price( '15' );
+		$product->save();
+
+		$undo = $this->undo( $response );
+
+		$product = wc_get_product( $beanie );
+		$this->assertSame( array( '15', '10', null ), array( $product->get_regular_price(), $product->get_sale_price(), $product->get_date_on_sale_to() ) );
+		$this->assertSame( array( 0, 2 ), array( $undo['reverted'], $undo['skipped'] ) );
+	}
+
+	public function test_a_new_sale_price_alone_does_not_list_the_sale_dates() {
+		$beanie = $this->product(
+			'Beanie',
+			static function ( $product ) {
+				$product->set_sale_price( '20' );
+				$product->set_date_on_sale_to( strtotime( 'tomorrow' ) );
+			}
+		);
+
+		$this->do_ajax(
+			'storesuite_product_inline_edit',
+			array(
+				'product_id' => $beanie,
+				'field'      => 'price',
+				'value'      => array(
+					'regular_price' => '25',
+					'sale_price'    => '15',
+				),
+			)
+		);
+
+		$this->assertSame( array( array( 'Beanie', 'Sale price', '$20.00', '$15.00' ) ), $this->history_entries()[0]['changes'] );
+	}
+
 	public function test_a_scheduled_product_put_online_is_scheduled_again() {
 		$date     = time() + DAY_IN_SECONDS;
 		$beanie   = $this->product(

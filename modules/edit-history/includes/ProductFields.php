@@ -33,6 +33,12 @@ class ProductFields implements TrackedObject {
 	const VARIATION_STOCK = 'variation_stock';
 
 	/**
+	 * The dates of a sale. Their value is the time, an @ and the sale price
+	 * they go with (see sale_date()).
+	 */
+	const SALE_DATES = array( 'sale_start', 'sale_end' );
+
+	/**
 	 * {@inheritDoc}
 	 */
 	public function area() {
@@ -57,15 +63,16 @@ class ProductFields implements TrackedObject {
 	private static function read( $product ) {
 		$shipping_class = (int) $product->get_shipping_class_id( 'edit' );
 		$is_scheduled   = 'future' === $product->get_status( 'edit' );
+		$sale_price     = self::number( $product->get_sale_price( 'edit' ) );
 		$snapshot       = array(
 			'status'             => $product->get_status( 'edit' ),
 			// WordPress replaces the date of a scheduled product put online.
 			'scheduled_for'      => $is_scheduled ? self::time( $product->get_date_created( 'edit' ) ) : '',
 			'regular_price'      => self::number( $product->get_regular_price( 'edit' ) ),
-			'sale_price'         => self::number( $product->get_sale_price( 'edit' ) ),
+			'sale_price'         => $sale_price,
 			// WooCommerce's bulk edit removes the sale dates with each price change.
-			'sale_start'         => self::time( $product->get_date_on_sale_from( 'edit' ) ),
-			'sale_end'           => self::time( $product->get_date_on_sale_to( 'edit' ) ),
+			'sale_start'         => self::sale_date( $product->get_date_on_sale_from( 'edit' ), $sale_price ),
+			'sale_end'           => self::sale_date( $product->get_date_on_sale_to( 'edit' ), $sale_price ),
 			'sku'                => $product->get_sku( 'edit' ),
 			'stock_quantity'     => self::number( $product->get_stock_quantity( 'edit' ) ),
 			'stock_status'       => $product->get_stock_status( 'edit' ),
@@ -140,6 +147,38 @@ class ProductFields implements TrackedObject {
 	 */
 	private static function time( $date ) {
 		return $date ? (string) $date->getTimestamp() : '';
+	}
+
+	/**
+	 * A date of a sale, with the price of that sale. An edit can remove the
+	 * date and leave the price, and then only this tells whether the sale
+	 * running when the edit is undone is still the same one.
+	 *
+	 * @param \WC_DateTime|null $date       Start or end of the sale.
+	 * @param string            $sale_price Sale price, empty for none.
+	 * @return string
+	 */
+	private static function sale_date( $date, $sale_price ) {
+		return self::time( $date ) . '@' . $sale_price;
+	}
+
+	/**
+	 * A value without the sale price that sale_date() adds.
+	 *
+	 * @param string $field Field key.
+	 * @param string $value Value, as in a snapshot.
+	 * @return string The time for a date of a sale, the value itself for any other field.
+	 */
+	private static function without_sale_price( $field, $value ) {
+		return in_array( $field, self::SALE_DATES, true ) ? explode( '@', $value )[0] : $value;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function is_change( $field, $old_value, $new_value ) {
+		// Another sale price with the same dates is a change of the price only.
+		return self::without_sale_price( $field, $old_value ) !== self::without_sale_price( $field, $new_value );
 	}
 
 	/**
@@ -247,7 +286,8 @@ class ProductFields implements TrackedObject {
 	/**
 	 * Leave out the prices when the sale price would not be below the regular
 	 * one, as the other price was changed since. WooCommerce would empty the
-	 * sale price.
+	 * sale price. Leave out sale dates that go with another sale price than
+	 * the one the product then has: they would end or delay a newer sale.
 	 *
 	 * @param array<string,string> $values  Field key => value.
 	 * @param array<string,string> $current The product's fields now.
@@ -257,6 +297,13 @@ class ProductFields implements TrackedObject {
 		$prices = array_merge( $current, $values );
 		if ( '' !== $prices['sale_price'] && (float) $prices['sale_price'] >= (float) $prices['regular_price'] ) {
 			unset( $values['regular_price'], $values['sale_price'] );
+		}
+
+		$sale_price = $values['sale_price'] ?? $current['sale_price'];
+		foreach ( self::SALE_DATES as $field ) {
+			if ( isset( $values[ $field ] ) && self::without_sale_price( $field, $values[ $field ] ) . '@' . $sale_price !== $values[ $field ] ) {
+				unset( $values[ $field ] );
+			}
 		}
 
 		return $values;
@@ -324,6 +371,8 @@ class ProductFields implements TrackedObject {
 	 * @return void
 	 */
 	private static function set_field( $product, $field, $value ) {
+		$value = self::without_sale_price( $field, $value );
+
 		switch ( $field ) {
 			case 'scheduled_for':
 				$product->set_date_created( $value );
@@ -434,6 +483,7 @@ class ProductFields implements TrackedObject {
 		if ( self::variation_id( $field ) ) {
 			$field = 'stock_status';
 		}
+		$value = self::without_sale_price( $field, $value );
 
 		// No tax class is WooCommerce's Standard class, not an empty value.
 		if ( '' === $value && 'tax_class' !== $field ) {

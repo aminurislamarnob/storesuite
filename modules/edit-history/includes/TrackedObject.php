@@ -36,6 +36,16 @@ interface TrackedObject {
 	public function snapshot( $id );
 
 	/**
+	 * Whether a field changed between two snapshots, for the history to list.
+	 *
+	 * @param string $field     Field key.
+	 * @param string $old_value Value in the first snapshot, empty when the field was not there.
+	 * @param string $new_value Value in the second.
+	 * @return bool
+	 */
+	public function is_change( $field, $old_value, $new_value );
+
+	/**
 	 * Whether the current user holds the permission that putting some changes
 	 * back takes when it is done by hand.
 	 *
