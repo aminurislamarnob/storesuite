@@ -67,13 +67,14 @@ export async function createOrderViaApi( status = 'processing' ): Promise<number
 
 /**
  * Create a simple product through the WooCommerce REST API for specs that
- * need a product of their own to edit. Returns the product id.
+ * need a product of their own to edit. Returns the product id. `data` adds to
+ * or replaces the product data sent, e.g. `{ status: 'draft' }`.
  */
-export async function createProductViaApi( name: string ): Promise<number> {
+export async function createProductViaApi( name: string, data: Record< string, unknown > = {} ): Promise<number> {
 	const api = await apiContext( adminAuth() );
 
 	const response = await api.post( '/wp-json/wc/v3/products', {
-		data: { name, type: 'simple', regular_price: '10' },
+		data: { name, type: 'simple', regular_price: '10', ...data },
 	} );
 
 	if ( ! response.ok() ) {

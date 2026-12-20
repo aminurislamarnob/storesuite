@@ -41,6 +41,7 @@ class ActivityLogger {
 
 		// StoreSuite domain events.
 		add_action( 'storesuite_new_product_added', array( $this, 'on_product_added' ), 10, 1 );
+		add_action( 'storesuite_product_duplicated', array( $this, 'on_product_added' ), 10, 1 );
 		add_action( 'storesuite_product_updated', array( $this, 'on_product_updated' ), 10, 1 );
 		add_action( 'storesuite_product_quick_edit_updated', array( $this, 'on_product_updated' ), 10, 1 );
 		add_action( 'storesuite_product_deleted', array( $this, 'on_product_deleted' ), 10, 1 );

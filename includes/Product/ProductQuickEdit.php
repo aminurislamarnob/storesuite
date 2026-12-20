@@ -89,7 +89,7 @@ class ProductQuickEdit {
 			wp_send_json_success(
 				array(
 					'message' => __( 'Product updated.', 'storesuite' ),
-					'row'     => $this->get_product_list_row_html( $response ),
+					'row'     => self::get_product_list_row_html( $response ),
 				)
 			);
 		} catch ( \WPDieException $e ) {
@@ -252,12 +252,12 @@ class ProductQuickEdit {
 	}
 
 	/**
-	 * HTML for one product table row (AJAX refresh after inline edit).
+	 * HTML for one product table row (AJAX refresh after quick edit and inline edit).
 	 *
 	 * @param int $post_id Product ID.
 	 * @return string
 	 */
-	private function get_product_list_row_html( $post_id ) {
+	public static function get_product_list_row_html( $post_id ) {
 		$post_id = absint( $post_id );
 		$product = wc_get_product( $post_id );
 		if ( ! $post_id || ! $product ) {

@@ -170,6 +170,9 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 							</div>
 							<?php endif; ?>
 							<div class="col-auto">
+								<?php storesuite_get_template_part( 'shared/column-manager', '', array( 'list' => 'products' ) ); ?>
+							</div>
+							<div class="col-auto">
 								<button type="button" class="my-storesuite-button storesuite-filter-toggle" id="storesuite-filter-toggle" aria-label="<?php esc_attr_e( 'Filter', 'storesuite' ); ?>" aria-controls="storesuite-filter-offcanvas" aria-expanded="false">
 									<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
 										<path d="M1.5 1.5A.5.5 0 0 1 2 1h12a.5.5 0 0 1 .5.5v2a.5.5 0 0 1-.128.334L10 8.692V13.5a.5.5 0 0 1-.342.474l-3 1A.5.5 0 0 1 6 14.5V8.692L1.628 3.834A.5.5 0 0 1 1.5 3.5zm1 .5v1.308l4.372 4.858A.5.5 0 0 1 7 8.5v5.306l2-.666V8.5a.5.5 0 0 1 .128-.334L13.5 3.308V2z"/>
@@ -190,15 +193,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 				$current_page = ( get_query_var( 'paged' ) ) ? get_query_var( 'paged' ) : 1;
 				$search_term  = isset( $_GET['search_by'] ) ? sanitize_text_field( wp_unslash( $_GET['search_by'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only search; no state change.
 
-				// Get filter parameters. Nonce not required: read-only filter values; no state change.
-				// phpcs:disable WordPress.Security.NonceVerification.Recommended
-				$filters = array(
-					'category'     => isset( $_GET['product_cat'] ) ? absint( $_GET['product_cat'] ) : '',
-					'product_type' => isset( $_GET['product_type'] ) ? sanitize_text_field( wp_unslash( $_GET['product_type'] ) ) : '',
-					'stock_status' => isset( $_GET['stock_status'] ) ? sanitize_text_field( wp_unslash( $_GET['stock_status'] ) ) : '',
-					'brand'        => isset( $_GET['product_brand'] ) ? absint( $_GET['product_brand'] ) : '',
-				);
-				// phpcs:enable
+				$filters       = Products::get_filters_from_address( wp_unslash( $_GET ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only filter values, sanitized by the method; no state change.
 				$products_obj  = new Products();
 				$products_data = $products_obj->get_paginated_products( $current_page, $search_term, $filters );
 				$product_query = $products_data->products;
@@ -221,14 +216,14 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 								</label>
 							</th>
 							<?php endif; ?>
-							<th><?php esc_html_e( 'Image', 'storesuite' ); ?></th>
-							<th><?php esc_html_e( 'Name', 'storesuite' ); ?></th>
-							<th><?php esc_html_e( 'Category', 'storesuite' ); ?></th>
-							<th><?php esc_html_e( 'Status', 'storesuite' ); ?></th>
-							<th><?php esc_html_e( 'SKU', 'storesuite' ); ?></th>
-							<th><?php esc_html_e( 'Stock', 'storesuite' ); ?></th>
-							<th><?php esc_html_e( 'Price', 'storesuite' ); ?></th>
-							<th><?php esc_html_e( 'Type', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'products', 'image' ); ?>><?php esc_html_e( 'Image', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'products', 'name' ); ?>><?php esc_html_e( 'Name', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'products', 'category' ); ?>><?php esc_html_e( 'Category', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'products', 'status' ); ?>><?php esc_html_e( 'Status', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'products', 'sku' ); ?>><?php esc_html_e( 'SKU', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'products', 'stock' ); ?>><?php esc_html_e( 'Stock', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'products', 'price' ); ?>><?php esc_html_e( 'Price', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'products', 'type' ); ?>><?php esc_html_e( 'Type', 'storesuite' ); ?></th>
 							<th class="text-right"><?php esc_html_e( 'Actions', 'storesuite' ); ?></th>
 						</tr>
 					</thead>
@@ -272,7 +267,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 						);
 					}
 				} else {
-					$has_filters = '' !== $search_term || array_filter( $filters );
+					$has_filters = '' !== $search_term || array_filter( $filters, 'strlen' ); // A maximum price of 0 is a filter.
 					storesuite_get_template_part(
 						'not-found',
 						'',

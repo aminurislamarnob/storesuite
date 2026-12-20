@@ -1,0 +1,181 @@
+<?php
+/**
+ * Inline edit of the Products list.
+ *
+ * @package StoreSuite
+ */
+
+namespace PluginizeLab\StoreSuite\Product;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+/**
+ * Saves one cell of one product, changed in place in the Products list, and
+ * answers with the product's fresh row.
+ *
+ * A field needs three things: its current value in editable_values(), which
+ * decides when it can be edited, a setter in set_field(), and an editor in
+ * assets/frontend/product-inline-edit.js.
+ */
+class ProductInlineEdit {
+	/**
+	 * The constructor.
+	 */
+	public function __construct() {
+		add_action( 'wp_ajax_storesuite_product_inline_edit', array( $this, 'handle_inline_edit_ajax' ) );
+	}
+
+	/**
+	 * The fields of a product that can be edited in place, and the value each
+	 * has now. The list renders these cells as editable, and the request
+	 * refuses every other field.
+	 *
+	 * @param \WC_Product $product Product.
+	 * @return array<string,mixed> Field key => current value.
+	 */
+	public static function editable_values( $product ) {
+		$values = array();
+
+		// Scheduled is not a status the cell offers, so opening it could only
+		// take a product off its schedule.
+		if ( ProductManager::is_allowed_status( $product->get_status( 'edit' ) ) ) {
+			$values['status'] = $product->get_status( 'edit' );
+		}
+
+		if ( wc_product_sku_enabled() ) {
+			$values['sku'] = $product->get_sku( 'edit' );
+		}
+
+		return $values;
+	}
+
+	/**
+	 * AJAX: save one field (`field`, `value`) of one product (`product_id`).
+	 *
+	 * @return void
+	 */
+	public function handle_inline_edit_ajax() {
+		$product_id = isset( $_POST['product_id'] ) ? absint( $_POST['product_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Permission is checked before the nonce, which follows.
+		storesuite_ajax_require( 'products', 'edit', $product_id );
+		check_ajax_referer( 'storesuite_product_inline_edit', 'security' );
+
+		$field = isset( $_POST['field'] ) ? sanitize_key( wp_unslash( $_POST['field'] ) ) : '';
+		$value = isset( $_POST['value'] ) ? wp_unslash( $_POST['value'] ) : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Each field checks and cleans its own value.
+
+		$saved = $this->save( $product_id, $field, $value );
+		if ( is_wp_error( $saved ) ) {
+			wp_send_json_error( array( 'message' => $saved->get_error_message() ), 400 );
+		}
+
+		wp_send_json_success(
+			array(
+				'message' => __( 'Product updated.', 'storesuite' ),
+				'row'     => ProductQuickEdit::get_product_list_row_html( $product_id ),
+			)
+		);
+	}
+
+	/**
+	 * Save one field of one product. Every inline edit is written here.
+	 *
+	 * @param int    $product_id Product ID.
+	 * @param string $field      Field key.
+	 * @param mixed  $value      Posted value, unslashed.
+	 * @return true|\WP_Error
+	 */
+	private function save( $product_id, $field, $value ) {
+		$product = 'product' === get_post_type( $product_id ) ? wc_get_product( $product_id ) : false;
+		if ( ! $product || 'trash' === $product->get_status() ) {
+			return new \WP_Error( 'storesuite_inline_edit_not_found', __( 'This product could not be found.', 'storesuite' ) );
+		}
+
+		if ( ! current_user_can( 'edit_post', $product_id ) ) {
+			return new \WP_Error( 'storesuite_inline_edit_forbidden', __( 'You are not allowed to edit this product.', 'storesuite' ) );
+		}
+
+		$set = $this->set_field( $product, $field, $value );
+		if ( is_wp_error( $set ) ) {
+			return $set;
+		}
+
+		$product->save();
+
+		/**
+		 * Fires after a product was updated from the dashboard, as it does
+		 * after a save of the product form.
+		 *
+		 * @param int   $product_id Product ID.
+		 * @param array $data       Submitted form data; an inline edit passes the product ID only.
+		 */
+		do_action( 'storesuite_product_updated', $product_id, array( 'product_id' => $product_id ) );
+
+		return true;
+	}
+
+	/**
+	 * Check a value and set it on the product, without saving.
+	 *
+	 * @param \WC_Product $product Product.
+	 * @param string      $field   Field key.
+	 * @param mixed       $value   Posted value.
+	 * @return true|\WP_Error
+	 */
+	private function set_field( $product, $field, $value ) {
+		if ( array_key_exists( $field, self::editable_values( $product ) ) ) {
+			switch ( $field ) {
+				case 'status':
+					return $this->set_status( $product, $value );
+
+				case 'sku':
+					return $this->set_sku( $product, $value );
+			}
+		}
+
+		return new \WP_Error( 'storesuite_inline_edit_invalid', __( 'This field cannot be edited here.', 'storesuite' ) );
+	}
+
+	/**
+	 * Set the status, one of those the product form allows.
+	 *
+	 * @param \WC_Product $product Product.
+	 * @param mixed       $value   Posted value.
+	 * @return true|\WP_Error
+	 */
+	private function set_status( $product, $value ) {
+		if ( ! ProductManager::is_allowed_status( $value ) ) {
+			return new \WP_Error( 'storesuite_inline_edit_invalid', __( 'Choose one of the listed statuses.', 'storesuite' ) );
+		}
+
+		$product->set_status( $value );
+
+		return true;
+	}
+
+	/**
+	 * Set the SKU. It may be empty, and no other product may use it.
+	 *
+	 * @param \WC_Product $product Product.
+	 * @param mixed       $value   Posted value.
+	 * @return true|\WP_Error
+	 */
+	private function set_sku( $product, $value ) {
+		if ( ! is_string( $value ) ) {
+			return new \WP_Error( 'storesuite_inline_edit_invalid', __( 'Enter a valid SKU.', 'storesuite' ) );
+		}
+
+		$sku = wc_clean( $value );
+		if ( '' !== $sku && ! wc_product_has_unique_sku( $product->get_id(), $sku ) ) {
+			return new \WP_Error(
+				'storesuite_inline_edit_invalid',
+				/* translators: %s: the SKU the user entered. */
+				sprintf( __( 'Another product already uses the SKU "%s".', 'storesuite' ), $sku )
+			);
+		}
+
+		$product->set_sku( $sku );
+
+		return true;
+	}
+}

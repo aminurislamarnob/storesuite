@@ -310,8 +310,10 @@ class PermissionsEnforcer {
 			'storesuite_add_product_action'          => 'products',
 			'storesuite_edit_product_action'         => 'products',
 			'storesuite_delete_product'              => 'products',
+			'storesuite_duplicate_product'           => 'products',
 			'storesuite_product_quick_edit'          => 'products',
 			'storesuite_get_product_quick_edit_form' => 'products',
+			'storesuite_product_inline_edit'         => 'products',
 			'storesuite_bulk_edit_products'          => 'products',
 			'storesuite_bulk_trash_products'         => 'products',
 			'storesuite_product_export'              => 'products',
@@ -356,6 +358,7 @@ class PermissionsEnforcer {
 			'storesuite_add_coupon'                  => 'coupons',
 			'storesuite_edit_coupon'                 => 'coupons',
 			'storesuite_delete_coupon'               => 'coupons',
+			'storesuite_duplicate_coupon'            => 'coupons',
 			'storesuite_bulk_edit_coupons'           => 'coupons',
 			'storesuite_bulk_trash_coupons'          => 'coupons',
 			// Categories, tags, brands and attributes.

@@ -2,6 +2,8 @@
 
 namespace PluginizeLab\StoreSuite;
 
+use PluginizeLab\StoreSuite\ListTable\ColumnManager;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -118,6 +120,7 @@ class Assets {
 		wp_register_script( 'storesuite_variation_script', $frontend_variation_script, array( 'jquery', 'storesuite_selectWoo', 'storesuite_sweetalert2_script', 'jquery-ui-sortable', 'jquery-ui-datepicker' ), STORESUITE_PLUGIN_VERSION, true );
 		wp_register_script( 'storesuite_product_export_script', $frontend_product_export, array( 'jquery', 'storesuite_product_script', 'storesuite_selectWoo', 'storesuite_sweetalert2_script' ), STORESUITE_PLUGIN_VERSION, true );
 		wp_register_script( 'storesuite_order_export_script', $frontend_order_export, array( 'jquery', 'storesuite_script', 'storesuite_selectWoo', 'storesuite_sweetalert2_script' ), self::asset_version( STORESUITE_DIR . '/assets/frontend/order-export.js' ), true );
+		wp_register_script( 'storesuite_product_inline_edit_script', STORESUITE_PLUGIN_ASSET . '/frontend/product-inline-edit.js', array( 'jquery', 'storesuite_sweetalert2_script' ), self::asset_version( STORESUITE_DIR . '/assets/frontend/product-inline-edit.js' ), true );
 
 		// WooCommerce's product CSV import wizard JS (reused verbatim; drives the AJAX batch import).
 		wp_register_script( 'wc-product-import', WC()->plugin_url() . '/assets/js/admin/wc-product-import.js', array( 'jquery' ), WC_VERSION, true );
@@ -126,6 +129,9 @@ class Assets {
 
 		// Shared bulk delete + quick edit behaviour for the taxonomy/attribute list pages.
 		wp_register_script( 'storesuite_taxonomy_list_script', $frontend_taxonomy_list, array( 'jquery', 'storesuite_script', 'storesuite_sweetalert2_script' ), STORESUITE_PLUGIN_VERSION, true );
+
+		// The "Columns" menu in a list's toolbar; global.js places the open menu.
+		wp_register_script( 'storesuite_column_manager_script', STORESUITE_PLUGIN_ASSET . '/frontend/column-manager.js', array( 'storesuite_global_script' ), self::asset_version( STORESUITE_DIR . '/assets/frontend/column-manager.js' ), true );
 
 		// Bulk edit + bulk trash behaviour for the coupons list page.
 		wp_register_script( 'storesuite_coupon_bulk_script', $frontend_coupon_bulk, array( 'jquery', 'storesuite_script', 'storesuite_sweetalert2_script' ), STORESUITE_PLUGIN_VERSION, true );
@@ -292,6 +298,7 @@ class Assets {
 		// Sidebar collapse, submenu, and dropdown behaviours run on every
 		// dashboard page including the React root and analytics route.
 		wp_enqueue_script( 'storesuite_global_script' );
+		wp_localize_script( 'storesuite_global_script', 'storeSuiteGlobal', array( 'oneTimeQueryArgs' => array_values( storesuite_one_time_query_args() ) ) );
 
 		// Notifications bell polling — every dashboard page, managers only.
 		if ( current_user_can( 'manage_woocommerce' ) ) {
@@ -549,6 +556,7 @@ class Assets {
 						'coupon_updated_successfully'    => __( 'Coupon updated successfully!', 'storesuite' ),
 						'delete_coupon_warning'          => __( 'This will delete the coupon permanently. This action cannot be undone.', 'storesuite' ),
 						'deleting'                       => __( 'Deleting...', 'storesuite' ),
+						'duplicating'                    => __( 'Duplicating...', 'storesuite' ),
 						'are_you_sure'                   => __( 'Are you sure?', 'storesuite' ),
 						'yes_delete'                     => __( 'Yes, delete it!', 'storesuite' ),
 						'validation_error'               => __( 'Validation Error', 'storesuite' ),
@@ -588,6 +596,19 @@ class Assets {
 						'select_items_message' => __( 'Choose at least one item first.', 'storesuite' ),
 						'bulk_delete_warning'  => __( 'Do you want to delete the selected items? This action cannot be undone.', 'storesuite' ),
 					),
+				)
+			);
+		}
+
+		if ( array_filter( array_keys( ColumnManager::lists() ), 'storesuite_is_endpoint_url' ) ) {
+			wp_enqueue_script( 'storesuite_column_manager_script' );
+			wp_localize_script(
+				'storesuite_column_manager_script',
+				'StoreSuiteColumnManager',
+				array(
+					'ajax_url' => admin_url( 'admin-ajax.php' ),
+					'action'   => ColumnManager::SAVE_ACTION,
+					'nonce'    => wp_create_nonce( ColumnManager::SAVE_ACTION ),
 				)
 			);
 		}
@@ -832,6 +853,27 @@ class Assets {
 					),
                 )
             );
+
+			if ( storesuite_is_endpoint_url( 'products' ) && storesuite_current_user_can( 'products', 'edit' ) ) {
+				wp_enqueue_script( 'storesuite_product_inline_edit_script' );
+				wp_localize_script(
+					'storesuite_product_inline_edit_script',
+					'StoreSuite_ProductInlineEdit',
+					array(
+						'ajax_url' => admin_url( 'admin-ajax.php' ),
+						'nonce'    => wp_create_nonce( 'storesuite_product_inline_edit' ),
+						'statuses' => array_intersect_key( (array) storesuite_get_post_status(), array_flip( \PluginizeLab\StoreSuite\Product\ProductManager::ALLOWED_STATUSES ) ),
+						'i18n'     => array(
+							'status'           => __( 'Status', 'storesuite' ),
+							'sku'              => __( 'SKU', 'storesuite' ),
+							'save'             => __( 'Save', 'storesuite' ),
+							'error_title'      => __( 'Error!', 'storesuite' ),
+							'ok_button'        => __( 'OK', 'storesuite' ),
+							'unexpected_error' => __( 'An unexpected error occurred. Please try again.', 'storesuite' ),
+						),
+					)
+				);
+			}
 
 			if ( storesuite_current_user_can( 'products', 'export' ) ) {
 				wp_enqueue_script( 'storesuite_product_export_script' );

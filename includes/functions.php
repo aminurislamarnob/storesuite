@@ -375,6 +375,23 @@ function storesuite_get_navigation_url( $name = '' ) {
 }
 
 /**
+ * Keys in a dashboard address that are for one page load only: the result of
+ * a bulk action, which the Products and Orders lists report. Links built from
+ * the current address leave them out, and the browser forgets them once the
+ * page is shown.
+ *
+ * @return string[]
+ */
+function storesuite_one_time_query_args() {
+	/**
+	 * Filters the keys in a dashboard address that are for one page load only.
+	 *
+	 * @param string[] $keys Query keys.
+	 */
+	return apply_filters( 'storesuite_one_time_query_args', array( 'updated', 'skipped', 'locked', 'trashed', 'trash_locked' ) );
+}
+
+/**
  * Whether WooCommerce's Point of Sale feature is enabled.
  *
  * WooCommerce 11 made the feature always-on and deprecated querying it through
@@ -653,4 +670,18 @@ function storesuite_redirect_if_not_manager( $redirect = '' ) {
 		wp_safe_redirect( $redirect );
 		exit();
 	}
+}
+
+/**
+ * Print the attributes that tie a list's `<th>` or `<td>` to its column in
+ * the "Columns" menu, with `hidden` when the current user hid the column.
+ *
+ * @param string $list_key   List key (see ListTable\ColumnManager::lists()).
+ * @param string $column_key Column key.
+ * @return void
+ */
+function storesuite_list_column_attrs( $list_key, $column_key ) {
+	$hidden = in_array( $column_key, \PluginizeLab\StoreSuite\ListTable\ColumnManager::hidden( $list_key ), true );
+
+	echo ' data-list-column="' . esc_attr( $list_key . '.' . $column_key ) . '"' . ( $hidden ? ' hidden' : '' );
 }
