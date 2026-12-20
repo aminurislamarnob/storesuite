@@ -26,6 +26,7 @@ Every category in your store is listed here, with sub-categories shown indented 
 - Use the **Search Category** box to filter the list by name.
 - Click the **⋯** menu at the end of a row to **Edit** or **Delete** a category.
 - Select rows with the checkboxes and use **Bulk actions → Apply** to act on several at once.
+- Click **Columns** to choose which columns you see. StoreSuite remembers it for your account.
 
 > **Tip:** The **Count** column is a quick health check — a category showing **0** has no products in it yet, so shoppers browsing to it will find an empty page.
 

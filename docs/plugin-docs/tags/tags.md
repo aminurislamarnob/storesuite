@@ -24,6 +24,7 @@ All your tags are listed here, in a flat list — unlike categories and brands, 
 - Use the **Search Tag** box to filter by name.
 - Click the **⋯** menu at the end of a row to **Edit** or **Delete** a tag.
 - Tick the checkboxes and use **Bulk actions → Apply** to act on several at once.
+- Click **Columns** to choose which columns you see. StoreSuite remembers it for your account.
 - If you have many tags, page controls at the bottom let you move through them.
 
 ---

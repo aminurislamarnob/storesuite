@@ -17,7 +17,7 @@ This is your home base. Every product in your store appears here in a simple tab
 | **Image** | The product's main photo (a placeholder shows if you haven't added one yet) |
 | **Name** | The product title — click it to jump straight into editing |
 | **Category** | Which categories the product belongs to |
-| **Status** | Whether it's **Online** (live on your store), a draft, or pending review |
+| **Status** | Whether it's **Online** (live on your store), **Draft**, **Pending Review**, or **Private** |
 | **SKU** | Your stock-keeping unit, if you've set one |
 | **Stock** | A colored badge — **In Stock**, **Out of Stock**, or **On Backorder** |
 | **Price** | The current price — if the product is on sale, you'll see the old price crossed out next to the new one |
@@ -25,9 +25,20 @@ This is your home base. Every product in your store appears here in a simple tab
 
 At the bottom you'll see how many products you have in total (for example, *"Showing 1 to 8 of 20"*) along with page numbers to move through your catalog.
 
+The buttons above the list are **Add Product**, **Import**, **Export**, **Saved filters**, **Columns**, and **Filter**. On most screens all but the first show only an icon to save space. Hover over one to see its name.
+
 ### Finding a product fast
 
-Type a product name into the **Search Product** box at the top and press Enter. The list narrows to matching products right away.
+Type a product name into the **Search Product** box at the top and press Enter. The list narrows to matching products right away. Any filters and sorting you've set stay in place.
+
+### Sorting the list
+
+Click the **Name**, **SKU**, **Stock**, or **Price** heading to sort by it. The first click sorts from low to high (or A to Z), the second turns it around, and the arrow in the heading shows which way you're looking.
+
+- Products without a value, such as a product with no SKU or no tracked quantity, come last either way.
+- A Variable product is placed by its lowest price when you sort up, and by its highest when you sort down.
+
+To sort by the date a product was created, use **Sort by** in the **Filter** panel. On a phone, that panel is where all sorting lives.
 
 ### Quick actions on any product
 
@@ -38,7 +49,27 @@ Click the **⋯** (three dots) at the right end of any row to open a small menu:
 - **View** — opens the product page on your live store, so you can see exactly what customers see.
 - **Edit** — opens the full editing screen.
 - **Quick edit** — change the basics right from the list without leaving the page.
+- **Duplicate** — makes a copy of the product and opens it for editing. The copy is a draft named after the original with *(Copy)* at the end, and it gets its own SKU, so nothing goes live until you're ready.
 - **Delete** — moves the product to trash.
+
+### Changing a value right in the list
+
+![Editing a price in the Products list](screenshots/screenshot-82.png)
+
+For a single quick change, you don't need to open anything. Click the pencil in the **Status**, **SKU**, **Stock**, or **Price** column (or click the value itself), change it, and press Enter or click **Save**. Press Escape to leave it as it was.
+
+| Column | What you can change |
+|--------|---------------------|
+| **Status** | **Online**, **Draft**, **Pending Review**, or **Private** |
+| **SKU** | The product's SKU. It has to be unique in your store, or empty |
+| **Stock** | The quantity when the product tracks its own stock, otherwise its stock status |
+| **Price** | The regular price and the sale price together. The sale price must be lower than the regular one. Sale dates stay as they are |
+
+The row updates as soon as it's saved. If something isn't right, such as a SKU another product already uses, a message tells you and the old value stays.
+
+A pencil only appears where a value can be changed this way. A Variable product's price and stock belong to its variations, and a scheduled product keeps its status until you open it, so edit those on the product's own page.
+
+> **Tip:** Clicked Save too soon? With the **Edit History** module on, every one of these edits can be undone with one click. See [Edit History](../edit-history/edit-history.md).
 
 ### Doing things in bulk
 
@@ -48,13 +79,23 @@ Need to update many products at once? Tick the checkboxes on the left of the row
 - **Move to Trash** — remove several products at once.
 - **Export** — download the selected products as a file.
 
-Pick your action and click **Apply**. The **Export** button in the top-right corner does the same for your whole list.
+Pick your action and click **Apply**. The **Export** button above the list exports your products without ticking any.
 
 ### Bringing products in from a file
 
-Next to **Export** you'll find an **Import** button. It opens a step-by-step wizard that turns a CSV file into products — perfect for moving a catalog over from another store, adding a supplier's list, or updating prices in bulk.
+Next to **Export** you'll find the **Import** button. It opens a step-by-step wizard that turns a CSV file into products — perfect for moving a catalog over from another store, adding a supplier's list, or updating prices in bulk.
 
 It's a guide of its own: see [Importing Products from a CSV](../product-import/product-import.md).
+
+### Choosing which columns you see
+
+![The Columns menu](screenshots/screenshot-83.png)
+
+Not using SKUs? Click **Columns** and untick what you don't need. The list changes straight away, and StoreSuite remembers your choice for this list whenever you sign in, on any device. Your teammates keep their own view.
+
+**Name** always stays, and so do the checkboxes and the **⋯** menu. **Show all columns** brings everything back.
+
+The same menu is on the Orders, Coupons, Categories, Tags, and Brands lists.
 
 ---
 
@@ -62,16 +103,52 @@ It's a guide of its own: see [Importing Products from a CSV](../product-import/p
 
 ![Product filters](screenshots/screenshot-6.png)
 
-When your catalog grows, scrolling isn't fun anymore. Click the **Filter** button at the top right and a panel slides in from the side with four ways to narrow things down:
+When your catalog grows, scrolling isn't fun anymore. Click the **Filter** button at the top right and a panel slides in from the side with these ways to narrow things down:
 
 - **Filter by category** — show only products from a specific category.
 - **Filter by product type** — only Simple products, only Variable, and so on.
 - **Filter by stock status** — quickly find everything that's out of stock or on backorder. Great for restock day.
 - **Filter by brand** — show products from a single brand.
+- **Filter by status** — for example, only the drafts you still have to finish.
+- **Created from** / **Created to** — products added in a period. Fill in both, or leave one open.
+- **Minimum price** / **Maximum price** — products in a price range. A Variable product is included when any part of its price range fits.
+- **Sort by** and **Sort direction** — the order of the list: by name, date created, price, SKU, or stock.
 
 You can combine filters — for example, *out-of-stock products in the Clothing category*. Once you've made your picks, click **Filter Products**. To go back to seeing everything, hit **Reset**.
 
-> **Tip:** Filters work together with search, so you can search for a name *and* filter by category at the same time.
+Your filters stay on while you search, sort, and move through the pages. They're part of the page's address too, so you can bookmark a filtered list or send the link to a teammate.
+
+### Saving filters you use often
+
+![The Saved filters menu on the Products list](screenshots/screenshot-84.png)
+
+Set the same filters every Monday? Save them once and they're a click away:
+
+1. Filter, search, or sort the list the way you want it.
+2. Click **Saved filters**, type a **Name**, and click **Save current filters**.
+
+From then on, open **Saved filters** and click the name. The one you're looking at has a check mark, and the **✕** next to a name deletes it straight away.
+
+Saved filters belong to your own account, so your teammates don't see them and you find them on every device you sign in on. You can keep up to 20 for each list. They hold your filters, search, and sorting, but not which columns are shown. The [Orders list](../orders/orders.md) has the same menu.
+
+### Searching with AI
+
+![The AI search box above the Products list](screenshots/screenshot-85.png)
+
+Rather say what you're after than set filters one by one? Type it into the box above the list, for example *out-of-stock hoodies under $60*, and click **Search with AI**. StoreSuite turns your sentence into the same filters you'd set by hand, then shows the filtered list. Open **Filter** to see what it picked and adjust anything you like, or save the result under **Saved filters**.
+
+It can set these, and only these:
+
+- The search text
+- Category, brand, and product type
+- Stock status and product status
+- Lowest and highest price
+- The dates a product was created between
+- The sorting: by name, date created, price, SKU, or stock
+
+It picks from your store's own categories and brands, and you can ask in any language. There's no filter for things like *our best sellers*. When nothing in your sentence fits a filter, a message says so and the list stays as it was. As with any AI answer, glance at the result before you act on it.
+
+**You need an AI provider for this.** The box only appears when your site runs WordPress 7.0 or newer and a provider is connected under **Settings → Connectors** in the WordPress admin. Your sentence and the names of your categories and brands go to that provider; your products and customers don't. An administrator can hide the box with **AI product search** under **WooCommerce → StoreSuite → Settings → AI**.
 
 ---
 
@@ -241,5 +318,6 @@ Click a product's name in the list, or choose **Edit** from its **⋯** menu. Th
 ## A Few Friendly Tips
 
 - **Start rough, refine later.** Only the title is required — save a draft and come back to flesh it out.
-- **Use Quick edit for price and stock tweaks.** It's the fastest way to bump a price or mark something out of stock without opening the full editor.
+- **Change prices and stock right in the list.** Clicking the value is the fastest way to bump a price or mark something out of stock. **Quick edit** is there when you want to change several details at once.
+- **Copy instead of starting over.** Adding the same jacket in another fabric? **Duplicate** the first one and change what's different.
 - **Let AI do the first draft.** Generate a description, then edit it to sound like you — much faster than a blank page.
