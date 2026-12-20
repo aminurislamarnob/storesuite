@@ -192,6 +192,32 @@ class OrderHistoryTest extends StoreSuiteAjaxTestCase {
 		);
 	}
 
+	public function test_what_a_bulk_action_changed_before_it_broke_off_is_recorded() {
+		$first  = $this->order();
+		$second = $this->order();
+		$third  = $this->order();
+		add_action(
+			'woocommerce_order_status_completed',
+			static function ( $order_id ) use ( $second ) {
+				if ( $second === $order_id ) {
+					throw new \Error( 'Call to undefined function.' );
+				}
+			}
+		);
+
+		try {
+			$this->submit_bulk_action( 'mark_completed', array( $first, $second, $third ) );
+			$this->fail( 'The bulk action breaks off.' );
+		} catch ( \Error $e ) {
+			$this->assertSame( 'Call to undefined function.', $e->getMessage() );
+		}
+		$this->tear_down_orders_list();
+
+		$this->assertSame( array( 'completed', 'completed', 'processing' ), $this->statuses( $first, $second, $third ) );
+		$this->assertSame( 2, $this->undo( (int) $this->history_entries()[0]['undo'] )['data']['reverted'] );
+		$this->assertSame( array( 'processing', 'processing', 'processing' ), $this->statuses( $first, $second, $third ) );
+	}
+
 	public function test_moving_orders_to_the_trash_is_not_recorded() {
 		$this->submit_bulk_action( 'trash', array( $this->order(), $this->order( 'completed' ) ) );
 

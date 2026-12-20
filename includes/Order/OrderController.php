@@ -620,17 +620,20 @@ class OrderController {
 			do_action( 'storesuite_before_dashboard_edit', 'bulk_status_change', 'order', $order_ids );
 		}
 
-		foreach ( $order_ids as $order_id ) {
-			if ( $this->apply_bulk_action( $action, $order_id ) ) {
-				++$done;
-			} else {
-				++$skipped;
+		try {
+			foreach ( $order_ids as $order_id ) {
+				if ( $this->apply_bulk_action( $action, $order_id ) ) {
+					++$done;
+				} else {
+					++$skipped;
+				}
 			}
-		}
-
-		if ( $is_edit ) {
-			/** This action is documented in includes/Product/ProductInlineEdit.php */
-			do_action( 'storesuite_after_dashboard_edit', 'bulk_status_change', 'order', $order_ids );
+		} finally {
+			// Also after an error in the middle, as the orders before it are changed.
+			if ( $is_edit ) {
+				/** This action is documented in includes/Product/ProductInlineEdit.php */
+				do_action( 'storesuite_after_dashboard_edit', 'bulk_status_change', 'order', $order_ids );
+			}
 		}
 
 		$result = array(
