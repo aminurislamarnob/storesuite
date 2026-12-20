@@ -1058,6 +1058,24 @@ td:hover > .storesuite-inline-edit-button,
   height: 34px;
   padding: 4px 8px;
 }
+.storesuite-inline-editor:has(.storesuite-inline-editor-field) {
+  align-items: flex-end;
+  min-width: 270px;
+}
+.storesuite-inline-editor-field {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.storesuite-inline-editor-field > span {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--storesuite-text-color);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: start;
+  white-space: nowrap;
+}
 .storesuite-inline-editor .storesuite-inline-edit-save {
   flex: 0 0 auto;
   height: 34px;
