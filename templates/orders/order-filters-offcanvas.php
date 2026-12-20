@@ -31,6 +31,13 @@ storesuite_get_template_part(
 		'apply_label'   => __( 'Apply Filters', 'storesuite' ),
 		'reset_url'     => '?',
 		'render_fields' => static function () use ( $current_status, $current_customer_user, $current_channel, $current_month, $months_options, $wp_locale ) {
+			// Keep the active search, so that the filters narrow it.
+			foreach ( array( 'search_by', 'search-filter' ) as $search_key ) {
+				$search_value = isset( $_GET[ $search_key ] ) ? sanitize_text_field( wp_unslash( $_GET[ $search_key ] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only search; no state change.
+				if ( '' !== $search_value ) {
+					printf( '<input type="hidden" name="%1$s" value="%2$s">', esc_attr( $search_key ), esc_attr( $search_value ) );
+				}
+			}
 			?>
 			<!-- Filter by Order Status -->
 			<div class="storesuite-form-group">
@@ -99,6 +106,8 @@ storesuite_get_template_part(
 					?>
 				</select>
 			</div>
+
+			<?php storesuite_get_template_part( 'orders/order-item-filters' ); ?>
 
 			<!-- Filter by Date (WooCommerce month dropdown: m=YYYYMM) -->
 			<div class="storesuite-form-group">

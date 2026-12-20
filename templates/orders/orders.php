@@ -199,6 +199,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 								'm'              => isset( $_GET['m'] ) ? sanitize_text_field( wp_unslash( $_GET['m'] ) ) : '',
 							);
 							// phpcs:enable
+							$filters = array_merge( $filters, \PluginizeLab\StoreSuite\Order\OrderItemFilters::get_request_filters() );
 							$orders = $orders_obj->get_all_orders( $orders_per_page, $current_page, $filters );
 
 							if ( empty( $orders->orders ) ) {
