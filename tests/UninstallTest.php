@@ -9,6 +9,7 @@
 
 namespace PluginizeLab\StoreSuite\Tests;
 
+use PluginizeLab\StoreSuite\Export\ExportCleanup;
 use PluginizeLab\StoreSuite\ListTable\ColumnManager;
 use PluginizeLab\StoreSuite\ListTable\SavedFilters;
 use PluginizeLab\StoreSuite\Module\Manager;
@@ -63,6 +64,7 @@ class UninstallTest extends WP_UnitTestCase {
 	public function tear_down() {
 		wp_clear_scheduled_hook( NotificationHooks::CLEANUP_HOOK );
 		wp_clear_scheduled_hook( 'storesuite_scheduled_auto_draft_delete' );
+		wp_clear_scheduled_hook( ExportCleanup::HOOK );
 		wp_clear_scheduled_hook( ActivityLogger::CRON_HOOK );
 		wp_clear_scheduled_hook( StockLog::CRON_HOOK );
 		wp_clear_scheduled_hook( EmailManager::DIGEST_HOOK );
@@ -82,6 +84,7 @@ class UninstallTest extends WP_UnitTestCase {
 	private function seed_all_schedules() {
 		wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', NotificationHooks::CLEANUP_HOOK );
 		wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', 'storesuite_scheduled_auto_draft_delete' );
+		wp_schedule_event( time() + HOUR_IN_SECONDS, 'hourly', ExportCleanup::HOOK );
 		wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', ActivityLogger::CRON_HOOK );
 		wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', StockLog::CRON_HOOK );
 		wp_schedule_event( time() + HOUR_IN_SECONDS, 'daily', EmailManager::DIGEST_HOOK );
@@ -102,6 +105,7 @@ class UninstallTest extends WP_UnitTestCase {
 	private function assert_all_schedules_cleared() {
 		$this->assertFalse( wp_next_scheduled( NotificationHooks::CLEANUP_HOOK ) );
 		$this->assertFalse( wp_next_scheduled( 'storesuite_scheduled_auto_draft_delete' ) );
+		$this->assertFalse( wp_next_scheduled( ExportCleanup::HOOK ) );
 		$this->assertFalse( wp_next_scheduled( ActivityLogger::CRON_HOOK ) );
 		$this->assertFalse( wp_next_scheduled( StockLog::CRON_HOOK ) );
 		$this->assertFalse( wp_next_scheduled( EmailManager::DIGEST_HOOK ) );
@@ -138,8 +142,18 @@ class UninstallTest extends WP_UnitTestCase {
 		update_option( 'storesuite_myshopdashboard_page_id', $page_id );
 		$this->seed_all_schedules();
 
+		// An export just started: no setting keeps its customer details in the uploads folder.
+		$user_id     = self::factory()->user->create();
+		$export_file = trailingslashit( wp_upload_dir()['basedir'] ) . 'storesuite-order-export-' . $user_id . '-' . str_repeat( 'aB3', 8 ) . '.csv';
+		file_put_contents( $export_file, 'Order ID' );
+		file_put_contents( $export_file . '.headers', 'Order ID' );
+		update_user_meta( $user_id, OrderExportController::PENDING_EXPORT_META, array( 'filename' => basename( $export_file ) ) );
+
 		storesuite_uninstall_site();
 
+		$this->assertFileDoesNotExist( $export_file );
+		$this->assertFileDoesNotExist( $export_file . '.headers' );
+		$this->assertSame( '', get_user_meta( $user_id, OrderExportController::PENDING_EXPORT_META, true ) );
 		$this->assert_all_schedules_cleared();
 		$this->assertSame( array( 'storesuite_delete_data_on_uninstall' => 'no' ), get_option( 'storesuite_settings' ) );
 		$this->assertSame( array( 'customers', 'employee-manager' ), get_option( Manager::ACTIVE_OPTION ) );

@@ -47,7 +47,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 					<tbody>
 						<?php foreach ( $storesuite_rows as $storesuite_row ) : ?>
 						<tr class="storesuite-list-row">
-							<td>
+							<td data-title="<?php esc_attr_e( 'What changed', 'storesuite' ); ?>">
 								<div class="storesuite-history-edit">
 									<div class="storesuite-history-heading">
 										<span class="storesuite-history-summary"><?php echo esc_html( $storesuite_row['summary'] ); ?></span>

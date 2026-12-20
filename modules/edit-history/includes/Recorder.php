@@ -25,7 +25,7 @@ class Recorder {
 	/**
 	 * Snapshots taken before the edits now being written.
 	 *
-	 * @var array<string,array<int,array<string,string>>> Edit key => record ID => field key => value.
+	 * @var array<string,array<string,array<int,array<string,string>>>> Kind of edit => object type => record ID => field key => value.
 	 */
 	private $before = array();
 
@@ -51,7 +51,7 @@ class Recorder {
 			return;
 		}
 
-		$this->before[ $action . ':' . $object_type ] = self::snapshots( $tracker, $object_ids );
+		$this->before[ $action ][ $object_type ] = self::snapshots( $tracker, $object_ids );
 	}
 
 	/**
@@ -64,15 +64,13 @@ class Recorder {
 	 */
 	public function after_edit( $action, $object_type ) {
 		$tracker = ObjectTypes::get( $object_type );
-		$key     = $action . ':' . $object_type;
-		if ( ! $tracker || ! isset( $this->before[ $key ] ) ) {
+		$before  = $this->before[ $action ][ $object_type ] ?? null;
+		unset( $this->before[ $action ][ $object_type ] );
+		if ( ! $tracker || null === $before ) {
 			return;
 		}
 
-		$before = $this->before[ $key ];
-		unset( $this->before[ $key ] );
-
-		$changes = self::differences( $before, self::snapshots( $tracker, array_keys( $before ) ) );
+		$changes = self::differences( $tracker, $before, self::snapshots( $tracker, array_keys( $before ) ) );
 		if ( $changes ) {
 			EntryRepository::record( $action, $object_type, self::summary( $tracker, $changes ), $changes );
 		}
@@ -97,20 +95,19 @@ class Recorder {
 	/**
 	 * The fields that differ between two sets of snapshots.
 	 *
-	 * @param array $before Record ID => field key => value.
-	 * @param array $after  The same records after the edit; one that is gone is left out.
+	 * @param TrackedObject $tracker Tracker of the records' type.
+	 * @param array         $before  Record ID => field key => value.
+	 * @param array         $after   The same records after the edit; one that is gone is left out.
 	 * @return array[] Changes, as EntryRepository::record() takes them.
 	 */
-	public static function differences( array $before, array $after ) {
+	public static function differences( TrackedObject $tracker, array $before, array $after ) {
 		$changes = array();
 		foreach ( $after as $object_id => $fields ) {
-			foreach ( array_diff_assoc( $fields, $before[ $object_id ] ) as $field => $new_value ) {
-				$changes[] = array(
-					'object_id' => $object_id,
-					'field'     => $field,
-					'old_value' => $before[ $object_id ][ $field ] ?? '',
-					'new_value' => $new_value,
-				);
+			foreach ( $fields as $field => $new_value ) {
+				$old_value = $before[ $object_id ][ $field ] ?? '';
+				if ( $tracker->is_change( $field, $old_value, $new_value ) ) {
+					$changes[] = compact( 'object_id', 'field', 'old_value', 'new_value' );
+				}
 			}
 		}
 

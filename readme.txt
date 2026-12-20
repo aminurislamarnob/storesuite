@@ -175,7 +175,7 @@ Learn more about how [Appsero collects and uses this data](https://appsero.com/p
 == Changelog ==
 
 = 1.7.0 =
-* New **Edit History** module: see the old and new value of every inline and bulk edit of products and every bulk status change of orders, and **undo** it, right after the edit or later from the **History** page. It does not list changes made on a product or order page, in wp-admin or by an import. Undo skips values that were changed again since, and undoing an order status change sends WooCommerce's emails again. Switch it on in **WooCommerce → StoreSuite → Modules**.
+* New **Edit History** module: see the old and new value of every inline and bulk edit of products and every bulk status change of orders, and **undo** it, right after the edit or later from the **History** page. It does not list changes made on a product or order page, in wp-admin or by an import. Undo skips values that were changed again since, and undoing an order status change runs any WooCommerce emails and stock changes for that status again. Switch it on in **WooCommerce → StoreSuite → Modules**.
 * **Edit products in the list**: click a product's status, SKU, stock or price on the Products list, change it and save, without opening the product.
 * **AI product search**: describe the products you are looking for, such as "out-of-stock hoodies under $10", and AI sets the filters of the Products list for you. It needs an AI provider connected in WordPress, and can be switched off under **Settings → AI**.
 * **Export orders to a CSV file**: all orders, orders by status and date, or only the ones you tick, with the columns you choose.
@@ -195,6 +195,7 @@ Learn more about how [Appsero collects and uses this data](https://appsero.com/p
 * Fix: the Activity log could lose an entry with a long name in a non-Latin script.
 * Fix: text, dialogs and menus on the lists that were hard to read in dark mode, and toolbars and long names that did not fit on small screens.
 * Fix: the breadcrumb named some pages twice.
+* Fix: a product export that was never downloaded stayed in the uploads folder. Such files are now deleted within a few hours.
 * Developers: new hooks for edits made in the lists, columns, saved filters, the order export and AI product search, such as `storesuite_after_dashboard_edit`, `storesuite_list_columns`, `storesuite_saved_filter_lists`, `storesuite_order_export_default_columns` and `storesuite_ai_product_search_filters`.
 
 = 1.6.0 =

@@ -239,6 +239,73 @@ test.describe( 'as a store owner', () => {
 		expect( ( await storedProduct() ).stock_status ).toBe( 'outofstock' );
 	} );
 
+	test( 'opening and closing an editor moves nothing on the page', async ( { page } ) => {
+		test.slow();
+		// With a sale price, a long SKU and a quantity; the beforeEach product has none of them.
+		const other = await createProductViaApi( `${ name } with a sale and a longer name`, {
+			sku: `LONG-SKU-${ randomUUID() }`,
+			regular_price: '1299.99',
+			sale_price: '999.99',
+			manage_stock: true,
+			stock_quantity: 12,
+		} );
+
+		/** Where every header, row and cell of the list is, and how far its surroundings scroll. */
+		const layout = () =>
+			page.evaluate( () => {
+				const table = document.querySelector( '.my-storesuite-product-list-table' ) as HTMLElement;
+				const scroller = table.parentElement as HTMLElement;
+				return {
+					// Without the table's head on phones, which is not drawn there.
+					boxes: Array.from( table.querySelectorAll( 'th, tr, td' ) )
+						.map( ( element ) => element.getBoundingClientRect() )
+						.filter( ( box ) => box.width )
+						.map( ( { x, y, width, height } ) => [ x, y + window.scrollY, width, height ].map( Math.round ).join( ' ' ) ),
+					scroll: [ scroller.scrollWidth, scroller.scrollHeight, document.documentElement.scrollWidth, document.documentElement.scrollHeight ],
+				};
+			} );
+
+		try {
+			// Cards, a table that scrolls sideways, and one that fits.
+			for ( const width of [ 375, 820, 1280, 1440, 1920 ] ) {
+				await page.setViewportSize( { width, height: 900 } );
+				await page.goto( `${ dashboardPath }/products/?search_by=${ encodeURIComponent( name ) }` );
+				const rows = page.locator( '.single-product-item' );
+				await expect( rows ).toHaveCount( 2 );
+
+				for ( const theme of [ 'light', 'dark' ] ) {
+					await page.evaluate( ( value ) => document.documentElement.setAttribute( 'data-theme', value ), theme );
+
+					for ( const row of await rows.all() ) {
+						for ( const column of [ 'Status', 'SKU', 'Stock', 'Price' ] ) {
+							const where = `${ column } at ${ width }px, ${ theme }`;
+							const cell = row.locator( `td[data-title="${ column }"]` );
+							const edit = cell.getByRole( 'button', { name: /^Edit / } );
+							await edit.scrollIntoViewIfNeeded();
+							const before = await layout();
+
+							await edit.click();
+							const save = cell.getByRole( 'button', { name: 'Save', exact: true } );
+							await expect( save, where ).toBeVisible();
+							expect( await layout(), `${ where }, open` ).toEqual( before );
+							// Nothing of the editor is cut off by the list's frame.
+							await expect( save, where ).toBeInViewport( { ratio: 1 } );
+							await expect( cell.locator( '.storesuite-form-control' ).first(), where ).toBeInViewport( { ratio: 1 } );
+
+							await page.keyboard.press( 'Escape' );
+							await expect( save, where ).toHaveCount( 0 );
+							expect( await layout(), `${ where }, closed` ).toEqual( before );
+						}
+					}
+				}
+			}
+		} finally {
+			const api = await apiContext( adminAuth() );
+			await api.delete( `/wp-json/wc/v3/products/${ other }?force=true` );
+			await api.dispose();
+		}
+	} );
+
 	test( 'the Price and Stock cells of a variable product do not open', async ( { page } ) => {
 		await updateProduct( { type: 'variable' } );
 		const list = await openList( page );

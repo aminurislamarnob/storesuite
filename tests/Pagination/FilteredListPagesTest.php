@@ -187,6 +187,26 @@ class FilteredListPagesTest extends WP_UnitTestCase {
 		$this->assertEqualsCanonicalizing( array( $orders[0], $orders[2], $orders[3] ), $listed, 'Without the search the filters still apply.' );
 	}
 
+	public function test_a_coupon_code_stays_whole_through_the_search_and_page_links_of_the_orders_list() {
+		$orders = array();
+		foreach ( array( 'Jane', 'Omar', 'Jane', 'Jane' ) as $name ) {
+			$item = new \WC_Order_Item_Coupon();
+			$item->set_code( '50%cash' );
+			$order = self::factory()->order->create();
+			$order->set_billing_first_name( $name );
+			$order->add_item( $item );
+			$order->save();
+			$orders[] = 'order #' . $order->get_order_number();
+		}
+		self::factory()->order->create();
+
+		$list  = $this->visit( storesuite_get_navigation_url( 'orders' ) . '?coupon_code=50%25cash', 'orders/orders' );
+		$found = $this->visit( $this->search( $list, 'Jane' ), 'orders/orders' );
+		$found = array_merge( $this->row_names( $found ), $this->row_names( $this->visit( $this->page_link( $found, 2 ), 'orders/orders' ) ) );
+
+		$this->assertEqualsCanonicalizing( array( $orders[0], $orders[2], $orders[3] ), $found );
+	}
+
 	public function test_applying_the_filter_drawer_starts_at_the_first_page() {
 		foreach ( array( 'Mug One', 'Mug Two', 'Mug Three' ) as $name ) {
 			self::factory()->product->create( array( 'name' => $name ) );

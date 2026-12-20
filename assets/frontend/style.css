@@ -1031,7 +1031,6 @@ form.storesuite-filters-form .row {
   color: rgb(99 102 241);
 }
 
-/* Also while the editor of another cell takes the room. */
 .storesuite-list-table .storesuite-badge {
   white-space: nowrap;
 }
@@ -1065,11 +1064,28 @@ td:hover > .storesuite-inline-edit-button,
   outline: 2px solid var(--storesuite-primary-bg);
   outline-offset: 2px;
 }
+/* The editor lies over its cell, which keeps its hidden content, so that no
+   column or row changes size. */
+.storesuite-inline-editing {
+  visibility: hidden;
+}
 .storesuite-inline-editor {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  z-index: 5;
   display: flex;
   align-items: center;
   gap: 6px;
-  min-width: 190px;
+  width: 230px;
+  padding: 8px;
+  border: 1px solid var(--storesuite-border-color);
+  border-radius: 6px;
+  background: var(--storesuite-surface-bg);
+  box-shadow: 0px 10px 15px -3px rgba(0,0,0,0.1);
+  transform: translateY(-50%);
+  visibility: visible;
+  cursor: default;
 }
 .my-storesuite-wrapper .storesuite-inline-editor .storesuite-form-control {
   flex: 1 1 auto;
@@ -1079,7 +1095,7 @@ td:hover > .storesuite-inline-edit-button,
 }
 .storesuite-inline-editor:has(.storesuite-inline-editor-field) {
   align-items: flex-end;
-  min-width: 270px;
+  width: 290px;
 }
 .storesuite-inline-editor-field {
   flex: 1 1 0;
@@ -1100,7 +1116,7 @@ td:hover > .storesuite-inline-edit-button,
   height: 34px;
   padding: 0 12px;
 }
-td[aria-busy="true"] > .storesuite-inline-editor {
+td[aria-busy="true"] > .storesuite-inline-editor > * {
   opacity: 0.55;
 }
 

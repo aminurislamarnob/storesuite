@@ -17,6 +17,17 @@ if ( ! defined( 'ABSPATH' ) ) {
 class PendingExport {
 
 	/**
+	 * Seconds after its start in which an export can be continued and downloaded.
+	 */
+	const LIFETIME = HOUR_IN_SECONDS;
+
+	/**
+	 * What follows the CSV file's name in that of a list of the records to export,
+	 * for an exporter that looks them up once for all batches.
+	 */
+	const IDS_ENDING = '.ids';
+
+	/**
 	 * Start of every temporary file name, e.g. `storesuite-product-export`.
 	 *
 	 * @var string
@@ -119,7 +130,7 @@ class PendingExport {
 			return;
 		}
 
-		foreach ( array( $path, $path . '.headers' ) as $file ) {
+		foreach ( array( $path, $path . '.headers', $path . self::IDS_ENDING ) as $file ) {
 			if ( file_exists( $file ) ) {
 				wp_delete_file( $file );
 			}
@@ -140,7 +151,7 @@ class PendingExport {
 			return array();
 		}
 
-		if ( empty( $export['created'] ) || ( time() - $export['created'] ) > HOUR_IN_SECONDS ) {
+		if ( empty( $export['created'] ) || ( time() - $export['created'] ) > self::LIFETIME ) {
 			$this->discard( $user_id, $export );
 			return array();
 		}

@@ -377,6 +377,20 @@ function storesuite_get_navigation_url( $name = '' ) {
 }
 
 /**
+ * A day as a date field sends it.
+ *
+ * @param mixed $value Candidate day.
+ * @return string The day as YYYY-MM-DD, or '' when the value is not a calendar day written that way.
+ */
+function storesuite_sanitize_day( $value ) {
+	$is_day = is_string( $value )
+		&& preg_match( '/^(\d{4})-(\d{2})-(\d{2})$/D', $value, $parts )
+		&& checkdate( (int) $parts[2], (int) $parts[3], (int) $parts[1] );
+
+	return $is_day ? $value : '';
+}
+
+/**
  * Keys in a dashboard address that are for one page load only: the result of
  * a bulk action, which the Products and Orders lists report. Links built from
  * the current address leave them out, and the browser forgets them once the

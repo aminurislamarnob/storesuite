@@ -36,6 +36,16 @@ interface TrackedObject {
 	public function snapshot( $id );
 
 	/**
+	 * Whether a field changed between two snapshots, for the history to list.
+	 *
+	 * @param string $field     Field key.
+	 * @param string $old_value Value in the first snapshot, empty when the field was not there.
+	 * @param string $new_value Value in the second.
+	 * @return bool
+	 */
+	public function is_change( $field, $old_value, $new_value );
+
+	/**
 	 * Whether the current user holds the permission that putting some changes
 	 * back takes when it is done by hand.
 	 *
@@ -45,13 +55,13 @@ interface TrackedObject {
 	public function can_restore( array $changes );
 
 	/**
-	 * What putting some changes back leaves as it is, for the user to know
-	 * before they confirm.
+	 * What putting some changes back does, and what it leaves as it is, for
+	 * the user to know before they confirm.
 	 *
 	 * @param object[] $changes Change rows (`object_id`, `field`, `old_value`, `new_value`).
-	 * @return string A sentence; empty when there is nothing to say.
+	 * @return string One or more sentences.
 	 */
-	public function undo_note( array $changes );
+	public function undo_question( array $changes );
 
 	/**
 	 * Put fields of one record back to an earlier value, the way the dashboard

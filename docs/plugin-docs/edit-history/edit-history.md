@@ -79,6 +79,7 @@ The edit is then marked **Undone**, and the undo gets a row of its own. Changed 
 Undo never overwrites newer work. A change is skipped when:
 
 - **The value was changed again since.** Say you set a stock of 20 and two were sold. The stock is now 18, so undo leaves it alone.
+- **A sale date belongs to another sale.** The start and end dates of a sale only come back together with its sale price. If that product has a different sale price by now, the new sale keeps its own dates.
 - **The product or order is in the trash or deleted.**
 - **The old value can't be used anymore** — another product took the SKU, the shipping class no longer exists, or the old sale price would be higher than today's regular price.
 
@@ -88,7 +89,7 @@ Everything else in the same edit is still put back. If all of it was skipped, th
 
 Undoing puts each order back to its old status as a normal status change, and that has consequences:
 
-- **WooCommerce sends its emails again**, the same ones it sends when you make that status change by hand. If you cancelled a batch by mistake and undo it, for instance, those customers get the email for a processing order once more.
+- **Any emails for that status are sent again**, the same ones WooCommerce sends when you make that status change by hand. If you cancelled a batch by mistake and undo it, for instance, those customers get the email for a processing order once more. Some changes send none, such as *Completed* back to *Processing*.
 - **Stock follows the status again.** Cancelling puts items back in stock, so undoing that takes them out again.
 - **Refund records stay.** Marking an order as refunded makes WooCommerce add a refund record. Undo puts the status back, but the record stays on the order, and no money moves either way. Check the order and remove the record yourself if it shouldn't be there.
 
@@ -141,5 +142,5 @@ Turning the module off keeps everything it recorded, so your history is back whe
 ## A Few Friendly Tips
 
 - **Undo first, then fix.** After a bulk edit gone wrong, undo it and start over. It's quicker than correcting products one by one.
-- **Undo orders with care.** For one wrong order, changing its status by hand may be better than a round of emails to a whole batch.
+- **Undo orders with care.** For one wrong order, changing its status by hand may be better than a possible round of emails to a whole batch.
 - **Keep it longer before a big season.** Raise the number of days ahead of your sales period so you can still look back when it's over.

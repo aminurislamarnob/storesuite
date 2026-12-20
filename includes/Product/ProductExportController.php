@@ -2,7 +2,7 @@
 
 namespace PluginizeLab\StoreSuite\Product;
 
-use PluginizeLab\StoreSuite\Export\PendingExport;
+use PluginizeLab\StoreSuite\Export\ExportController;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
  *  - `storesuite_product_export`        — runs one batch step, writing rows to a server-chosen temp CSV bound to the current user.
  *  - `storesuite_download_product_csv`  — streams the current user's freshly generated temp CSV and deletes it.
  */
-class ProductExportController {
+class ProductExportController extends ExportController {
 
 	/**
 	 * Nonce action for the batch export request.
@@ -28,25 +28,26 @@ class ProductExportController {
 	const DOWNLOAD_NONCE = 'storesuite-download-product-csv';
 
 	/**
+	 * AJAX action of the file download.
+	 */
+	const DOWNLOAD_ACTION = 'storesuite_download_product_csv';
+
+	/**
+	 * Start of the file names, on the server and of the download.
+	 */
+	const FILE_PREFIX = 'storesuite-product-export';
+
+	/**
 	 * User meta key storing the current user's active export file state.
 	 */
 	const PENDING_EXPORT_META = '_storesuite_pending_product_export';
 
 	/**
-	 * The export each user started and has not downloaded yet.
-	 *
-	 * @var PendingExport
-	 */
-	private $pending_exports;
-
-	/**
 	 * The constructor.
 	 */
 	public function __construct() {
-		$this->pending_exports = new PendingExport( 'storesuite-product-export', self::PENDING_EXPORT_META );
-
 		add_action( 'wp_ajax_storesuite_product_export', array( $this, 'handle_product_export' ) );
-		add_action( 'wp_ajax_storesuite_download_product_csv', array( $this, 'handle_download' ) );
+		add_action( 'wp_ajax_' . self::DOWNLOAD_ACTION, array( $this, 'handle_download' ) );
 	}
 
 	/**
@@ -58,22 +59,7 @@ class ProductExportController {
 		storesuite_ajax_require( 'products', 'export' );
 		check_ajax_referer( self::EXPORT_NONCE, 'security' );
 
-		$user_id = get_current_user_id();
-		$step    = isset( $_POST['step'] ) ? max( 1, absint( wp_unslash( $_POST['step'] ) ) ) : 1;
-
-		if ( 1 === $step ) {
-			$pending = $this->pending_exports->start( $user_id );
-		} else {
-			$export_id = isset( $_POST['export_id'] ) && is_string( $_POST['export_id'] ) ? sanitize_text_field( wp_unslash( $_POST['export_id'] ) ) : '';
-			$pending   = $this->pending_exports->resume( $user_id, $export_id );
-			if ( ! $pending ) {
-				$this->send_export_error();
-			}
-		}
-
 		$exporter = new ProductExporter();
-		$exporter->set_filename( $pending['filename'] );
-
 		if ( ! empty( $_POST['columns'] ) ) {
 			$exporter->set_column_names( wc_clean( wp_unslash( $_POST['columns'] ) ) );
 		}
@@ -99,41 +85,16 @@ class ProductExportController {
 			$exporter->set_product_ids_to_export( $product_ids );
 		}
 
-		$exporter->set_page( $step );
-		if ( ! $exporter->write_batch() ) {
-			$this->pending_exports->discard( $user_id, $pending );
-			$this->send_export_error();
-		}
+		$this->send_step( $exporter );
+	}
 
-		if ( 100 === $exporter->get_percent_complete() ) {
-			if ( ! $this->pending_exports->finish( $user_id, $pending ) ) {
-				$this->send_export_error();
-			}
-
-			wp_send_json_success(
-				array(
-					'step'       => 'done',
-					'percentage' => 100,
-					'url'        => add_query_arg(
-						array(
-							'action'    => 'storesuite_download_product_csv',
-							'nonce'     => wp_create_nonce( self::DOWNLOAD_NONCE ),
-							'export_id' => $pending['id'],
-						),
-						admin_url( 'admin-ajax.php' )
-					),
-				)
-			);
-		}
-
-		wp_send_json_success(
-			array(
-				'step'       => ++$step,
-				'percentage' => $exporter->get_percent_complete(),
-				'columns'    => $exporter->get_column_names(),
-				'export_id'  => $pending['id'],
-			)
-		);
+	/**
+	 * {@inheritDoc}
+	 *
+	 * The first batch can add columns, for custom meta.
+	 */
+	protected function next_step_data( $exporter ) {
+		return array( 'columns' => $exporter->get_column_names() );
 	}
 
 	/**
@@ -148,23 +109,6 @@ class ProductExportController {
 			wp_die( esc_html__( 'Security verification failed.', 'storesuite' ) );
 		}
 
-		$export_id = isset( $_GET['export_id'] ) && is_string( $_GET['export_id'] ) ? sanitize_text_field( wp_unslash( $_GET['export_id'] ) ) : '';
-		$pending   = $this->pending_exports->claim( get_current_user_id(), $export_id );
-		if ( ! $pending ) {
-			wp_die( esc_html__( 'Invalid export file.', 'storesuite' ) );
-		}
-
-		$exporter = new ProductExporter();
-		$exporter->set_filename( $pending['filename'] );
-		$exporter->export( 'storesuite-product-export-' . gmdate( 'Y-m-d' ) . '.csv' );
-	}
-
-	/**
-	 * Send a failed export response.
-	 *
-	 * @return void
-	 */
-	private function send_export_error() {
-		wp_send_json_error( array( 'error' => __( 'Unable to finish this export. Please try again.', 'storesuite' ) ), 400 );
+		$this->send_file( new ProductExporter() );
 	}
 }

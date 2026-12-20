@@ -84,10 +84,10 @@ class HistoryPage {
 	/**
 	 * The entries of this page.
 	 *
-	 * @return array[] Each with `id`, `object_type`, `action`, `summary`, `who`, `time` (ISO 8601), `when`, `fields`
+	 * @return array[] Each with `id`, `action`, `summary`, `who`, `time` (ISO 8601), `when`, `fields`
 	 *                 (names of the changed fields), `change_count`, `undone` (whether it was undone), `can_undo`
-	 *                 (whether the user may undo it), `undo_note` (what to add to its confirmation), `all_url` (address with all its changes, empty when they are all
-	 *                 here), and `objects`: per changed record its `name`, `url` (empty for none) and `changes`
+	 *                 (whether the user may undo it), `undo_question` (what that asks to confirm), `all_url` (address with
+	 *                 all its changes, empty when they are all here), and `objects`: per changed record its `name`, `url` (empty for none) and `changes`
 	 *                 (`field`, `old`, `new`).
 	 */
 	public function rows() {
@@ -161,15 +161,14 @@ class HistoryPage {
 		}
 
 		return self::byline( $entry ) + array(
-			'id'           => (int) $entry->id,
-			'object_type'  => $entry->object_type,
-			'action'       => self::action_label( $entry->action ),
-			'summary'      => $entry->summary,
-			'change_count' => (int) $entry->change_count,
-			'fields'       => array_values( $fields ),
-			'undone'       => null !== $entry->undone_at,
-			'can_undo'     => $can_undo,
-			'undo_note'    => $can_undo ? $tracker->undo_note( $changes ) : '',
+			'id'            => (int) $entry->id,
+			'action'        => self::action_label( $entry->action ),
+			'summary'       => $entry->summary,
+			'change_count'  => (int) $entry->change_count,
+			'fields'        => array_values( $fields ),
+			'undone'        => null !== $entry->undone_at,
+			'can_undo'      => $can_undo,
+			'undo_question' => $can_undo ? $tracker->undo_question( $changes ) : '',
 		);
 	}
 

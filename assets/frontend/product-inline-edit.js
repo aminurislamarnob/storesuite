@@ -131,14 +131,14 @@
 		active = {
 			$cell,
 			$button,
-			$content: $cell.contents().detach(),
 			$editor,
 			field,
 			value,
 			saving: false,
 		};
 
-		$cell.append( $editor );
+		$cell.addClass( 'storesuite-inline-editing' ).append( $editor );
+		keepInFrame( $editor[ 0 ] );
 		$editor
 			.find( '.storesuite-form-control' )
 			.first()
@@ -147,7 +147,26 @@
 	}
 
 	/**
-	 * Close the editor and put the cell back as it was.
+	 * Move an editor that reaches past the list's frame, which would cut it
+	 * off, back inside.
+	 *
+	 * @param {HTMLElement} editor The editor, laid over its cell.
+	 */
+	function keepInFrame( editor ) {
+		const box = editor.getBoundingClientRect();
+		const frame = editor
+			.closest( '.storesuite-table-responsive' )
+			.getBoundingClientRect();
+		const shift = ( start, end, frameStart, frameEnd ) =>
+			Math.max( Math.min( 0, frameEnd - end ), frameStart - start );
+		const x = shift( box.left, box.right, frame.left, frame.right );
+		const y = shift( box.top, box.bottom, frame.top, frame.bottom );
+
+		editor.style.translate = `${ x }px ${ y }px`;
+	}
+
+	/**
+	 * Close the editor and show the cell as it was.
 	 *
 	 * @param {boolean} returnFocus Whether focus goes back to the cell's button.
 	 */
@@ -156,7 +175,9 @@
 
 		active = null;
 		closing.$editor.remove();
-		closing.$cell.removeAttr( 'aria-busy' ).append( closing.$content );
+		closing.$cell
+			.removeAttr( 'aria-busy' )
+			.removeClass( 'storesuite-inline-editing' );
 		if ( returnFocus ) {
 			closing.$button.trigger( 'focus' );
 		}
@@ -264,37 +285,16 @@
 		} );
 	}
 
-	// What the pointer is pressed on, or null.
-	let pressed = null;
-
-	function cancelOutside( target ) {
+	// Going elsewhere on the page, with the pointer or the Tab key, cancels.
+	$( document ).on( 'mousedown focusin', function ( event ) {
 		if (
 			active &&
 			! active.saving &&
-			! active.$cell[ 0 ].contains( target )
+			! active.$cell[ 0 ].contains( event.target )
 		) {
 			close( false );
 		}
-	}
-
-	// Going elsewhere on the page, with the pointer or the Tab key, cancels.
-	// With the pointer not before it is released: the columns move when the
-	// editor goes, and the click would miss what was pressed.
-	$( document )
-		.on( 'mousedown', function ( event ) {
-			pressed = event.target;
-		} )
-		.on( 'mouseup dragend', function () {
-			if ( pressed ) {
-				cancelOutside( pressed );
-				pressed = null;
-			}
-		} )
-		.on( 'focusin', function ( event ) {
-			if ( ! pressed ) {
-				cancelOutside( event.target );
-			}
-		} );
+	} );
 
 	$( document ).on(
 		'click',

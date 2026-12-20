@@ -47,9 +47,9 @@ Tick the orders you want, pick an action from **Bulk actions**, and click **Appl
 
 When it's done, a message above the list tells you how many orders were updated. Orders that already had that status are counted as skipped. Your search and filters stay as they were, so you can carry on with the next batch.
 
-Changing a status in bulk is the same as changing it on each order, so WooCommerce sends the emails that go with it.
+Changing a status in bulk is the same as changing it on each order, so WooCommerce sends any emails that go with it.
 
-> **Tip:** Picked the wrong status? With the **Edit History** module on, the message has an **Undo** button that puts the old statuses back. That's a status change too, so WooCommerce sends its emails again. See [Edit History](../edit-history/edit-history.md).
+> **Tip:** Picked the wrong status? With the **Edit History** module on, the message has an **Undo** button that puts the old statuses back. That's a status change too, so WooCommerce sends any emails for the old status again. See [Edit History](../edit-history/edit-history.md).
 
 ---
 
@@ -98,6 +98,8 @@ A few things to know:
 - Each order is one row, newest first. Its products are listed together in the **Items** column, for example *Blue Mug [MUG-1] × 2*.
 - The search and filters on the list don't change the export. Use the fields in the window for that.
 - Refunds don't get a row of their own.
+- The file holds the orders that matched when you clicked **Generate CSV**, even if some change while it is being made. Orders placed after that are not in it.
+- A file you never download is deleted from your site within a few hours.
 
 > **Good to know:** The file holds your customers' names, addresses, emails, and phone numbers, so store and share it with care. Team members need the **Orders → Export** permission. Among the ready-made roles, only **Shop Manager** has it.
 

@@ -1,4 +1,4 @@
-/* global StoreSuite_ProductExport, Swal */
+/* global StoreSuite_ProductExport, Swal, wp */
 /**
  * Product CSV export for the StoreSuite dashboard.
  *
@@ -8,6 +8,9 @@
  */
 ( function ( $ ) {
 	'use strict';
+
+	var _n = wp.i18n._n;
+	var sprintf = wp.i18n.sprintf;
 
 	var StoreSuiteProductExport = {
 		xhr: false,
@@ -212,11 +215,21 @@
 				'<a href="#" class="storesuite-export-clear-selection">' +
 				$( '<div>' ).text( i18n.clear_selection || '' ).html() +
 				'</a>';
-			var html = ( i18n.bulk_export_notice || '' )
-				.replace( '%1$s', String( count ) )
-				.replace( '%2$s', link );
-
-			$notice.html( html ).removeAttr( 'hidden' );
+			$notice
+				.html(
+					sprintf(
+						/* translators: %1$s: number of products, %2$s: "clear your selection" link. */
+						_n(
+							'You are about to export %1$s product. To export all products, %2$s.',
+							'You are about to export %1$s products. To export all products, %2$s.',
+							count,
+							'storesuite'
+						),
+						count,
+						link
+					)
+				)
+				.removeAttr( 'hidden' );
 		},
 
 		clearSelection: function () {

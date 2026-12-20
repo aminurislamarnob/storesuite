@@ -75,14 +75,14 @@ class ProductAiSearchTest extends StoreSuiteAjaxTestCase {
 		$filters      = array(
 			'search_by'     => 'hoodie',
 			'product_cat'   => (string) $category,
-			'product_brand' => (string) $brand,
 			'product_type'  => 'simple',
 			'stock_status'  => 'outofstock',
+			'product_brand' => (string) $brand,
 			'post_status'   => 'publish',
-			'price_min'     => '2.5',
-			'price_max'     => '10',
 			'date_from'     => '2026-01-01',
 			'date_to'       => '2026-01-31',
+			'price_min'     => '2.5',
+			'price_max'     => '10',
 			'orderby'       => 'price',
 			'order'         => 'desc',
 		);
@@ -237,13 +237,14 @@ class ProductAiSearchTest extends StoreSuiteAjaxTestCase {
 			'no object'         => array( 'I do not understand the question.' ),
 			'a broken object'   => array( '{"stock_status":"instock",}' ),
 			'a list'            => array( '["instock"]' ),
+			'an empty answer'   => array( '' ),
+			'a blank answer'    => array( " \n" ),
 		);
 	}
 
 	public function test_a_provider_failure_asks_to_try_again() {
 		$failures = array(
 			new \WP_Error( 'prompt_network_error', 'cURL error 28: api.example.test' ),
-			'',
 			null,
 		);
 

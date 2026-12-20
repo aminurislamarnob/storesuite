@@ -194,6 +194,11 @@
 		grid-template-columns: minmax(0, 1fr);
 	}
 
+	/* Beside the first line of a search form that takes two. */
+	.storesuite-list-toolbar .storesuite-toolbar-actions {
+		align-self: flex-start;
+	}
+
 	.storesuite-table-search-input {
 		min-width: 0;
 		max-width: none;
@@ -404,6 +409,12 @@
 		border-top: 0 !important;
 	}
 
+	/* The old and new values need the width of the card: the label goes above. */
+	.storesuite-history-table tr.storesuite-list-row td:first-child {
+		display: block;
+		text-align: left;
+	}
+
 	.storesuite-history-table tr.storesuite-list-row td.storesuite-history-actions:not(:has(button)) {
 		display: none;
 	}
@@ -427,8 +438,19 @@
 		transform: none;
 	}
 
+	.storesuite-inline-editing::before {
+		visibility: visible;
+	}
+
+	/* Over the value, at the end of the card's row. */
+	.storesuite-inline-editor {
+		right: 0;
+		left: auto;
+		max-width: 100%;
+	}
+
 	.storesuite-inline-editor:has( .storesuite-inline-editor-field ) {
-		min-width: 0;
+		width: 100%;
 	}
 
 	.storesuite-list-table tr.storesuite-list-row td.check-column {
