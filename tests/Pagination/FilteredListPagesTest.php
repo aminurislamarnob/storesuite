@@ -193,4 +193,32 @@ class FilteredListPagesTest extends WP_UnitTestCase {
 		$page_two = $this->visit( "{$list_url}page/2/?{$query}", $template );
 		$this->assertSame( "{$list_url}page/1/?{$query}", $this->page_link( $page_two, 1 ) );
 	}
+
+	/**
+	 * The lists that report a bulk action's result from their address.
+	 *
+	 * @return array[] Endpoint, template, result values in the address.
+	 */
+	public function lists_with_a_result_notice() {
+		return array(
+			'products' => array( 'products', 'products/products', 'updated=2&skipped=1&locked=1&trashed=3&trash_locked=1' ),
+			'orders'   => array( 'orders', 'orders/orders', 'updated=2&trashed=3&skipped=1' ),
+		);
+	}
+
+	/**
+	 * @dataProvider lists_with_a_result_notice
+	 *
+	 * @param string $endpoint List endpoint.
+	 * @param string $template List template.
+	 * @param string $result   Result values in the address.
+	 */
+	public function test_the_page_links_leave_out_the_result_of_a_bulk_action( $endpoint, $template, $result ) {
+		$this->create_rows( $endpoint );
+		$list_url = storesuite_get_navigation_url( $endpoint );
+
+		$page_one = $this->visit( "{$list_url}?search_by=row&{$result}", $template );
+		$this->assertStringContainsString( 'storesuite-bulk-edit-feedback', $page_one );
+		$this->assertSame( "{$list_url}page/2/?search_by=row", $this->page_link( $page_one, 2 ) );
+	}
 }

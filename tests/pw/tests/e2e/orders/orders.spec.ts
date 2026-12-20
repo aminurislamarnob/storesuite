@@ -122,6 +122,12 @@ test.describe( 'orders list', () => {
 		await expect( row ).toContainText( /completed/i );
 		await expectSearchKept();
 
+		// The result is for one page load only.
+		await page.reload();
+		await expect( row ).toHaveCount( 1 );
+		await expect( notice ).toHaveCount( 0 );
+		await expectSearchKept();
+
 		// The order already is completed, so the same action changes nothing.
 		await apply( 'mark_completed' );
 		await expect( notice ).toHaveText( /^\s*1 order skipped\.\s*$/ );

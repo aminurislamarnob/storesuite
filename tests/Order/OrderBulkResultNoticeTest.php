@@ -175,6 +175,14 @@ class OrderBulkResultNoticeTest extends StoreSuiteTestCase {
 		$this->assertStringNotContainsString( 'value="' . $done->get_id() . '"', $list );
 	}
 
+	public function test_the_result_of_the_previous_action_is_not_kept() {
+		$order = self::factory()->order->create()->get_id();
+
+		$url = $this->submit_bulk_action( 'mark_completed', array( $order ), 'order_status=processing&updated=5&trashed=4&skipped=3' );
+
+		$this->assertSame( storesuite_get_navigation_url( 'orders' ) . '?order_status=processing&updated=1', $url );
+	}
+
 	public function test_an_order_submitted_twice_counts_once() {
 		$order = self::factory()->order->create()->get_id();
 

@@ -99,3 +99,16 @@ test( 'removing the selected tag updates bulk action readiness', async ( { page 
 		await api.dispose();
 	}
 } );
+
+test( 'a bulk result in the Products address is shown once', async ( { page } ) => {
+	await page.goto( `${ dashboardPath }/products/?product_type=simple&updated=2` );
+
+	const notice = page.getByRole( 'main' ).getByRole( 'status' );
+	await expect( notice ).toHaveText( /^\s*2 products updated\.\s*$/ );
+
+	// The product bulk actions reload the list, which must not repeat the last result.
+	await page.reload();
+	await expect( page.locator( '.my-storesuite-tbl' ) ).toBeVisible();
+	await expect( notice ).toHaveCount( 0 );
+	expect( new URL( page.url() ).searchParams.get( 'product_type' ) ).toBe( 'simple' );
+} );

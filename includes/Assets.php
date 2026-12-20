@@ -290,6 +290,7 @@ class Assets {
 		// Sidebar collapse, submenu, and dropdown behaviours run on every
 		// dashboard page including the React root and analytics route.
 		wp_enqueue_script( 'storesuite_global_script' );
+		wp_localize_script( 'storesuite_global_script', 'storeSuiteGlobal', array( 'oneTimeQueryArgs' => array_values( storesuite_one_time_query_args() ) ) );
 
 		// Notifications bell polling — every dashboard page, managers only.
 		if ( current_user_can( 'manage_woocommerce' ) ) {

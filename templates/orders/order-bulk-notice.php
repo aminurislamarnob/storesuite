@@ -23,10 +23,6 @@ $storesuite_bulk_result = array(
 if ( ! array_filter( $storesuite_bulk_result ) ) {
 	return;
 }
-
-// The counts belong to this page load only: keep them out of the page links
-// built from the current address.
-$_SERVER['REQUEST_URI'] = remove_query_arg( array_keys( $storesuite_bulk_result ) );
 ?>
 <div class="storesuite-bulk-edit-feedback storesuite-form-group" role="status">
 	<?php if ( $storesuite_bulk_result['updated'] ) : ?>
