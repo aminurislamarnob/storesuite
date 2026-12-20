@@ -17,10 +17,15 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Products {
 
 	/**
-	 * The filters in a Products list address, keyed as get_paginated_products() takes them.
+	 * What the list can be sorted by: the `orderby` values of its address.
+	 */
+	const SORT_COLUMNS = array( 'title', 'date', 'price', 'sku', 'stock' );
+
+	/**
+	 * The filters and sort in a Products list address, keyed as get_paginated_products() takes them.
 	 *
 	 * @param array $query Unslashed query values of the address.
-	 * @return array Filter values; '' where the address has none the list can use.
+	 * @return array Filter and sort values; '' where the address has none the list can use.
 	 */
 	public static function get_filters_from_address( $query ) {
 		return self::sanitize_filters(
@@ -34,6 +39,8 @@ class Products {
 				'date_to'      => isset( $query['date_to'] ) ? $query['date_to'] : '',
 				'price_min'    => isset( $query['price_min'] ) ? $query['price_min'] : '',
 				'price_max'    => isset( $query['price_max'] ) ? $query['price_max'] : '',
+				'orderby'      => isset( $query['orderby'] ) ? $query['orderby'] : '',
+				'order'        => isset( $query['order'] ) ? $query['order'] : '',
 			)
 		);
 	}
@@ -45,7 +52,7 @@ class Products {
 	 * @return array
 	 */
 	private static function sanitize_filters( $filters ) {
-		$filters = wp_parse_args( $filters, array_fill_keys( array( 'category', 'brand', 'status', 'date_from', 'date_to', 'price_min', 'price_max' ), '' ) );
+		$filters = wp_parse_args( $filters, array_fill_keys( array( 'category', 'brand', 'status', 'date_from', 'date_to', 'price_min', 'price_max', 'orderby', 'order' ), '' ) );
 
 		foreach ( array( 'category', 'brand' ) as $key ) {
 			$term_id         = absint( $filters[ $key ] );
@@ -61,6 +68,12 @@ class Products {
 		foreach ( array( 'price_min', 'price_max' ) as $key ) {
 			$price           = is_numeric( $filters[ $key ] ) ? (float) $filters[ $key ] : -1;
 			$filters[ $key ] = $price >= 0 && is_finite( $price ) ? wc_format_decimal( $price ) : '';
+		}
+
+		$filters['orderby'] = in_array( $filters['orderby'], self::SORT_COLUMNS, true ) ? $filters['orderby'] : '';
+		$filters['order']   = 'desc' === $filters['order'] ? 'desc' : 'asc';
+		if ( '' === $filters['orderby'] ) {
+			$filters['order'] = '';
 		}
 
 		return $filters;
@@ -118,6 +131,16 @@ class Products {
 		// Apply filters (similar to WooCommerce admin)
 		$query = $this->apply_product_filters( $query, $filters );
 
+		if ( in_array( $filters['orderby'], array( 'title', 'date' ), true ) ) {
+			// The ID keeps products with the same value in one order, so no page repeats or skips one.
+			$query['orderby'] = array_fill_keys( array( $filters['orderby'], 'ID' ), $filters['order'] );
+		}
+
+		$sort_clauses = function ( $clauses ) use ( $filters ) {
+			return $this->sort_by_product_value( $clauses, $filters['orderby'], $filters['order'] );
+		};
+		add_filter( 'posts_clauses', $sort_clauses );
+
 		$price_where = function ( $where ) use ( $filters ) {
 			return $where . $this->get_price_where( $filters['price_min'], $filters['price_max'] );
 		};
@@ -126,6 +149,7 @@ class Products {
 		$product_query = new \WP_Query( $query );
 
 		remove_filter( 'posts_where', $price_where );
+		remove_filter( 'posts_clauses', $sort_clauses );
 
 		// Remove filter after query
 		if ( '' !== $search_term ) {
@@ -245,6 +269,40 @@ class Products {
 		}
 
 		return $where;
+	}
+
+	/**
+	 * Order the query by a value WooCommerce keeps in the product meta.
+	 *
+	 * Products without the value come last in both directions, by name.
+	 *
+	 * @param string[] $clauses SQL clauses of the query.
+	 * @param string   $orderby One of SORT_COLUMNS, or ''.
+	 * @param string   $order   `asc` or `desc`.
+	 * @return string[]
+	 */
+	private function sort_by_product_value( $clauses, $orderby, $order ) {
+		global $wpdb;
+
+		$direction = 'desc' === $order ? 'DESC' : 'ASC';
+
+		if ( 'sku' === $orderby ) {
+			$values = "SELECT post_id, MIN( meta_value ) AS value FROM {$wpdb->postmeta} WHERE meta_key = '_sku' AND meta_value <> '' GROUP BY post_id";
+		} elseif ( 'stock' === $orderby ) {
+			// Only products that manage stock: a quantity can be left behind when that is switched off.
+			$values = "SELECT stock.post_id, MIN( CAST( stock.meta_value AS DECIMAL(19,4) ) ) AS value FROM {$wpdb->postmeta} AS stock INNER JOIN {$wpdb->postmeta} AS manage ON manage.post_id = stock.post_id AND manage.meta_key = '_manage_stock' AND manage.meta_value = 'yes' WHERE stock.meta_key = '_stock' AND stock.meta_value <> '' GROUP BY stock.post_id";
+		} elseif ( 'price' === $orderby ) {
+			// A variable or grouped product has a row per price: take the lowest going up, the highest going down.
+			$bound  = 'DESC' === $direction ? 'MAX' : 'MIN';
+			$values = "SELECT post_id, {$bound}( CAST( meta_value AS DECIMAL(19,4) ) ) AS value FROM {$wpdb->postmeta} WHERE meta_key = '_price' AND meta_value <> '' GROUP BY post_id";
+		} else {
+			return $clauses;
+		}
+
+		$clauses['join']   .= " LEFT JOIN ( {$values} ) AS storesuite_sort ON storesuite_sort.post_id = {$wpdb->posts}.ID";
+		$clauses['orderby'] = "storesuite_sort.value IS NULL, storesuite_sort.value {$direction}, {$wpdb->posts}.post_title ASC, {$wpdb->posts}.ID ASC";
+
+		return $clauses;
 	}
 
 	/**

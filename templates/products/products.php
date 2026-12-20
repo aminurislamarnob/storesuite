@@ -195,6 +195,24 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 				$products_data = $products_obj->get_paginated_products( $current_page, $search_term, $filters );
 				$product_query = $products_data->products;
 
+				// For a column heading: `aria-sort` on the cell while the list is sorted by it, and the link that sorts by it.
+				$storesuite_aria_sort = static function ( $column ) use ( $filters ) {
+					if ( $filters['orderby'] === $column ) {
+						echo ' aria-sort="' . esc_attr( 'desc' === $filters['order'] ? 'descending' : 'ascending' ) . '"';
+					}
+				};
+				$storesuite_sort_link = static function ( $column, $label ) use ( $filters ) {
+					storesuite_get_template_part(
+						'shared/list-sort-link',
+						'',
+						array(
+							'label'     => $label,
+							'column'    => $column,
+							'direction' => $filters['orderby'] === $column ? $filters['order'] : '',
+						)
+					);
+				};
+
 				if ( $product_query->found_posts > 0 ) {
 					?>
 				<table class="my-storesuite-tbl my-storesuite-product-list-table storesuite-list-table">
@@ -214,12 +232,12 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 							</th>
 							<?php endif; ?>
 							<th><?php esc_html_e( 'Image', 'storesuite' ); ?></th>
-							<th><?php esc_html_e( 'Name', 'storesuite' ); ?></th>
+							<th<?php $storesuite_aria_sort( 'title' ); ?>><?php $storesuite_sort_link( 'title', __( 'Name', 'storesuite' ) ); ?></th>
 							<th><?php esc_html_e( 'Category', 'storesuite' ); ?></th>
 							<th><?php esc_html_e( 'Status', 'storesuite' ); ?></th>
-							<th><?php esc_html_e( 'SKU', 'storesuite' ); ?></th>
-							<th><?php esc_html_e( 'Stock', 'storesuite' ); ?></th>
-							<th><?php esc_html_e( 'Price', 'storesuite' ); ?></th>
+							<th<?php $storesuite_aria_sort( 'sku' ); ?>><?php $storesuite_sort_link( 'sku', __( 'SKU', 'storesuite' ) ); ?></th>
+							<th<?php $storesuite_aria_sort( 'stock' ); ?>><?php $storesuite_sort_link( 'stock', __( 'Stock', 'storesuite' ) ); ?></th>
+							<th<?php $storesuite_aria_sort( 'price' ); ?>><?php $storesuite_sort_link( 'price', __( 'Price', 'storesuite' ) ); ?></th>
 							<th><?php esc_html_e( 'Type', 'storesuite' ); ?></th>
 							<th class="text-right"><?php esc_html_e( 'Actions', 'storesuite' ); ?></th>
 						</tr>
@@ -264,7 +282,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 						);
 					}
 				} else {
-					$has_filters = '' !== $search_term || array_filter( $filters, 'strlen' ); // A maximum price of 0 is a filter.
+					$has_filters = '' !== $search_term || array_filter( array_diff_key( $filters, array_flip( array( 'orderby', 'order' ) ) ), 'strlen' ); // A maximum price of 0 is a filter, a sort is not.
 					storesuite_get_template_part(
 						'not-found',
 						'',
