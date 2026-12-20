@@ -262,9 +262,9 @@ class ProductListFiltersTest extends WP_UnitTestCase {
 		}
 
 		$other = array(
-			'the range lies below every price'    => array( '', '19.99' ),
-			'the range lies above every price'    => array( '80.01', '' ),
-			'the minimum is above the maximum'    => array( '60', '40' ),
+			'the range lies below every price' => array( '', '19.99' ),
+			'the range lies above every price' => array( '80.01', '' ),
+			'the minimum is above the maximum' => array( '60', '40' ),
 		);
 		foreach ( $other as $case => list( $min, $max ) ) {
 			$this->assertSame(
