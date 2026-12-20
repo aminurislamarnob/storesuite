@@ -66,12 +66,16 @@ class ExportCleanupTest extends WP_UnitTestCase {
 	 * @param PendingExport $exports Exporter.
 	 * @param int           $user_id User ID.
 	 * @param int           $age     Seconds since the files were last written.
-	 * @return string[] Paths of the CSV file and its headers file.
+	 * @return string[] Paths of the CSV file and the two files that go with it.
 	 */
 	private function start_export( PendingExport $exports, $user_id, $age ) {
 		$filename = $exports->start( $user_id )['filename'];
 
-		return array( $this->write_file( $filename, $age ), $this->write_file( $filename . '.headers', $age ) );
+		return array(
+			$this->write_file( $filename, $age ),
+			$this->write_file( $filename . '.headers', $age ),
+			$this->write_file( $filename . '.ids', $age ),
+		);
 	}
 
 	public function test_abandoned_order_and_product_exports_are_removed_whoever_started_them() {

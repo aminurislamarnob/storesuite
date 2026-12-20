@@ -91,7 +91,6 @@ class OrderExportController {
 			}
 		}
 
-		$exporter->set_start_time( $pending['created'] );
 		$exporter->set_filename( $pending['filename'] );
 		$exporter->set_page( $step );
 		if ( ! $exporter->write_batch() ) {

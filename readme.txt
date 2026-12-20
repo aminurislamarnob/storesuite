@@ -195,6 +195,7 @@ Learn more about how [Appsero collects and uses this data](https://appsero.com/p
 * Fix: the Activity log could lose an entry with a long name in a non-Latin script.
 * Fix: text, dialogs and menus on the lists that were hard to read in dark mode, and toolbars and long names that did not fit on small screens.
 * Fix: the breadcrumb named some pages twice.
+* Fix: a product export that was never downloaded stayed in the uploads folder. Such files are now deleted within a few hours.
 * Developers: new hooks for edits made in the lists, columns, saved filters, the order export and AI product search, such as `storesuite_after_dashboard_edit`, `storesuite_list_columns`, `storesuite_saved_filter_lists`, `storesuite_order_export_default_columns` and `storesuite_ai_product_search_filters`.
 
 = 1.6.0 =

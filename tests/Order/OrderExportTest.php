@@ -100,7 +100,7 @@ class OrderExportTest extends StoreSuiteAjaxTestCase {
 
 		$path        = trailingslashit( wp_upload_dir()['basedir'] ) . $pending['filename'];
 		$files       = array( $path, $path . '.headers' );
-		$this->files = array_merge( $this->files, $files );
+		$this->files = array_merge( $this->files, $files, array( $path . '.ids' ) );
 
 		return $files;
 	}
@@ -565,7 +565,6 @@ class OrderExportTest extends StoreSuiteAjaxTestCase {
 				'date_created' => '2026-01-03 10:00:00',
 			)
 		);
-		// Dated ahead: an export of all orders leaves it out, but this one was asked for.
 		$newest = $this->create_order( array( 'date_created' => time() + DAY_IN_SECONDS ) );
 		$this->orders_per_step( 2 );
 
@@ -709,6 +708,91 @@ class OrderExportTest extends StoreSuiteAjaxTestCase {
 		$this->assertSame( array( $newer->get_id(), $older->get_id() ), $this->exported_ids() );
 	}
 
+	/**
+	 * Six processing orders, the newest first, exported two at a time while something happens to them after the first two.
+	 *
+	 * @param string   $storage Order storage.
+	 * @param callable $change  Receives the orders.
+	 * @return array{0:int[],1:int[]} IDs of the orders, and of those in the file.
+	 */
+	private function export_processing_orders_while( $storage, callable $change ) {
+		$this->use_order_storage( $storage );
+		$orders = array();
+		for ( $day = 9; $day > 3; $day-- ) {
+			$orders[] = $this->create_order( array( 'date_created' => "2026-01-0$day 10:00:00" ) );
+		}
+		$this->orders_per_step( 2 );
+		add_filter(
+			'woocommerce_order_export_rows',
+			$this->after_first_batch(
+				static function () use ( $change, $orders ) {
+					$change( $orders );
+				}
+			)
+		);
+
+		return array(
+			array_map(
+				static function ( $order ) {
+					return $order->get_id();
+				},
+				$orders
+			),
+			$this->exported_ids( array( 'export_statuses' => array( 'processing' ) ) ),
+		);
+	}
+
+	/**
+	 * @dataProvider order_storages
+	 *
+	 * @param string $storage Order storage.
+	 */
+	public function test_orders_completed_while_the_export_runs_push_no_other_order_out_of_the_file( $storage ) {
+		list( $orders, $exported ) = $this->export_processing_orders_while(
+			$storage,
+			static function ( $orders ) {
+				$orders[0]->update_status( 'completed' );
+				$orders[1]->update_status( 'completed' );
+			}
+		);
+
+		$this->assertSame( $orders, $exported );
+	}
+
+	/**
+	 * @dataProvider order_storages
+	 *
+	 * @param string $storage Order storage.
+	 */
+	public function test_orders_that_start_to_match_or_change_place_while_the_export_runs_repeat_no_row( $storage ) {
+		list( $orders, $exported ) = $this->export_processing_orders_while(
+			$storage,
+			function ( $orders ) {
+				$this->create_order( array( 'date_created' => '2026-01-20 10:00:00' ) );
+				$orders[0]->set_date_created( '2026-01-01 10:00:00' );
+				$orders[0]->save();
+				$orders[5]->set_date_created( '2026-01-19 10:00:00' );
+				$orders[5]->save();
+			}
+		);
+
+		sort( $orders );
+		sort( $exported );
+		$this->assertSame( $orders, $exported );
+	}
+
+	public function test_an_order_deleted_before_its_turn_is_left_out_and_the_export_still_finishes() {
+		list( $orders, $exported ) = $this->export_processing_orders_while(
+			'hpos',
+			static function ( $orders ) {
+				$orders[3]->delete( true );
+				$orders[5]->delete();
+			}
+		);
+
+		$this->assertSame( array( $orders[0], $orders[1], $orders[2], $orders[4] ), $exported );
+	}
+
 	public function test_cells_starting_with_a_formula_character_are_made_safe() {
 		$order = $this->create_order(
 			array(
@@ -847,6 +931,21 @@ class OrderExportTest extends StoreSuiteAjaxTestCase {
 		$this->assertFileDoesNotExist( $files[0] );
 		$this->assertFileDoesNotExist( $files[1] );
 		$this->assertSame( 'Invalid export file.', $this->download( $before['data']['url'] )['refused'] );
+	}
+
+	public function test_an_export_leaves_no_list_of_its_orders_behind() {
+		$this->create_order();
+		$this->create_order();
+		$this->orders_per_step( 1 );
+
+		$given_up = $this->export_step();
+		$list     = $this->export_files()[0] . '.ids';
+		$this->assertFileExists( $list );
+		$this->exported_rows();
+
+		$this->assertSame( 2, $given_up['data']['step'] );
+		$this->assertFileDoesNotExist( $list, 'The next export removes it.' );
+		$this->assertSame( array(), array_filter( $this->files, 'file_exists' ), 'A finished export has no use for it.' );
 	}
 
 	public function test_a_step_or_download_without_a_valid_nonce_is_refused() {

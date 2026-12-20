@@ -2,6 +2,7 @@
 
 namespace PluginizeLab\StoreSuite\Order;
 
+use PluginizeLab\StoreSuite\Export\PendingExport;
 use PluginizeLab\StoreSuite\Export\TemporaryCsvFile;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -22,7 +23,9 @@ if ( ! class_exists( '\WC_CSV_Batch_Exporter', false ) && defined( 'WC_ABSPATH' 
  */
 class OrderExporter extends \WC_CSV_Batch_Exporter {
 
-	use TemporaryCsvFile;
+	use TemporaryCsvFile {
+		write_batch as private write_rows;
+	}
 
 	/**
 	 * Type of export, used in WooCommerce's filter names.
@@ -122,23 +125,6 @@ class OrderExporter extends \WC_CSV_Batch_Exporter {
 	}
 
 	/**
-	 * Leave out orders created after the export started.
-	 *
-	 * An order placed while the batches are written would move every other order down one place
-	 * and repeat a row at the next batch. A last day after today still reaches orders dated ahead.
-	 *
-	 * @param int $timestamp When the export started.
-	 * @return void
-	 */
-	public function set_start_time( $timestamp ) {
-		$today = ( new \DateTimeImmutable( '@' . $timestamp ) )->setTimezone( wp_timezone() )->setTime( 23, 59, 59 )->getTimestamp();
-
-		if ( in_array( $this->created_between[1], array( null, $today ), true ) ) {
-			$this->created_between[1] = $timestamp;
-		}
-	}
-
-	/**
 	 * The columns of the file.
 	 *
 	 * @return array<string,string> Column ID => header.
@@ -227,14 +213,35 @@ class OrderExporter extends \WC_CSV_Batch_Exporter {
 	}
 
 	/**
-	 * Load the current batch of orders.
+	 * Write a batch.
 	 *
-	 * @return void
+	 * The first one also settles which orders the file will hold. Looking them up again for each batch
+	 * would lose or repeat rows when an order changes its status or date while the export runs.
+	 *
+	 * @return bool
 	 */
-	public function prepare_data_to_export() {
+	public function write_batch() {
+		$ids_path = $this->get_file_path() . PendingExport::IDS_ENDING;
+		if ( 1 === $this->get_page() ) {
+			file_put_contents( $ids_path, implode( ',', $this->find_order_ids() ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- A temporary file beside the CSV file, which WooCommerce writes the same way.
+		}
+
+		$written = is_readable( $ids_path ) && $this->write_rows();
+		if ( $written && 100 === $this->get_percent_complete() ) {
+			wp_delete_file( $ids_path );
+		}
+
+		return $written;
+	}
+
+	/**
+	 * Look up the orders to export.
+	 *
+	 * @return int[] Order IDs, the newest order first.
+	 */
+	private function find_order_ids() {
 		$args = array(
 			'type'    => 'shop_order',
-			// The ID keeps orders of the same second in one order across batches.
 			'orderby' => array(
 				'date' => 'DESC',
 				'ID'   => 'DESC',
@@ -257,25 +264,62 @@ class OrderExporter extends \WC_CSV_Batch_Exporter {
 		}
 
 		/**
-		 * Filter which orders are exported.
+		 * Filter which orders are exported. Runs once per export, as it starts.
 		 *
-		 * @param array $args Arguments for wc_get_orders(), without the batch's own (`limit`, `page`, `paginate`).
+		 * @param array $args Arguments for wc_get_orders(), without `limit`, `paginate` and `return`.
 		 */
 		$args = apply_filters( 'storesuite_order_export_query_args', $args );
 
-		$orders = wc_get_orders(
+		return wc_get_orders(
 			array_merge(
 				$args,
 				array(
-					'limit'    => $this->get_limit(),
-					'page'     => $this->get_page(),
-					'paginate' => true,
+					'limit'    => -1,
+					'paginate' => false,
+					'return'   => 'ids',
 				)
 			)
 		);
+	}
 
-		$this->total_rows = $orders->total;
-		$this->row_data   = array_map( array( $this, 'get_order_row' ), $orders->orders );
+	/**
+	 * Load the current batch of orders. One deleted since the export started is left out.
+	 *
+	 * @return void
+	 */
+	public function prepare_data_to_export() {
+		$ids              = array_filter( explode( ',', (string) file_get_contents( $this->get_file_path() . PendingExport::IDS_ENDING ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local file.
+		$this->total_rows = count( $ids );
+		$this->row_data   = array();
+
+		$ids = array_slice( $ids, ( $this->get_page() - 1 ) * $this->get_limit(), $this->get_limit() );
+		if ( ! $ids ) {
+			return;
+		}
+
+		$orders = wc_get_orders(
+			array(
+				'type'     => 'shop_order',
+				'post__in' => $ids,
+				'limit'    => -1,
+			)
+		);
+		$places = array_flip( $ids );
+		foreach ( $orders as $order ) {
+			$this->row_data[ $places[ $order->get_id() ] ] = $this->get_order_row( $order );
+		}
+		ksort( $this->row_data );
+	}
+
+	/**
+	 * How much of the export is done, in percent. Goes by the orders looked up, also when some are gone by now.
+	 *
+	 * @return int
+	 */
+	public function get_percent_complete() {
+		$done = $this->get_page() * $this->get_limit();
+
+		return $done < $this->total_rows ? (int) floor( $done / $this->total_rows * 100 ) : 100;
 	}
 
 	/**

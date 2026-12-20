@@ -23,7 +23,7 @@ class ExportCleanup {
 	 * Names PendingExport gives the files: `{exporter}-{user ID}-{24 random characters}`.
 	 * A downloaded export is named by its date, so a copy of it is never taken for one.
 	 */
-	const FILE_NAME = '/^storesuite-(product|order)-export-\d+-[A-Za-z0-9]{24}\.csv(\.headers)?$/D';
+	const FILE_NAME = '/^storesuite-(product|order)-export-\d+-[A-Za-z0-9]{24}\.csv(\.headers|\.ids)?$/D';
 
 	/**
 	 * Listen for the job, and schedule it when it is missing, as it is after an update.
