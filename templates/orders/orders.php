@@ -214,21 +214,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 							$current_page    = ( get_query_var( 'paged' ) ) ? absint( get_query_var( 'paged' ) ) : 1;
 							$orders_per_page = apply_filters( 'storesuite_orders_per_page', 10 );
 
-							// Build filters array. Nonce not required: read-only filter parameters; no state change.
-							// phpcs:disable WordPress.Security.NonceVerification.Recommended
-							$filters = array(
-								'search_term'    => isset( $_GET['search_by'] ) ? sanitize_text_field( wp_unslash( $_GET['search_by'] ) ) : '',
-								'search_filter'  => isset( $_GET['search-filter'] ) ? sanitize_text_field( wp_unslash( $_GET['search-filter'] ) ) : 'all',
-								'order_status'   => isset( $_GET['order_status'] ) ? sanitize_text_field( wp_unslash( $_GET['order_status'] ) ) : '',
-								'_customer_user' => isset( $_GET['_customer_user'] ) ? sanitize_text_field( wp_unslash( $_GET['_customer_user'] ) ) : '',
-								'order_channel'  => isset( $_GET['order_channel'] ) ? sanitize_text_field( wp_unslash( $_GET['order_channel'] ) ) : '',
-								'date_from'      => isset( $_GET['date_from'] ) ? sanitize_text_field( wp_unslash( $_GET['date_from'] ) ) : '',
-								'date_to'        => isset( $_GET['date_to'] ) ? sanitize_text_field( wp_unslash( $_GET['date_to'] ) ) : '',
-								'payment_method' => isset( $_GET['payment_method'] ) ? sanitize_text_field( wp_unslash( $_GET['payment_method'] ) ) : '',
-								'm'              => isset( $_GET['m'] ) ? sanitize_text_field( wp_unslash( $_GET['m'] ) ) : '',
-							);
-							// phpcs:enable
-							$filters = array_merge( $filters, \PluginizeLab\StoreSuite\Order\OrderItemFilters::get_request_filters() );
+							$filters = $orders_obj->get_filters_from_address( wp_unslash( $_GET ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only filter values, sanitized by the method; no state change.
 							$orders = $orders_obj->get_all_orders( $orders_per_page, $current_page, $filters );
 
 							if ( empty( $orders->orders ) ) {

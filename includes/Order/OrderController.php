@@ -12,25 +12,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 class OrderController {
 
 	/**
-	 * The Orders list's search and filter keys in the address.
-	 *
-	 * @var string[]
-	 */
-	const LIST_FILTER_KEYS = array(
-		'search_by',
-		'search-filter',
-		'order_status',
-		'_customer_user',
-		'order_channel',
-		'm',
-		'date_from',
-		'date_to',
-		'payment_method',
-		'shipping_method',
-		'coupon_code',
-	);
-
-	/**
 	 * The constructor.
 	 */
 	public function __construct() {
@@ -524,17 +505,12 @@ class OrderController {
 	 * @return string
 	 */
 	private function current_list_url() {
-		$filters = array();
+		$values = ( new OrderManager() )->get_address_values( wp_unslash( $_GET ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only list filters, sanitized by the method; no state change.
 
-		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only list filters.
-		foreach ( self::LIST_FILTER_KEYS as $key ) {
-			if ( isset( $_GET[ $key ] ) && is_scalar( $_GET[ $key ] ) && '' !== $_GET[ $key ] ) {
-				$filters[ $key ] = rawurlencode( sanitize_text_field( wp_unslash( $_GET[ $key ] ) ) );
-			}
-		}
-		// phpcs:enable WordPress.Security.NonceVerification.Recommended
-
-		return add_query_arg( $filters, storesuite_get_navigation_url( 'orders' ) );
+		return add_query_arg(
+			array_map( 'rawurlencode', array_filter( array_map( 'strval', $values ), 'strlen' ) ),
+			storesuite_get_navigation_url( 'orders' )
+		);
 	}
 
 	/**

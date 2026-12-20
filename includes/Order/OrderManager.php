@@ -17,6 +17,22 @@ use Automattic\WooCommerce\Utilities\OrderUtil;
 class OrderManager {
 
 	/**
+	 * The address key of each filter and search value, by the key get_all_orders() takes it under.
+	 */
+	const ADDRESS_KEYS = array(
+		'search_term'     => 'search_by',
+		'search_filter'   => 'search-filter',
+		'order_status'    => 'order_status',
+		'_customer_user'  => '_customer_user',
+		'order_channel'   => 'order_channel',
+		'date_from'       => 'date_from',
+		'date_to'         => 'date_to',
+		'payment_method'  => 'payment_method',
+		'shipping_method' => 'shipping_method',
+		'coupon_code'     => 'coupon_code',
+	);
+
+	/**
 	 * Get all orders.
 	 *
 	 * @param int   $orders_per_page Number of orders per page.
@@ -129,32 +145,37 @@ class OrderManager {
 	}
 
 	/**
-	 * The search text and filters in an Orders list address that the list can use, keyed as in the address.
+	 * The search text and filters in an Orders list address that the list can use, keyed as get_all_orders() takes them.
 	 *
 	 * The month of an old link comes back as its date range.
+	 *
+	 * @param array $query Unslashed query values of the address.
+	 * @return array Search and filter values; '' where the address has none the list can use.
+	 */
+	public function get_filters_from_address( array $query ) {
+		$filters = array();
+		foreach ( self::ADDRESS_KEYS + array( 'm' => 'm' ) as $filter => $key ) {
+			$value = $query[ $key ] ?? '';
+			// get_usable_filters() cleans a coupon code as WooCommerce does; sanitize_text_field() would make "50%cash" into "50sh".
+			$filters[ $filter ] = 'coupon_code' === $filter && is_string( $value ) ? $value : sanitize_text_field( $value );
+		}
+
+		return $this->get_usable_filters( $filters );
+	}
+
+	/**
+	 * The search text and filters in an Orders list address that the list can use, keyed as in the address.
 	 *
 	 * @param array $query Unslashed query values of the address.
 	 * @return array Address key => value; '' where the address has none.
 	 */
 	public function get_address_values( array $query ) {
-		$filters                  = array_map( 'sanitize_text_field', $query );
-		$filters['search_term']   = $filters['search_by'] ?? '';
-		$filters['search_filter'] = $filters['search-filter'] ?? '';
+		$values = array();
+		foreach ( $this->get_filters_from_address( $query ) as $filter => $value ) {
+			$values[ self::ADDRESS_KEYS[ $filter ] ] = $value;
+		}
 
-		$filters = $this->get_usable_filters( array_merge( $filters, OrderItemFilters::get_filters_from_address( $query ) ) );
-
-		return array(
-			'search_by'       => $filters['search_term'],
-			'search-filter'   => $filters['search_filter'],
-			'order_status'    => $filters['order_status'],
-			'_customer_user'  => $filters['_customer_user'],
-			'order_channel'   => $filters['order_channel'],
-			'date_from'       => $filters['date_from'],
-			'date_to'         => $filters['date_to'],
-			'payment_method'  => $filters['payment_method'],
-			'shipping_method' => $filters['shipping_method'],
-			'coupon_code'     => $filters['coupon_code'],
-		);
+		return $values;
 	}
 
 	/**
@@ -203,7 +224,7 @@ class OrderManager {
 	 * @param array $filters Filter values, see get_all_orders().
 	 * @return array{from:string,to:string} First and last day as YYYY-MM-DD, each an empty string when open.
 	 */
-	public function get_date_range( array $filters ) {
+	private function get_date_range( array $filters ) {
 		$from = self::parse_day( $filters['date_from'] ?? '' );
 		$to   = self::parse_day( $filters['date_to'] ?? '' );
 

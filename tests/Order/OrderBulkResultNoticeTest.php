@@ -71,8 +71,6 @@ class OrderBulkResultNoticeTest extends StoreSuiteTestCase {
 
 	public function test_the_filters_and_search_of_the_list_are_kept() {
 		$filters = array(
-			// WordPress reads `m` too: only the dashboard page's own month finds the page.
-			'm'               => current_time( 'Ym' ),
 			'search_by'       => 'Salt & Pepper #1+2',
 			'search-filter'   => 'products',
 			'order_status'    => 'processing',
@@ -82,7 +80,8 @@ class OrderBulkResultNoticeTest extends StoreSuiteTestCase {
 			'date_to'         => '2026-01-31',
 			'payment_method'  => 'cod',
 			'shipping_method' => 'flat_rate',
-			'coupon_code'     => 'spring sale',
+			// Looks like it holds an encoded character, as "50%cash" would.
+			'coupon_code'     => 'spring 50%ca & 10%10',
 		);
 
 		foreach ( array( 'mark_completed', 'trash' ) as $action ) {
@@ -92,8 +91,38 @@ class OrderBulkResultNoticeTest extends StoreSuiteTestCase {
 
 			$this->assertStringStartsWith( storesuite_get_navigation_url( 'orders' ) . '?', $url );
 			wp_parse_str( wp_parse_url( $url, PHP_URL_QUERY ), $kept );
-			$this->assertEquals( $filters, array_intersect_key( $kept, $filters ), $action );
+			$this->assertEquals( str_replace( '&', '&amp;', $filters['coupon_code'] ), $kept['coupon_code'], 'As WooCommerce writes the code.' );
+			unset( $kept['coupon_code'] );
+			$this->assertEquals( array_diff_key( $filters, array( 'coupon_code' => '' ) ), array_intersect_key( $kept, $filters ), $action );
 		}
+	}
+
+	public function test_the_month_of_an_old_link_is_kept_as_its_days() {
+		// WordPress reads `m` too: only the dashboard page's own month finds the page.
+		$url = $this->submit_bulk_action( 'trash', array( self::factory()->order->create()->get_id() ), 'm=' . current_time( 'Ym' ) );
+
+		wp_parse_str( wp_parse_url( $url, PHP_URL_QUERY ), $kept );
+		$this->assertSame(
+			array(
+				'date_from' => current_time( 'Y-m-01' ),
+				'date_to'   => current_time( 'Y-m-t' ),
+				'trashed'   => '1',
+			),
+			$kept
+		);
+	}
+
+	public function test_the_order_a_coupon_filter_found_is_still_listed_after_the_action() {
+		$order = self::factory()->order->create( array( 'status' => 'processing' ) );
+		$item  = new \WC_Order_Item_Coupon();
+		$item->set_code( '50%cash' );
+		$order->add_item( $item );
+		$order->save();
+
+		$list = $this->open_list( $this->submit_bulk_action( 'mark_completed', array( $order->get_id() ), 'coupon_code=50%25cash' ) );
+
+		$this->assertSame( '1 order updated.', $this->notice_text( $list ) );
+		$this->assertNotFalse( strpos( $list, 'value="' . $order->get_id() . '"' ) );
 	}
 
 	public function test_the_list_still_shows_only_matching_orders_after_the_action() {

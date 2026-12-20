@@ -4,6 +4,8 @@
  * method and coupon used.
  *
  * @package StoreSuite
+ *
+ * @var array $current_filters The list's filter values, see OrderManager::get_filters_from_address().
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -11,8 +13,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 use PluginizeLab\StoreSuite\Order\OrderItemFilters;
-
-$current_filters = OrderItemFilters::get_request_filters();
 ?>
 <!-- Filter by Shipping Method -->
 <div class="storesuite-form-group">

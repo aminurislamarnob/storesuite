@@ -9,21 +9,10 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-// Get current filter values.
-// phpcs:disable WordPress.Security.NonceVerification.Recommended
-$current_status        = isset( $_GET['order_status'] ) ? sanitize_text_field( wp_unslash( $_GET['order_status'] ) ) : '';
-$current_customer_user = isset( $_GET['_customer_user'] ) ? absint( wp_unslash( $_GET['_customer_user'] ) ) : 0;
-$current_channel       = isset( $_GET['order_channel'] ) ? sanitize_text_field( wp_unslash( $_GET['order_channel'] ) ) : '';
-$current_payment       = isset( $_GET['payment_method'] ) ? sanitize_text_field( wp_unslash( $_GET['payment_method'] ) ) : '';
-$order_manager         = new \PluginizeLab\StoreSuite\Order\OrderManager();
-$current_dates         = $order_manager->get_date_range(
-	array(
-		'date_from' => isset( $_GET['date_from'] ) ? sanitize_text_field( wp_unslash( $_GET['date_from'] ) ) : '',
-		'date_to'   => isset( $_GET['date_to'] ) ? sanitize_text_field( wp_unslash( $_GET['date_to'] ) ) : '',
-		'm'         => isset( $_GET['m'] ) ? sanitize_text_field( wp_unslash( $_GET['m'] ) ) : '',
-	)
-);
-// phpcs:enable
+use PluginizeLab\StoreSuite\Order\OrderManager;
+
+$order_manager   = new OrderManager();
+$current_filters = $order_manager->get_filters_from_address( wp_unslash( $_GET ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only filter values, sanitized by the method; no state change.
 
 storesuite_get_template_part(
 	'shared/filter-drawer',
@@ -33,12 +22,11 @@ storesuite_get_template_part(
 		'title'         => __( 'Filter Orders', 'storesuite' ),
 		'apply_label'   => __( 'Apply Filters', 'storesuite' ),
 		'reset_url'     => storesuite_get_navigation_url( 'orders' ),
-		'render_fields' => static function () use ( $current_status, $current_customer_user, $current_channel, $current_payment, $current_dates, $order_manager ) {
+		'render_fields' => static function () use ( $current_filters, $order_manager ) {
 			// Keep the active search, so that the filters narrow it.
-			foreach ( array( 'search_by', 'search-filter' ) as $search_key ) {
-				$search_value = isset( $_GET[ $search_key ] ) ? sanitize_text_field( wp_unslash( $_GET[ $search_key ] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only search; no state change.
-				if ( '' !== $search_value ) {
-					printf( '<input type="hidden" name="%1$s" value="%2$s">', esc_attr( $search_key ), esc_attr( $search_value ) );
+			foreach ( array( 'search_term', 'search_filter' ) as $filter ) {
+				if ( '' !== $current_filters[ $filter ] ) {
+					printf( '<input type="hidden" name="%1$s" value="%2$s">', esc_attr( OrderManager::ADDRESS_KEYS[ $filter ] ), esc_attr( $current_filters[ $filter ] ) );
 				}
 			}
 			?>
@@ -55,7 +43,7 @@ storesuite_get_template_part(
 						printf(
 							'<option value="%s" %s>%s</option>',
 							esc_attr( $status_value ),
-							selected( $current_status, $status_value, false ),
+							selected( $current_filters['order_status'], $status_value, false ),
 							esc_html( $status_label )
 						);
 					}
@@ -69,8 +57,8 @@ storesuite_get_template_part(
 				<?php
 				$user_string = '';
 				$user_id     = '';
-				if ( \PluginizeLab\StoreSuite\Order\OrderPermissions::can_lookup_customer( $current_customer_user ) ) {
-					$user    = get_userdata( $current_customer_user );
+				if ( $current_filters['_customer_user'] ) {
+					$user    = get_userdata( $current_filters['_customer_user'] );
 					$user_id = $user->ID;
 
 					$user_string = sprintf(
@@ -102,7 +90,7 @@ storesuite_get_template_part(
 						printf(
 							'<option value="%s" %s>%s</option>',
 							esc_attr( $value ),
-							selected( $current_channel, $value, false ),
+							selected( $current_filters['order_channel'], $value, false ),
 							esc_html( $label )
 						);
 					}
@@ -110,7 +98,7 @@ storesuite_get_template_part(
 				</select>
 			</div>
 
-			<?php storesuite_get_template_part( 'orders/order-item-filters' ); ?>
+			<?php storesuite_get_template_part( 'orders/order-item-filters', '', array( 'current_filters' => $current_filters ) ); ?>
 
 			<!-- Filter by Payment Method -->
 			<div class="storesuite-form-group">
@@ -118,7 +106,7 @@ storesuite_get_template_part(
 				<select name="payment_method" id="storesuite-order-filter-payment" class="storesuite-form-control">
 					<option value=""><?php esc_html_e( 'All payment methods', 'storesuite' ); ?></option>
 					<?php foreach ( $order_manager->get_payment_method_options() as $payment_id => $payment_label ) : ?>
-						<option value="<?php echo esc_attr( $payment_id ); ?>" <?php selected( $current_payment, (string) $payment_id ); ?>><?php echo esc_html( $payment_label ); ?></option>
+						<option value="<?php echo esc_attr( $payment_id ); ?>" <?php selected( $current_filters['payment_method'], (string) $payment_id ); ?>><?php echo esc_html( $payment_label ); ?></option>
 					<?php endforeach; ?>
 				</select>
 			</div>
@@ -126,11 +114,11 @@ storesuite_get_template_part(
 			<!-- Filter by Creation Date -->
 			<div class="storesuite-form-group">
 				<label for="storesuite-order-filter-date-from"><?php esc_html_e( 'Created from', 'storesuite' ); ?></label>
-				<input type="date" name="date_from" id="storesuite-order-filter-date-from" class="storesuite-form-control" value="<?php echo esc_attr( $current_dates['from'] ); ?>">
+				<input type="date" name="date_from" id="storesuite-order-filter-date-from" class="storesuite-form-control" value="<?php echo esc_attr( $current_filters['date_from'] ); ?>">
 			</div>
 			<div class="storesuite-form-group">
 				<label for="storesuite-order-filter-date-to"><?php esc_html_e( 'Created to', 'storesuite' ); ?></label>
-				<input type="date" name="date_to" id="storesuite-order-filter-date-to" class="storesuite-form-control" value="<?php echo esc_attr( $current_dates['to'] ); ?>">
+				<input type="date" name="date_to" id="storesuite-order-filter-date-to" class="storesuite-form-control" value="<?php echo esc_attr( $current_filters['date_to'] ); ?>">
 			</div>
 			<?php
 		},
