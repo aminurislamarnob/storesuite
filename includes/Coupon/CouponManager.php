@@ -195,4 +195,86 @@ class CouponManager {
 			return new WP_Error( 'coupon_error', $e->getMessage() );
 		}
 	}
+
+	/**
+	 * Duplicate a coupon as a draft: every setting, with a code of its own
+	 * and no usage.
+	 *
+	 * @param int $coupon_id Coupon to copy.
+	 * @return int|WP_Error ID of the copy, or why there is none.
+	 */
+	public function duplicate_coupon( $coupon_id ) {
+		$coupon = new WC_Coupon( $coupon_id );
+
+		if ( ! $coupon->get_id() || 'trash' === $coupon->get_status() ) {
+			return new WP_Error( 'invalid_coupon', __( 'Coupon not found', 'storesuite' ) );
+		}
+
+		$copy = clone $coupon;
+		$copy->set_id( 0 );
+		$copy->set_code( $this->unused_copy_code( $coupon->get_code( 'edit' ) ) );
+		$copy->set_status( 'draft' );
+		$copy->set_date_created( null );
+		$copy->set_date_modified( null );
+		$copy->set_usage_count( 0 );
+		$copy->set_used_by( array() );
+
+		// Uses WooCommerce holds for checkouts in progress count towards the
+		// limits too, and are stored as coupon meta named after their expiry.
+		foreach ( $copy->get_meta_data() as $meta ) {
+			if ( 0 === strpos( $meta->key, '_coupon_held_' ) || 0 === strpos( $meta->key, '_maybe_used_by_' ) ) {
+				$copy->delete_meta_data( $meta->key );
+			}
+		}
+
+		try {
+			$copy_id = $copy->save();
+		} catch ( \Exception $e ) {
+			return new WP_Error( 'coupon_error', $e->getMessage() );
+		}
+
+		/**
+		 * Fires after a coupon was duplicated from the dashboard.
+		 *
+		 * @param int $copy_id   ID of the copy, a draft.
+		 * @param int $coupon_id ID of the coupon it was copied from.
+		 */
+		do_action( 'storesuite_coupon_duplicated', $copy_id, $coupon->get_id() );
+
+		return $copy_id;
+	}
+
+	/**
+	 * The code for a copy: the source code plus `-copy`, numbered from 2 when
+	 * another coupon has it.
+	 *
+	 * @param string $code Source coupon code.
+	 * @return string
+	 */
+	private function unused_copy_code( $code ) {
+		$base   = $code . '-copy';
+		$unused = wc_format_coupon_code( $base );
+		$number = 2;
+
+		while ( $this->is_code_taken( $unused ) ) {
+			$unused = wc_format_coupon_code( $base . '-' . $number );
+			++$number;
+		}
+
+		return $unused;
+	}
+
+	/**
+	 * Whether a coupon outside the trash has a code. WooCommerce's own lookup
+	 * finds published coupons only, so it would miss an earlier draft copy.
+	 *
+	 * @param string $code Coupon code as stored.
+	 * @return bool
+	 */
+	private function is_code_taken( $code ) {
+		global $wpdb;
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		return (bool) $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_type = 'shop_coupon' AND post_status <> 'trash' AND post_title = %s LIMIT 1", $code ) );
+	}
 }

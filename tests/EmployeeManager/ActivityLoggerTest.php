@@ -475,6 +475,20 @@ class ActivityLoggerTest extends StoreSuiteAjaxTestCase {
 		);
 	}
 
+	public function test_a_duplicated_product_is_recorded_as_added() {
+		$source = self::factory()->product->create( array( 'name' => 'Blue Mug' ) )->get_id();
+		$staff  = $this->sign_in_as_staff( 'products.view', 'products.create' );
+
+		$response = $this->do_ajax( 'storesuite_duplicate_product', array( 'id' => $source ), '_storesuite_duplicate_product_', 'storesuite_duplicate_product_nonce' );
+		$copy     = $response['data']['id'];
+
+		$this->assertSame(
+			array( array( 'product.create', $staff, sprintf( 'created product "Blue Mug (Copy)" (#%d)', $copy ) ) ),
+			$this->entries()
+		);
+		$this->assertSame( 'Product added', ActivityLogger::action_labels()['product.create'] );
+	}
+
 	public function test_order_creates_updates_deletes_and_refunds_are_recorded() {
 		$this->create_dashboard_page();
 		$staff = $this->sign_in_as_staff( 'orders.view', 'orders.create', 'orders.edit', 'orders.delete', 'orders.refund' );
