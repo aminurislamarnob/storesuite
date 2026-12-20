@@ -27,6 +27,11 @@ class EntryRepository {
 	const INSERT_BATCH = 200;
 
 	/**
+	 * Entries deleted at a time.
+	 */
+	const DELETE_BATCH = 100;
+
+	/**
 	 * Store one edit with everything it changed, as made by the current user
 	 * now.
 	 *
@@ -79,6 +84,36 @@ class EntryRepository {
 		do_action( 'storesuite_edit_history_recorded', $entry_id, $action, $object_type, $changes );
 
 		return $entry_id;
+	}
+
+	/**
+	 * Delete the entries recorded before a time, with their changes.
+	 *
+	 * Batch by batch, so a long history does not hold the tables, and the
+	 * changes of a batch before its entries: if it stops halfway, no change is
+	 * left without its entry, and the next run goes on from there. A failed
+	 * delete ends the run.
+	 *
+	 * @param string $time UTC time, `Y-m-d H:i:s`.
+	 * @return void
+	 */
+	public static function delete_before( $time ) {
+		global $wpdb;
+
+		$entries = Installer::entries_table();
+		$changes = Installer::changes_table();
+
+		do {
+			$ids = $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$entries} WHERE created_at < %s ORDER BY created_at LIMIT %d", $time, self::DELETE_BATCH ) );
+			if ( ! $ids ) {
+				return;
+			}
+
+			$placeholders = implode( ', ', array_fill( 0, count( $ids ), '%d' ) );
+
+			$deleted = false !== $wpdb->query( $wpdb->prepare( "DELETE FROM {$changes} WHERE entry_id IN ( {$placeholders} )", $ids ) )
+				&& $wpdb->query( $wpdb->prepare( "DELETE FROM {$entries} WHERE id IN ( {$placeholders} )", $ids ) );
+		} while ( $deleted );
 	}
 
 	/**

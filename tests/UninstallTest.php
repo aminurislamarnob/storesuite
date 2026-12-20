@@ -15,6 +15,8 @@ use PluginizeLab\StoreSuite\Module\Manager;
 use PluginizeLab\StoreSuite\Modules\Customers\Installer as CustomersInstaller;
 use PluginizeLab\StoreSuite\Modules\Customers\Settings as CustomersSettings;
 use PluginizeLab\StoreSuite\Modules\EditHistory\Installer as EditHistoryInstaller;
+use PluginizeLab\StoreSuite\Modules\EditHistory\Retention as EditHistoryRetention;
+use PluginizeLab\StoreSuite\Modules\EditHistory\Settings as EditHistorySettings;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\ActivityLogger;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Installer as EmployeeInstaller;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\LoginHandler;
@@ -67,6 +69,7 @@ class UninstallTest extends WP_UnitTestCase {
 		if ( function_exists( 'as_unschedule_all_actions' ) && class_exists( 'ActionScheduler', false ) && \ActionScheduler::is_initialized() ) {
 			as_unschedule_all_actions( StockLog::CRON_HOOK, array(), EmailManager::AS_GROUP );
 			as_unschedule_all_actions( EmailManager::DIGEST_HOOK, array(), EmailManager::AS_GROUP );
+			as_unschedule_all_actions( EditHistoryRetention::HOOK );
 		}
 		parent::tear_down();
 	}
@@ -86,6 +89,8 @@ class UninstallTest extends WP_UnitTestCase {
 		if ( function_exists( 'as_schedule_recurring_action' ) && class_exists( 'ActionScheduler', false ) && \ActionScheduler::is_initialized() ) {
 			as_schedule_recurring_action( time() + HOUR_IN_SECONDS, DAY_IN_SECONDS, StockLog::CRON_HOOK, array(), EmailManager::AS_GROUP, true );
 			as_schedule_recurring_action( time() + HOUR_IN_SECONDS, DAY_IN_SECONDS, EmailManager::DIGEST_HOOK, array(), EmailManager::AS_GROUP, true );
+			EditHistoryRetention::schedule();
+			$this->assertNotFalse( as_next_scheduled_action( EditHistoryRetention::HOOK ) );
 		}
 	}
 
@@ -104,6 +109,7 @@ class UninstallTest extends WP_UnitTestCase {
 		if ( function_exists( 'as_next_scheduled_action' ) && class_exists( 'ActionScheduler', false ) && \ActionScheduler::is_initialized() ) {
 			$this->assertFalse( as_next_scheduled_action( StockLog::CRON_HOOK, array(), EmailManager::AS_GROUP ) );
 			$this->assertFalse( as_next_scheduled_action( EmailManager::DIGEST_HOOK, array(), EmailManager::AS_GROUP ) );
+			$this->assertFalse( as_next_scheduled_action( EditHistoryRetention::HOOK ) );
 		}
 	}
 
@@ -201,6 +207,7 @@ class UninstallTest extends WP_UnitTestCase {
 		update_option( EmployeeSettings::OPTION_KEY, array( 'enable_activity_log' => true ) );
 		update_option( InventorySettings::OPTION_KEY, array( 'enable_stock_log' => true ) );
 		update_option( ReviewSettings::OPTION_KEY, array( 'allow_store_reply' => true ) );
+		update_option( EditHistorySettings::OPTION_KEY, array( 'retention_days' => 30 ) );
 		update_option( EmailManager::QUEUE_OPTION, array( 1 ) );
 		set_transient( 'storesuite_analytics_preload_abc', 'cached', HOUR_IN_SECONDS );
 		set_transient( 'storesuite_ai_img_abc', array( 'mime' => 'image/png' ), HOUR_IN_SECONDS );
@@ -269,6 +276,8 @@ class UninstallTest extends WP_UnitTestCase {
 			$this->assertFalse( get_option( EmployeeSettings::OPTION_KEY ) );
 			$this->assertFalse( get_option( InventorySettings::OPTION_KEY ) );
 			$this->assertFalse( get_option( ReviewSettings::OPTION_KEY ) );
+			$this->assertFalse( get_option( EditHistorySettings::OPTION_KEY ) );
+			$this->assertFalse( get_option( EditHistoryInstaller::SCHEMA_VERSION_OPTION ) );
 			$this->assertFalse( get_option( EmailManager::QUEUE_OPTION ) );
 			$this->assertFalse( get_transient( 'storesuite_analytics_preload_abc' ) );
 			$this->assertFalse( get_transient( 'storesuite_ai_img_abc' ) );

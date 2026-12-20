@@ -59,12 +59,57 @@ class Module extends BaseModule {
 	}
 
 	/**
-	 * One-shot setup: create the history tables.
+	 * {@inheritDoc}
+	 */
+	public function has_settings() {
+		return true;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function get_settings_section() {
+		return array( 'description' => __( 'Choose how long recorded edits are kept.', 'storesuite' ) );
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function get_settings_schema() {
+		return Settings::get_schema();
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function get_settings() {
+		return Settings::get();
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function update_settings( array $data ) {
+		return Settings::update( $data );
+	}
+
+	/**
+	 * One-shot setup: create the history tables and schedule the clean-up.
 	 *
 	 * @return void
 	 */
 	public function activate() {
 		Installer::install();
+		Retention::schedule();
+	}
+
+	/**
+	 * Stop the daily clean-up. What was recorded is kept.
+	 *
+	 * @return void
+	 */
+	public function deactivate() {
+		Retention::unschedule();
 	}
 
 	/**
@@ -73,7 +118,9 @@ class Module extends BaseModule {
 	 * @return void
 	 */
 	public function uninstall() {
+		Retention::unschedule();
 		Installer::uninstall();
+		delete_option( Settings::OPTION_KEY );
 	}
 
 	/**
@@ -97,6 +144,7 @@ class Module extends BaseModule {
 
 		( new Recorder() )->register();
 		( new ProductCard() )->register();
+		Retention::register();
 	}
 
 	/**
