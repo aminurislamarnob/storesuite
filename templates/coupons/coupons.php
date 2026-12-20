@@ -62,7 +62,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 						?>
 					</div>
 					<?php endif; ?>
-					<div class="col-auto storesuite-toolbar-columns">
+					<div class="col-auto">
 						<?php storesuite_get_template_part( 'shared/column-manager', '', array( 'list' => 'coupons' ) ); ?>
 					</div>
 				</div>

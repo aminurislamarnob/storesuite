@@ -43,7 +43,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 					<div class="col-md-auto text-right storesuite-toolbar-add">
 						<?php do_action( 'storesuite_categories_toolbar_add_button' ); ?>
 					</div>
-					<div class="col-auto storesuite-toolbar-columns">
+					<div class="col-auto">
 						<?php storesuite_get_template_part( 'shared/column-manager', '', array( 'list' => 'categories' ) ); ?>
 					</div>
 				</div>
