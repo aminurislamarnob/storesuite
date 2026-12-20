@@ -231,6 +231,19 @@ it( 'warns of emails and stock before undoing an entry about orders', async () =
 	await waitFor( () => expect( console ).toHaveErrored() );
 } );
 
+it( 'adds what stays as it is to the question', async () => {
+	const user = userEvent.setup();
+	const button = screen.getByRole( 'button', {
+		name: 'Undo the edit of Beanie',
+	} );
+	button.dataset.note = 'Refund records stay.';
+
+	await user.click( button );
+	expect( await screen.findByRole( 'dialog' ) ).toHaveTextContent(
+		`${ CONFIG.i18n.confirm_text } Refund records stay.`
+	);
+} );
+
 /**
  * Announce a saved bulk edit and show its dialog, as the list's script does.
  *

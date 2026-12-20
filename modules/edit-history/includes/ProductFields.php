@@ -152,6 +152,13 @@ class ProductFields implements TrackedObject {
 	/**
 	 * {@inheritDoc}
 	 */
+	public function undo_note( array $changes ) {
+		return '';
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
 	public function restore( $id, array $values ) {
 		$product = wc_get_product( $id );
 		if ( ! $product || 'trash' === $product->get_status( 'edit' ) ) {

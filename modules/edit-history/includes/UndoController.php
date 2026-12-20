@@ -203,6 +203,7 @@ class UndoController {
 			'id'          => $entry_id,
 			'object_type' => $entry->object_type,
 			'summary'     => $entry->summary,
+			'undo_note'   => ObjectTypes::get( $entry->object_type )->undo_note( EntryRepository::changes_of_entry( $entry_id ) ),
 		);
 		include dirname( __DIR__ ) . '/templates/undo-button.php';
 	}

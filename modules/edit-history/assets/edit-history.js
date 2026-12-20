@@ -199,13 +199,14 @@
 			return;
 		}
 
+		const { objectType, note } = button.dataset;
+		const question =
+			objectType === 'order' ? i18n.confirm_order : i18n.confirm_text;
+
 		Swal.fire( {
 			icon: 'warning',
 			titleText: i18n.confirm_title,
-			text:
-				button.dataset.objectType === 'order'
-					? i18n.confirm_order
-					: i18n.confirm_text,
+			text: note ? `${ question } ${ note }` : question,
 			showCancelButton: true,
 			confirmButtonText: i18n.undo,
 			cancelButtonText: i18n.cancel,
