@@ -69,6 +69,40 @@ class Products {
 	}
 
 	/**
+	 * The terms the filter drawer offers for a taxonomy: those with published
+	 * products and the one in use, which a link or a saved filter can name
+	 * whatever it holds.
+	 *
+	 * @param string     $taxonomy Taxonomy.
+	 * @param int|string $selected ID of the term in use, '' for none.
+	 * @return \WP_Term[] Terms by name.
+	 */
+	public static function get_filter_terms( $taxonomy, $selected ) {
+		$terms = get_terms(
+			array(
+				'taxonomy'   => $taxonomy,
+				'hide_empty' => true,
+				'orderby'    => 'name',
+				'order'      => 'ASC',
+			)
+		);
+		$terms = is_wp_error( $terms ) ? array() : $terms;
+		$term  = $selected ? get_term( (int) $selected, $taxonomy ) : null;
+
+		if ( $term instanceof \WP_Term && ! in_array( $term->term_id, wp_list_pluck( $terms, 'term_id' ), true ) ) {
+			$terms[] = $term;
+			usort(
+				$terms,
+				static function ( $a, $b ) {
+					return strnatcasecmp( $a->name, $b->name );
+				}
+			);
+		}
+
+		return $terms;
+	}
+
+	/**
 	 * Blank out the filter values the list cannot use, so a bad link still shows a usable list.
 	 *
 	 * @param array $filters Filters array.

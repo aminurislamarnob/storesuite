@@ -401,6 +401,45 @@ class ProductListFiltersTest extends WP_UnitTestCase {
 		$this->assertSame( storesuite_get_navigation_url( 'products' ), html_entity_decode( $reset[1] ), 'Reset opens the list without any filter.' );
 	}
 
+	/**
+	 * The taxonomies the drawer filters by.
+	 *
+	 * @return array[] Address key, taxonomy.
+	 */
+	public function term_filters() {
+		return array(
+			'category' => array( 'product_cat' ),
+			'brand'    => array( 'product_brand' ),
+		);
+	}
+
+	/**
+	 * @dataProvider term_filters
+	 *
+	 * @param string $taxonomy Taxonomy, and its key in the address.
+	 */
+	public function test_the_drawer_lists_the_term_in_use_even_without_published_products( $taxonomy ) {
+		$terms = array();
+		foreach ( array( 'Mugs', 'Drafts Only', 'Empty' ) as $name ) {
+			$terms[ $name ] = (string) self::factory()->term->create(
+				array(
+					'taxonomy' => $taxonomy,
+					'name'     => $name,
+				)
+			);
+		}
+		wp_set_object_terms( $this->add_product( 'Mug' )->get_id(), (int) $terms['Mugs'], $taxonomy );
+		wp_set_object_terms( $this->add_product( 'Draft Mug', array( 'status' => 'draft' ) )->get_id(), (int) $terms['Drafts Only'], $taxonomy );
+
+		$field = $this->drawer_fields( array( $taxonomy => $terms['Drafts Only'] ) )[ $taxonomy ];
+		$this->assertSame( $terms['Drafts Only'], $field['value'] );
+		$this->assertSame( array( '', $terms['Drafts Only'], $terms['Mugs'] ), $field['options'], 'By name, and only the one in use is added.' );
+
+		$field = $this->drawer_fields( array( $taxonomy => $terms['Mugs'] ) )[ $taxonomy ];
+		$this->assertSame( $terms['Mugs'], $field['value'] );
+		$this->assertSame( array( '', $terms['Mugs'] ), $field['options'] );
+	}
+
 	public function test_an_empty_result_is_told_apart_from_an_empty_store() {
 		$this->assertSame( 'No matching products.', $this->empty_list_title( array( 'post_status' => 'draft' ) ) );
 		$this->assertSame( 'No matching products.', $this->empty_list_title( array( 'price_max' => '0' ) ) );
