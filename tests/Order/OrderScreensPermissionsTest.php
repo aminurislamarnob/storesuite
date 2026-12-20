@@ -145,6 +145,27 @@ class OrderScreensPermissionsTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '<progress', $dialog );
 	}
 
+	public function test_the_export_dialog_offers_every_column_of_the_file() {
+		add_filter(
+			'storesuite_order_export_default_columns',
+			static function ( $columns ) {
+				$columns['courier'] = 'Courier & van';
+				return $columns;
+			}
+		);
+
+		$this->sign_in_as_staff( 'orders.view', 'orders.export' );
+		$list = $this->render_list();
+
+		$this->assertSame( 1, preg_match( '#<select name="export_columns\[\]"[^>]* multiple[^>]*>(.*?)</select>#s', $list, $select ) );
+		preg_match_all( '#<option value="([^"]+)">([^<]+)</option>#', $select[1], $options );
+		$this->assertCount( 41, $options[1] );
+		$this->assertSame( array( 'order_id', 'order_number', 'status' ), array_slice( $options[1], 0, 3 ) );
+		$this->assertSame( array( 'created_via', 'courier' ), array_slice( $options[1], -2 ) );
+		$this->assertSame( array( 'Order ID', 'Courier &amp; van' ), array( $options[2][0], $options[2][40] ) );
+		$this->assertStringNotContainsString( ' selected', $select[1], 'Nothing is chosen at first, which exports every column.' );
+	}
+
 	public function test_the_export_script_loads_on_the_orders_list_for_staff_with_export() {
 		$this->go_to( get_permalink( storesuite_get_option_by_key( 'storesuite_dashboard_page_id' ) ) );
 		$this->assertTrue( storesuite_is_dashboard_page( true ) );

@@ -435,6 +435,65 @@ class OrderExportTest extends StoreSuiteAjaxTestCase {
 		);
 	}
 
+	public function test_chosen_columns_are_the_whole_file_in_the_standard_order() {
+		$this->create_order(
+			array(
+				'billing_city' => 'Dallas',
+				'date_created' => '2026-01-02 10:00:00',
+			)
+		);
+		$this->create_order(
+			array(
+				'status'       => 'completed',
+				'billing_city' => 'Reno',
+				'date_created' => '2026-01-01 10:00:00',
+			)
+		);
+		$this->orders_per_step( 1 );
+
+		$this->assertSame(
+			array(
+				array(
+					'Status'       => 'processing',
+					'Billing city' => 'Dallas',
+					'Currency'     => 'USD',
+				),
+				array(
+					'Status'       => 'completed',
+					'Billing city' => 'Reno',
+					'Currency'     => 'USD',
+				),
+			),
+			$this->exported_rows( array( 'export_columns' => array( 'currency', 'status', 'billing_city' ) ) )
+		);
+	}
+
+	/**
+	 * Leaving a column out of the file without a word, or exporting all of them instead, is not what was asked for.
+	 *
+	 * @dataProvider unusable_columns
+	 *
+	 * @param array $columns Column IDs in the request.
+	 */
+	public function test_a_column_the_export_does_not_have_is_refused( array $columns ) {
+		$this->create_order();
+
+		$response = $this->export_step( array( 'export_columns' => $columns ) );
+
+		$this->assertFalse( $response['success'] );
+		$this->assertSame( 'A chosen column cannot be used. Reload the page and try again.', $response['data']['error'] );
+		$this->assertSame( array(), $this->export_files(), 'No file is started.' );
+	}
+
+	public static function unusable_columns() {
+		return array(
+			'unknown column among known ones' => array( array( 'order_id', 'nonsense' ) ),
+			'only an unknown column'          => array( array( 'nonsense' ) ),
+			'a header instead of an ID'       => array( array( 'Order ID' ) ),
+			'not a list of columns'           => array( array( array( 'order_id' ) ) ),
+		);
+	}
+
 	public function test_an_export_in_steps_reports_its_progress() {
 		$this->orders_per_step( 1 );
 		$this->create_order();
@@ -580,6 +639,29 @@ class OrderExportTest extends StoreSuiteAjaxTestCase {
 		$this->assertSame( 'Pigeon Post', $rows[0]['Courier'] );
 		$this->assertSame( 'DALLAS', $rows[0]['Billing city'] );
 		$this->assertSame( 'order ' . $mine->get_id() . ' is processing', $rows[0]['Status'] );
+	}
+
+	public function test_a_column_added_by_an_extension_can_be_chosen_or_left_out() {
+		$this->create_order();
+		// WooCommerce's exporters treat the part of an ID before a colon, and "meta", in their own way.
+		add_filter(
+			'storesuite_order_export_default_columns',
+			static function ( $columns ) {
+				return $columns + array(
+					'meta:_courier' => 'Courier',
+					'pos:till'      => 'Till',
+				);
+			}
+		);
+		add_filter(
+			'storesuite_order_export_column_pos:till',
+			static function () {
+				return 'Till 4';
+			}
+		);
+
+		$this->assertSame( array( array( 'Till' => 'Till 4' ) ), $this->exported_rows( array( 'export_columns' => array( 'pos:till' ) ) ) );
+		$this->assertSame( array( array( 'Status' => 'processing' ) ), $this->exported_rows( array( 'export_columns' => array( 'status' ) ) ) );
 	}
 
 	public function test_only_the_staff_member_who_started_an_export_can_download_it_and_only_once() {

@@ -41,6 +41,15 @@ if ( ! storesuite_current_user_can( 'orders', 'export' ) ) {
 				</p>
 
 				<div class="storesuite-form-group">
+					<label for="storesuite-order-export-columns" class="storesuite-form-label"><?php esc_html_e( 'Which columns should be exported?', 'storesuite' ); ?></label>
+					<select name="export_columns[]" id="storesuite-order-export-columns" class="storesuite-form-control storesuite-select2" multiple data-placeholder="<?php esc_attr_e( 'Export all columns', 'storesuite' ); ?>">
+						<?php foreach ( ( new \PluginizeLab\StoreSuite\Order\OrderExporter() )->get_column_names() as $storesuite_column_id => $storesuite_column_name ) : ?>
+							<option value="<?php echo esc_attr( $storesuite_column_id ); ?>"><?php echo esc_html( $storesuite_column_name ); ?></option>
+						<?php endforeach; ?>
+					</select>
+				</div>
+
+				<div class="storesuite-form-group">
 					<label for="storesuite-order-export-statuses" class="storesuite-form-label"><?php esc_html_e( 'Which order statuses should be exported?', 'storesuite' ); ?></label>
 					<select name="export_statuses[]" id="storesuite-order-export-statuses" class="storesuite-form-control storesuite-select2" multiple data-placeholder="<?php esc_attr_e( 'Export all statuses', 'storesuite' ); ?>">
 						<?php foreach ( wc_get_order_statuses() as $storesuite_status => $storesuite_status_label ) : ?>

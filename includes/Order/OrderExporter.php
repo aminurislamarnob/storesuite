@@ -167,6 +167,37 @@ class OrderExporter extends \WC_CSV_Batch_Exporter {
 	}
 
 	/**
+	 * Export only these columns. The file keeps the order of get_column_names().
+	 *
+	 * @param array $columns Column IDs. Empty means all.
+	 * @return bool False, with nothing changed, when one is not a column of the export.
+	 */
+	public function set_columns_to_export( $columns ) {
+		$names = $this->get_column_names();
+		foreach ( $columns as $column_id ) {
+			if ( ! is_string( $column_id ) || ! isset( $names[ $column_id ] ) ) {
+				return false;
+			}
+		}
+
+		parent::set_columns_to_export( $columns );
+
+		return true;
+	}
+
+	/**
+	 * Whether a column goes into the file.
+	 *
+	 * WooCommerce's own check cuts an ID at its first colon and always exports `meta` columns.
+	 *
+	 * @param string $column_id Column ID.
+	 * @return bool
+	 */
+	public function is_column_exporting( $column_id ) {
+		return ! $this->columns_to_export || in_array( $column_id, $this->columns_to_export, true );
+	}
+
+	/**
 	 * Load the current batch of orders.
 	 *
 	 * @return void
