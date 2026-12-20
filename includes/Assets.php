@@ -743,9 +743,11 @@ class Assets {
 					'ajax_url'     => admin_url( 'admin-ajax.php' ),
 					'export_nonce' => wp_create_nonce( Order\OrderExportController::EXPORT_NONCE ),
 					'i18n'         => array(
-						'error_title'      => __( 'Error!', 'storesuite' ),
-						'ok_button'        => __( 'OK', 'storesuite' ),
-						'unexpected_error' => __( 'An unexpected error occurred. Please try again.', 'storesuite' ),
+						'error_title'           => __( 'Error!', 'storesuite' ),
+						'ok_button'             => __( 'OK', 'storesuite' ),
+						'unexpected_error'      => __( 'An unexpected error occurred. Please try again.', 'storesuite' ),
+						'select_orders_title'   => __( 'Select orders', 'storesuite' ),
+						'select_orders_message' => __( 'Choose at least one order to export.', 'storesuite' ),
 					),
 				)
 			);

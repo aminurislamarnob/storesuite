@@ -123,6 +123,15 @@ class OrderBulkResultNoticeTest extends StoreSuiteTestCase {
 		$this->assertSame( '2 orders updated. 3 orders skipped.', $this->notice_text( $this->open_list( $url ) ) );
 	}
 
+	public function test_export_submitted_without_its_dialog_changes_nothing_and_reports_nothing() {
+		$order = self::factory()->order->create( array( 'status' => 'processing' ) );
+
+		$url = $this->submit_bulk_action( 'export', array( $order->get_id() ), 'order_status=processing' );
+
+		$this->assertSame( 'processing', wc_get_order( $order->get_id() )->get_status() );
+		$this->assertSame( storesuite_get_navigation_url( 'orders' ) . '?order_status=processing', $url );
+	}
+
 	public function test_moving_orders_to_the_trash_reports_how_many_were_moved_and_skipped() {
 		$order   = self::factory()->order->create();
 		$trashed = self::factory()->order->create()->get_id();

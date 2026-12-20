@@ -43,9 +43,10 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 							'mark_completed'  => __( 'Change status to completed', 'storesuite' ),
 							'mark_cancelled'  => __( 'Change status to cancelled', 'storesuite' ),
 							'trash'           => __( 'Move to Trash', 'storesuite' ),
+							'export'          => __( 'Export', 'storesuite' ),
 						)
 					);
-					// Offer only what the user may do: status changes need edit (plus refund for mark_refunded), the trash needs delete.
+					// Offer only what the user may do: status changes need edit (plus refund for mark_refunded), the trash needs delete, the export needs export.
 					$storesuite_order_bulk_actions = array_filter(
 						$storesuite_order_bulk_actions,
 						static function ( $storesuite_action_value ) {
@@ -67,7 +68,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 							<select name="action" id="bulk-action-selector-top" class="storesuite-form-control" form="storesuite-order-bulk-actions" aria-label="<?php esc_attr_e( 'Bulk actions', 'storesuite' ); ?>">
 								<option value="-1"><?php esc_html_e( 'Bulk actions', 'storesuite' ); ?></option>
 								<?php foreach ( $storesuite_order_bulk_actions as $storesuite_action_value => $storesuite_action_label ) : ?>
-									<option value="<?php echo esc_attr( $storesuite_action_value ); ?>"><?php echo esc_html( $storesuite_action_label ); ?></option>
+									<option value="<?php echo esc_attr( $storesuite_action_value ); ?>"<?php echo 'export' === $storesuite_action_value ? ' data-allows-empty-selection' : ''; ?>><?php echo esc_html( $storesuite_action_label ); ?></option>
 								<?php endforeach; ?>
 							</select>
 							<button type="submit" id="doaction" class="my-storesuite-button" form="storesuite-order-bulk-actions" disabled><?php esc_html_e( 'Apply', 'storesuite' ); ?></button>

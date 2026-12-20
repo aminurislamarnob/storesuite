@@ -9,6 +9,7 @@
 namespace PluginizeLab\StoreSuite\Tests\Order;
 
 use PluginizeLab\StoreSuite\Order\OrderExportController;
+use PluginizeLab\StoreSuite\Test\OrderStorageFixtures;
 use PluginizeLab\StoreSuite\Test\StoreSuiteAjaxTestCase;
 
 /**
@@ -17,12 +18,28 @@ use PluginizeLab\StoreSuite\Test\StoreSuiteAjaxTestCase;
  */
 class OrderExportTest extends StoreSuiteAjaxTestCase {
 
+	use OrderStorageFixtures;
+
 	/**
 	 * Files the tests left in the uploads folder.
 	 *
 	 * @var string[]
 	 */
 	private $files = array();
+
+	/**
+	 * Create WooCommerce's order tables.
+	 */
+	public static function wpSetUpBeforeClass() {
+		self::create_order_tables();
+	}
+
+	/**
+	 * Drop WooCommerce's order tables.
+	 */
+	public static function wpTearDownAfterClass() {
+		self::drop_order_tables();
+	}
 
 	/**
 	 * Sign in as a store owner.
@@ -456,6 +473,99 @@ class OrderExportTest extends StoreSuiteAjaxTestCase {
 		$this->assertSame( 'done', $second['data']['step'] );
 		$this->assertSame( 100, $second['data']['percentage'] );
 		$this->assertStringNotContainsString( '.csv', $second['data']['url'], 'The address names no file.' );
+	}
+
+	/**
+	 * Both order storages look orders up by ID in their own way.
+	 *
+	 * @dataProvider order_storages
+	 *
+	 * @param string $storage Order storage.
+	 */
+	public function test_ticked_orders_are_exactly_the_orders_in_the_file( $storage ) {
+		$this->use_order_storage( $storage );
+		$oldest = $this->create_order( array( 'date_created' => '2026-01-01 10:00:00' ) );
+		$this->create_order( array( 'date_created' => '2026-01-02 10:00:00' ) );
+		$older = $this->create_order(
+			array(
+				'status'       => 'cancelled',
+				'date_created' => '2026-01-03 10:00:00',
+			)
+		);
+		// Dated ahead: an export of all orders leaves it out, but this one was asked for.
+		$newest = $this->create_order( array( 'date_created' => time() + DAY_IN_SECONDS ) );
+		$this->orders_per_step( 2 );
+
+		$this->assertSame(
+			array( $newest->get_id(), $older->get_id(), $oldest->get_id() ),
+			$this->exported_ids( array( 'order_ids' => implode( ',', array( $oldest->get_id(), $newest->get_id(), $older->get_id() ) ) ) )
+		);
+	}
+
+	public function test_ids_that_are_not_orders_are_left_out() {
+		$order  = $this->create_order();
+		$other  = $this->create_order();
+		$refund = wc_create_refund(
+			array(
+				'order_id' => $other->get_id(),
+				'amount'   => 0,
+			)
+		);
+		$this->assertNotWPError( $refund );
+		$trashed    = $this->create_order();
+		$trashed_id = $trashed->get_id();
+		$trashed->delete();
+		$not_orders = array( $refund->get_id(), $trashed_id, self::factory()->product->create()->get_id(), PHP_INT_MAX );
+
+		$this->assertSame( array( $order->get_id() ), $this->exported_ids( array( 'order_ids' => implode( ',', array_merge( array( $order->get_id() ), $not_orders ) ) ) ) );
+		$this->assertSame( array(), $this->exported_ids( array( 'order_ids' => implode( ',', $not_orders ) ) ), 'Not every order when none is left.' );
+	}
+
+	public function test_statuses_and_dates_do_not_apply_to_ticked_orders() {
+		$order = $this->create_order( array( 'date_created' => '2026-01-05 10:00:00' ) );
+		$this->create_order( array( 'status' => 'completed' ) );
+		$ticked = array( 'order_ids' => (string) $order->get_id() );
+
+		$this->assertSame(
+			array( $order->get_id() ),
+			$this->exported_ids(
+				$ticked + array(
+					'export_statuses' => array( 'completed' ),
+					'date_from'       => '2026-02-01',
+					'date_to'         => '2026-02-28',
+				)
+			)
+		);
+		$this->assertSame( array( $order->get_id() ), $this->exported_ids( $ticked + array( 'date_from' => 'never' ) ), 'Not even one that cannot be used.' );
+	}
+
+	/**
+	 * A list of ticked orders that cannot be read must not turn into an export of every order.
+	 *
+	 * @dataProvider unusable_order_lists
+	 *
+	 * @param mixed $order_ids Request value.
+	 */
+	public function test_an_unusable_list_of_ticked_orders_is_refused( $order_ids ) {
+		$this->create_order();
+
+		$response = $this->export_step( array( 'order_ids' => $order_ids ) );
+
+		$this->assertFalse( $response['success'] );
+		$this->assertSame( 'The selected orders cannot be exported. Reload the page and try again.', $response['data']['error'] );
+		$this->assertSame( array(), $this->export_files(), 'No file is started.' );
+	}
+
+	public static function unusable_order_lists() {
+		return array(
+			'nothing ticked'          => array( '' ),
+			'no ID'                   => array( 'all' ),
+			'an ID and something else' => array( '1,two' ),
+			'an unfinished list'      => array( '1,' ),
+			'zero'                    => array( '0' ),
+			'a negative number'       => array( '-1' ),
+			'not a list of IDs'       => array( array( '1' ) ),
+		);
 	}
 
 	public function test_orders_created_in_the_same_second_are_each_exported_once() {

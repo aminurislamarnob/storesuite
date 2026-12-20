@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import type { Page } from '@playwright/test';
 import { test, expect } from '../../../utils/test';
 import { MANAGER_STATE, STAFF_STATES } from '../../../utils/authStates';
-import { adminAuth, apiContext, createProductViaApi, parseJson } from '../../../utils/apiUtils';
+import { adminAuth, apiContext, createOrderViaApi, createProductViaApi, parseJson } from '../../../utils/apiUtils';
 import { dashboardPath } from '../../../utils/testData';
 
 /**
@@ -123,5 +123,75 @@ test.describe( 'the Export dialog', () => {
 		await expect( dialog ).toBeHidden();
 		await expect( button ).toHaveAttribute( 'aria-expanded', 'false' );
 		await expect( button ).toBeFocused();
+	} );
+} );
+
+test.describe( 'the bulk action Export', () => {
+	test.use( { storageState: MANAGER_STATE } );
+
+	/**
+	 * Choose Export in the bulk menu and apply it.
+	 *
+	 * @param page The page.
+	 */
+	const applyExport = async ( page: Page ) => {
+		await page.getByRole( 'combobox', { name: 'Bulk actions' } ).selectOption( { label: 'Export' } );
+		await page.getByRole( 'button', { name: 'Apply', exact: true } ).click();
+	};
+
+	test( 'exports exactly the ticked orders, or all of them once the selection is cleared', async ( { page } ) => {
+		const orderIds = [
+			await createOrderViaApi( 'failed' ),
+			await createOrderViaApi( 'failed' ),
+			await createOrderViaApi( 'failed' ),
+		];
+		const ticked = [ orderIds[ 2 ], orderIds[ 0 ] ];
+		const dialog = page.getByRole( 'dialog', { name: 'Export orders to a CSV file' } );
+		const notice = dialog.getByText( 'Selected orders to export: 2.' );
+		const statuses = dialog.getByLabel( 'Which order statuses should be exported?' );
+		const row = ( id: number ) => page.locator( `input[name="bulk_order_ids[]"][value="${ id }"]` );
+
+		try {
+			await page.goto( `${ dashboardPath }/orders/?order_status=failed` );
+			for ( const id of ticked ) {
+				await row( id ).check();
+			}
+			await applyExport( page );
+
+			await expect( notice ).toBeVisible();
+			for ( const field of [ statuses, dialog.getByLabel( 'Created from' ), dialog.getByLabel( 'Created to' ) ] ) {
+				await expect( field ).toBeDisabled();
+			}
+
+			const download = page.waitForEvent( 'download' );
+			await dialog.getByRole( 'button', { name: 'Generate CSV' } ).click();
+			const rows = ( await readFile( await ( await download ).path(), 'utf8' ) ).trim().split( '\n' ).slice( 1 );
+			expect( rows.map( ( line ) => Number( line.split( ',' )[ 0 ] ) ) ).toEqual( ticked );
+			await expect( dialog ).toBeHidden();
+
+			await applyExport( page );
+			await dialog.getByRole( 'button', { name: 'clear your selection' } ).click();
+			await expect( notice ).toBeHidden();
+			await expect( statuses ).toBeEnabled();
+			await expect( row( ticked[ 0 ] ) ).not.toBeChecked();
+
+			const request = page.waitForRequest( ( sent ) => ( sent.postData() ?? '' ).includes( 'action=storesuite_order_export' ) );
+			await dialog.getByRole( 'button', { name: 'Generate CSV' } ).click();
+			expect( new URLSearchParams( ( await request ).postData() ?? '' ).has( 'order_ids' ) ).toBe( false );
+		} finally {
+			const api = await apiContext( adminAuth() );
+			for ( const id of orderIds ) {
+				await api.delete( `/wp-json/wc/v3/orders/${ id }?force=true` );
+			}
+			await api.dispose();
+		}
+	} );
+
+	test( 'asks for at least one order when none is ticked', async ( { page } ) => {
+		await page.goto( `${ dashboardPath }/orders/` );
+		await applyExport( page );
+
+		await expect( page.getByText( 'Choose at least one order to export.' ) ).toBeVisible();
+		await expect( page.getByRole( 'dialog', { name: 'Export orders to a CSV file' } ) ).toBeHidden();
 	} );
 } );
