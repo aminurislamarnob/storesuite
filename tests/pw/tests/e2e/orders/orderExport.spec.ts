@@ -97,6 +97,21 @@ for ( const [ who, storageState ] of [
 test.describe( 'the Export dialog', () => {
 	test.use( { storageState: MANAGER_STATE } );
 
+	test( 'puts only the chosen columns in the file, in the standard order', async ( { page } ) => {
+		const dialog = await openDialog( page );
+		const columns = dialog.getByLabel( 'Which columns should be exported?' );
+		await expect( columns.locator( 'option' ) ).toHaveCount( 40 );
+
+		await columns.selectOption( [ { label: 'Currency' }, { label: 'Order ID' }, { label: 'Billing city' } ] );
+		// No order is this old, so the file is built in one step.
+		await dialog.getByLabel( 'Created to' ).fill( '2000-01-01' );
+		const download = page.waitForEvent( 'download' );
+		await dialog.getByRole( 'button', { name: 'Generate CSV' } ).click();
+
+		const content = await readFile( await ( await download ).path(), 'utf8' );
+		expect( content.replace( '\uFEFF', '' ).trim() ).toBe( '"Order ID","Billing city",Currency' );
+	} );
+
 	test( 'says why an export was refused and stays open', async ( { page } ) => {
 		await page.route( '**/admin-ajax.php', ( route ) =>
 			( route.request().postData() ?? '' ).includes( 'action=storesuite_order_export' )
