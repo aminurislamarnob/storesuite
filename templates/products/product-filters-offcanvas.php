@@ -9,13 +9,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+use PluginizeLab\StoreSuite\Product\ProductManager;
+use PluginizeLab\StoreSuite\Product\Products;
+
 // Get current filter values.
 // phpcs:disable WordPress.Security.NonceVerification.Recommended --  Nonce not required: read-only filter parameters; no state change.
-$current_category = isset( $_GET['product_cat'] ) ? absint( $_GET['product_cat'] ) : '';
-$current_type     = isset( $_GET['product_type'] ) ? sanitize_text_field( wp_unslash( $_GET['product_type'] ) ) : '';
-$current_stock    = isset( $_GET['stock_status'] ) ? sanitize_text_field( wp_unslash( $_GET['stock_status'] ) ) : '';
-$current_brand    = isset( $_GET['product_brand'] ) ? absint( $_GET['product_brand'] ) : '';
-$current_search   = isset( $_GET['search_by'] ) ? sanitize_text_field( wp_unslash( $_GET['search_by'] ) ) : '';
+$current_filters = Products::get_filters_from_address( wp_unslash( $_GET ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Sanitized by the method.
+$current_search  = isset( $_GET['search_by'] ) ? sanitize_text_field( wp_unslash( $_GET['search_by'] ) ) : '';
 // phpcs:enable
 
 storesuite_get_template_part(
@@ -26,7 +26,7 @@ storesuite_get_template_part(
 		'title'         => __( 'Filters', 'storesuite' ),
 		'apply_label'   => __( 'Filter Products', 'storesuite' ),
 		'reset_url'     => '?',
-		'render_fields' => static function () use ( $current_category, $current_type, $current_stock, $current_brand, $current_search ) {
+		'render_fields' => static function () use ( $current_filters, $current_search ) {
 			?>
 			<?php if ( '' !== $current_search ) : ?>
 				<input type="hidden" name="search_by" value="<?php echo esc_attr( $current_search ); ?>">
@@ -51,7 +51,7 @@ storesuite_get_template_part(
 							printf(
 								'<option value="%s" %s>%s (%d)</option>',
 								esc_attr( $category->term_id ),
-								selected( $current_category, $category->term_id, false ),
+								selected( $current_filters['category'], $category->term_id, false ),
 								esc_html( $category->name ),
 								absint( $category->count )
 							);
@@ -72,7 +72,7 @@ storesuite_get_template_part(
 						printf(
 							'<option value="%s" %s>%s</option>',
 							esc_attr( $type_key ),
-							selected( $current_type, $type_key, false ),
+							selected( $current_filters['product_type'], $type_key, false ),
 							esc_html( $type_label )
 						);
 					}
@@ -91,7 +91,7 @@ storesuite_get_template_part(
 						printf(
 							'<option value="%s" %s>%s</option>',
 							esc_attr( $status_key ),
-							selected( $current_stock, $status_key, false ),
+							selected( $current_filters['stock_status'], $status_key, false ),
 							esc_html( $status_label )
 						);
 					}
@@ -118,7 +118,7 @@ storesuite_get_template_part(
 							printf(
 								'<option value="%s" %s>%s (%d)</option>',
 								esc_attr( $brand->term_id ),
-								selected( $current_brand, $brand->term_id, false ),
+								selected( $current_filters['brand'], $brand->term_id, false ),
 								esc_html( $brand->name ),
 								absint( $brand->count )
 							);
@@ -126,6 +126,48 @@ storesuite_get_template_part(
 					}
 					?>
 				</select>
+			</div>
+
+			<!-- Filter by Product Status -->
+			<div class="storesuite-form-group">
+				<label for="storesuite-filter-status"><?php esc_html_e( 'Filter by status', 'storesuite' ); ?></label>
+				<select name="post_status" id="storesuite-filter-status" class="storesuite-form-control">
+					<option value=""><?php esc_html_e( 'All Statuses', 'storesuite' ); ?></option>
+					<?php
+					foreach ( ProductManager::ALLOWED_STATUSES as $product_status ) {
+						printf(
+							'<option value="%s" %s>%s</option>',
+							esc_attr( $product_status ),
+							selected( $current_filters['status'], $product_status, false ),
+							esc_html( storesuite_get_post_status( $product_status ) )
+						);
+					}
+					?>
+				</select>
+			</div>
+
+			<!-- Filter by Creation Date -->
+			<div class="row g-2 align-items-end">
+				<div class="col-6 storesuite-form-group">
+					<label for="storesuite-filter-date-from"><?php esc_html_e( 'Created from', 'storesuite' ); ?></label>
+					<input type="date" name="date_from" id="storesuite-filter-date-from" class="storesuite-form-control" value="<?php echo esc_attr( $current_filters['date_from'] ); ?>">
+				</div>
+				<div class="col-6 storesuite-form-group">
+					<label for="storesuite-filter-date-to"><?php esc_html_e( 'Created to', 'storesuite' ); ?></label>
+					<input type="date" name="date_to" id="storesuite-filter-date-to" class="storesuite-form-control" value="<?php echo esc_attr( $current_filters['date_to'] ); ?>">
+				</div>
+			</div>
+
+			<!-- Filter by Price -->
+			<div class="row g-2 align-items-end">
+				<div class="col-6 storesuite-form-group">
+					<label for="storesuite-filter-price-min"><?php /* translators: %s: currency symbol */ printf( esc_html__( 'Minimum price (%s)', 'storesuite' ), esc_html( get_woocommerce_currency_symbol() ) ); ?></label>
+					<input type="number" min="0" step="any" name="price_min" id="storesuite-filter-price-min" class="storesuite-form-control" value="<?php echo esc_attr( $current_filters['price_min'] ); ?>">
+				</div>
+				<div class="col-6 storesuite-form-group">
+					<label for="storesuite-filter-price-max"><?php /* translators: %s: currency symbol */ printf( esc_html__( 'Maximum price (%s)', 'storesuite' ), esc_html( get_woocommerce_currency_symbol() ) ); ?></label>
+					<input type="number" min="0" step="any" name="price_max" id="storesuite-filter-price-max" class="storesuite-form-control" value="<?php echo esc_attr( $current_filters['price_max'] ); ?>">
+				</div>
 			</div>
 			<?php
 		},

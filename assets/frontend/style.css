@@ -4733,6 +4733,11 @@ body:has(.storesuite-filter-offcanvas-overlay:not([hidden])) {
   gap: 10px;
 }
 
+/* The browser's own date picker follows the dark theme. */
+[data-theme="dark"] .storesuite-filter-offcanvas input[type="date"] {
+  color-scheme: dark;
+}
+
 .storesuite-filter-offcanvas-footer {
   display: flex;
   gap: 10px;
