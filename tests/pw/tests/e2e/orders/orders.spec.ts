@@ -87,13 +87,52 @@ test.describe( 'orders list', () => {
 		await page.locator( '#bulk-action-selector-top' ).selectOption( 'mark_completed' );
 		await page.locator( 'button#doaction' ).click();
 
-		// The handler redirects back to the orders list. (Result counts in
-		// the redirect URL arrive with the Tier 1 branch.)
+		// The handler redirects back to the orders list.
 		await page.waitForURL( /\/orders\// );
 		await expect(
 			page
 				.locator( '.my-storesuite-tbl tbody tr.storesuite-list-row' )
 				.filter( { hasText: `#${ orderId }` } )
 		).toContainText( /completed/i );
+	} );
+
+	test( 'bulk actions report what changed and keep the search', async ( { page } ) => {
+		const orderId = await createOrderViaApi( 'processing' );
+		const notice = page.getByRole( 'main' ).getByRole( 'status' );
+		const row = page
+			.locator( '.my-storesuite-tbl tbody tr.storesuite-list-row' )
+			.filter( { hasText: `#${ orderId }` } );
+		const apply = async ( action: string ) => {
+			await row.locator( 'input[name="bulk_order_ids[]"]' ).check();
+			await page.locator( '#bulk-action-selector-top' ).selectOption( action );
+			await page.locator( 'button#doaction' ).click();
+		};
+		const expectSearchKept = async () => {
+			const params = new URL( page.url() ).searchParams;
+			expect( params.get( 'search_by' ) ).toBe( String( orderId ) );
+			expect( params.get( 'search-filter' ) ).toBe( 'order_id' );
+		};
+
+		await page.goto( `${ dashboardPath }/orders/?search_by=${ orderId }&search-filter=order_id` );
+		await expect( row ).toHaveCount( 1 );
+		await expect( notice ).toHaveCount( 0 );
+
+		await apply( 'mark_completed' );
+		await expect( notice ).toHaveText( /^\s*1 order updated\.\s*$/ );
+		await expect( row ).toContainText( /completed/i );
+		await expectSearchKept();
+
+		// The order already is completed, so the same action changes nothing.
+		await apply( 'mark_completed' );
+		await expect( notice ).toHaveText( /^\s*1 order skipped\.\s*$/ );
+		await expectSearchKept();
+
+		await apply( 'trash' );
+		await expect( notice ).toHaveText( /^\s*1 order moved to trash\.\s*$/ );
+		await expect( row ).toHaveCount( 0 );
+		await expectSearchKept();
+
+		await page.goto( `${ dashboardPath }/orders/` );
+		await expect( notice ).toHaveCount( 0 );
 	} );
 } );

@@ -7588,6 +7588,16 @@ body,
   border-left-color: rgb(248 113 113);
   color: rgb(252 165 165);
 }
+
+/* Bulk action result on the Products and Orders lists. */
+[data-theme="dark"] .storesuite-bulk-edit-feedback {
+  background: var(--storesuite-surface-elevated);
+  border-color: var(--storesuite-border-color);
+}
+[data-theme="dark"] .storesuite-bulk-edit-feedback .storesuite-text-success {
+  color: rgb(52 211 153);
+}
+
 /* AI "Generate with AI" buttons on the product form. */
 .my-storesuite-container .storesuite-form-group label:has(.storesuite-ai-generate) {
   display: flex;
