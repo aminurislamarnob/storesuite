@@ -13,7 +13,7 @@ Frontend shop manager dashboard for WooCommerce. Manage products, orders, coupon
 
 == Description ==
 
-StoreSuite is a free frontend shop manager for WooCommerce that puts complete store management in one fast dashboard. Manage products (simple, variable, grouped, and external), orders, coupons, categories, tags, brands, and attributes — without opening wp-admin. Generate product titles, descriptions, and images with AI, export products to CSV, and track sales with a full analytics suite that matches WooCommerce admin reports: Revenue, Orders, Products, Customers, and more. Switch on optional modules for staff accounts, customers, inventory, and product reviews. Fully responsive on mobile and tablet, and 100% free with no feature gates, trials, or upsells.
+StoreSuite is a free frontend shop manager for WooCommerce that puts complete store management in one fast dashboard. Manage products (simple, variable, grouped, and external), orders, coupons, categories, tags, brands, and attributes — without opening wp-admin. Generate product titles, descriptions, and images with AI, export products to CSV, and track sales with a full analytics suite that matches WooCommerce admin reports: Revenue, Orders, Products, Customers, and more. Switch on optional modules for staff accounts, customers, inventory, product reviews, and an edit history with undo. Fully responsive on mobile and tablet, and 100% free with no feature gates, trials, or upsells.
 
 ✨ **[All Features](https://storesuite.dev/features/)** | 📖 **[Documentation](https://storesuite.dev/docs/)** | 🆘 **[Support](https://wordpress.org/support/plugin/storesuite/#new-post)**
 
@@ -28,7 +28,9 @@ StoreSuite includes capabilities that other store-management dashboards often lo
 * 📊 Real-time analytics, KPIs, and leaderboards
 * 📈 A full Analytics suite with WooCommerce-admin report parity (Revenue, Orders, Products, and more)
 * 📱 Fully responsive on mobile, tablet, and desktop
-* 📤 CSV product import and export
+* 📤 CSV product import and export, and CSV order export
+* ⚡ Inline editing, saved filters, and custom columns on your lists
+* ↩️ Edit history with undo for inline and bulk edits
 * 🌗 Dark and light mode with per-user theme toggle
 * 🔔 Realtime dashboard notifications
 
@@ -40,17 +42,21 @@ No feature gates. No trial limits. No upsell.
 * 🤖 **AI content generation** – Draft product titles and descriptions with regenerate and history
 * 🪄 **AI all-in-one generator** – One hint drafts the title, short, and long description together
 * 🎨 **AI image generation** – Create featured and gallery images from a text prompt
+* 🔎 **AI product search** – Describe the products you are looking for, and AI turns your sentence into the list's filters
 * 🧠 **AI settings** – Toggle AI per field and set custom instructions
 * 📦 **Products** – List, add, and edit all WooCommerce product types: simple, variable, grouped, and external/affiliate
+* ✏️ **Inline editing** – Change a product's status, SKU, stock, or price right in the Products list
 * 🧩 **Variable products** – Manage attributes and variations with bulk actions and generate-all-variations
 * 📋 **Product attributes** – Manage attributes and their terms (add, edit, list)
-* 📤 **CSV export** – Export product lists to CSV for reporting, accounting, or migration, with a configurable export modal
+* 📤 **CSV export** – Export products and orders to CSV for reporting, accounting, or migration, choosing the columns and, for orders, the statuses and dates
 * 📥 **CSV import** – Import products from a CSV file with a guided wizard: upload, map columns to product fields, watch live progress, and review the results
 * 🗂️ **Categories** – Manage product categories (add, edit, list)
 * 🏷️ **Tags** – Manage product tags (add, edit, list)
 * 🏢 **Brands** – Manage product brands
-* 🎟️ **Coupons** – Create, edit, and manage WooCommerce coupons
-* 🛒 **Orders** – View, create, and edit orders with customer and item details
+* 🎟️ **Coupons** – Create, edit, duplicate, and manage WooCommerce coupons
+* 🛒 **Orders** – View, create, and edit orders with customer and item details, and change the status of many at once
+* 🔖 **Filters and saved filters** – Narrow products by category, brand, type, stock, status, date, or price, and orders by status, customer, date, payment, shipping, or coupon, then save the combinations you use often
+* 🧮 **Your own columns** – Choose which columns each list shows; every user keeps their own choice
 * 📊 **Real-time dashboard analytics** – Sales KPIs, net sales chart, top products, recent orders, and quick actions
 * 📈 **Analytics reports** – A full analytics suite with WooCommerce-admin parity: Revenue, Orders, Products, Variations, Categories, Coupons, Taxes, Downloads, Stock, and Customers reports, each with summary KPIs, an interactive line/bar chart, sortable and paginated data tables, advanced filters, date-range comparison, and CSV export
 * 🌗 **Dark and light mode** – A header toggle switches the whole dashboard between light and dark; the choice is remembered per user and the operating system preference is honoured on the first visit
@@ -68,6 +74,7 @@ Switch these on in **WooCommerce → StoreSuite → Modules**. Each adds its own
 * 👥 **Employee Manager** – Staff accounts with ready-made or custom roles, permissions per area and action, a frontend login page, and an activity log
 * 🧑‍💼 **Customer CRM** – A searchable list of registered and guest customers, with a profile for each: lifetime figures, orders, internal notes, and tags
 * 📦 **Inventory Manager** – One stock list for products and variations with inline and bulk updates, a stock movement log, CSV export, and low-stock email alerts
+* ↩️ **Edit History** – The old and new value of every inline and bulk edit of products and bulk status change of orders, with a button to undo it
 * ⭐ **Product Reviews** – Moderate, edit, reply to, and delete product reviews, with a rating summary and ratings by product
 
 = 🔌 StoreSuite Compatible Plugins =
@@ -166,6 +173,29 @@ Integrating Appsero SDK **DOES NOT IMMEDIATELY** start gathering data, **without
 Learn more about how [Appsero collects and uses this data](https://appsero.com/privacy-policy/).
 
 == Changelog ==
+
+= 1.7.0 =
+* New **Edit History** module: see the old and new value of every inline and bulk edit of products and every bulk status change of orders, and **undo** it, right after the edit or later from the **History** page. It does not list changes made on a product or order page, in wp-admin or by an import. Undo skips values that were changed again since, and undoing an order status change sends WooCommerce's emails again. Switch it on in **WooCommerce → StoreSuite → Modules**.
+* **Edit products in the list**: click a product's status, SKU, stock or price on the Products list, change it and save, without opening the product.
+* **AI product search**: describe the products you are looking for, such as "out-of-stock hoodies under $10", and AI sets the filters of the Products list for you. It needs an AI provider connected in WordPress, and can be switched off under **Settings → AI**.
+* **Export orders to a CSV file**: all orders, orders by status and date, or only the ones you tick, with the columns you choose.
+* Filter products by status, creation date and price, and sort them by name, SKU, stock, price or creation date.
+* Filter orders by a date range, payment method, shipping method and the coupon used.
+* **Saved filters** on the Products and Orders lists: save the filters you use often under a name. They are private to your account.
+* **Columns** menu on the Products, Orders, Coupons, Categories, Tags and Brands lists: choose the columns you see. Every user keeps their own choice.
+* **Duplicate** a product or a coupon from its row menu. The copy is a draft, opened for you to edit.
+* Bulk actions on Orders now tell you how many orders were updated, moved to trash or skipped, and keep your filters.
+* New staff permissions with the Employee Manager module: **Orders → Export** and **History → View**. The ready-made Shop Manager role gets both, and Read Only gets History → View. Tick them yourself in your custom roles.
+* The **Activity log** now records order exports and undone changes.
+* Filters, search and sorting stay in place when you search or move to another page of a list.
+* Fix: page links on a list with two or more filters set could lose a filter, and a searched number such as 9999999999 could turn into the page number.
+* Fix: searching orders by customer, email, product or order ID found nothing on stores that do not use High-Performance Order Storage.
+* Fix: filtering the Orders list by month opened the dashboard home page instead.
+* Fix: the product filter panel left out a category or brand without published products, so applying other filters dropped it.
+* Fix: the Activity log could lose an entry with a long name in a non-Latin script.
+* Fix: text, dialogs and menus on the lists that were hard to read in dark mode, and toolbars and long names that did not fit on small screens.
+* Fix: the breadcrumb named some pages twice.
+* Developers: new hooks for edits made in the lists, columns, saved filters, the order export and AI product search, such as `storesuite_after_dashboard_edit`, `storesuite_list_columns`, `storesuite_saved_filter_lists`, `storesuite_order_export_default_columns` and `storesuite_ai_product_search_filters`.
 
 = 1.6.0 =
 * Add **Modules**: optional features you switch on in **WooCommerce → StoreSuite → Modules**. Four ship with this release.
