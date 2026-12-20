@@ -25,8 +25,9 @@ Every coupon you've created appears here.
 ### Finding and managing coupons
 
 - Use the **Search Coupon** box to find one by code.
-- Click the **⋯** menu at the end of a row to **Edit** or **Delete** a coupon.
+- Click the **⋯** menu at the end of a row to **Edit**, **Duplicate**, or **Delete** a coupon. A duplicate is a draft with *-copy* added to its code and its usage count back at zero, and it opens for editing right away.
 - Tick the checkboxes and use **Bulk actions → Apply** to act on several at once.
+- Click **Columns** to choose which columns you see. StoreSuite remembers it for your account.
 
 ---
 
