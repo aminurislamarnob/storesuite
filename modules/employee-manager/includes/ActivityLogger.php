@@ -45,6 +45,7 @@ class ActivityLogger {
 		add_action( 'storesuite_product_updated', array( $this, 'on_product_updated' ), 10, 1 );
 		add_action( 'storesuite_product_quick_edit_updated', array( $this, 'on_product_updated' ), 10, 1 );
 		add_action( 'storesuite_product_deleted', array( $this, 'on_product_deleted' ), 10, 1 );
+		add_action( 'storesuite_edit_undone', array( $this, 'on_edit_undone' ), 10, 5 );
 
 		// WooCommerce order status changes.
 		add_action( 'woocommerce_order_status_changed', array( $this, 'on_order_status_changed' ), 10, 3 );
@@ -148,7 +149,7 @@ class ActivityLogger {
 				'action'      => substr( (string) $action, 0, 64 ),
 				'object_type' => substr( (string) $object_type, 0, 32 ),
 				'object_id'   => (int) $object_id,
-				'summary'     => substr( (string) $summary, 0, 255 ),
+				'summary'     => mb_substr( (string) $summary, 0, 255 ),
 				'meta'        => empty( $meta ) ? null : wp_json_encode( $meta ),
 				'ip'          => self::client_ip(),
 				'created_at'  => current_time( 'mysql' ),
@@ -219,6 +220,7 @@ class ActivityLogger {
 			'product.create'         => __( 'Product added', 'storesuite' ),
 			'product.update'         => __( 'Product updated', 'storesuite' ),
 			'product.delete'         => __( 'Product deleted', 'storesuite' ),
+			'edit.undo'              => __( 'Change undone', 'storesuite' ),
 			'order.create'           => __( 'Order created', 'storesuite' ),
 			'order.update'           => __( 'Order updated', 'storesuite' ),
 			'order.delete'           => __( 'Order deleted', 'storesuite' ),
@@ -297,6 +299,28 @@ class ActivityLogger {
 	 */
 	public function on_product_deleted( $product_id ) {
 		$this->log( 'product.delete', 'product', (int) $product_id, self::product_summary( $product_id, __( 'deleted product', 'storesuite' ) ) );
+	}
+
+	/**
+	 * @param int    $entry_id    The Edit history entry that was undone.
+	 * @param int    $undo_id     The entry the undo is recorded as.
+	 * @param string $object_type Type of the records changed.
+	 * @param int[]  $object_ids  Record IDs.
+	 * @param string $summary     The records by name.
+	 * @return void
+	 */
+	public function on_edit_undone( $entry_id, $undo_id, $object_type, $object_ids, $summary ) {
+		$this->log(
+			'edit.undo',
+			$object_type,
+			1 === count( $object_ids ) ? (int) $object_ids[0] : 0,
+			/* translators: %s: name of a product or other record. */
+			sprintf( __( 'undid an edit of %s', 'storesuite' ), $summary ),
+			array(
+				'entry_id' => (int) $entry_id,
+				'undo_id'  => (int) $undo_id,
+			)
+		);
 	}
 
 	/**

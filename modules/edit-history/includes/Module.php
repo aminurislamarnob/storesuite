@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 /**
  * Records the old and new value of each field an inline or bulk edit changed,
- * and lists the edits on the dashboard's History page.
+ * lists the edits on the dashboard's History page, and undoes them.
  */
 class Module extends BaseModule {
 
@@ -41,7 +41,7 @@ class Module extends BaseModule {
 	 * {@inheritDoc}
 	 */
 	public function get_description() {
-		return __( 'Record the old and new value of every field changed by an inline or bulk edit, and list them on a History page.', 'storesuite' );
+		return __( 'Record the old and new value of every field changed by an inline or bulk edit, list them on a History page, and undo them.', 'storesuite' );
 	}
 
 	/**
@@ -143,6 +143,7 @@ class Module extends BaseModule {
 		add_filter( 'storesuite_permission_list', array( $this, 'register_permission_list' ) );
 
 		( new Recorder() )->register();
+		( new UndoController() )->register();
 		( new ProductCard() )->register();
 		Retention::register();
 	}
@@ -273,25 +274,54 @@ class Module extends BaseModule {
 	}
 
 	/**
-	 * Load the module's styles on the History page and on the product edit
-	 * page, which holds the Edit History card.
+	 * Load the module's styles on the History page, on the product edit page,
+	 * which holds the Edit History card, and on the lists whose edits are
+	 * recorded. The History page and those lists also get the Undo script.
 	 *
 	 * @return void
 	 */
 	public function enqueue_assets() {
-		if ( ! storesuite_is_endpoint_url( self::ENDPOINT ) && ! storesuite_is_endpoint_url( 'edit-product' ) ) {
-			return;
-		}
-
-		if ( ! storesuite_current_user_can( self::AREA ) ) {
+		$views_history = storesuite_current_user_can( self::AREA );
+		$offers_undo   = ( $views_history && storesuite_is_endpoint_url( self::ENDPOINT ) )
+			|| ( storesuite_is_endpoint_url( 'products' ) && storesuite_current_user_can( 'products', 'edit' ) );
+		if ( ! $offers_undo && ! ( $views_history && storesuite_is_endpoint_url( 'edit-product' ) ) ) {
 			return;
 		}
 
 		wp_enqueue_style(
 			'storesuite-edit-history',
 			$this->get_url() . '/assets/edit-history.css',
-			array( 'storesuite_style' ),
+			array( 'storesuite_style', 'storesuite_sweetalert2_style' ),
 			Assets::asset_version( $this->get_path() . '/assets/edit-history.css' )
+		);
+		if ( ! $offers_undo ) {
+			return;
+		}
+
+		wp_enqueue_script(
+			'storesuite-edit-history',
+			$this->get_url() . '/assets/edit-history.js',
+			array( 'storesuite_sweetalert2_script' ),
+			Assets::asset_version( $this->get_path() . '/assets/edit-history.js' ),
+			true
+		);
+		wp_localize_script(
+			'storesuite-edit-history',
+			'StoreSuiteEditHistory',
+			array(
+				'ajax_url' => admin_url( 'admin-ajax.php' ),
+				'action'   => UndoController::AJAX_ACTION,
+				'nonce'    => wp_create_nonce( UndoController::AJAX_ACTION ),
+				'i18n'     => array(
+					'undo'             => __( 'Undo', 'storesuite' ),
+					'cancel'           => __( 'Cancel', 'storesuite' ),
+					'confirm_title'    => __( 'Undo this edit?', 'storesuite' ),
+					'confirm_text'     => __( 'Each field goes back to its old value, unless it was changed again since.', 'storesuite' ),
+					'ok_button'        => __( 'OK', 'storesuite' ),
+					'error_title'      => __( 'Error!', 'storesuite' ),
+					'unexpected_error' => __( 'An unexpected error occurred. Please try again.', 'storesuite' ),
+				),
+			)
 		);
 	}
 }

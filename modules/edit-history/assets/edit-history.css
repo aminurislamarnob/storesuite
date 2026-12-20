@@ -142,3 +142,39 @@
 	color: var(--storesuite-text-black);
 	text-decoration: underline;
 }
+
+/* The toast that offers Undo, and the one with its result: one line where it
+   fits. Each selector outweighs the toast rules of SweetAlert2. */
+.storesuite-undo-toast.swal2-popup.swal2-toast {
+	width: auto;
+	max-width: 400px;
+	padding: 12px 16px;
+	border-radius: 8px;
+	box-shadow: 0 2px 12px rgb(15 23 42 / 16%);
+	font-size: 14px;
+}
+
+.storesuite-undo-toast.swal2-toast .swal2-icon {
+	margin: 0 12px 0 0;
+	font-size: 12px;
+}
+
+.storesuite-undo-toast.swal2-toast h2.swal2-title {
+	align-self: center;
+	margin: 0;
+	font-size: 14px;
+	font-weight: 500;
+}
+
+.storesuite-undo-toast.swal2-toast div.swal2-actions {
+	grid-column: 3;
+	grid-row: 1;
+	margin: 0 0 0 16px;
+	padding: 0;
+}
+
+.storesuite-undo-toast.swal2-toast button.swal2-styled {
+	margin: 0;
+	padding: 7px 14px;
+	font-size: 14px;
+}

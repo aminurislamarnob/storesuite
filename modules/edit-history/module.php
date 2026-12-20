@@ -1,7 +1,7 @@
 <?php
 /**
  * Module Name: Edit History
- * Description: Record the old and new value of each field changed by inline and bulk edits, and list them on a History page.
+ * Description: Record the old and new value of each field changed by inline and bulk edits, list them on a History page, and undo them.
  * Version: 1.0.0
  * Author: StoreSuite
  *
@@ -19,6 +19,8 @@ require_once __DIR__ . '/includes/ProductFields.php';
 require_once __DIR__ . '/includes/ObjectTypes.php';
 require_once __DIR__ . '/includes/EntryRepository.php';
 require_once __DIR__ . '/includes/Recorder.php';
+require_once __DIR__ . '/includes/Undo.php';
+require_once __DIR__ . '/includes/UndoController.php';
 require_once __DIR__ . '/includes/Retention.php';
 require_once __DIR__ . '/includes/HistoryPage.php';
 require_once __DIR__ . '/includes/ProductCard.php';

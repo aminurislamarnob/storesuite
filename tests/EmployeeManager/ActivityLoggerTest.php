@@ -8,6 +8,7 @@
 
 namespace PluginizeLab\StoreSuite\Tests\EmployeeManager;
 
+use PluginizeLab\StoreSuite\Modules\EditHistory\Installer as EditHistoryInstaller;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\ActivityLogger;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\EmployeeManager;
 use PluginizeLab\StoreSuite\Modules\EmployeeManager\Installer;
@@ -30,6 +31,7 @@ class ActivityLoggerTest extends StoreSuiteAjaxTestCase {
 	 */
 	public static function wpSetUpBeforeClass() {
 		Installer::install();
+		EditHistoryInstaller::install();
 	}
 
 	/**
@@ -451,6 +453,54 @@ class ActivityLoggerTest extends StoreSuiteAjaxTestCase {
 		$this->assertTrue( $edit( 'sku', 'MUG-7' )['success'] );
 		$this->assertSame( array( array( 'product.update', $staff, sprintf( 'updated product "Blue Mug" (#%d)', $product ) ) ), $this->entries() );
 		$this->assertSame( 'Product updated', ActivityLogger::action_labels()['product.update'] );
+	}
+
+	public function test_an_undone_edit_is_recorded_once_as_a_change_undone() {
+		( require STORESUITE_DIR . '/modules/edit-history/module.php' )->boot();
+		$product = self::factory()->product->create( array( 'name' => 'Blue Hoodie' ) )->get_id();
+		$staff   = $this->sign_in_as_staff( 'products.edit', 'team.view' );
+		$edit    = $this->do_ajax(
+			'storesuite_product_inline_edit',
+			array(
+				'product_id' => $product,
+				'field'      => 'status',
+				'value'      => 'draft',
+			)
+		);
+
+		$undo = array( 'entry_id' => $edit['data']['undo']['entry_id'] );
+		$this->assertTrue( $this->do_ajax( 'storesuite_undo_edit', $undo )['success'] );
+		$this->assertFalse( $this->do_ajax( 'storesuite_undo_edit', $undo )['success'] );
+
+		$this->assertSame(
+			array(
+				array( 'product.update', $staff, 'updated product "Blue Hoodie" (#' . $product . ')' ),
+				array( 'edit.undo', $staff, 'undid an edit of Blue Hoodie' ),
+			),
+			$this->entries()
+		);
+		$feed = $this->dispatch( 'GET', '/employees/activity', array( 'action' => 'edit.undo' ) )->get_data();
+		$this->assertSame( array( 'Change undone' ), array_column( $feed['items'], 'action_label' ) );
+		$entry = ActivityLogger::query()['items'][0];
+		$this->assertSame( array( 'product', $product ), array( $entry['object_type'], (int) $entry['object_id'] ) );
+	}
+
+	public function test_an_undone_edit_of_a_product_with_a_long_name_is_recorded() {
+		( require STORESUITE_DIR . '/modules/edit-history/module.php' )->boot();
+		$product = self::factory()->product->create( array( 'name' => str_repeat( 'নীল হুডি ', 30 ) ) )->get_id();
+		$this->sign_in_as_staff( 'products.edit' );
+		$edit = $this->do_ajax(
+			'storesuite_product_inline_edit',
+			array(
+				'product_id' => $product,
+				'field'      => 'status',
+				'value'      => 'draft',
+			)
+		);
+
+		$this->do_ajax( 'storesuite_undo_edit', array( 'entry_id' => $edit['data']['undo']['entry_id'] ) );
+
+		$this->assertContains( 'edit.undo', $this->actions() );
 	}
 
 	public function test_product_deletes_are_recorded_by_whoever_made_them() {

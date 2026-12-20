@@ -12,8 +12,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * A type of record whose edits are recorded. One class per type, listed in
- * ObjectTypes.
+ * A type of record whose edits are recorded and can be undone. One class per
+ * type, listed in ObjectTypes.
  */
 interface TrackedObject {
 
@@ -34,6 +34,38 @@ interface TrackedObject {
 	 * @return array<string,string>|null Field key => value; null when there is no such record.
 	 */
 	public function snapshot( $id );
+
+	/**
+	 * Whether the current user holds the permission that putting some changes
+	 * back takes when it is done by hand.
+	 *
+	 * @param object[] $changes Change rows (`object_id`, `field`, `old_value`, `new_value`).
+	 * @return bool
+	 */
+	public function can_restore( array $changes );
+
+	/**
+	 * Put fields of one record back to an earlier value, the way the dashboard
+	 * would write them.
+	 *
+	 * A value that cannot be put back is left out: the record is gone or is
+	 * not the user's to change, the value is no longer valid, or writing it
+	 * would change another tracked field that is not being put back. The
+	 * caller compares snapshots to learn what was written.
+	 *
+	 * @param int                  $id     Record ID.
+	 * @param array<string,string> $values Field key => value, as in a snapshot.
+	 * @return void
+	 */
+	public function restore( $id, array $values );
+
+	/**
+	 * The record's row on its dashboard list, to refresh it in place.
+	 *
+	 * @param int $id Record ID.
+	 * @return string HTML of one table row with its `id`; empty for none.
+	 */
+	public function list_row( $id );
 
 	/**
 	 * Load some records at once, before their names and addresses are asked

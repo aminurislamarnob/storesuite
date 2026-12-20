@@ -8,16 +8,22 @@
 namespace PluginizeLab\StoreSuite\Modules\EditHistory;
 
 use Automattic\WooCommerce\Internal\CostOfGoodsSold\CostOfGoodsSoldController;
+use PluginizeLab\StoreSuite\Product\ProductQuickEdit;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
 /**
- * Reads, names and formats the product fields inline and bulk edits can
- * change.
+ * Reads, writes back, names and formats the product fields inline and bulk
+ * edits can change.
  */
 class ProductFields implements TrackedObject {
+
+	/**
+	 * The fields that depend on whether the product's stock is managed.
+	 */
+	const STOCK_FIELDS = array( 'manage_stock', 'stock_quantity', 'stock_status', 'backorders' );
 
 	/**
 	 * {@inheritDoc}
@@ -31,10 +37,17 @@ class ProductFields implements TrackedObject {
 	 */
 	public function snapshot( $id ) {
 		$product = wc_get_product( $id );
-		if ( ! $product ) {
-			return null;
-		}
 
+		return $product ? self::read( $product ) : null;
+	}
+
+	/**
+	 * The tracked fields of a product object, saved or not.
+	 *
+	 * @param \WC_Product $product Product.
+	 * @return array<string,string> Field key => value.
+	 */
+	private static function read( $product ) {
 		$shipping_class = (int) $product->get_shipping_class_id( 'edit' );
 		$snapshot       = array(
 			'status'             => $product->get_status( 'edit' ),
@@ -74,6 +87,150 @@ class ProductFields implements TrackedObject {
 	 */
 	private static function number( $value ) {
 		return (string) wc_format_decimal( $value, false, true );
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function can_restore( array $changes ) {
+		return storesuite_current_user_can( $this->area(), 'edit' );
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function restore( $id, array $values ) {
+		$product = wc_get_product( $id );
+		if ( ! $product || 'trash' === $product->get_status( 'edit' ) ) {
+			return;
+		}
+		if ( ! storesuite_current_user_can( $this->area(), 'edit', $id ) || ! current_user_can( 'edit_post', $id ) ) {
+			return;
+		}
+
+		$current = self::read( $product );
+		$values  = self::with_valid_prices( self::with_valid_options( $values, $product ), $current );
+		self::set( $product, $values );
+
+		if ( isset( $values['manage_stock'] ) && ! self::has_stock( $product, array_merge( $current, $values ) ) ) {
+			$product = wc_get_product( $id );
+			self::set( $product, array_diff_key( $values, array_flip( self::STOCK_FIELDS ) ) );
+		}
+
+		if ( $product->get_changes() ) {
+			$product->save();
+		}
+	}
+
+	/**
+	 * Leave out values that stopped being valid since they were recorded.
+	 * WooCommerce would store another value in their place.
+	 *
+	 * @param array<string,string> $values  Field key => value.
+	 * @param \WC_Product          $product The product they are for.
+	 * @return array<string,string>
+	 */
+	private static function with_valid_options( array $values, $product ) {
+		// WordPress publishes a product whose scheduled time is not at least a minute away.
+		$date = $product->get_date_created( 'edit' );
+		if ( 'future' === ( $values['status'] ?? '' ) && ( ! $date || $date->getTimestamp() < time() + MINUTE_IN_SECONDS ) ) {
+			unset( $values['status'] );
+		}
+
+		foreach ( array( 'stock_status', 'backorders', 'tax_class' ) as $field ) {
+			if ( isset( $values[ $field ] ) && ! array_key_exists( $values[ $field ], self::options( $field ) ) ) {
+				unset( $values[ $field ] );
+			}
+		}
+
+		if ( ! empty( $values['shipping_class'] ) && ! term_exists( (int) $values['shipping_class'], 'product_shipping_class' ) ) {
+			unset( $values['shipping_class'] );
+		}
+
+		return $values;
+	}
+
+	/**
+	 * Leave out the prices when the sale price would not be below the regular
+	 * one, as the other price was changed since. WooCommerce would empty the
+	 * sale price.
+	 *
+	 * @param array<string,string> $values  Field key => value.
+	 * @param array<string,string> $current The product's fields now.
+	 * @return array<string,string>
+	 */
+	private static function with_valid_prices( array $values, array $current ) {
+		$prices = array_merge( $current, $values );
+		if ( '' !== $prices['sale_price'] && (float) $prices['sale_price'] >= (float) $prices['regular_price'] ) {
+			unset( $values['regular_price'], $values['sale_price'] );
+		}
+
+		return $values;
+	}
+
+	/**
+	 * Whether saving a product whose stock management was switched gives it
+	 * the stock it should have. Without management WooCommerce drops the
+	 * quantity and the backorders, with it the status follows from the
+	 * quantity: either can overwrite a value set since the edit.
+	 *
+	 * @param \WC_Product          $product  Product, changed and not saved.
+	 * @param array<string,string> $expected The fields it should have.
+	 * @return bool
+	 */
+	private static function has_stock( $product, array $expected ) {
+		$product->validate_props();
+		$stock = array_flip( self::STOCK_FIELDS );
+
+		return ! array_diff_assoc( array_intersect_key( $expected, $stock ), self::read( $product ) );
+	}
+
+	/**
+	 * Set fields of a product, without saving. Values WooCommerce refuses,
+	 * such as an SKU another product uses by now, are left out.
+	 *
+	 * @param \WC_Product          $product Product.
+	 * @param array<string,string> $values  Field key => value, as in a snapshot.
+	 * @return void
+	 */
+	private static function set( $product, array $values ) {
+		foreach ( $values as $field => $value ) {
+			try {
+				self::set_field( $product, $field, $value );
+			} catch ( \WC_Data_Exception $e ) {
+				continue;
+			}
+		}
+	}
+
+	/**
+	 * Set one field of a product, without saving.
+	 *
+	 * @param \WC_Product $product Product.
+	 * @param string      $field   Field key.
+	 * @param string      $value   Value, as in a snapshot.
+	 * @return void
+	 */
+	private static function set_field( $product, $field, $value ) {
+		switch ( $field ) {
+			case 'shipping_class':
+				$product->set_shipping_class_id( (int) $value );
+				break;
+
+			case 'cost_of_goods':
+				$product->set_cogs_value( '' === $value ? null : (float) $value );
+				break;
+
+			default:
+				$product->{"set_{$field}"}( $value );
+		}
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function list_row( $id ) {
+		return ProductQuickEdit::get_product_list_row_html( $id );
 	}
 
 	/**

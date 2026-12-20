@@ -33,6 +33,15 @@ class HistoryPageTest extends StoreSuiteTestCase {
 		$this->create_dashboard_page();
 		$this->switch_module_on();
 		wp_set_current_user( $this->shop_manager_id );
+		pluginizelab_storesuite()->get_storesuite_query()->init_query_vars();
+	}
+
+	/**
+	 * Forget the History page's address again.
+	 */
+	public function tear_down() {
+		parent::tear_down();
+		pluginizelab_storesuite()->get_storesuite_query()->init_query_vars();
 	}
 
 	/**
@@ -155,5 +164,34 @@ class HistoryPageTest extends StoreSuiteTestCase {
 		$this->assertSame( array( 'Product 1' ), wp_list_pluck( $this->history_entries( $page_two ), 'summary' ) );
 
 		$wp_rewrite->extra_rules_top = $kept_rules;
+	}
+
+	/**
+	 * Whether a dashboard page loads the Undo script.
+	 *
+	 * @param string $endpoint Endpoint key.
+	 * @return bool
+	 */
+	private function visit_loads_undo( $endpoint ) {
+		$GLOBALS['wp_scripts'] = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- A new page starts with no scripts.
+
+		$this->go_to( get_permalink( storesuite_get_option_by_key( 'storesuite_dashboard_page_id' ) ) );
+		$GLOBALS['wp']->query_vars[ $endpoint ] = '';
+		storesuite_is_dashboard_page( true );
+		do_action( 'wp_enqueue_scripts' );
+
+		return wp_script_is( 'storesuite-edit-history', 'enqueued' );
+	}
+
+	public function test_the_undo_script_loads_where_an_edit_can_be_undone() {
+		$this->assertTrue( $this->visit_loads_undo( 'edit-history' ) );
+		$this->assertTrue( $this->visit_loads_undo( 'products' ) );
+		$this->assertFalse( $this->visit_loads_undo( 'coupons' ) );
+
+		$this->sign_in_as_staff( 'products.view', 'products.edit' );
+		$this->assertTrue( $this->visit_loads_undo( 'products' ) );
+
+		$this->sign_in_as_staff( 'products.view' );
+		$this->assertFalse( $this->visit_loads_undo( 'products' ) );
 	}
 }

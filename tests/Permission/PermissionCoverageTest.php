@@ -670,7 +670,33 @@ class PermissionCoverageTest extends StoreSuiteAjaxTestCase {
 			'@draft_order'      => $draft->get_id(),
 			'@order_note'       => $order->add_order_note( 'Packed.' ),
 			'@draft_order_note' => $draft->add_order_note( 'Started.' ),
+			'@product_edit'     => $this->create_product_edit(),
 		);
+	}
+
+	/**
+	 * An Edit history entry of a product, made by a store owner.
+	 *
+	 * @return int Entry ID.
+	 */
+	private function create_product_edit() {
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'shop_manager' ) ) );
+		$entry_id = \PluginizeLab\StoreSuite\Modules\EditHistory\EntryRepository::record(
+			'inline_edit',
+			'product',
+			'Beanie',
+			array(
+				array(
+					'object_id' => self::factory()->product->create()->get_id(),
+					'field'     => 'status',
+					'old_value' => 'draft',
+					'new_value' => 'publish',
+				),
+			)
+		);
+		wp_set_current_user( 0 );
+
+		return $entry_id;
 	}
 
 	/**

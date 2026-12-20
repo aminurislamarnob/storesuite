@@ -56,7 +56,8 @@ trait EditHistoryPage {
 	 * The entries a page of the History page lists, in order.
 	 *
 	 * @param string|null $html The rendered page; null opens it now.
-	 * @return array[] Each with summary, action, who, when and changes (object, field, old, new).
+	 * @return array[] Each with summary, action, who, when, changes (object, field, old, new), undone (whether it is
+	 *                 marked so) and undo (the entry its Undo button undoes, null without one).
 	 */
 	protected function history_entries( $html = null ) {
 		$document = new \DOMDocument();
@@ -91,6 +92,8 @@ trait EditHistoryPage {
 				'who'     => $text( './td[@data-title="Who"]', $row ),
 				'when'    => $text( './/time', $row ),
 				'changes' => $changes,
+				'undone'  => (bool) $xpath->query( './/*[' . $has_class( 'storesuite-badge' ) . '][normalize-space() = "Undone"]', $row )->length,
+				'undo'    => $xpath->evaluate( 'string( .//button[' . $has_class( 'storesuite-history-undo' ) . ']/@data-entry-id )', $row ) ?: null,
 			);
 		}
 

@@ -101,7 +101,7 @@ class Recorder {
 	 * @param array $after  The same records after the edit; one that is gone is left out.
 	 * @return array[] Changes, as EntryRepository::record() takes them.
 	 */
-	private static function differences( array $before, array $after ) {
+	public static function differences( array $before, array $after ) {
 		$changes = array();
 		foreach ( $after as $object_id => $fields ) {
 			foreach ( array_diff_assoc( $fields, $before[ $object_id ] ) as $field => $new_value ) {
@@ -124,7 +124,7 @@ class Recorder {
 	 * @param array[]       $changes Changes of the edit.
 	 * @return string
 	 */
-	private static function summary( TrackedObject $tracker, array $changes ) {
+	public static function summary( TrackedObject $tracker, array $changes ) {
 		$object_ids = array_unique( wp_list_pluck( $changes, 'object_id' ) );
 		$others     = count( $object_ids ) - 1;
 		$name       = mb_substr( $tracker->name( $object_ids[0] ), 0, self::SUMMARY_NAME_LENGTH );
