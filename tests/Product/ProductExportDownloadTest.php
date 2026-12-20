@@ -184,6 +184,25 @@ class ProductExportDownloadTest extends StoreSuiteAjaxTestCase {
 		$this->assertFalse( $this->export_step( $second )['success'], 'A finished export takes no more rows.' );
 	}
 
+	public function test_an_export_still_being_written_cannot_be_downloaded() {
+		$this->export_one_product_per_step();
+		$first = $this->export_step();
+
+		$download = $this->download(
+			add_query_arg(
+				array(
+					'nonce'     => wp_create_nonce( ProductExportController::DOWNLOAD_NONCE ),
+					'export_id' => $first['data']['export_id'],
+				),
+				admin_url( 'admin-ajax.php' )
+			)
+		);
+
+		$this->assertSame( 'Invalid export file.', $download['refused'] );
+		$this->assertSame( '', $download['output'] );
+		$this->assertFileExists( $this->export_files()[0], 'The export goes on.' );
+	}
+
 	public function test_a_new_export_removes_the_files_of_the_one_it_replaces() {
 		$this->export_step();
 		$replaced = $this->export_files();
