@@ -135,8 +135,17 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 					</div>
 					<?php endif; ?>
 					<div class="col-md storesuite-toolbar-search">
-						<form action="" method="get" role="search" class="storesuite-search-form">
-							<?php storesuite_get_template_part( 'shared/list-search-input', '', array( 'label' => __( 'Search Product', 'storesuite' ) ) ); ?>
+						<form action="<?php echo esc_url( storesuite_get_navigation_url( 'products' ) ); ?>" method="get" role="search" class="storesuite-search-form">
+							<?php
+							storesuite_get_template_part(
+								'shared/list-search-input',
+								'',
+								array(
+									'label' => __( 'Search Product', 'storesuite' ),
+									'keep'  => array_diff_key( Products::get_address_values( wp_unslash( $_GET ) ), array( 'search_by' => '' ) ), // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only list values, sanitized by the method; no state change.
+								)
+							);
+							?>
 						</form>
 					</div>
 					<div class="col-md-auto text-md-end storesuite-toolbar-actions">

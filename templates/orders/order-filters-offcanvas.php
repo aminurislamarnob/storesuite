@@ -32,7 +32,7 @@ storesuite_get_template_part(
 		'id_prefix'     => 'storesuite-order-filter',
 		'title'         => __( 'Filter Orders', 'storesuite' ),
 		'apply_label'   => __( 'Apply Filters', 'storesuite' ),
-		'reset_url'     => '?',
+		'reset_url'     => storesuite_get_navigation_url( 'orders' ),
 		'render_fields' => static function () use ( $current_status, $current_customer_user, $current_channel, $current_payment, $current_dates, $order_manager ) {
 			// Keep the active search, so that the filters narrow it.
 			foreach ( array( 'search_by', 'search-filter' ) as $search_key ) {

@@ -25,7 +25,7 @@ storesuite_get_template_part(
 		'id_prefix'     => 'storesuite-filter',
 		'title'         => __( 'Filters', 'storesuite' ),
 		'apply_label'   => __( 'Filter Products', 'storesuite' ),
-		'reset_url'     => '?',
+		'reset_url'     => storesuite_get_navigation_url( 'products' ),
 		'render_fields' => static function () use ( $current_filters, $current_search ) {
 			?>
 			<?php if ( '' !== $current_search ) : ?>

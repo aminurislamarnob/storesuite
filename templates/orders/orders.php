@@ -77,8 +77,18 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 					</div>
 					<?php endif; ?>
 					<div class="col storesuite-toolbar-search">
-						<form action="" method="get" role="search" class="storesuite-search-form storesuite-order-search-form">
-							<?php storesuite_get_template_part( 'shared/list-search-input', '', array( 'label' => __( 'Search Order', 'storesuite' ) ) ); ?>
+						<form action="<?php echo esc_url( storesuite_get_navigation_url( 'orders' ) ); ?>" method="get" role="search" class="storesuite-search-form storesuite-order-search-form">
+							<?php
+							storesuite_get_template_part(
+								'shared/list-search-input',
+								'',
+								array(
+									'label' => __( 'Search Order', 'storesuite' ),
+									// The form has its own field for where to search.
+									'keep'  => array_diff_key( $orders_obj->get_address_values( wp_unslash( $_GET ) ), array_flip( array( 'search_by', 'search-filter' ) ) ), // phpcs:ignore WordPress.Security.NonceVerification.Recommended, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Read-only list values, sanitized by the method; no state change.
+								)
+							);
+							?>
 							<div class="storesuite-order-search-filters">
 								<?php
 								$options = array(

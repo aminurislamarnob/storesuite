@@ -397,7 +397,8 @@ class ProductListFiltersTest extends WP_UnitTestCase {
 		foreach ( $address as $key => $value ) {
 			$this->assertSame( $value, $fields[ $key ]['value'], $key );
 		}
-		$this->assertSame( 1, preg_match( '#<a href="\?"[^>]*>Reset</a>#', $this->render_page( $address ) ), 'Reset opens the list without any filter.' );
+		$this->assertSame( 1, preg_match( '#<a href="([^"]*)"[^>]*>Reset</a>#', $this->render_page( $address ), $reset ) );
+		$this->assertSame( storesuite_get_navigation_url( 'products' ), html_entity_decode( $reset[1] ), 'Reset opens the list without any filter.' );
 	}
 
 	public function test_an_empty_result_is_told_apart_from_an_empty_store() {

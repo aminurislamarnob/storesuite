@@ -6,6 +6,7 @@
  *
  * @var string $label    Accessible name and placeholder.
  * @var string $input_id Optional field ID, defaults to search_by.
+ * @var array  $keep     Optional filter and sort values of the list's address (key => value) to search within.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -22,3 +23,6 @@ $storesuite_search_value = isset( $_GET['search_by'] ) ? sanitize_text_field( wp
 	</div>
 	<input type="text" name="search_by" id="<?php echo esc_attr( $input_id ?? 'search_by' ); ?>" aria-label="<?php echo esc_attr( $label ); ?>" placeholder="<?php echo esc_attr( $label ); ?>" value="<?php echo esc_attr( $storesuite_search_value ); ?>" />
 </div>
+<?php foreach ( array_filter( array_map( 'strval', $keep ?? array() ), 'strlen' ) as $storesuite_keep_key => $storesuite_keep_value ) : ?>
+<input type="hidden" name="<?php echo esc_attr( $storesuite_keep_key ); ?>" value="<?php echo esc_attr( $storesuite_keep_value ); ?>">
+<?php endforeach; ?>
