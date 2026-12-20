@@ -774,4 +774,30 @@ class BulkEditHistoryTest extends StoreSuiteAjaxTestCase {
 		$this->assertSame( array( 'Undo', 'Bulk edit' ), array( $undo['action'], $edit['action'] ) );
 		$this->assertTrue( $edit['undone'] );
 	}
+
+	public function test_an_undo_that_stopped_before_it_recorded_its_only_product_counts_it_as_put_back() {
+		$beanie   = $this->product( 'Beanie' );
+		$response = $this->bulk_edit( array( $beanie ), array( '_status' => 'draft' ) );
+		$updates  = did_action( 'woocommerce_update_product' );
+		$end      = static function ( $type ) use ( $updates ) {
+			if ( did_action( 'woocommerce_update_product' ) > $updates ) {
+				throw new \RuntimeException( 'Out of time.' );
+			}
+			return $type;
+		};
+		add_filter( 'woocommerce_product_type_query', $end );
+		try {
+			$this->undo( $response );
+			$this->fail( 'The undo stops.' );
+		} catch ( \RuntimeException $e ) {
+			$this->assertSame( 'publish', get_post_status( $beanie ) );
+		}
+		remove_filter( 'woocommerce_product_type_query', $end );
+		$this->wait_for_the_claim_to_run_out();
+
+		$result = $this->undo( $response );
+
+		$this->assertSame( array( 1, 0 ), array( $result['reverted'], $result['skipped'] ) );
+		$this->assertTrue( $this->history_entries()[0]['undone'] );
+	}
 }

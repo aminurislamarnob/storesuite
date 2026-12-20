@@ -203,20 +203,6 @@ class EntryRepository {
 	}
 
 	/**
-	 * Whether an undo of an entry was recorded.
-	 *
-	 * @param int $entry_id Entry ID.
-	 * @return bool
-	 */
-	public static function has_undo( $entry_id ) {
-		global $wpdb;
-
-		$table = Installer::entries_table();
-
-		return (bool) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$table} WHERE undo_of = %d LIMIT 1", $entry_id ) );
-	}
-
-	/**
 	 * Delete the entries recorded before a time, with their changes.
 	 *
 	 * Batch by batch, so a long history does not hold the tables, and the

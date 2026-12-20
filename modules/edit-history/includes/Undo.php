@@ -74,7 +74,7 @@ class Undo {
 		wc_set_time_limit( 0 );
 
 		$tracker  = ObjectTypes::get( $entry->object_type );
-		$goes_on  = EntryRepository::has_undo( $entry_id );
+		$goes_on  = null !== $entry->undoing_at; // An undo that was interrupted.
 		$undo_id  = 0;
 		$written  = array();
 		$reverted = 0;
@@ -104,13 +104,15 @@ class Undo {
 			if ( $differences ) {
 				$written = array_merge( $written, $differences );
 				$undo_id = $undo_id ? $undo_id : EntryRepository::start( self::ACTION, $entry->object_type, $entry_id );
-				EntryRepository::add_changes( $undo_id, $entry->object_type, Recorder::summary( $tracker, $written ), $differences );
+				if ( $undo_id ) {
+					EntryRepository::add_changes( $undo_id, $entry->object_type, Recorder::summary( $tracker, $written ), $differences );
+				}
 			}
 			EntryRepository::renew_undo( $entry_id );
 		}
 
 		// When nothing was put back it can be tried again.
-		EntryRepository::finish_undo( $entry_id, $written || $goes_on );
+		EntryRepository::finish_undo( $entry_id, $written || $reverted );
 		if ( $written ) {
 			self::announce( $entry, $tracker, $undo_id, $written );
 		}
