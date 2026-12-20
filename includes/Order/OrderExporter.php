@@ -167,20 +167,18 @@ class OrderExporter extends \WC_CSV_Batch_Exporter {
 	}
 
 	/**
-	 * Export only these columns. The file keeps the order of get_column_names().
+	 * Export only these columns. Unknown ones are ignored, and the file keeps the order of get_column_names().
 	 *
 	 * @param array $columns Column IDs. Empty means all.
-	 * @return bool False, with nothing changed, when one is not a column of the export.
+	 * @return bool False, with nothing changed, when none of them is known: that must not turn into all columns.
 	 */
 	public function set_columns_to_export( $columns ) {
-		$names = $this->get_column_names();
-		foreach ( $columns as $column_id ) {
-			if ( ! is_string( $column_id ) || ! isset( $names[ $column_id ] ) ) {
-				return false;
-			}
+		$known = array_intersect( array_keys( $this->get_column_names() ), array_filter( $columns, 'is_string' ) );
+		if ( $columns && ! $known ) {
+			return false;
 		}
 
-		parent::set_columns_to_export( $columns );
+		$this->columns_to_export = $known;
 
 		return true;
 	}

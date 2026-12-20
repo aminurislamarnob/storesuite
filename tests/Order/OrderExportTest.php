@@ -468,14 +468,28 @@ class OrderExportTest extends StoreSuiteAjaxTestCase {
 		);
 	}
 
+	public function test_an_unknown_column_is_ignored() {
+		$this->create_order( array( 'billing_city' => 'Dallas' ) );
+
+		$this->assertSame(
+			array(
+				array(
+					'Status'       => 'processing',
+					'Billing city' => 'Dallas',
+				),
+			),
+			$this->exported_rows( array( 'export_columns' => array( 'nonsense', 'billing_city', 'Order ID', array( 'currency' ), 'status' ) ) )
+		);
+	}
+
 	/**
-	 * Leaving a column out of the file without a word, or exporting all of them instead, is not what was asked for.
+	 * No choice means every column, so a choice with nothing usable in it must not become no choice.
 	 *
 	 * @dataProvider unusable_columns
 	 *
 	 * @param array $columns Column IDs in the request.
 	 */
-	public function test_a_column_the_export_does_not_have_is_refused( array $columns ) {
+	public function test_a_choice_without_one_known_column_is_refused( array $columns ) {
 		$this->create_order();
 
 		$response = $this->export_step( array( 'export_columns' => $columns ) );
@@ -487,10 +501,10 @@ class OrderExportTest extends StoreSuiteAjaxTestCase {
 
 	public static function unusable_columns() {
 		return array(
-			'unknown column among known ones' => array( array( 'order_id', 'nonsense' ) ),
-			'only an unknown column'          => array( array( 'nonsense' ) ),
-			'a header instead of an ID'       => array( array( 'Order ID' ) ),
-			'not a list of columns'           => array( array( array( 'order_id' ) ) ),
+			'only unknown columns'      => array( array( 'nonsense', 'more_nonsense' ) ),
+			'a header instead of an ID' => array( array( 'Order ID' ) ),
+			'an empty ID'               => array( array( '' ) ),
+			'not a list of columns'     => array( array( array( 'order_id' ) ) ),
 		);
 	}
 
