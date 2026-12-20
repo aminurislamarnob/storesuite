@@ -126,6 +126,11 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 								?>
 							</div>
 							<?php endif; ?>
+							<?php if ( storesuite_current_user_can( 'orders', 'export' ) ) : ?>
+							<div class="col-md-auto">
+								<?php storesuite_get_template_part( 'orders/order-export-button' ); ?>
+							</div>
+							<?php endif; ?>
 							<div class="col-md-auto">
 								<button type="button" class="my-storesuite-button storesuite-filter-toggle" id="storesuite-order-filter-toggle" aria-label="<?php esc_attr_e( 'Filter', 'storesuite' ); ?>" aria-controls="storesuite-order-filter-offcanvas" aria-expanded="false">
 									<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true" focusable="false">
@@ -140,6 +145,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 			</div>
 			<!-- Off-canvas Order Filter -->
 			<?php storesuite_get_template_part( 'orders/order-filters-offcanvas' ); ?>
+			<?php storesuite_get_template_part( 'orders/order-export-modal' ); ?>
 			<form id="storesuite-order-bulk-actions" method="post">
 				<?php wp_nonce_field( 'storesuite_order_bulk_action', 'storesuite_bulk_action_nonce' ); ?>
 				<?php

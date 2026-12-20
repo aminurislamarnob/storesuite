@@ -26,7 +26,7 @@ class OrderController {
 	}
 
 	/**
-	 * Render Add Order + Filter buttons beside the Orders title on mobile.
+	 * Render Add Order + Export + Filter buttons beside the Orders title on mobile.
 	 *
 	 * @return void
 	 */
@@ -48,6 +48,7 @@ class OrderController {
 					)
 				);
 			}
+			storesuite_get_template_part( 'orders/order-export-button' );
 			?>
 			<button type="button" class="my-storesuite-button storesuite-filter-toggle" id="storesuite-order-filter-toggle-title" aria-label="<?php esc_attr_e( 'Filter', 'storesuite' ); ?>" aria-controls="storesuite-order-filter-offcanvas" aria-expanded="false">
 				<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="currentColor" viewBox="0 0 16 16" aria-hidden="true" focusable="false">

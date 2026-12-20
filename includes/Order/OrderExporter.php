@@ -1,0 +1,299 @@
+<?php
+
+namespace PluginizeLab\StoreSuite\Order;
+
+use PluginizeLab\StoreSuite\Export\TemporaryCsvFile;
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+// WooCommerce loads its exporters only in wp-admin; pull the batch base in for the frontend dashboard.
+if ( ! class_exists( '\WC_CSV_Batch_Exporter', false ) && defined( 'WC_ABSPATH' ) ) {
+	include_once WC_ABSPATH . 'includes/export/abstract-wc-csv-batch-exporter.php';
+}
+
+/**
+ * Order CSV exporter for the StoreSuite frontend dashboard.
+ *
+ * WooCommerce ships no order exporter, so this builds on the batch CSV base its
+ * product exporter uses: batching and formula escaping come from there. The
+ * file has one row per order, newest first; refunds are not rows.
+ */
+class OrderExporter extends \WC_CSV_Batch_Exporter {
+
+	use TemporaryCsvFile;
+
+	/**
+	 * Type of export, used in WooCommerce's filter names.
+	 *
+	 * @var string
+	 */
+	protected $export_type = 'order';
+
+	/**
+	 * Statuses to export, without the `wc-` prefix. Empty means all.
+	 *
+	 * @var string[]
+	 */
+	protected $statuses_to_export = array();
+
+	/**
+	 * Timestamps of the first and last second to export. Null means no limit.
+	 *
+	 * @var array{0:int|null,1:int|null}
+	 */
+	protected $created_between = array( null, null );
+
+	/**
+	 * Export only orders with one of these statuses.
+	 *
+	 * @param array $statuses Order statuses, with or without the `wc-` prefix. Empty means all.
+	 * @return bool False, with nothing changed, when one is not an order status of this store.
+	 */
+	public function set_statuses_to_export( array $statuses ) {
+		$known = array_filter( array_map( array( OrderPermissions::class, 'normalize_order_status' ), $statuses ) );
+		if ( count( $known ) !== count( $statuses ) ) {
+			return false;
+		}
+
+		$this->statuses_to_export = array_values( $known );
+
+		return true;
+	}
+
+	/**
+	 * Export only orders created from one day to another, both included, in the store's time zone.
+	 *
+	 * @param mixed $from First day as YYYY-MM-DD, or '' for no limit.
+	 * @param mixed $to   Last day as YYYY-MM-DD, or '' for no limit.
+	 * @return bool False, with nothing changed, when one is not a date.
+	 */
+	public function set_date_range( $from, $to ) {
+		$range = array( null, null );
+
+		foreach ( array( $from, $to ) as $end => $date ) {
+			if ( '' === $date ) {
+				continue;
+			}
+
+			$day = is_string( $date ) ? \DateTimeImmutable::createFromFormat( '!Y-m-d', $date, wp_timezone() ) : false;
+			if ( ! $day || $day->format( 'Y-m-d' ) !== $date ) {
+				return false;
+			}
+
+			$range[ $end ] = ( $end ? $day->setTime( 23, 59, 59 ) : $day )->getTimestamp();
+		}
+
+		$this->created_between = $range;
+
+		return true;
+	}
+
+	/**
+	 * Leave out orders created after the export started.
+	 *
+	 * An order placed while the batches are written would move every other order down one place
+	 * and repeat a row at the next batch. A last day after today still reaches orders dated ahead.
+	 *
+	 * @param int $timestamp When the export started.
+	 * @return void
+	 */
+	public function set_start_time( $timestamp ) {
+		$today = ( new \DateTimeImmutable( '@' . $timestamp ) )->setTimezone( wp_timezone() )->setTime( 23, 59, 59 )->getTimestamp();
+
+		if ( in_array( $this->created_between[1], array( null, $today ), true ) ) {
+			$this->created_between[1] = $timestamp;
+		}
+	}
+
+	/**
+	 * The columns of the file.
+	 *
+	 * @return array<string,string> Column ID => header.
+	 */
+	public function get_default_column_names() {
+		$columns = array(
+			'order_id'             => __( 'Order ID', 'storesuite' ),
+			'order_number'         => __( 'Order number', 'storesuite' ),
+			'status'               => __( 'Status', 'storesuite' ),
+			'date_created'         => __( 'Date created', 'storesuite' ),
+			'date_paid'            => __( 'Date paid', 'storesuite' ),
+			'date_completed'       => __( 'Date completed', 'storesuite' ),
+			'customer_id'          => __( 'Customer ID', 'storesuite' ),
+			'customer_email'       => __( 'Customer email', 'storesuite' ),
+			'billing_first_name'   => __( 'Billing first name', 'storesuite' ),
+			'billing_last_name'    => __( 'Billing last name', 'storesuite' ),
+			'billing_company'      => __( 'Billing company', 'storesuite' ),
+			'billing_address_1'    => __( 'Billing address 1', 'storesuite' ),
+			'billing_address_2'    => __( 'Billing address 2', 'storesuite' ),
+			'billing_city'         => __( 'Billing city', 'storesuite' ),
+			'billing_state'        => __( 'Billing state', 'storesuite' ),
+			'billing_postcode'     => __( 'Billing postcode', 'storesuite' ),
+			'billing_country'      => __( 'Billing country', 'storesuite' ),
+			'billing_phone'        => __( 'Billing phone', 'storesuite' ),
+			'shipping_first_name'  => __( 'Shipping first name', 'storesuite' ),
+			'shipping_last_name'   => __( 'Shipping last name', 'storesuite' ),
+			'shipping_company'     => __( 'Shipping company', 'storesuite' ),
+			'shipping_address_1'   => __( 'Shipping address 1', 'storesuite' ),
+			'shipping_address_2'   => __( 'Shipping address 2', 'storesuite' ),
+			'shipping_city'        => __( 'Shipping city', 'storesuite' ),
+			'shipping_state'       => __( 'Shipping state', 'storesuite' ),
+			'shipping_postcode'    => __( 'Shipping postcode', 'storesuite' ),
+			'shipping_country'     => __( 'Shipping country', 'storesuite' ),
+			'payment_method_title' => __( 'Payment method', 'storesuite' ),
+			'shipping_method'      => __( 'Shipping method', 'storesuite' ),
+			'items'                => __( 'Items', 'storesuite' ),
+			'item_count'           => __( 'Item count', 'storesuite' ),
+			'coupons'              => __( 'Coupons', 'storesuite' ),
+			'subtotal'             => __( 'Subtotal', 'storesuite' ),
+			'discount_total'       => __( 'Discount total', 'storesuite' ),
+			'shipping_total'       => __( 'Shipping total', 'storesuite' ),
+			'total_tax'            => __( 'Tax total', 'storesuite' ),
+			'total'                => __( 'Order total', 'storesuite' ),
+			'currency'             => __( 'Currency', 'storesuite' ),
+			'customer_note'        => __( 'Customer note', 'storesuite' ),
+			'created_via'          => __( 'Created via', 'storesuite' ),
+		);
+
+		/**
+		 * Filter the columns of the order export.
+		 *
+		 * An added column gets its value from `storesuite_order_export_column_{$column_id}`.
+		 *
+		 * @param array<string,string> $columns Column ID => header.
+		 */
+		return apply_filters( 'storesuite_order_export_default_columns', $columns );
+	}
+
+	/**
+	 * Load the current batch of orders.
+	 *
+	 * @return void
+	 */
+	public function prepare_data_to_export() {
+		$args = array(
+			'type'    => 'shop_order',
+			// The ID keeps orders of the same second in one order across batches.
+			'orderby' => array(
+				'date' => 'DESC',
+				'ID'   => 'DESC',
+			),
+		);
+
+		if ( $this->statuses_to_export ) {
+			$args['status'] = $this->statuses_to_export;
+		}
+
+		list( $from, $to ) = $this->created_between;
+		if ( null !== $from && null !== $to ) {
+			$args['date_created'] = $from . '...' . $to;
+		} elseif ( null !== $from ) {
+			$args['date_created'] = '>=' . $from;
+		} elseif ( null !== $to ) {
+			$args['date_created'] = '<=' . $to;
+		}
+
+		/**
+		 * Filter which orders are exported.
+		 *
+		 * @param array $args Arguments for wc_get_orders(), without the batch's own (`limit`, `page`, `paginate`).
+		 */
+		$args = apply_filters( 'storesuite_order_export_query_args', $args );
+
+		$orders = wc_get_orders(
+			array_merge(
+				$args,
+				array(
+					'limit'    => $this->get_limit(),
+					'page'     => $this->get_page(),
+					'paginate' => true,
+				)
+			)
+		);
+
+		$this->total_rows = $orders->total;
+		$this->row_data   = array_map( array( $this, 'get_order_row' ), $orders->orders );
+	}
+
+	/**
+	 * Build the row of an order.
+	 *
+	 * @param \WC_Order $order Order.
+	 * @return array<string,mixed> Column ID => value.
+	 */
+	protected function get_order_row( $order ) {
+		$row = array();
+		foreach ( array_keys( $this->get_column_names() ) as $column_id ) {
+			/**
+			 * Filter an order's value for one column.
+			 *
+			 * The dynamic part is the column ID, e.g. `storesuite_order_export_column_billing_city`.
+			 *
+			 * @param mixed     $value     Value, before it is made safe for a spreadsheet.
+			 * @param \WC_Order $order     Order.
+			 * @param string    $column_id Column ID.
+			 */
+			$row[ $column_id ] = apply_filters( "storesuite_order_export_column_{$column_id}", $this->get_column_value( $column_id, $order ), $order, $column_id );
+		}
+
+		/**
+		 * Filter the whole row of an order.
+		 *
+		 * @param array<string,mixed> $row   Column ID => value.
+		 * @param \WC_Order           $order Order.
+		 */
+		return apply_filters( 'storesuite_order_export_row_data', $row, $order );
+	}
+
+	/**
+	 * Get an order's value for a column.
+	 *
+	 * @param string    $column_id Column ID.
+	 * @param \WC_Order $order     Order.
+	 * @return mixed
+	 */
+	protected function get_column_value( $column_id, $order ) {
+		switch ( $column_id ) {
+			case 'order_id':
+				return $order->get_id();
+			case 'order_number':
+			case 'shipping_method':
+			case 'item_count':
+				// Worked out by WooCommerce, not stored: these take no context.
+				return $order->{"get_$column_id"}();
+			case 'customer_email':
+				return $order->get_billing_email( 'edit' );
+			case 'date_created':
+			case 'date_paid':
+			case 'date_completed':
+				$date = $order->{"get_$column_id"}( 'edit' );
+				return $date ? $date->date( 'Y-m-d H:i:s' ) : '';
+			case 'items':
+				return $this->implode_values( array_map( array( $this, 'describe_item' ), $order->get_items() ) );
+			case 'coupons':
+				return $this->implode_values( $order->get_coupon_codes() );
+			case 'subtotal':
+			case 'discount_total':
+			case 'shipping_total':
+			case 'total_tax':
+			case 'total':
+				return wc_format_decimal( $order->{"get_$column_id"}( 'edit' ), wc_get_price_decimals() );
+		}
+
+		return is_callable( array( $order, "get_$column_id" ) ) ? $order->{"get_$column_id"}( 'edit' ) : '';
+	}
+
+	/**
+	 * Describe a line item, e.g. `Blue Mug [MUG-1] × 2`.
+	 *
+	 * @param \WC_Order_Item_Product $item Line item.
+	 * @return string
+	 */
+	protected function describe_item( $item ) {
+		$product = $item->get_product();
+		$sku     = $product ? $product->get_sku() : '';
+
+		return $item->get_name() . ( '' !== $sku ? " [$sku]" : '' ) . ' × ' . $item->get_quantity();
+	}
+}

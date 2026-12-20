@@ -50,6 +50,7 @@ class ActivityLogger {
 		add_action( 'storesuite_order_created', array( $this, 'on_order_created' ), 10, 1 );
 		add_action( 'storesuite_order_updated', array( $this, 'on_order_updated' ), 10, 1 );
 		add_action( 'storesuite_order_deleted', array( $this, 'on_order_deleted' ), 10, 1 );
+		add_action( 'storesuite_orders_exported', array( $this, 'on_orders_exported' ), 10, 1 );
 		add_action( 'woocommerce_order_refunded', array( $this, 'on_order_refunded' ), 10, 2 );
 
 		// Employee lifecycle.
@@ -222,6 +223,7 @@ class ActivityLogger {
 			'order.delete'           => __( 'Order deleted', 'storesuite' ),
 			'order.refund'           => __( 'Order refunded', 'storesuite' ),
 			'order.status_change'    => __( 'Order status changed', 'storesuite' ),
+			'order.export'           => __( 'Orders exported', 'storesuite' ),
 			'employee.create'        => __( 'Team member added', 'storesuite' ),
 			'employee.update'        => __( 'Team member updated', 'storesuite' ),
 			'employee.status'        => __( 'Team member status changed', 'storesuite' ),
@@ -321,6 +323,15 @@ class ActivityLogger {
 	public function on_order_deleted( $order_id ) {
 		/* translators: %d: order ID. */
 		$this->log( 'order.delete', 'order', (int) $order_id, sprintf( __( 'deleted order #%d', 'storesuite' ), $order_id ) );
+	}
+
+	/**
+	 * @param int $count Number of orders in the file.
+	 * @return void
+	 */
+	public function on_orders_exported( $count ) {
+		/* translators: %s: number of orders. */
+		$this->log( 'order.export', 'order', 0, sprintf( _n( 'exported %s order to a CSV file', 'exported %s orders to a CSV file', (int) $count, 'storesuite' ), number_format_i18n( (int) $count ) ) );
 	}
 
 	/**
