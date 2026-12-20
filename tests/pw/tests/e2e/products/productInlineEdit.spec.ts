@@ -130,7 +130,7 @@ test.describe( 'as a store owner', () => {
 
 		await list.skuCell.click();
 		await list.sku.fill( 'NOT-SAVED' );
-		await page.getByRole( 'columnheader', { name: 'Name', exact: true } ).click();
+		await page.getByRole( 'columnheader', { name: 'Category', exact: true } ).click();
 		await expect( list.sku ).toHaveCount( 0 );
 		await expect( list.skuCell ).toHaveText( '–' );
 
