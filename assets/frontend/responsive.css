@@ -94,7 +94,7 @@
 	.storesuite-dashboard-braedcrumb,
 	.storesuite-table-header-part .storesuite-export-toggle .storesuite-button-label,
 	.storesuite-orders-title-actions .storesuite-export-toggle .storesuite-button-label,
-	.storesuite-table-header-part .storesuite-column-manager-toggle .storesuite-button-label,
+	.storesuite-table-header-part .storesuite-toolbar-menu-toggle .storesuite-button-label,
 	.storesuite-table-header-part .storesuite-filter-toggle .storesuite-button-label,
 	.storesuite-ai-bundle-prefix,
 	.storesuite-list-table thead,
@@ -110,7 +110,7 @@
 
 	.storesuite-table-header-part .storesuite-export-toggle svg,
 	.storesuite-orders-title-actions .storesuite-export-toggle svg,
-	.storesuite-table-header-part .storesuite-column-manager-toggle svg,
+	.storesuite-table-header-part .storesuite-toolbar-menu-toggle svg,
 	.storesuite-filter-toggle svg {
 		margin-right: 0;
 	}
@@ -122,7 +122,7 @@
 	}
 
 	.storesuite-table-header-part .storesuite-export-toggle,
-	.storesuite-table-header-part .storesuite-column-manager-toggle,
+	.storesuite-table-header-part .storesuite-toolbar-menu-toggle,
 	.storesuite-table-header-part .storesuite-filter-toggle,
 	.storesuite-orders-title-actions .storesuite-export-toggle,
 	.storesuite-orders-title-actions .storesuite-filter-toggle {
@@ -978,7 +978,7 @@
 
 	.storesuite-table-header-part .storesuite-export-toggle .storesuite-button-label,
 	.storesuite-orders-title-actions .storesuite-export-toggle .storesuite-button-label,
-	.storesuite-table-header-part .storesuite-column-manager-toggle .storesuite-button-label,
+	.storesuite-table-header-part .storesuite-toolbar-menu-toggle .storesuite-button-label,
 	.storesuite-table-header-part .storesuite-filter-toggle .storesuite-button-label,
 	.storesuite-toolbar-add,
 	.storesuite-dashboard-title-wrapper:has( .storesuite-title-action ) .storesuite-dashboard-braedcrumb {
@@ -992,13 +992,13 @@
 
 	.storesuite-table-header-part .storesuite-export-toggle svg,
 	.storesuite-orders-title-actions .storesuite-export-toggle svg,
-	.storesuite-table-header-part .storesuite-column-manager-toggle svg,
+	.storesuite-table-header-part .storesuite-toolbar-menu-toggle svg,
 	.storesuite-table-header-part .storesuite-filter-toggle svg {
 		margin-right: 0;
 	}
 
 	.storesuite-table-header-part .storesuite-export-toggle,
-	.storesuite-table-header-part .storesuite-column-manager-toggle,
+	.storesuite-table-header-part .storesuite-toolbar-menu-toggle,
 	.storesuite-table-header-part .storesuite-filter-toggle {
 		width: 45px;
 		height: 38px;

@@ -293,6 +293,7 @@ final class StoreSuite {
 		$this->container['storesuite_product_attribute_controller'] = new ProductAttribute\AttributeController();
 		$this->container['storesuite_list_actions']                = new ListTable\ListActions();
 		$this->container['storesuite_column_manager']              = new ListTable\ColumnManager();
+		$this->container['storesuite_saved_filters']               = new ListTable\SavedFilters();
 		$this->container['storesuite_product_bulk_edit']           = new Product\ProductBulkEdit();
 		$this->container['storesuite_product_quick_edit']          = new Product\ProductQuickEdit();
 		$this->container['storesuite_product_inline_edit']         = new Product\ProductInlineEdit();
