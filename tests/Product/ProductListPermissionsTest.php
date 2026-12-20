@@ -63,6 +63,7 @@ class ProductListPermissionsTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'type="checkbox"', $html, 'No row checkboxes without a bulk action.' );
 		$this->assertStringNotContainsString( 'storesuite-item-inline-edit', $html, 'No Quick edit.' );
 		$this->assertStringNotContainsString( 'storesuite-delete-product', $html, 'No Delete.' );
+		$this->assertStringNotContainsString( 'storesuite-duplicate-item', $html, 'No Duplicate.' );
 		$this->assertStringNotContainsString( '<option value="edit">', $html, 'No bulk edit.' );
 		$this->assertStringNotContainsString( '<option value="trash">', $html, 'No bulk trash.' );
 		$this->assertStringNotContainsString( storesuite_get_navigation_url( 'edit-product' ) . $this->product_id, $html, 'No link to the edit form.' );
@@ -80,6 +81,7 @@ class ProductListPermissionsTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '<option value="edit">', $html );
 		$this->assertStringContainsString( esc_url( storesuite_get_navigation_url( 'edit-product' ) . $this->product_id ), $html );
 		$this->assertStringNotContainsString( 'storesuite-delete-product', $html );
+		$this->assertStringNotContainsString( 'storesuite-duplicate-item', $html );
 		$this->assertStringNotContainsString( 'storesuite-toolbar-add', $html );
 
 		$this->sign_in_as_staff( 'products.view', 'products.delete' );
@@ -92,6 +94,7 @@ class ProductListPermissionsTest extends WP_UnitTestCase {
 		$html = $this->render_list();
 		$this->assertStringContainsString( 'storesuite-toolbar-add', $html );
 		$this->assertStringContainsString( 'storesuite-import-link', $html );
+		$this->assertMatchesRegularExpression( '#<button[^>]*storesuite-duplicate-item[^>]*data-object="product"[^>]*data-id="' . $this->product_id . '"[^>]*>Duplicate</button>#', $html );
 		$this->assertStringNotContainsString( 'storesuite-export-toggle', $html );
 
 		$this->sign_in_as_staff( 'products.view', 'products.export' );

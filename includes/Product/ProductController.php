@@ -21,6 +21,7 @@ class ProductController {
 		add_action( 'wp_ajax_storesuite_add_product_action', array( $this, 'handle_add_product' ) );
 		add_action( 'wp_ajax_storesuite_edit_product_action', array( $this, 'handle_edit_product' ) );
 		add_action( 'wp_ajax_storesuite_delete_product', array( $this, 'handle_delete_product' ) );
+		add_action( 'wp_ajax_storesuite_duplicate_product', array( $this, 'handle_duplicate_product' ) );
 	}
 	/**
 	 * Load the new product template.
@@ -226,6 +227,33 @@ class ProductController {
 		do_action( 'storesuite_product_deleted', $product_id );
 
 		wp_send_json_success( array( 'message' => __( 'Product successfully deleted', 'storesuite' ) ) );
+	}
+
+	/**
+	 * Handle the AJAX request for duplicating a product as a draft.
+	 */
+	public function handle_duplicate_product() {
+		storesuite_ajax_require( 'products', 'create' );
+
+		if ( ! isset( $_POST['storesuite_duplicate_product_nonce'] ) || ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['storesuite_duplicate_product_nonce'] ) ), '_storesuite_duplicate_product_' ) ) {
+			wp_send_json_error( array( 'error' => __( 'Nonce verification failed', 'storesuite' ) ) );
+		}
+
+		$copy_id = ( new ProductManager() )->duplicate_product( isset( $_POST['id'] ) ? absint( $_POST['id'] ) : 0 );
+
+		if ( is_wp_error( $copy_id ) ) {
+			wp_send_json_error( array( 'error' => $copy_id->get_error_message() ) );
+		}
+
+		wp_send_json_success(
+			array(
+				'message'  => __( 'Product successfully duplicated', 'storesuite' ),
+				'id'       => $copy_id,
+				'edit_url' => storesuite_get_navigation_url( 'edit-product' ) . $copy_id,
+				// Products create alone does not open the edit page.
+				'can_edit' => storesuite_current_user_can( 'products', 'edit', $copy_id ),
+			)
+		);
 	}
 
 	/**
