@@ -24,6 +24,13 @@ class ModuleTest extends StoreSuiteAjaxTestCase {
 	use EditHistoryPage;
 
 	/**
+	 * What the Products list got back for the last edit.
+	 *
+	 * @var array
+	 */
+	private $edit_response;
+
+	/**
 	 * Start without the tables: activating creates them, inside each test as
 	 * temporary tables.
 	 */
@@ -67,6 +74,7 @@ class ModuleTest extends StoreSuiteAjaxTestCase {
 			)
 		);
 		$this->assertTrue( $response['success'], wp_json_encode( $response ) );
+		$this->edit_response = $response['data'];
 
 		return $product_id;
 	}
@@ -86,6 +94,8 @@ class ModuleTest extends StoreSuiteAjaxTestCase {
 		$product_id = $this->edit_status_inline( 'Beanie', 'draft' );
 
 		$this->assertSame( 'draft', get_post_status( $product_id ), 'The edit itself works as before.' );
+		$this->assertSame( array( 'message', 'row' ), array_keys( $this->edit_response ), 'No Undo is offered.' );
+		$this->assertFalse( has_action( 'wp_ajax_storesuite_undo_edit' ) );
 		$this->assertArrayNotHasKey( 'edit-history', ( new DashboardMenu() )->get_dashboard_menus() );
 		$this->assertArrayNotHasKey( 'history', Registry::areas() );
 		$this->assertArrayNotHasKey( 'endpoint:edit-history', PermissionList::all() );

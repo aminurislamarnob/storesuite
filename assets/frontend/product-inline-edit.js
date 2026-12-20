@@ -211,6 +211,12 @@
 			.done( function ( response ) {
 				if ( response && response.success && response.data.row ) {
 					replaceRow( response.data.row );
+					// With what `storesuite_dashboard_edit_response` added.
+					document.dispatchEvent(
+						new window.CustomEvent( 'storesuite:dashboard-edit', {
+							detail: response.data,
+						} )
+					);
 				} else {
 					fail( response );
 				}

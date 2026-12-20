@@ -90,7 +90,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 							<td data-title="<?php esc_attr_e( 'Who', 'storesuite' ); ?>"><?php echo esc_html( $storesuite_row['who'] ); ?></td>
 							<td data-title="<?php esc_attr_e( 'When', 'storesuite' ); ?>"><time datetime="<?php echo esc_attr( $storesuite_row['time'] ); ?>"><?php echo esc_html( $storesuite_row['when'] ); ?></time></td>
 							<?php if ( $storesuite_has_undo ) : ?>
-							<td class="text-right" data-title="<?php esc_attr_e( 'Actions', 'storesuite' ); ?>">
+							<td class="text-right storesuite-history-actions" data-title="<?php esc_attr_e( 'Actions', 'storesuite' ); ?>">
 								<?php if ( $storesuite_row['can_undo'] ) : ?>
 								<button type="button" class="my-storesuite-button my-storesuite-button-light storesuite-history-undo" data-entry-id="<?php echo esc_attr( (string) $storesuite_row['id'] ); ?>" aria-label="<?php /* translators: %s: name of a product or other record */ echo esc_attr( sprintf( __( 'Undo the edit of %s', 'storesuite' ), $storesuite_row['summary'] ) ); ?>"><?php esc_html_e( 'Undo', 'storesuite' ); ?></button>
 								<?php endif; ?>

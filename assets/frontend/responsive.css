@@ -378,6 +378,10 @@
 		border-top: 0 !important;
 	}
 
+	.storesuite-history-table tr.storesuite-list-row td.storesuite-history-actions:not(:has(button)) {
+		display: none;
+	}
+
 	.storesuite-list-table tr.storesuite-list-row td[data-title]::before,
 	.woocommerce-table--order-downloads tbody tr td[data-title]::before {
 		content: attr( data-title );

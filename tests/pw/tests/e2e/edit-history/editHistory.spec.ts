@@ -1,15 +1,16 @@
 import { randomUUID } from 'node:crypto';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { test, expect } from '../../../utils/test';
 import { MANAGER_STATE, STAFF_STATES } from '../../../utils/authStates';
-import { adminAuth, apiContext, createProductViaApi } from '../../../utils/apiUtils';
+import { adminAuth, apiContext, createProductViaApi, parseJson } from '../../../utils/apiUtils';
 import { dashboardPath } from '../../../utils/testData';
 import { listRow } from '../../../utils/listRows';
 
 /**
- * The History page of the Edit History module: an edit made in place on the
- * Products list is listed with its old and new value. Each test works on a
- * product of its own.
+ * The Edit History module: an edit made in place on the Products list is
+ * listed on the History page with its old and new value, and can be undone
+ * from its confirmation or from that page. Each test works on a product of
+ * its own.
  */
 
 let productId: number;
@@ -36,8 +37,72 @@ async function draftInline( page: Page ) {
 	await expect( row.locator( 'td[data-title="Status"]' ) ).toHaveText( 'Draft' );
 }
 
+/** The stored status of the test product, read through the WooCommerce REST API. */
+async function storedStatus() {
+	const api = await apiContext( adminAuth() );
+	const { status } = await parseJson< { status: string } >( await api.get( `/wp-json/wc/v3/products/${ productId }` ) );
+	await api.dispose();
+	return status;
+}
+
+/** The confirmation toast in the corner. */
+function toast( page: Page, message: string ): Locator {
+	return page.getByRole( 'alert' ).filter( { hasText: message } );
+}
+
+/** Undo an entry of the History page and close the message with its result. */
+async function undoFromHistory( page: Page, entry: Locator, message: string ) {
+	await entry.getByRole( 'button', { name: `Undo the edit of ${ name }` } ).click();
+	const dialog = page.getByRole( 'dialog' );
+	await expect( dialog ).toContainText( 'Undo this edit?' );
+	await dialog.getByRole( 'button', { name: 'Undo' } ).click();
+	await expect( dialog ).toContainText( message );
+	await Promise.all( [ page.waitForEvent( 'load' ), dialog.getByRole( 'button', { name: 'OK' } ).click() ] );
+}
+
 test.describe( 'as a store owner', () => {
 	test.use( { storageState: MANAGER_STATE } );
+
+	test( 'undoes an inline edit from its confirmation, in place', async ( { page } ) => {
+		await draftInline( page );
+		const row = listRow( page, name );
+		await row.getByRole( 'checkbox' ).check( { force: true } );
+		await page.evaluate( () => document.body.setAttribute( 'data-same-page', '' ) );
+
+		await toast( page, 'Product updated.' ).getByRole( 'button', { name: 'Undo' } ).click();
+
+		await expect( row.locator( 'td[data-title="Status"]' ) ).toHaveText( 'Online' );
+		await expect( row.getByRole( 'checkbox' ) ).toBeChecked();
+		await expect( toast( page, '1 change reverted, 0 skipped.' ) ).toBeVisible();
+		await expect( page.locator( 'body[data-same-page]' ) ).toHaveCount( 1 );
+		expect( await storedStatus() ).toBe( 'publish' );
+	} );
+
+	test( 'undoes an entry from the History page once', async ( { page } ) => {
+		await draftInline( page );
+		await page.goto( `${ dashboardPath }/edit-history/` );
+		await undoFromHistory( page, listRow( page, name ), '1 change reverted, 0 skipped.' );
+
+		const entries = listRow( page, name );
+		await expect( entries ).toHaveCount( 2 );
+		await expect( entries.nth( 0 ).locator( '.storesuite-badge' ) ).toHaveText( [ 'Undo' ] );
+		await expect( entries.nth( 1 ).locator( '.storesuite-badge' ) ).toHaveText( [ 'Inline edit', 'Undone' ] );
+		await expect( entries.nth( 1 ).getByRole( 'button' ) ).toHaveCount( 0 );
+		expect( await storedStatus() ).toBe( 'publish' );
+	} );
+
+	test( 'keeps a value that was changed again since', async ( { page } ) => {
+		await draftInline( page );
+		const api = await apiContext( adminAuth() );
+		await api.put( `/wp-json/wc/v3/products/${ productId }`, { data: { status: 'private' } } );
+		await api.dispose();
+
+		await page.goto( `${ dashboardPath }/edit-history/` );
+		await undoFromHistory( page, listRow( page, name ), '0 changes reverted, 1 skipped.' );
+
+		await expect( listRow( page, name ) ).toHaveCount( 1 );
+		expect( await storedStatus() ).toBe( 'private' );
+	} );
 
 	test( 'finds an inline edit on the History page and opens its values', async ( { page } ) => {
 		await draftInline( page );
@@ -78,5 +143,20 @@ test.describe( 'as Read Only staff', () => {
 		await entry.getByText( '1 change: Status' ).click();
 		await expect( entry.getByRole( 'listitem' ) ).toBeVisible();
 		await expect( entry.getByRole( 'link' ) ).toHaveCount( 0 );
+		await expect( entry.getByRole( 'button', { name: /Undo/ } ) ).toHaveCount( 0 );
+	} );
+} );
+
+test.describe( 'as Product Editor staff', () => {
+	test.use( { storageState: STAFF_STATES.productEditor } );
+
+	test( 'undoes their own edit without seeing the history', async ( { page } ) => {
+		await draftInline( page );
+		await toast( page, 'Product updated.' ).getByRole( 'button', { name: 'Undo' } ).click();
+		await expect( toast( page, '1 change reverted, 0 skipped.' ) ).toBeVisible();
+		expect( await storedStatus() ).toBe( 'publish' );
+
+		await page.goto( `${ dashboardPath }/edit-history/` );
+		await expect( page.getByText( 'Permission denied' ) ).toBeVisible();
 	} );
 } );

@@ -745,4 +745,94 @@ class UndoTest extends StoreSuiteAjaxTestCase {
 
 		$this->assertArrayNotHasKey( 'rows', $this->undo( $this->edit_cell( $product_id, 'sku', 'TOTE-003' ) )['data'] );
 	}
+
+	/**
+	 * Turn products into drafts in one edit, as a bulk action does.
+	 *
+	 * @param int[] $product_ids Product IDs.
+	 * @return int Entry ID.
+	 */
+	private function draft_together( array $product_ids ) {
+		do_action( 'storesuite_before_dashboard_edit', 'inline_edit', 'product', $product_ids );
+		foreach ( $product_ids as $product_id ) {
+			$this->change_product(
+				$product_id,
+				static function ( $product ) {
+					$product->set_status( 'draft' );
+					$product->set_featured( true );
+				}
+			);
+		}
+		do_action( 'storesuite_after_dashboard_edit', 'inline_edit', 'product', $product_ids );
+
+		return (int) $this->history_entries()[0]['undo'];
+	}
+
+	public function test_an_edit_of_several_products_is_undone_as_one() {
+		$tote   = $this->product();
+		$hoodie = $this->product( 'Hoodie', 'HOOD-001' );
+		$mug    = $this->product( 'Mug', 'MUG-001' );
+
+		$entry_id = $this->draft_together( array( $tote, $hoodie, $mug ) );
+		wp_delete_post( $tote, true );
+		$this->edit_cell( $hoodie, 'status', 'private' );
+		$response = $this->undo( $entry_id, array( 'rows' => '1' ) );
+
+		$this->assertStringStartsWith( '3 changes reverted, 3 skipped.', $response['data']['message'] );
+		$this->assertCount( 2, $response['data']['rows'] );
+		$this->assertSame( array( 'private', 'publish' ), array( get_post_status( $hoodie ), get_post_status( $mug ) ) );
+
+		$undo = $this->history_entries()[0];
+		$this->assertSame( 'Hoodie and 1 more', $undo['summary'] );
+		$this->assertSame(
+			array(
+				array( 'Hoodie', 'Featured', 'Yes', 'No' ),
+				array( 'Mug', 'Status', 'Draft', 'Online' ),
+				array( 'Mug', 'Featured', 'Yes', 'No' ),
+			),
+			$undo['changes']
+		);
+	}
+
+	public function test_a_product_the_user_may_not_edit_is_skipped() {
+		$tote     = $this->product();
+		$mug      = $this->product( 'Mug', 'MUG-001' );
+		$entry_id = $this->draft_together( array( $tote, $mug ) );
+
+		$this->sign_in_as_staff( 'history.view', 'products.view', 'products.edit' );
+		add_filter(
+			'storesuite_user_can',
+			static function ( $allowed, $area, $action, $user_id, $object_id ) use ( $mug ) {
+				return $allowed && $object_id !== $mug;
+			},
+			10,
+			5
+		);
+
+		$this->assertSame( 2, $this->undo( $entry_id )['data']['skipped'] );
+		$this->assertSame( array( 'publish', 'draft' ), array( get_post_status( $tote ), get_post_status( $mug ) ) );
+	}
+
+	public function test_undo_is_not_offered_to_a_user_who_may_not_undo() {
+		$product_id = $this->product();
+		$this->sign_in_as_staff( 'products.edit' );
+		add_action(
+			'storesuite_after_dashboard_edit',
+			static function () {
+				add_filter( 'storesuite_user_can', '__return_false' );
+			}
+		);
+
+		$response = $this->do_ajax(
+			'storesuite_product_inline_edit',
+			array(
+				'product_id' => $product_id,
+				'field'      => 'status',
+				'value'      => 'draft',
+			)
+		);
+
+		$this->assertTrue( $response['success'], wp_json_encode( $response ) );
+		$this->assertArrayNotHasKey( 'undo', $response['data'] );
+	}
 }
