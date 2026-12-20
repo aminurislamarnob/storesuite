@@ -12,6 +12,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+use PluginizeLab\StoreSuite\Product\ProductInlineEdit;
+
 $storesuite_can_edit   = storesuite_current_user_can( 'products', 'edit', $product_id );
 $storesuite_can_delete = storesuite_current_user_can( 'products', 'delete', $product_id );
 $storesuite_has_bulk   = $storesuite_can_edit || $storesuite_can_delete || storesuite_current_user_can( 'products', 'export' );
@@ -23,6 +25,25 @@ $storesuite_wfm_thumb = get_the_post_thumbnail_url( $product_id, 'thumbnail' );
 if ( empty( $storesuite_wfm_thumb ) ) {
 	$storesuite_wfm_thumb = wc_placeholder_img_src( 'thumbnail' );
 }
+
+// The cells that open for editing in place, and the value each starts from.
+$storesuite_inline_values = $storesuite_can_edit ? ProductInlineEdit::editable_values( $product ) : array();
+$storesuite_inline_button = static function ( $field, $label ) use ( $product_id, $storesuite_inline_values ) {
+	if ( ! array_key_exists( $field, $storesuite_inline_values ) ) {
+		return;
+	}
+
+	storesuite_get_template_part(
+		'products/inline-edit-button',
+		'',
+		array(
+			'product_id' => $product_id,
+			'field'      => $field,
+			'value'      => $storesuite_inline_values[ $field ],
+			'label'      => sprintf( $label, get_the_title( $product_id ) ),
+		)
+	);
+};
 ?>
 <tr class="single-product-item storesuite-list-row" id="product-row-<?php echo esc_attr( (string) $product_id ); ?>">
 	<?php if ( $storesuite_has_bulk ) : ?>
@@ -51,6 +72,10 @@ if ( empty( $storesuite_wfm_thumb ) ) {
 		<span class="storesuite-badge storesuite-badge-<?php echo esc_attr( storesuite_get_post_status_class( get_post_status( $product_id ) ) ); ?>">
 			<?php echo esc_html( storesuite_get_post_status( get_post_status( $product_id ) ) ); ?>
 		</span>
+		<?php
+		/* translators: %s: product name. */
+		$storesuite_inline_button( 'status', __( 'Edit status of %s', 'storesuite' ) );
+		?>
 	</td>
 	<td data-title="<?php esc_attr_e( 'SKU', 'storesuite' ); ?>">
 		<?php
@@ -59,6 +84,9 @@ if ( empty( $storesuite_wfm_thumb ) ) {
 		} else {
 			echo '<span class="no-sku">&ndash;</span>';
 		}
+
+		/* translators: %s: product name. */
+		$storesuite_inline_button( 'sku', __( 'Edit SKU of %s', 'storesuite' ) );
 		?>
 	</td>
 	<td data-title="<?php esc_attr_e( 'Stock', 'storesuite' ); ?>">

@@ -7,6 +7,7 @@
 
 namespace PluginizeLab\StoreSuite\Tests\Product;
 
+use PluginizeLab\StoreSuite\Assets;
 use PluginizeLab\StoreSuite\Product\ProductHooks;
 use PluginizeLab\StoreSuite\Test\StoreSuiteFixtures;
 use WP_UnitTestCase;
@@ -101,6 +102,100 @@ class ProductListPermissionsTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( '<option value="export">', $html );
 		$this->assertStringContainsString( 'cb-select-all-products', $html );
 		$this->assertStringContainsString( 'name="bulk_product_ids[]"', $html );
+	}
+
+	/**
+	 * The cells of the product's row that open for editing in place.
+	 *
+	 * @return array<string,mixed> Field => the value the editor starts from.
+	 */
+	private function editable_cells() {
+		$cells = array();
+		$html  = new \WP_HTML_Tag_Processor( $this->render_list() );
+		while ( $html->next_tag( array( 'class_name' => 'storesuite-inline-edit-button' ) ) ) {
+			$this->assertSame( (string) $this->product_id, $html->get_attribute( 'data-product-id' ) );
+			$cells[ $html->get_attribute( 'data-inline-field' ) ] = json_decode( $html->get_attribute( 'data-inline-value' ), true );
+		}
+
+		return $cells;
+	}
+
+	public function test_cells_open_for_editing_only_with_edit() {
+		$product = wc_get_product( $this->product_id );
+		$product->set_sku( '0012"' );
+		$product->save();
+
+		$this->sign_in_as_staff( 'products.view', 'products.create', 'products.delete', 'products.export' );
+		$this->assertSame( array(), $this->editable_cells() );
+
+		$this->sign_in_as_staff( 'products.view', 'products.edit' );
+		$cells = $this->editable_cells();
+		$this->assertSame( 'publish', $cells['status'] );
+		$this->assertSame( '0012"', $cells['sku'] );
+	}
+
+	public function test_a_scheduled_products_status_does_not_open_for_editing() {
+		$product = wc_get_product( $this->product_id );
+		$product->set_status( 'future' );
+		$product->set_date_created( time() + WEEK_IN_SECONDS );
+		$product->save();
+
+		$this->sign_in_as_staff( 'products.view', 'products.edit' );
+		$this->assertSame( array( 'sku' => '' ), $this->editable_cells() );
+	}
+
+	public function test_the_sku_does_not_open_for_editing_while_skus_are_off() {
+		add_filter( 'wc_product_sku_enabled', '__return_false' );
+
+		$this->sign_in_as_staff( 'products.view', 'products.edit' );
+		$this->assertSame( array( 'status' => 'publish' ), $this->editable_cells() );
+	}
+
+	/**
+	 * What the Products page hands the cell editor, or null when the page
+	 * does not load it.
+	 *
+	 * @return array|null
+	 */
+	private function editor_config() {
+		global $wp;
+
+		// Scripts outlive a test: start from a fresh registration.
+		wp_dequeue_script( 'storesuite_product_inline_edit_script' );
+		wp_deregister_script( 'storesuite_product_inline_edit_script' );
+		$assets = new Assets();
+		$assets->register_all_scripts();
+
+		$wp->query_vars['products'] = '';
+		$assets->enqueue_front_scripts();
+		unset( $wp->query_vars['products'] );
+
+		if ( ! wp_script_is( 'storesuite_product_inline_edit_script' ) ) {
+			return null;
+		}
+
+		$data = wp_scripts()->get_data( 'storesuite_product_inline_edit_script', 'data' );
+
+		return json_decode( rtrim( substr( $data, strpos( $data, '{' ) ), ';' ), true );
+	}
+
+	public function test_the_cell_editor_loads_only_with_edit_and_offers_the_allowed_statuses() {
+		$this->go_to( get_permalink( $this->create_dashboard_page() ) );
+		storesuite_is_dashboard_page( true );
+
+		$this->sign_in_as_staff( 'products.view', 'products.delete' );
+		$this->assertNull( $this->editor_config() );
+
+		$this->sign_in_as_staff( 'products.view', 'products.edit' );
+		$this->assertSame(
+			array(
+				'publish' => 'Online',
+				'draft'   => 'Draft',
+				'pending' => 'Pending Review',
+				'private' => 'Private',
+			),
+			$this->editor_config()['statuses']
+		);
 	}
 
 	public function test_the_title_add_button_needs_add() {

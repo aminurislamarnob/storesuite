@@ -430,6 +430,28 @@ class ActivityLoggerTest extends StoreSuiteAjaxTestCase {
 		}
 	}
 
+	public function test_an_inline_edit_is_recorded_once_as_a_product_update() {
+		$product = self::factory()->product->create( array( 'name' => 'Blue Mug' ) )->get_id();
+		$staff   = $this->sign_in_as_staff( 'products.view', 'products.edit' );
+		$edit    = function ( $field, $value ) use ( $product ) {
+			return $this->do_ajax(
+				'storesuite_product_inline_edit',
+				array(
+					'product_id' => $product,
+					'field'      => $field,
+					'value'      => $value,
+				)
+			);
+		};
+
+		$this->assertFalse( $edit( 'status', 'trash' )['success'] );
+		$this->assertSame( array(), $this->entries(), 'A refused edit is not recorded.' );
+
+		$this->assertTrue( $edit( 'sku', 'MUG-7' )['success'] );
+		$this->assertSame( array( array( 'product.update', $staff, sprintf( 'updated product "Blue Mug" (#%d)', $product ) ) ), $this->entries() );
+		$this->assertSame( 'Product updated', ActivityLogger::action_labels()['product.update'] );
+	}
+
 	public function test_product_deletes_are_recorded_by_whoever_made_them() {
 		$single = self::factory()->product->create( array( 'name' => 'Blue Mug' ) )->get_id();
 		$bulk   = self::factory()->product->create( array( 'name' => 'Red Mug' ) )->get_id();

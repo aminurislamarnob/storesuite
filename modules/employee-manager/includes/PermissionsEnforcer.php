@@ -311,6 +311,7 @@ class PermissionsEnforcer {
 			'storesuite_delete_product'              => 'products',
 			'storesuite_product_quick_edit'          => 'products',
 			'storesuite_get_product_quick_edit_form' => 'products',
+			'storesuite_product_inline_edit'         => 'products',
 			'storesuite_bulk_edit_products'          => 'products',
 			'storesuite_bulk_trash_products'         => 'products',
 			'storesuite_product_export'              => 'products',

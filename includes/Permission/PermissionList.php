@@ -123,6 +123,7 @@ class PermissionList {
 			'storesuite_delete_product'              => 'products.delete',
 			'storesuite_get_product_quick_edit_form' => 'products.edit',
 			'storesuite_product_quick_edit'          => 'products.edit',
+			'storesuite_product_inline_edit'         => 'products.edit',
 			'storesuite_bulk_edit_products'          => 'products.edit',
 			'storesuite_bulk_trash_products'         => 'products.delete',
 			'storesuite_load_variations'             => 'products.edit',
