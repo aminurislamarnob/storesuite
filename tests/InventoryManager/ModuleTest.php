@@ -9,6 +9,7 @@
 
 namespace PluginizeLab\StoreSuite\Tests\InventoryManager;
 
+use PluginizeLab\StoreSuite\Module\ScheduledActions;
 use PluginizeLab\StoreSuite\Modules\InventoryManager\Emails\Manager as EmailManager;
 use PluginizeLab\StoreSuite\Modules\InventoryManager\Installer;
 use PluginizeLab\StoreSuite\Modules\InventoryManager\Module;
@@ -265,7 +266,7 @@ class ModuleTest extends WP_UnitTestCase {
 		$this->assertFalse( wp_next_scheduled( EmailManager::DIGEST_HOOK ) );
 	}
 
-	public function test_cancel_actions_via_sql_cancels_matching_hook_and_group_only() {
+	public function test_cancel_via_sql_cancels_matching_hook_and_group_only() {
 		if ( ! function_exists( 'as_schedule_recurring_action' ) || ! class_exists( 'ActionScheduler', false ) || ! \ActionScheduler::is_initialized() ) {
 			$this->markTestSkipped( 'Action Scheduler is required to test the SQL action-cancellation fallback.' );
 		}
@@ -275,7 +276,7 @@ class ModuleTest extends WP_UnitTestCase {
 		as_schedule_recurring_action( time() + HOUR_IN_SECONDS, DAY_IN_SECONDS, EmailManager::DIGEST_HOOK, array(), 'other-group', true );
 
 		try {
-			EmailManager::cancel_actions_via_sql( EmailManager::DIGEST_HOOK, EmailManager::AS_GROUP );
+			ScheduledActions::cancel_via_sql( EmailManager::DIGEST_HOOK, EmailManager::AS_GROUP );
 
 			$this->assertFalse( as_next_scheduled_action( EmailManager::DIGEST_HOOK, array(), EmailManager::AS_GROUP ) );
 			$this->assertNotFalse( as_next_scheduled_action( 'storesuite_unrelated_sql_test_hook', array(), EmailManager::AS_GROUP ) );
