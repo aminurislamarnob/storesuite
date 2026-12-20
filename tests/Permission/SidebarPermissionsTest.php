@@ -95,6 +95,15 @@ class SidebarPermissionsTest extends WP_UnitTestCase {
 		$this->assertNotContains( 'Ratings by product', $titles );
 	}
 
+	public function test_history_shows_only_with_history_view_while_the_module_runs() {
+		$this->assertNotContains( 'History', $this->titles( $this->sidebar_for( array( 'storesuite_history_view' ) ) ), 'No History item while the module is off.' );
+
+		( require STORESUITE_DIR . '/modules/edit-history/module.php' )->boot();
+
+		$this->assertContains( 'History', $this->titles( $this->sidebar_for( array( 'storesuite_history_view' ) ) ) );
+		$this->assertNotContains( 'History', $this->titles( $this->sidebar_for( array( 'storesuite_products_view' ) ) ) );
+	}
+
 	/**
 	 * Add a comment to a post.
 	 *

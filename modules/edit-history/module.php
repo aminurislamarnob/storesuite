@@ -1,0 +1,24 @@
+<?php
+/**
+ * Module Name: Edit History
+ * Description: Record the old and new value of each field changed by inline and bulk edits, and list them on a History page.
+ * Version: 1.0.0
+ * Author: StoreSuite
+ *
+ * @package StoreSuite
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+require_once __DIR__ . '/includes/Installer.php';
+require_once __DIR__ . '/includes/TrackedObject.php';
+require_once __DIR__ . '/includes/ProductFields.php';
+require_once __DIR__ . '/includes/ObjectTypes.php';
+require_once __DIR__ . '/includes/EntryRepository.php';
+require_once __DIR__ . '/includes/Recorder.php';
+require_once __DIR__ . '/includes/HistoryPage.php';
+require_once __DIR__ . '/includes/Module.php';
+
+return new \PluginizeLab\StoreSuite\Modules\EditHistory\Module( __FILE__ );

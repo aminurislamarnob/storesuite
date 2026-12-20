@@ -370,7 +370,8 @@
 		border-top: 0;
 	}
 
-	.my-storesuite-attributes-table tbody tr td:first-child {
+	.my-storesuite-attributes-table tbody tr td:first-child,
+	.storesuite-history-table tbody tr td:first-child {
 		border-top: 0 !important;
 	}
 

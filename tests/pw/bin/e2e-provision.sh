@@ -34,6 +34,7 @@ $WP_CLI eval 'if ( ! pluginizelab_storesuite()->modules->activate( "inventory-ma
 $WP_CLI eval 'if ( ! pluginizelab_storesuite()->modules->activate( "customers" ) ) { WP_CLI::error( "Customer CRM could not be activated." ); }'
 $WP_CLI eval 'if ( ! pluginizelab_storesuite()->modules->activate( "employee-manager" ) ) { WP_CLI::error( "Employee Manager could not be activated." ); }'
 $WP_CLI eval 'if ( ! pluginizelab_storesuite()->modules->activate( "product-reviews" ) ) { WP_CLI::error( "Product Reviews could not be activated." ); }'
+$WP_CLI eval 'if ( ! pluginizelab_storesuite()->modules->activate( "edit-history" ) ) { WP_CLI::error( "Edit History could not be activated." ); }'
 # Optional: the ACF integration spec skips itself when the plugin is absent.
 $WP_CLI plugin activate advanced-custom-fields || echo "ACF not installed; skipping."
 # Optional: the shipment tracking spec skips itself when the plugin is absent.
