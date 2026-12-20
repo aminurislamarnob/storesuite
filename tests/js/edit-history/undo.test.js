@@ -270,8 +270,7 @@ it( 'offers Undo in the dialog of a bulk edit and shows what it did there', asyn
 		data: {
 			reverted: 2,
 			skipped: 0,
-			message:
-				'2 changes reverted. Other fields are not covered.',
+			message: '2 changes reverted. Other fields are not covered.',
 		},
 	} );
 

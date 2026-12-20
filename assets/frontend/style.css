@@ -892,6 +892,7 @@ form.storesuite-filters-form .row {
   gap: 8px;
   padding: 8px 15px;
   font-size: 14px;
+  line-height: inherit;
   text-align: left;
   white-space: nowrap;
   color: var(--storesuite-text-color);
@@ -1015,6 +1016,11 @@ form.storesuite-filters-form .row {
 .storesuite-badge.storesuite-badge-info{
   background-color: rgb(224 231 255);
   color: rgb(99 102 241);
+}
+
+/* Also while the editor of another cell takes the room. */
+.storesuite-list-table .storesuite-badge {
+  white-space: nowrap;
 }
 
 /* Products list: cells edited in place. */
@@ -6188,7 +6194,7 @@ form.storesuite-dashboard-date-range-form button.my-storesuite-button.storesuite
   margin: 1rem 0 0.5rem;
   font-size: 0.95rem;
   font-weight: 600;
-  color: #1f2937;
+  color: var(--storesuite-text-black);
 }
 
 .storesuite-product-bulk-edit-scroll .storesuite-product-bulk-edit-core .storesuite-form-group > .storesuite-form-label,
@@ -6196,7 +6202,7 @@ form.storesuite-dashboard-date-range-form button.my-storesuite-button.storesuite
   display: block;
   margin-bottom: 6px;
   font-weight: 500;
-  color: #495057;
+  color: var(--storesuite-text-color);
   font-size: 14px;
 }
 
