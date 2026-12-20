@@ -27,6 +27,7 @@ use PluginizeLab\StoreSuite\Modules\ProductReviews\ReviewRepository;
 use PluginizeLab\StoreSuite\Modules\ProductReviews\Settings as ReviewSettings;
 use PluginizeLab\StoreSuite\Notification\NotificationHooks;
 use PluginizeLab\StoreSuite\Notification\NotificationInstaller;
+use PluginizeLab\StoreSuite\Order\OrderExportController;
 use PluginizeLab\StoreSuite\Product\ProductExportController;
 use WP_UnitTestCase;
 
@@ -215,6 +216,12 @@ class UninstallTest extends WP_UnitTestCase {
 			file_put_contents( $file, 'ID,Name' );
 		}
 		update_user_meta( $user_id, ProductExportController::PENDING_EXPORT_META, array( 'filename' => basename( $export_file ) ) );
+		$order_export_file = str_replace( 'product-export', 'order-export', $export_file );
+		$owner_order_file  = str_replace( 'product-export', 'order-export', $owner_file );
+		foreach ( array( $order_export_file, $order_export_file . '.headers', $owner_order_file ) as $file ) {
+			file_put_contents( $file, 'Order ID' );
+		}
+		update_user_meta( $user_id, OrderExportController::PENDING_EXPORT_META, array( 'filename' => basename( $order_export_file ) ) );
 		update_comment_meta( $comment_id, ReviewRepository::STORE_REPLY_META, '1' );
 		$this->seed_all_schedules();
 
@@ -270,9 +277,14 @@ class UninstallTest extends WP_UnitTestCase {
 			$this->assertFileDoesNotExist( $export_file );
 			$this->assertFileDoesNotExist( $export_file . '.headers' );
 			$this->assertFileExists( $owner_file );
+			$this->assertSame( '', get_user_meta( $user_id, OrderExportController::PENDING_EXPORT_META, true ) );
+			$this->assertFileDoesNotExist( $order_export_file );
+			$this->assertFileDoesNotExist( $order_export_file . '.headers' );
+			$this->assertFileExists( $owner_order_file );
 			$this->assertSame( '', get_comment_meta( $comment_id, ReviewRepository::STORE_REPLY_META, true ) );
 		} finally {
 			array_map( 'wp_delete_file', array( $export_file, $export_file . '.headers', $owner_file ) );
+			array_map( 'wp_delete_file', array( $order_export_file, $order_export_file . '.headers', $owner_order_file ) );
 			delete_option( 'storesuiteXmyshop_keep' );
 			delete_option( 'unrelated_plugin_option' );
 			delete_option( 'storesuite_settings' );

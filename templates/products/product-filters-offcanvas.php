@@ -169,6 +169,40 @@ storesuite_get_template_part(
 					<input type="number" min="0" step="any" name="price_max" id="storesuite-filter-price-max" class="storesuite-form-control" value="<?php echo esc_attr( $current_filters['price_max'] ); ?>">
 				</div>
 			</div>
+
+			<!-- Sort -->
+			<div class="row g-2 align-items-end">
+				<div class="col-6 storesuite-form-group">
+					<label for="storesuite-filter-orderby"><?php esc_html_e( 'Sort by', 'storesuite' ); ?></label>
+					<select name="orderby" id="storesuite-filter-orderby" class="storesuite-form-control">
+						<option value=""><?php esc_html_e( 'Default order', 'storesuite' ); ?></option>
+						<?php
+						$sort_columns = array(
+							'title' => __( 'Name', 'storesuite' ),
+							'date'  => __( 'Date created', 'storesuite' ),
+							'price' => __( 'Price', 'storesuite' ),
+							'sku'   => __( 'SKU', 'storesuite' ),
+							'stock' => __( 'Stock', 'storesuite' ),
+						);
+						foreach ( $sort_columns as $column_key => $column_label ) {
+							printf(
+								'<option value="%s" %s>%s</option>',
+								esc_attr( $column_key ),
+								selected( $current_filters['orderby'], $column_key, false ),
+								esc_html( $column_label )
+							);
+						}
+						?>
+					</select>
+				</div>
+				<div class="col-6 storesuite-form-group">
+					<label for="storesuite-filter-order"><?php esc_html_e( 'Sort direction', 'storesuite' ); ?></label>
+					<select name="order" id="storesuite-filter-order" class="storesuite-form-control">
+						<option value="asc" <?php selected( $current_filters['order'], 'asc' ); ?>><?php esc_html_e( 'Ascending', 'storesuite' ); ?></option>
+						<option value="desc" <?php selected( $current_filters['order'], 'desc' ); ?>><?php esc_html_e( 'Descending', 'storesuite' ); ?></option>
+					</select>
+				</div>
+			</div>
 			<?php
 		},
 	)

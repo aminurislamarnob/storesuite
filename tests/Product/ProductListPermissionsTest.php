@@ -146,14 +146,107 @@ class ProductListPermissionsTest extends WP_UnitTestCase {
 		$product->save();
 
 		$this->sign_in_as_staff( 'products.view', 'products.edit' );
-		$this->assertSame( array( 'sku' => '' ), $this->editable_cells() );
+		$cells = $this->editable_cells();
+		$this->assertArrayNotHasKey( 'status', $cells );
+		$this->assertArrayHasKey( 'sku', $cells );
 	}
 
 	public function test_the_sku_does_not_open_for_editing_while_skus_are_off() {
 		add_filter( 'wc_product_sku_enabled', '__return_false' );
 
 		$this->sign_in_as_staff( 'products.view', 'products.edit' );
-		$this->assertSame( array( 'status' => 'publish' ), $this->editable_cells() );
+		$cells = $this->editable_cells();
+		$this->assertArrayNotHasKey( 'sku', $cells );
+		$this->assertArrayHasKey( 'status', $cells );
+	}
+
+	/**
+	 * Products whose price is set on the product itself, or not.
+	 *
+	 * @return array<string,array{0:string,1:bool}>
+	 */
+	public function price_by_type() {
+		return array(
+			'simple'   => array( \WC_Product_Simple::class, true ),
+			'external' => array( \WC_Product_External::class, true ),
+			'variable' => array( \WC_Product_Variable::class, false ),
+			'grouped'  => array( \WC_Product_Grouped::class, false ),
+		);
+	}
+
+	/**
+	 * @dataProvider price_by_type
+	 *
+	 * @param string $type_class Product class.
+	 * @param bool   $opens      Whether the Price cell opens for editing.
+	 */
+	public function test_the_price_opens_for_editing_on_simple_and_external_products_only( $type_class, $opens ) {
+		wp_delete_post( $this->product_id, true );
+		$product = new $type_class();
+		$product->set_name( 'Blue Mug' );
+		$product->set_regular_price( '12.5' );
+		$product->set_sale_price( '10' );
+		$this->product_id = $product->save();
+
+		$this->sign_in_as_staff( 'products.view', 'products.edit' );
+		$cells = $this->editable_cells();
+
+		if ( $opens ) {
+			$this->assertSame(
+				array(
+					'regular_price' => '12.5',
+					'sale_price'    => '10',
+				),
+				$cells['price']
+			);
+		} else {
+			$this->assertArrayNotHasKey( 'price', $cells );
+		}
+	}
+
+	/**
+	 * Products, and how their Stock cell opens for editing.
+	 *
+	 * @return array<string,array{0:string,1:bool,2:string,3:array<string,string>}>
+	 */
+	public function stock_cell_by_product() {
+		return array(
+			'simple, managed'                => array( \WC_Product_Simple::class, true, 'yes', array( 'stock_quantity' => '7' ) ),
+			'simple, not managed'            => array( \WC_Product_Simple::class, false, 'yes', array( 'stock_status' => 'instock' ) ),
+			'simple, managed, store-wide off' => array( \WC_Product_Simple::class, true, 'no', array() ),
+			'simple, not managed, store-wide off' => array( \WC_Product_Simple::class, false, 'no', array( 'stock_status' => 'instock' ) ),
+			'grouped'                        => array( \WC_Product_Grouped::class, false, 'yes', array( 'stock_status' => 'instock' ) ),
+			'external'                       => array( \WC_Product_External::class, false, 'yes', array() ),
+			'variable, managed'              => array( \WC_Product_Variable::class, true, 'yes', array() ),
+			'variable, not managed'          => array( \WC_Product_Variable::class, false, 'yes', array() ),
+		);
+	}
+
+	/**
+	 * A quantity where the product counts its own stock, the stock status
+	 * where one set by hand is kept, and nothing where WooCommerce works the
+	 * status out.
+	 *
+	 * @dataProvider stock_cell_by_product
+	 *
+	 * @param string               $type_class Product class.
+	 * @param bool                 $managed    Whether the product manages stock.
+	 * @param string               $store_wide The store's stock management setting.
+	 * @param array<string,string> $expected   The stock field that opens, if any.
+	 */
+	public function test_the_stock_cell_opens_the_field_the_product_keeps( $type_class, $managed, $store_wide, $expected ) {
+		wp_delete_post( $this->product_id, true );
+		$product = new $type_class();
+		$product->set_name( 'Blue Mug' );
+		if ( $managed ) {
+			$product->set_manage_stock( true );
+			$product->set_stock_quantity( 7 );
+		}
+		$this->product_id = $product->save();
+		update_option( 'woocommerce_manage_stock', $store_wide );
+
+		$this->sign_in_as_staff( 'products.view', 'products.edit' );
+		$this->assertSame( $expected, array_intersect_key( $this->editable_cells(), array_flip( array( 'stock_quantity', 'stock_status' ) ) ) );
 	}
 
 	/**
@@ -200,6 +293,14 @@ class ProductListPermissionsTest extends WP_UnitTestCase {
 				'private' => 'Private',
 			),
 			$this->editor_config()['statuses']
+		);
+		$this->assertSame(
+			array(
+				'instock'     => 'In stock',
+				'outofstock'  => 'Out of stock',
+				'onbackorder' => 'On backorder',
+			),
+			$this->editor_config()['stock_statuses']
 		);
 	}
 

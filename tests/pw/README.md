@@ -163,7 +163,8 @@ lanes set this flag.
 
 ## Optional: AI Generate specs
 
-The AI Generate tests on the SEO card need a text generator. Provision with
+The AI Generate tests on the SEO card and the AI product search spec need a
+text generator. Provision with
 `E2E_WITH_FAKE_AI=true` to install a deterministic test-only generator as a
 must-use plugin (`bin/storesuite-e2e-fake-ai.php`); the tests then run
 without any AI provider or API key. Without it they skip themselves — and

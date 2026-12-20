@@ -91,6 +91,49 @@ class InlineEditHistoryTest extends StoreSuiteAjaxTestCase {
 		$this->assertSame( wp_get_current_user()->display_name, $entries[0]['who'] );
 	}
 
+	public function test_a_price_edit_lists_both_prices() {
+		$product_id = $this->product();
+
+		$response = $this->edit_cell(
+			$product_id,
+			'price',
+			array(
+				'regular_price' => '30',
+				'sale_price'    => '19.50',
+			)
+		);
+		$this->assertTrue( $response['success'], wp_json_encode( $response ) );
+
+		$entries = $this->history_entries();
+		$this->assertCount( 1, $entries );
+		$this->assertSame(
+			array(
+				array( 'Canvas Tote', 'Regular price', '$25.00', '$30.00' ),
+				array( 'Canvas Tote', 'Sale price', '—', '$19.50' ),
+			),
+			$entries[0]['changes']
+		);
+	}
+
+	public function test_selling_out_lists_the_quantity_and_the_status_it_leads_to() {
+		$product_id = $this->product();
+		$product    = wc_get_product( $product_id );
+		$product->set_manage_stock( true );
+		$product->set_stock_quantity( 5 );
+		$product->save();
+
+		$response = $this->edit_cell( $product_id, 'stock_quantity', '0' );
+		$this->assertTrue( $response['success'], wp_json_encode( $response ) );
+
+		$this->assertSame(
+			array(
+				array( 'Canvas Tote', 'Stock quantity', '5', '0' ),
+				array( 'Canvas Tote', 'Stock status', 'In stock', 'Out of stock' ),
+			),
+			$this->history_entries()[0]['changes']
+		);
+	}
+
 	/**
 	 * Run a callback on the product while the next inline edit writes it, as
 	 * an edit that changes several properties does.
@@ -163,25 +206,6 @@ class InlineEditHistoryTest extends StoreSuiteAjaxTestCase {
 				array( 'Canvas Tote', 'Reviews allowed', 'Yes', 'No' ),
 			),
 			$entries[0]['changes']
-		);
-	}
-
-	public function test_the_stock_status_an_edit_changes_is_listed() {
-		$product_id = $this->product();
-
-		$this->while_saving(
-			static function ( $product ) {
-				$product->set_stock_status( 'outofstock' );
-			}
-		);
-		$this->edit_cell( $product_id, 'status', 'private' );
-
-		$this->assertSame(
-			array(
-				array( 'Canvas Tote', 'Status', 'Online', 'Private' ),
-				array( 'Canvas Tote', 'Stock status', 'In stock', 'Out of stock' ),
-			),
-			$this->history_entries()[0]['changes']
 		);
 	}
 

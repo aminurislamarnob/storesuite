@@ -9,6 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+use PluginizeLab\StoreSuite\Product\ProductAiSearch;
 use PluginizeLab\StoreSuite\Product\Products;
 
 do_action( 'storesuite_dashboard_wrapper_start' );
@@ -107,6 +108,11 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 			$storesuite_can_export_products = storesuite_current_user_can( 'products', 'export' );
 			$storesuite_has_product_bulk    = $storesuite_can_edit_products || $storesuite_can_delete_products || $storesuite_can_export_products;
 			?>
+			<?php
+			if ( ProductAiSearch::is_available() ) {
+				storesuite_get_template_part( 'products/ai-search' );
+			}
+			?>
 			<div class="storesuite-table-header-part">
 				<div class="row align-items-center g-2">
 					<?php if ( $storesuite_has_product_bulk ) : ?>
@@ -198,6 +204,24 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 				$products_data = $products_obj->get_paginated_products( $current_page, $search_term, $filters );
 				$product_query = $products_data->products;
 
+				// For a column heading: `aria-sort` on the cell while the list is sorted by it, and the link that sorts by it.
+				$storesuite_aria_sort = static function ( $column ) use ( $filters ) {
+					if ( $filters['orderby'] === $column ) {
+						echo ' aria-sort="' . esc_attr( 'desc' === $filters['order'] ? 'descending' : 'ascending' ) . '"';
+					}
+				};
+				$storesuite_sort_link = static function ( $column, $label ) use ( $filters ) {
+					storesuite_get_template_part(
+						'shared/list-sort-link',
+						'',
+						array(
+							'label'     => $label,
+							'column'    => $column,
+							'direction' => $filters['orderby'] === $column ? $filters['order'] : '',
+						)
+					);
+				};
+
 				if ( $product_query->found_posts > 0 ) {
 					?>
 				<table class="my-storesuite-tbl my-storesuite-product-list-table storesuite-list-table">
@@ -217,12 +241,12 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 							</th>
 							<?php endif; ?>
 							<th<?php storesuite_list_column_attrs( 'products', 'image' ); ?>><?php esc_html_e( 'Image', 'storesuite' ); ?></th>
-							<th<?php storesuite_list_column_attrs( 'products', 'name' ); ?>><?php esc_html_e( 'Name', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'products', 'name' ); ?><?php $storesuite_aria_sort( 'title' ); ?>><?php $storesuite_sort_link( 'title', __( 'Name', 'storesuite' ) ); ?></th>
 							<th<?php storesuite_list_column_attrs( 'products', 'category' ); ?>><?php esc_html_e( 'Category', 'storesuite' ); ?></th>
 							<th<?php storesuite_list_column_attrs( 'products', 'status' ); ?>><?php esc_html_e( 'Status', 'storesuite' ); ?></th>
-							<th<?php storesuite_list_column_attrs( 'products', 'sku' ); ?>><?php esc_html_e( 'SKU', 'storesuite' ); ?></th>
-							<th<?php storesuite_list_column_attrs( 'products', 'stock' ); ?>><?php esc_html_e( 'Stock', 'storesuite' ); ?></th>
-							<th<?php storesuite_list_column_attrs( 'products', 'price' ); ?>><?php esc_html_e( 'Price', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'products', 'sku' ); ?><?php $storesuite_aria_sort( 'sku' ); ?>><?php $storesuite_sort_link( 'sku', __( 'SKU', 'storesuite' ) ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'products', 'stock' ); ?><?php $storesuite_aria_sort( 'stock' ); ?>><?php $storesuite_sort_link( 'stock', __( 'Stock', 'storesuite' ) ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'products', 'price' ); ?><?php $storesuite_aria_sort( 'price' ); ?>><?php $storesuite_sort_link( 'price', __( 'Price', 'storesuite' ) ); ?></th>
 							<th<?php storesuite_list_column_attrs( 'products', 'type' ); ?>><?php esc_html_e( 'Type', 'storesuite' ); ?></th>
 							<th class="text-right"><?php esc_html_e( 'Actions', 'storesuite' ); ?></th>
 						</tr>
@@ -267,7 +291,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 						);
 					}
 				} else {
-					$has_filters = '' !== $search_term || array_filter( $filters, 'strlen' ); // A maximum price of 0 is a filter.
+					$has_filters = '' !== $search_term || array_filter( array_diff_key( $filters, array_flip( array( 'orderby', 'order' ) ) ), 'strlen' ); // A maximum price of 0 is a filter, a sort is not.
 					storesuite_get_template_part(
 						'not-found',
 						'',

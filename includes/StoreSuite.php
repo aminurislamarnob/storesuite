@@ -298,12 +298,14 @@ final class StoreSuite {
 		$this->container['storesuite_product_inline_edit']         = new Product\ProductInlineEdit();
 		$this->container['storesuite_product_controller']          = new Product\ProductController();
 		$this->container['storesuite_product_ai']                  = new Product\ProductAI();
+		$this->container['storesuite_product_ai_search']           = new Product\ProductAiSearch();
 		$this->container['storesuite_product_image_ai']            = new Product\ProductImageAI();
 		$this->container['storesuite_product_export_controller']   = new Product\ProductExportController();
 		$this->container['storesuite_product_import_controller']   = new Product\ProductImportController();
 		$this->container['storesuite_product_hooks']               = new Product\ProductHooks();
 		$this->container['storesuite_variation_ajax']              = new Product\VariationAjax();
 		$this->container['storesuite_order_controller']            = new Order\OrderController();
+		$this->container['storesuite_order_export_controller']     = new Order\OrderExportController();
 		$this->container['storesuite_create_new_order']            = new Order\CreateNewOrder();
 		$this->container['storesuite_order_manager']               = new Order\OrderManager();
 		$this->container['storesuite_order_hooks']                 = new Order\OrderHooks();

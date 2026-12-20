@@ -36,7 +36,7 @@ class Roles {
 	 * Version of the predefined roles' definitions. Bump it whenever
 	 * predefined() changes, so existing sites rebuild the roles.
 	 */
-	const DEFINITION_VERSION = '6';
+	const DEFINITION_VERSION = '7';
 
 	/**
 	 * Option holding the definition version the predefined roles were built from.
@@ -62,7 +62,7 @@ class Roles {
 				'label'       => __( 'Shop Manager', 'storesuite' ),
 				'permissions' => array(
 					'products'   => $products_full,
-					'orders'     => array( 'view', 'create', 'edit', 'delete', 'refund' ),
+					'orders'     => array( 'view', 'create', 'edit', 'delete', 'refund', 'export' ),
 					'coupons'    => $crud,
 					'categories' => $crud,
 					'tags'       => $crud,

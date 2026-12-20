@@ -202,6 +202,7 @@ class SettingsController extends WP_REST_Controller {
 				'storesuite_ai_field_featured_image',
 				'storesuite_ai_field_gallery_image',
 				'storesuite_ai_field_bundle',
+				'storesuite_ai_field_product_search',
 			),
 			$this->get_registered_ai_keys( 'enabled_setting' )
 		);
@@ -591,6 +592,12 @@ class SettingsController extends WP_REST_Controller {
 					),
 					'storesuite_ai_field_bundle'          => array(
 						'description' => __( 'Enable the global "Generate with AI" button that drafts all product copy at once.', 'storesuite' ),
+						'type'        => 'string',
+						'enum'        => array( 'yes', 'no' ),
+						'context'     => array( 'view', 'edit' ),
+					),
+					'storesuite_ai_field_product_search'  => array(
+						'description' => __( 'Enable the AI product search on the Products list.', 'storesuite' ),
 						'type'        => 'string',
 						'enum'        => array( 'yes', 'no' ),
 						'context'     => array( 'view', 'edit' ),

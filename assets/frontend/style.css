@@ -1058,6 +1058,24 @@ td:hover > .storesuite-inline-edit-button,
   height: 34px;
   padding: 4px 8px;
 }
+.storesuite-inline-editor:has(.storesuite-inline-editor-field) {
+  align-items: flex-end;
+  min-width: 270px;
+}
+.storesuite-inline-editor-field {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.storesuite-inline-editor-field > span {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--storesuite-text-color);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: start;
+  white-space: nowrap;
+}
 .storesuite-inline-editor .storesuite-inline-edit-save {
   flex: 0 0 auto;
   height: 34px;
@@ -1144,6 +1162,20 @@ td[aria-busy="true"] > .storesuite-inline-editor {
 .my-storesuite-tbl a:hover{
   color: var(--storesuite-primary-bg);
   text-decoration: none;
+}
+/* Column headings that sort the list */
+.my-storesuite-tbl a.storesuite-sort-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.storesuite-sort-link svg {
+  flex-shrink: 0;
+  opacity: 0.6;
+}
+.storesuite-sort-link.is-sorted svg {
+  opacity: 1;
 }
 table.my-storesuite-tbl .action-buttons a, table.my-storesuite-tbl .action-buttons button{
   margin: 2px 3px!important;
@@ -4734,7 +4766,8 @@ body:has(.storesuite-filter-offcanvas-overlay:not([hidden])) {
 }
 
 /* The browser's own date picker follows the dark theme. */
-[data-theme="dark"] .storesuite-filter-offcanvas input[type="date"] {
+[data-theme="dark"] .storesuite-filter-offcanvas input[type="date"],
+[data-theme="dark"] .storesuite-product-bulk-modal-dialog input[type="date"] {
   color-scheme: dark;
 }
 
@@ -5150,6 +5183,36 @@ form.storesuite-dashboard-date-range-form button.my-storesuite-button.storesuite
   padding: 8px 16px;
   color: var(--storesuite-field-error-color);
   font-size: 13px;
+}
+
+/* AI product search: the box above the Products list's toolbar. */
+.storesuite-ai-search {
+  max-width: 640px;
+  margin-bottom: 15px;
+}
+
+.storesuite-ai-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--storesuite-toolbar-gap);
+}
+
+.storesuite-ai-search .storesuite-table-search-input {
+  flex: 1 1 240px;
+  max-width: none;
+}
+
+.storesuite-ai-search .storesuite-table-search-icon svg {
+  fill: var(--storesuite-primary-bg);
+}
+
+.storesuite-ai-search-message {
+  margin: 8px 0 0;
+  color: var(--storesuite-text-color);
+}
+
+.storesuite-ai-search-message.is-error {
+  color: var(--storesuite-field-error-color);
 }
 
 /* The import wizard's "Show advanced options" toggle hides rows via the wp-admin `.hidden` utility,
@@ -6583,6 +6646,10 @@ body,
 }
 [data-theme="dark"] .storesuite-quick-edit-hr {
   border-top-color: var(--storesuite-border-color);
+}
+
+[data-theme="dark"] .storesuite-product-export-intro {
+  color: var(--storesuite-text-color-light);
 }
 
 /* Modal notices and warnings hardcode pale pastel fills. */
