@@ -122,7 +122,9 @@ class CouponPermissionsTest extends StoreSuiteAjaxTestCase {
 		$this->assertStringNotContainsString( '<option value="trash">', $html );
 		$this->assertStringNotContainsString( 'bulk-action-selector-coupons', $html, 'No bulk menu without a bulk action.' );
 		$this->assertStringNotContainsString( 'storesuite-coupon-doaction', $html, 'No Apply button.' );
-		$this->assertStringNotContainsString( 'type="checkbox"', $html, 'Nothing to select rows for.' );
+		$this->assertStringNotContainsString( 'cb-select-all-coupons', $html, 'Nothing to select rows for.' );
+		$this->assertStringNotContainsString( 'name="bulk_coupon_ids[]"', $html, 'Nothing to select rows for.' );
+		$this->assertStringContainsString( 'storesuite-column-manager-toggle', $html, 'The Columns menu needs no more than view.' );
 		$this->assertStringNotContainsString( 'data-title="Actions"', $html, 'No Actions column: a coupon row has no View action.' );
 		$this->assertStringNotContainsString( 'storesuite-duplicate-item', $html, 'No Duplicate.' );
 
@@ -142,7 +144,8 @@ class CouponPermissionsTest extends StoreSuiteAjaxTestCase {
 		$this->assertStringContainsString( 'data-title="Actions"', $html, 'Duplicate is a row action of its own.' );
 		$this->assertMatchesRegularExpression( '#<button[^>]*storesuite-duplicate-item[^>]*data-object="coupon"[^>]*data-id="' . $id . '"[^>]*>Duplicate</button>#', $html );
 		$this->assertStringNotContainsString( 'bulk-action-selector-coupons', $html, 'Duplicate is not a bulk action.' );
-		$this->assertStringNotContainsString( 'type="checkbox"', $html );
+		$this->assertStringNotContainsString( 'cb-select-all-coupons', $html );
+		$this->assertStringNotContainsString( 'name="bulk_coupon_ids[]"', $html );
 
 		$this->sign_in_as_staff( 'coupons.view', 'coupons.delete', 'coupons.create' );
 		$html = $this->render_list();
