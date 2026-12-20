@@ -3,6 +3,7 @@
 namespace PluginizeLab\StoreSuite;
 
 use PluginizeLab\StoreSuite\ListTable\ColumnManager;
+use PluginizeLab\StoreSuite\Product\ProductAiSearch;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -121,6 +122,7 @@ class Assets {
 		wp_register_script( 'storesuite_product_export_script', $frontend_product_export, array( 'jquery', 'storesuite_product_script', 'storesuite_selectWoo', 'storesuite_sweetalert2_script' ), STORESUITE_PLUGIN_VERSION, true );
 		wp_register_script( 'storesuite_order_export_script', $frontend_order_export, array( 'jquery', 'storesuite_script', 'storesuite_selectWoo', 'storesuite_sweetalert2_script' ), self::asset_version( STORESUITE_DIR . '/assets/frontend/order-export.js' ), true );
 		wp_register_script( 'storesuite_product_inline_edit_script', STORESUITE_PLUGIN_ASSET . '/frontend/product-inline-edit.js', array( 'jquery', 'storesuite_sweetalert2_script' ), self::asset_version( STORESUITE_DIR . '/assets/frontend/product-inline-edit.js' ), true );
+		wp_register_script( 'storesuite_product_ai_search_script', STORESUITE_PLUGIN_ASSET . '/frontend/product-ai-search.js', array(), self::asset_version( STORESUITE_DIR . '/assets/frontend/product-ai-search.js' ), true );
 
 		// WooCommerce's product CSV import wizard JS (reused verbatim; drives the AJAX batch import).
 		wp_register_script( 'wc-product-import', WC()->plugin_url() . '/assets/js/admin/wc-product-import.js', array( 'jquery' ), WC_VERSION, true );
@@ -874,6 +876,23 @@ class Assets {
 							'save'             => __( 'Save', 'storesuite' ),
 							'error_title'      => __( 'Error!', 'storesuite' ),
 							'ok_button'        => __( 'OK', 'storesuite' ),
+							'unexpected_error' => __( 'An unexpected error occurred. Please try again.', 'storesuite' ),
+						),
+					)
+				);
+			}
+
+			if ( storesuite_is_endpoint_url( 'products' ) && ProductAiSearch::is_available() ) {
+				wp_enqueue_script( 'storesuite_product_ai_search_script' );
+				wp_localize_script(
+					'storesuite_product_ai_search_script',
+					'StoreSuiteProductAiSearch',
+					array(
+						'ajax_url' => admin_url( 'admin-ajax.php' ),
+						'action'   => ProductAiSearch::ACTION,
+						'nonce'    => wp_create_nonce( ProductAiSearch::ACTION ),
+						'i18n'     => array(
+							'searching'        => __( 'Looking for matching filters…', 'storesuite' ),
 							'unexpected_error' => __( 'An unexpected error occurred. Please try again.', 'storesuite' ),
 						),
 					)

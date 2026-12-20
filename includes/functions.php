@@ -284,14 +284,15 @@ function storesuite_abort_if_invalid_term( $taxonomy, $context, $term_id = 0 ) {
 }
 
 /**
- * Whether AI generation is enabled for a given product form field.
+ * Whether an AI feature is enabled: text or images for a product form field,
+ * or the product search on the Products list.
  *
  * Controlled from the admin "AI" settings page. Each field defaults to enabled
  * until a merchant explicitly turns it off, so existing installs keep their
  * current behaviour.
  *
  * @param string $field Field key: title, description, short_description,
- *                      featured, or gallery.
+ *                      featured, gallery, bundle or product_search.
  * @return bool
  */
 function storesuite_is_ai_field_enabled( $field ) {
@@ -302,6 +303,7 @@ function storesuite_is_ai_field_enabled( $field ) {
 		'featured'          => 'storesuite_ai_field_featured_image',
 		'gallery'           => 'storesuite_ai_field_gallery_image',
 		'bundle'            => 'storesuite_ai_field_bundle',
+		'product_search'    => 'storesuite_ai_field_product_search',
 	);
 
 	if ( ! isset( $option_map[ $field ] ) ) {

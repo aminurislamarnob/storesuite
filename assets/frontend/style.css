@@ -5185,6 +5185,36 @@ form.storesuite-dashboard-date-range-form button.my-storesuite-button.storesuite
   font-size: 13px;
 }
 
+/* AI product search: the box above the Products list's toolbar. */
+.storesuite-ai-search {
+  max-width: 640px;
+  margin-bottom: 15px;
+}
+
+.storesuite-ai-search-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--storesuite-toolbar-gap);
+}
+
+.storesuite-ai-search .storesuite-table-search-input {
+  flex: 1 1 240px;
+  max-width: none;
+}
+
+.storesuite-ai-search .storesuite-table-search-icon svg {
+  fill: var(--storesuite-primary-bg);
+}
+
+.storesuite-ai-search-message {
+  margin: 8px 0 0;
+  color: var(--storesuite-text-color);
+}
+
+.storesuite-ai-search-message.is-error {
+  color: var(--storesuite-field-error-color);
+}
+
 /* The import wizard's "Show advanced options" toggle hides rows via the wp-admin `.hidden` utility,
    which isn't loaded on the frontend. Provide it scoped to the wizard. */
 .storesuite-import-wizard .woocommerce-importer-advanced.hidden {

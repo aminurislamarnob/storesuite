@@ -9,6 +9,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+use PluginizeLab\StoreSuite\Product\ProductAiSearch;
 use PluginizeLab\StoreSuite\Product\Products;
 
 do_action( 'storesuite_dashboard_wrapper_start' );
@@ -106,6 +107,11 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 			$storesuite_can_delete_products = storesuite_current_user_can( 'products', 'delete' );
 			$storesuite_can_export_products = storesuite_current_user_can( 'products', 'export' );
 			$storesuite_has_product_bulk    = $storesuite_can_edit_products || $storesuite_can_delete_products || $storesuite_can_export_products;
+			?>
+			<?php
+			if ( ProductAiSearch::is_available() ) {
+				storesuite_get_template_part( 'products/ai-search' );
+			}
 			?>
 			<div class="storesuite-table-header-part">
 				<div class="row align-items-center g-2">

@@ -165,6 +165,8 @@ class PermissionList {
 			'storesuite_download_product_csv'        => 'products.export',
 			'storesuite_order_export'                => 'orders.export',
 			'storesuite_download_order_csv'          => 'orders.export',
+			// AI product search on the Products list.
+			'storesuite_ai_product_search'           => 'products.view',
 			// AI on the product form.
 			'storesuite_generate_product_bundle'     => array( 'any' => array( 'products.create', 'products.edit' ) ),
 			'storesuite_generate_product_image'      => array( 'any' => array( 'products.create', 'products.edit' ) ),

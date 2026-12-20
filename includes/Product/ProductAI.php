@@ -488,19 +488,31 @@ class ProductAI {
 	/**
 	 * Run a single field generation and return the raw model output.
 	 *
-	 * Note: temperature is intentionally not set. Some newer models (e.g. OpenAI
-	 * reasoning models) reject a custom `temperature` with a 400 error, so we
-	 * rely on the model default for broad compatibility.
-	 *
 	 * @param string $field   Field key.
 	 * @param array  $context Sanitized prompt context.
 	 * @param array  $request Raw request data, for fields that add their own prompt lines.
 	 * @return string|\WP_Error
 	 */
 	private function generate_one( $field, array $context, array $request = array() ) {
-		$prompt      = $this->build_prompt( $field, $context, $request );
-		$instruction = $this->get_system_instruction( $field );
-		$generator   = self::get_text_generator();
+		return self::generate_text( $this->build_prompt( $field, $context, $request ), $this->get_system_instruction( $field ), $field );
+	}
+
+	/**
+	 * Send one prompt to the model and return its raw answer.
+	 *
+	 * Every text request goes through here. Callers gate on is_text_supported().
+	 *
+	 * Note: temperature is intentionally not set. Some newer models (e.g. OpenAI
+	 * reasoning models) reject a custom `temperature` with a 400 error, so we
+	 * rely on the model default for broad compatibility.
+	 *
+	 * @param string $prompt      Prompt.
+	 * @param string $instruction System instruction.
+	 * @param string $field       What is generated: a field key, or a feature's own key.
+	 * @return string|\WP_Error
+	 */
+	public static function generate_text( $prompt, $instruction, $field ) {
+		$generator = self::get_text_generator();
 
 		if ( $generator ) {
 			return call_user_func( $generator, $prompt, $instruction, $field );
