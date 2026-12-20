@@ -12,6 +12,25 @@ if ( ! defined( 'ABSPATH' ) ) {
 class OrderController {
 
 	/**
+	 * The Orders list's search and filter keys in the address.
+	 *
+	 * @var string[]
+	 */
+	const LIST_FILTER_KEYS = array(
+		'search_by',
+		'search-filter',
+		'order_status',
+		'_customer_user',
+		'order_channel',
+		'm',
+		'date_from',
+		'date_to',
+		'payment_method',
+		'shipping_method',
+		'coupon_code',
+	);
+
+	/**
 	 * The constructor.
 	 */
 	public function __construct() {
@@ -494,6 +513,66 @@ class OrderController {
 	}
 
 	/**
+	 * The Orders list's address with the search and filters of the current
+	 * request: the bulk form posts to the address of the list it is on.
+	 *
+	 * @return string
+	 */
+	private function current_list_url() {
+		$filters = array();
+
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only list filters.
+		foreach ( self::LIST_FILTER_KEYS as $key ) {
+			if ( isset( $_GET[ $key ] ) && is_scalar( $_GET[ $key ] ) && '' !== $_GET[ $key ] ) {
+				$filters[ $key ] = rawurlencode( sanitize_text_field( wp_unslash( $_GET[ $key ] ) ) );
+			}
+		}
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+
+		return add_query_arg( $filters, storesuite_get_navigation_url( 'orders' ) );
+	}
+
+	/**
+	 * Apply a bulk action to one order.
+	 *
+	 * @param string $action   Bulk action value: `trash` or `mark_{status}`.
+	 * @param int    $order_id Submitted order ID.
+	 * @return bool Whether the order changed. False for an ID that is not an
+	 *              order, and for an order that already is as the action leaves it.
+	 */
+	private function apply_bulk_action( $action, $order_id ) {
+		$order = wc_get_order( $order_id );
+		if ( ! $order instanceof \WC_Order || 'shop_order' !== $order->get_type() ) {
+			return false;
+		}
+
+		if ( 'trash' === $action ) {
+			if ( 'trash' === $order->get_status() || ! $order->delete() ) {
+				return false;
+			}
+
+			/**
+			 * Fires after an order was moved to the trash from the dashboard.
+			 *
+			 * @param int $order_id Order ID.
+			 */
+			do_action( 'storesuite_order_deleted', $order_id );
+
+			return true;
+		}
+
+		// Generic "mark_{status}" handling: valid for any registered order
+		// status, so custom statuses (e.g. from an order-status module) work
+		// without extending this method.
+		$status = OrderPermissions::normalize_order_status( substr( $action, 5 ) );
+
+		return '' !== $status
+			&& $order->get_status() !== $status
+			&& OrderPermissions::current_user_can_set_status( $status, $order )
+			&& $order->update_status( $status );
+	}
+
+	/**
 	 * Handle order bulk actions.
 	 */
 	public function handle_order_bulk_actions() {
@@ -511,50 +590,39 @@ class OrderController {
 		}
 
 		if ( ! wp_verify_nonce( sanitize_key( wp_unslash( $_POST['storesuite_bulk_action_nonce'] ) ), 'storesuite_order_bulk_action' ) ) {
-			wp_safe_redirect( storesuite_get_navigation_url( 'orders' ) );
+			wp_safe_redirect( $this->current_list_url() );
 			exit;
 		}
 
 		if ( ! isset( $_POST['bulk_order_ids'] ) || empty( $_POST['bulk_order_ids'] ) ) {
-			wp_safe_redirect( storesuite_get_navigation_url( 'orders' ) );
+			wp_safe_redirect( $this->current_list_url() );
 			exit;
 		}
 
 		if ( empty( $needs ) ) {
-			wp_safe_redirect( storesuite_get_navigation_url( 'orders' ) );
+			wp_safe_redirect( $this->current_list_url() );
 			exit;
 		}
 
-		$order_ids = array_map( 'absint', wp_unslash( $_POST['bulk_order_ids'] ) );
+		$order_ids = array_unique( array_map( 'absint', (array) wp_unslash( $_POST['bulk_order_ids'] ) ) );
+		$done      = 0;
+		$skipped   = 0;
 
 		foreach ( $order_ids as $order_id ) {
-			$order = wc_get_order( $order_id );
-			if ( ! $order instanceof \WC_Order || 'shop_order' !== $order->get_type() ) {
-				continue;
-			}
-
-			if ( 'trash' === $action ) {
-				if ( $order->delete() ) {
-					/**
-					 * Fires after an order was moved to the trash from the dashboard.
-					 *
-					 * @param int $order_id Order ID.
-					 */
-					do_action( 'storesuite_order_deleted', $order_id );
-				}
-			} elseif ( 0 === strpos( $action, 'mark_' ) ) {
-				// Generic "mark_{status}" handling: valid for any registered
-				// order status, so custom statuses (e.g. from an order-status
-				// module) work without extending this switch.
-				$status = OrderPermissions::normalize_order_status( substr( $action, 5 ) );
-				if ( '' !== $status && OrderPermissions::current_user_can_set_status( $status, $order ) ) {
-					$order->update_status( $status );
-				}
+			if ( $this->apply_bulk_action( $action, $order_id ) ) {
+				++$done;
+			} else {
+				++$skipped;
 			}
 		}
 
-		// Redirect back.
-		wp_safe_redirect( storesuite_get_navigation_url( 'orders' ) );
+		$result = array(
+			( 'trash' === $action ? 'trashed' : 'updated' ) => $done,
+			'skipped' => $skipped,
+		);
+
+		// Back to the same filtered list, which reports the counts.
+		wp_safe_redirect( add_query_arg( array_filter( $result ), $this->current_list_url() ) );
 		exit;
 	}
 }

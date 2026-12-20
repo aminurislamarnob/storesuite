@@ -375,6 +375,23 @@ function storesuite_get_navigation_url( $name = '' ) {
 }
 
 /**
+ * Keys in a dashboard address that are for one page load only: the result of
+ * a bulk action, which the Products and Orders lists report. Links built from
+ * the current address leave them out, and the browser forgets them once the
+ * page is shown.
+ *
+ * @return string[]
+ */
+function storesuite_one_time_query_args() {
+	/**
+	 * Filters the keys in a dashboard address that are for one page load only.
+	 *
+	 * @param string[] $keys Query keys.
+	 */
+	return apply_filters( 'storesuite_one_time_query_args', array( 'updated', 'skipped', 'locked', 'trashed', 'trash_locked' ) );
+}
+
+/**
  * Whether WooCommerce's Point of Sale feature is enabled.
  *
  * WooCommerce 11 made the feature always-on and deprecated querying it through

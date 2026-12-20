@@ -22,6 +22,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 		<?php do_action( 'storesuite_dashboard_content_before' ); ?>
 		<main class="my-storesuite-page-content">
 			<?php do_action( 'storesuite_dashboard_before_main_content' ); ?>
+			<?php storesuite_get_template_part( 'orders/order-bulk-notice' ); ?>
 			<div class="storesuite-table-header-part">
 				<div class="row align-items-center g-2">
 					<?php

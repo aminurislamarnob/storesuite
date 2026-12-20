@@ -28,6 +28,17 @@ class HandlePaginations {
 		add_filter( 'storesuite_tags_per_page', array( $this, 'set_tag_per_page' ) );
 		add_filter( 'storesuite_brands_per_page', array( $this, 'set_brand_per_page' ) );
 		add_filter( 'storesuite_coupons_per_page', array( $this, 'set_coupon_per_page' ) );
+		add_action( 'storesuite_dashboard_wrapper_start', array( $this, 'drop_one_time_query_args' ), 1 );
+	}
+
+	/**
+	 * Leave one-time values out of the links a page builds from its own
+	 * address, such as a list's page links. The page still reads them from $_GET.
+	 *
+	 * @return void
+	 */
+	public function drop_one_time_query_args() {
+		$_SERVER['REQUEST_URI'] = remove_query_arg( storesuite_one_time_query_args() );
 	}
 
 	/**
