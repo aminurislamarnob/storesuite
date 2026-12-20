@@ -5077,7 +5077,7 @@ form.storesuite-dashboard-date-range-form button.my-storesuite-button.storesuite
 }
 
 .my-storesuite-button.storesuite-export-toggle svg,
-.my-storesuite-button.storesuite-column-manager-toggle svg,
+.my-storesuite-button.storesuite-toolbar-menu-toggle svg,
 .my-storesuite-button.storesuite-import-link svg {
   width: 13px;
   height: 13px;
@@ -5089,11 +5089,12 @@ form.storesuite-dashboard-date-range-form button.my-storesuite-button.storesuite
   display: none !important;
 }
 
-.storesuite-column-manager {
+.storesuite-column-manager,
+.storesuite-saved-filters {
   position: relative;
 }
 
-.storesuite-column-manager-menu {
+.storesuite-toolbar-menu {
   position: absolute;
   top: calc(100% + 4px);
   right: 0;
@@ -5159,6 +5160,85 @@ form.storesuite-dashboard-date-range-form button.my-storesuite-button.storesuite
   outline-offset: -2px;
 }
 
+/* Saved filters: the "Saved filters" menu in a list's toolbar. */
+.storesuite-saved-filters-menu {
+  width: 280px;
+}
+
+.storesuite-saved-filters-list {
+  max-height: 260px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.storesuite-saved-filter {
+  display: flex;
+  align-items: center;
+  margin: 0;
+}
+
+.storesuite-saved-filter:hover {
+  background: var(--storesuite-bg-color-muted);
+}
+
+.storesuite-saved-filter a {
+  flex: 1;
+  min-width: 0;
+  padding: 8px 0 8px 16px;
+  color: var(--storesuite-text-color);
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.storesuite-saved-filter a[aria-current] {
+  color: var(--storesuite-text-black);
+  font-weight: 600;
+}
+
+.storesuite-saved-filter a svg {
+  margin-right: 4px;
+  vertical-align: text-bottom;
+}
+
+.storesuite-saved-filter-delete {
+  flex: 0 0 auto;
+  display: inline-flex;
+  margin: 0 8px;
+  padding: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--storesuite-icon-color);
+  cursor: pointer;
+}
+
+.storesuite-saved-filter-delete:hover,
+.storesuite-saved-filter-delete:focus-visible {
+  color: var(--storesuite-field-error-color);
+}
+
+.storesuite-saved-filter a:focus-visible,
+.storesuite-saved-filter-delete:focus-visible {
+  outline: 2px solid var(--storesuite-primary-bg);
+  outline-offset: -2px;
+}
+
+.storesuite-saved-filters-form {
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+  padding: 12px 16px 8px;
+  border-top: 1px solid var(--storesuite-border-color);
+}
+
+.storesuite-saved-filters-empty {
+  margin: 0;
+  padding: 8px 16px;
+  color: var(--storesuite-text-color);
+}
+
+.storesuite-saved-filters-error,
 .storesuite-column-manager-error {
   margin: 0;
   padding: 8px 16px;

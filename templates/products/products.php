@@ -170,6 +170,9 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 							</div>
 							<?php endif; ?>
 							<div class="col-auto">
+								<?php storesuite_get_template_part( 'shared/saved-filters', '', array( 'list' => 'products' ) ); ?>
+							</div>
+							<div class="col-auto">
 								<?php storesuite_get_template_part( 'shared/column-manager', '', array( 'list' => 'products' ) ); ?>
 							</div>
 							<div class="col-auto">

@@ -9,6 +9,7 @@ namespace PluginizeLab\StoreSuite\Permission;
 
 use PluginizeLab\StoreSuite\ListTable\ColumnManager;
 use PluginizeLab\StoreSuite\ListTable\ListActions;
+use PluginizeLab\StoreSuite\ListTable\SavedFilters;
 use PluginizeLab\StoreSuite\Order\OrderPermissions;
 
 defined( 'ABSPATH' ) || exit;
@@ -334,26 +335,40 @@ class PermissionList {
 			),
 		);
 
-		// Hiding a list's columns, for anyone who may open the list. A list
-		// that is not registered, or names no registered area, is refused to
-		// all but store owners.
-		$column_variants = array(
+		// Hiding a list's columns and keeping its filters, for anyone who may
+		// open the list.
+		$entries[ 'ajax:' . ColumnManager::SAVE_ACTION ]  = array( 'variants' => self::list_view_variants( ColumnManager::lists() ) );
+		$entries[ 'ajax:' . SavedFilters::SAVE_ACTION ]   = array( 'variants' => self::list_view_variants( SavedFilters::lists() ) );
+		$entries[ 'ajax:' . SavedFilters::DELETE_ACTION ] = array( 'variants' => self::list_view_variants( SavedFilters::lists() ) );
+
+		return self::order_entries( self::term_list_entries( $entries ) );
+	}
+
+	/**
+	 * A request that names one of the dashboard's lists and needs view on
+	 * that list's area. A list that is not registered, or names no registered
+	 * area, is refused to all but store owners.
+	 *
+	 * @param array<string,array{area:string}> $lists List key => list.
+	 * @return array[] Variants.
+	 */
+	private static function list_view_variants( array $lists ) {
+		$variants = array(
 			array(
 				'label'   => 'unknown list',
 				'request' => array( 'list' => 'unknown' ),
 				'needs'   => 'owner',
 			),
 		);
-		foreach ( ColumnManager::lists() as $list => $config ) {
-			$column_variants[] = array(
+		foreach ( $lists as $list => $config ) {
+			$variants[] = array(
 				'label'   => $list,
 				'request' => array( 'list' => $list ),
 				'needs'   => Registry::offers( $config['area'], 'view' ) ? $config['area'] . '.view' : 'owner',
 			);
 		}
-		$entries[ 'ajax:' . ColumnManager::SAVE_ACTION ] = array( 'variants' => $column_variants );
 
-		return self::order_entries( self::term_list_entries( $entries ) );
+		return $variants;
 	}
 
 	/**

@@ -3,6 +3,7 @@
 namespace PluginizeLab\StoreSuite;
 
 use PluginizeLab\StoreSuite\ListTable\ColumnManager;
+use PluginizeLab\StoreSuite\ListTable\SavedFilters;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -128,8 +129,9 @@ class Assets {
 		// Shared bulk delete + quick edit behaviour for the taxonomy/attribute list pages.
 		wp_register_script( 'storesuite_taxonomy_list_script', $frontend_taxonomy_list, array( 'jquery', 'storesuite_script', 'storesuite_sweetalert2_script' ), STORESUITE_PLUGIN_VERSION, true );
 
-		// The "Columns" menu in a list's toolbar; global.js places the open menu.
+		// The "Columns" and "Saved filters" menus in a list's toolbar; global.js opens and closes them.
 		wp_register_script( 'storesuite_column_manager_script', STORESUITE_PLUGIN_ASSET . '/frontend/column-manager.js', array( 'storesuite_global_script' ), self::asset_version( STORESUITE_DIR . '/assets/frontend/column-manager.js' ), true );
+		wp_register_script( 'storesuite_saved_filters_script', STORESUITE_PLUGIN_ASSET . '/frontend/saved-filters.js', array( 'storesuite_global_script' ), self::asset_version( STORESUITE_DIR . '/assets/frontend/saved-filters.js' ), true );
 
 		// Bulk edit + bulk trash behaviour for the coupons list page.
 		wp_register_script( 'storesuite_coupon_bulk_script', $frontend_coupon_bulk, array( 'jquery', 'storesuite_script', 'storesuite_sweetalert2_script' ), STORESUITE_PLUGIN_VERSION, true );
@@ -607,6 +609,22 @@ class Assets {
 					'ajax_url' => admin_url( 'admin-ajax.php' ),
 					'action'   => ColumnManager::SAVE_ACTION,
 					'nonce'    => wp_create_nonce( ColumnManager::SAVE_ACTION ),
+				)
+			);
+		}
+
+		if ( array_filter( array_keys( SavedFilters::lists() ), 'storesuite_is_endpoint_url' ) ) {
+			wp_enqueue_script( 'storesuite_saved_filters_script' );
+			wp_localize_script(
+				'storesuite_saved_filters_script',
+				'StoreSuiteSavedFilters',
+				array(
+					'ajax_url'      => admin_url( 'admin-ajax.php' ),
+					'save_action'   => SavedFilters::SAVE_ACTION,
+					'save_nonce'    => wp_create_nonce( SavedFilters::SAVE_ACTION ),
+					'delete_action' => SavedFilters::DELETE_ACTION,
+					'delete_nonce'  => wp_create_nonce( SavedFilters::DELETE_ACTION ),
+					'error'         => __( 'Your change could not be saved. Reload the page and try again.', 'storesuite' ),
 				)
 			);
 		}

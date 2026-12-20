@@ -116,6 +116,7 @@ if ( ! function_exists( 'storesuite_uninstall_site' ) ) {
 		delete_metadata( 'post', 0, '_storesuite_stock_notice', '', true );
 		delete_metadata( 'user', 0, 'storesuite_profile_picture_id', '', true );
 		delete_metadata( 'user', 0, '_storesuite_hidden_columns', '', true );
+		delete_metadata( 'user', 0, '_storesuite_saved_filters', '', true );
 
 		// Remove product exports that were started but never downloaded: the
 		// record on the user, and the CSV file it names in the uploads folder.

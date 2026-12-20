@@ -10,6 +10,7 @@
 namespace PluginizeLab\StoreSuite\Tests;
 
 use PluginizeLab\StoreSuite\ListTable\ColumnManager;
+use PluginizeLab\StoreSuite\ListTable\SavedFilters;
 use PluginizeLab\StoreSuite\Module\Manager;
 use PluginizeLab\StoreSuite\Modules\Customers\Installer as CustomersInstaller;
 use PluginizeLab\StoreSuite\Modules\Customers\Settings as CustomersSettings;
@@ -203,6 +204,7 @@ class UninstallTest extends WP_UnitTestCase {
 		update_post_meta( $product_id, '_storesuite_stock_notice', 'low' );
 		update_user_meta( $user_id, 'storesuite_profile_picture_id', 99 );
 		update_user_meta( $user_id, ColumnManager::HIDDEN_COLUMNS_META, array( 'products' => array( 'sku' ) ) );
+		update_user_meta( $user_id, SavedFilters::META, array( 'products' => array( 'id' => array( 'name' => 'Drafts' ) ) ) );
 
 		// An export that was started but never downloaded, beside a file the
 		// store owner put there.
@@ -262,6 +264,7 @@ class UninstallTest extends WP_UnitTestCase {
 			$this->assertSame( '', get_post_meta( $product_id, '_storesuite_stock_notice', true ) );
 			$this->assertSame( '', get_user_meta( $user_id, 'storesuite_profile_picture_id', true ) );
 			$this->assertSame( '', get_user_meta( $user_id, ColumnManager::HIDDEN_COLUMNS_META, true ) );
+			$this->assertSame( '', get_user_meta( $user_id, SavedFilters::META, true ) );
 			$this->assertSame( '', get_user_meta( $user_id, ProductExportController::PENDING_EXPORT_META, true ) );
 			$this->assertFileDoesNotExist( $export_file );
 			$this->assertFileDoesNotExist( $export_file . '.headers' );

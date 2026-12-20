@@ -10,40 +10,7 @@
 	'use strict';
 
 	const managers = '.storesuite-column-manager';
-	const toggles = '.storesuite-column-manager-toggle';
-	const releases = new WeakMap();
 	const saves = new Map();
-
-	function setOpen( manager, open ) {
-		const toggle = manager.querySelector( toggles );
-		const menu = manager.querySelector( '.storesuite-column-manager-menu' );
-
-		toggle.setAttribute( 'aria-expanded', String( open ) );
-		menu.hidden = ! open;
-
-		if ( releases.has( menu ) ) {
-			releases.get( menu )();
-			releases.delete( menu );
-		}
-		if ( open && window.StoreSuiteRowActions ) {
-			releases.set(
-				menu,
-				window.StoreSuiteRowActions.float( toggle, menu )
-			);
-		}
-	}
-
-	function openManagers() {
-		return Array.from( document.querySelectorAll( managers ) ).filter(
-			function ( manager ) {
-				return (
-					manager
-						.querySelector( toggles )
-						.getAttribute( 'aria-expanded' ) === 'true'
-				);
-			}
-		);
-	}
 
 	function applyColumn( manager, checkbox ) {
 		const column = manager.dataset.list + '.' + checkbox.value;
@@ -125,42 +92,18 @@
 	} );
 
 	document.addEventListener( 'click', function ( event ) {
-		const manager = event.target.closest( managers );
-
-		openManagers().forEach( function ( other ) {
-			if ( other !== manager ) {
-				setOpen( other, false );
-			}
-		} );
-
-		if ( ! manager ) {
+		const reset = event.target.closest(
+			'.storesuite-column-manager-reset'
+		);
+		if ( ! reset ) {
 			return;
 		}
 
-		const toggle = event.target.closest( toggles );
-		if ( toggle ) {
-			setOpen(
-				manager,
-				toggle.getAttribute( 'aria-expanded' ) !== 'true'
-			);
-		}
-
-		if ( event.target.closest( '.storesuite-column-manager-reset' ) ) {
-			manager.querySelectorAll( 'input' ).forEach( function ( checkbox ) {
-				checkbox.checked = true;
-				applyColumn( manager, checkbox );
-			} );
-			save( manager );
-		}
-	} );
-
-	document.addEventListener( 'keydown', function ( event ) {
-		if ( event.key !== 'Escape' ) {
-			return;
-		}
-		openManagers().forEach( function ( manager ) {
-			setOpen( manager, false );
-			manager.querySelector( toggles ).focus();
+		const manager = reset.closest( managers );
+		manager.querySelectorAll( 'input' ).forEach( function ( checkbox ) {
+			checkbox.checked = true;
+			applyColumn( manager, checkbox );
 		} );
+		save( manager );
 	} );
 } )();

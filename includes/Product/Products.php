@@ -22,27 +22,50 @@ class Products {
 	const SORT_COLUMNS = array( 'title', 'date', 'price', 'sku', 'stock' );
 
 	/**
+	 * The address key of each filter and sort value, by the key get_paginated_products() takes it under.
+	 */
+	const ADDRESS_KEYS = array(
+		'category'     => 'product_cat',
+		'product_type' => 'product_type',
+		'stock_status' => 'stock_status',
+		'brand'        => 'product_brand',
+		'status'       => 'post_status',
+		'date_from'    => 'date_from',
+		'date_to'      => 'date_to',
+		'price_min'    => 'price_min',
+		'price_max'    => 'price_max',
+		'orderby'      => 'orderby',
+		'order'        => 'order',
+	);
+
+	/**
 	 * The filters and sort in a Products list address, keyed as get_paginated_products() takes them.
 	 *
 	 * @param array $query Unslashed query values of the address.
 	 * @return array Filter and sort values; '' where the address has none the list can use.
 	 */
 	public static function get_filters_from_address( $query ) {
-		return self::sanitize_filters(
-			array(
-				'category'     => isset( $query['product_cat'] ) ? $query['product_cat'] : '',
-				'product_type' => isset( $query['product_type'] ) ? $query['product_type'] : '',
-				'stock_status' => isset( $query['stock_status'] ) ? $query['stock_status'] : '',
-				'brand'        => isset( $query['product_brand'] ) ? $query['product_brand'] : '',
-				'status'       => isset( $query['post_status'] ) ? $query['post_status'] : '',
-				'date_from'    => isset( $query['date_from'] ) ? $query['date_from'] : '',
-				'date_to'      => isset( $query['date_to'] ) ? $query['date_to'] : '',
-				'price_min'    => isset( $query['price_min'] ) ? $query['price_min'] : '',
-				'price_max'    => isset( $query['price_max'] ) ? $query['price_max'] : '',
-				'orderby'      => isset( $query['orderby'] ) ? $query['orderby'] : '',
-				'order'        => isset( $query['order'] ) ? $query['order'] : '',
-			)
-		);
+		$filters = array();
+		foreach ( self::ADDRESS_KEYS as $filter => $key ) {
+			$filters[ $filter ] = isset( $query[ $key ] ) ? $query[ $key ] : '';
+		}
+
+		return self::sanitize_filters( $filters );
+	}
+
+	/**
+	 * The search text, filters and sort in a Products list address that the list can use, keyed as in the address.
+	 *
+	 * @param array $query Unslashed query values of the address.
+	 * @return array Address key => value; '' where the address has none.
+	 */
+	public static function get_address_values( $query ) {
+		$values = array( 'search_by' => isset( $query['search_by'] ) ? sanitize_text_field( $query['search_by'] ) : '' );
+		foreach ( self::get_filters_from_address( $query ) as $filter => $value ) {
+			$values[ self::ADDRESS_KEYS[ $filter ] ] = $value;
+		}
+
+		return $values;
 	}
 
 	/**
