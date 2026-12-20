@@ -147,6 +147,7 @@ class OrderScreensPermissionsTest extends WP_UnitTestCase {
 
 	public function test_the_export_script_loads_on_the_orders_list_for_staff_with_export() {
 		$this->go_to( get_permalink( storesuite_get_option_by_key( 'storesuite_dashboard_page_id' ) ) );
+		$this->assertTrue( storesuite_is_dashboard_page( true ) );
 		$loads = function ( $endpoint ) {
 			$GLOBALS['wp_scripts']     = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 			$GLOBALS['wp']->query_vars = array( $endpoint => '' );

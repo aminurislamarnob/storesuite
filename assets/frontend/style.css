@@ -6586,6 +6586,10 @@ body,
   border-top-color: var(--storesuite-border-color);
 }
 
+[data-theme="dark"] .storesuite-product-export-intro {
+  color: var(--storesuite-text-color-light);
+}
+
 /* Modal notices and warnings hardcode pale pastel fills. */
 [data-theme="dark"] .storesuite-export-bulk-notice {
   background-color: var(--storesuite-surface-elevated);
