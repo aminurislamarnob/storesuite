@@ -331,6 +331,7 @@ class PermissionsEnforcer {
 			'storesuite_generate_product_bundle'     => 'products',
 			'storesuite_generate_product_image'      => 'products',
 			'storesuite_insert_product_image'        => 'products',
+			'storesuite_ai_product_search'           => 'products',
 			// Orders, and WooCommerce's order requests from the dashboard.
 			'storesuite_add_order_note'              => 'orders',
 			'storesuite_delete_order_note'           => 'orders',

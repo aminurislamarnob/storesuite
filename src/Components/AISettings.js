@@ -18,9 +18,9 @@ import { useSettings } from '../context/SettingsContext';
 import { useInjectedFields } from '../hooks/useModuleFields';
 import { SchemaFields } from './SchemaField';
 
-// Each AI-assisted product field that can be toggled on or off. The buttons are
-// shown on the product form only when the matching field is enabled. Defaults to
-// enabled when the setting has never been saved.
+// Each AI feature that can be toggled on or off: the buttons on the product
+// form and the search box on the Products list. Each is shown only when it is
+// enabled. Defaults to enabled when the setting has never been saved.
 const AI_FIELDS = [
 	{
 		key: 'title',
@@ -73,6 +73,15 @@ const AI_FIELDS = [
 		label: __( 'Product Global Generate with AI button', 'storesuite' ),
 		help: __(
 			'Show the header button that drafts the title, long and short descriptions together.',
+			'storesuite'
+		),
+	},
+	{
+		key: 'product_search',
+		apiKey: 'storesuite_ai_field_product_search',
+		label: __( 'AI product search', 'storesuite' ),
+		help: __(
+			'Show the search box above the Products list that turns a sentence into filters.',
 			'storesuite'
 		),
 	},
@@ -306,7 +315,7 @@ const AISettings = () => {
 							</h3>
 							<p className="storesuite-section-description">
 								{ __(
-									'Choose which product fields offer AI-assisted generation on the storesuite frontend product form.',
+									'Choose which product fields offer AI-assisted generation on the storesuite frontend product form, and whether the Products list offers AI search.',
 									'storesuite'
 								) }
 							</p>
