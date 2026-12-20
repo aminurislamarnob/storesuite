@@ -39,21 +39,21 @@ if ( empty( $storesuite_wfm_thumb ) ) {
 		</label>
 	</td>
 	<?php endif; ?>
-	<td data-title="<?php esc_attr_e( 'Image', 'storesuite' ); ?>">
+	<td data-title="<?php esc_attr_e( 'Image', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'products', 'image' ); ?>>
 		<img src="<?php echo esc_url( $storesuite_wfm_thumb ); ?>" class="my-storesuite-thumb" alt="<?php echo esc_attr( get_the_title( $product_id ) ); ?>">
 	</td>
-	<td class="tbl-product-name" data-title="<?php esc_attr_e( 'Name', 'storesuite' ); ?>">
+	<td class="tbl-product-name" data-title="<?php esc_attr_e( 'Name', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'products', 'name' ); ?>>
 		<a href="<?php echo esc_url( $storesuite_name_url ); ?>"<?php echo $storesuite_can_edit ? '' : ' target="_blank" rel="noopener noreferrer"'; ?>><?php echo esc_html( get_the_title( $product_id ) ); ?></a>
 	</td>
-	<td data-title="<?php esc_attr_e( 'Category', 'storesuite' ); ?>">
+	<td data-title="<?php esc_attr_e( 'Category', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'products', 'category' ); ?>>
 		<?php echo wp_kses_post( wc_get_product_category_list( $product_id, ', ', '', '' ) ); ?>
 	</td>
-	<td data-title="<?php esc_attr_e( 'Status', 'storesuite' ); ?>">
+	<td data-title="<?php esc_attr_e( 'Status', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'products', 'status' ); ?>>
 		<span class="storesuite-badge storesuite-badge-<?php echo esc_attr( storesuite_get_post_status_class( get_post_status( $product_id ) ) ); ?>">
 			<?php echo esc_html( storesuite_get_post_status( get_post_status( $product_id ) ) ); ?>
 		</span>
 	</td>
-	<td data-title="<?php esc_attr_e( 'SKU', 'storesuite' ); ?>">
+	<td data-title="<?php esc_attr_e( 'SKU', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'products', 'sku' ); ?>>
 		<?php
 		if ( $product->get_sku() ) {
 			echo esc_html( $product->get_sku() );
@@ -62,7 +62,7 @@ if ( empty( $storesuite_wfm_thumb ) ) {
 		}
 		?>
 	</td>
-	<td data-title="<?php esc_attr_e( 'Stock', 'storesuite' ); ?>">
+	<td data-title="<?php esc_attr_e( 'Stock', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'products', 'stock' ); ?>>
 		<?php
 		$stock_count = '';
 		if ( $product->managing_stock() ) {
@@ -78,10 +78,10 @@ if ( empty( $storesuite_wfm_thumb ) ) {
 		}
 		?>
 	</td>
-	<td data-title="<?php esc_attr_e( 'Price', 'storesuite' ); ?>">
+	<td data-title="<?php esc_attr_e( 'Price', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'products', 'price' ); ?>>
 		<?php echo wp_kses_post( $product->get_price_html() ); ?>
 	</td>
-	<td data-title="<?php esc_attr_e( 'Type', 'storesuite' ); ?>">
+	<td data-title="<?php esc_attr_e( 'Type', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'products', 'type' ); ?>>
 		<?php storesuite_get_product_type( $product ); ?>
 	</td>
 	<td class="text-right" data-title="<?php esc_attr_e( 'Actions', 'storesuite' ); ?>">

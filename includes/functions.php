@@ -671,3 +671,17 @@ function storesuite_redirect_if_not_manager( $redirect = '' ) {
 		exit();
 	}
 }
+
+/**
+ * Print the attributes that tie a list's `<th>` or `<td>` to its column in
+ * the "Columns" menu, with `hidden` when the current user hid the column.
+ *
+ * @param string $list_key   List key (see ListTable\ColumnManager::lists()).
+ * @param string $column_key Column key.
+ * @return void
+ */
+function storesuite_list_column_attrs( $list_key, $column_key ) {
+	$hidden = in_array( $column_key, \PluginizeLab\StoreSuite\ListTable\ColumnManager::hidden( $list_key ), true );
+
+	echo ' data-list-column="' . esc_attr( $list_key . '.' . $column_key ) . '"' . ( $hidden ? ' hidden' : '' );
+}

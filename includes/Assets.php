@@ -2,6 +2,8 @@
 
 namespace PluginizeLab\StoreSuite;
 
+use PluginizeLab\StoreSuite\ListTable\ColumnManager;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -124,6 +126,9 @@ class Assets {
 
 		// Shared bulk delete + quick edit behaviour for the taxonomy/attribute list pages.
 		wp_register_script( 'storesuite_taxonomy_list_script', $frontend_taxonomy_list, array( 'jquery', 'storesuite_script', 'storesuite_sweetalert2_script' ), STORESUITE_PLUGIN_VERSION, true );
+
+		// The "Columns" menu in a list's toolbar; global.js places the open menu.
+		wp_register_script( 'storesuite_column_manager_script', STORESUITE_PLUGIN_ASSET . '/frontend/column-manager.js', array( 'storesuite_global_script' ), self::asset_version( STORESUITE_DIR . '/assets/frontend/column-manager.js' ), true );
 
 		// Bulk edit + bulk trash behaviour for the coupons list page.
 		wp_register_script( 'storesuite_coupon_bulk_script', $frontend_coupon_bulk, array( 'jquery', 'storesuite_script', 'storesuite_sweetalert2_script' ), STORESUITE_PLUGIN_VERSION, true );
@@ -588,6 +593,19 @@ class Assets {
 						'select_items_message' => __( 'Choose at least one item first.', 'storesuite' ),
 						'bulk_delete_warning'  => __( 'Do you want to delete the selected items? This action cannot be undone.', 'storesuite' ),
 					),
+				)
+			);
+		}
+
+		if ( array_filter( array_keys( ColumnManager::lists() ), 'storesuite_is_endpoint_url' ) ) {
+			wp_enqueue_script( 'storesuite_column_manager_script' );
+			wp_localize_script(
+				'storesuite_column_manager_script',
+				'StoreSuiteColumnManager',
+				array(
+					'ajax_url' => admin_url( 'admin-ajax.php' ),
+					'action'   => ColumnManager::SAVE_ACTION,
+					'nonce'    => wp_create_nonce( ColumnManager::SAVE_ACTION ),
 				)
 			);
 		}

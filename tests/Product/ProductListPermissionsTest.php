@@ -60,7 +60,9 @@ class ProductListPermissionsTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'id="storesuite-product-export-modal"', $html, 'No Export dialog without export.' );
 		$this->assertStringNotContainsString( '<option value="export">', $html, 'No bulk export without export.' );
 		$this->assertStringNotContainsString( 'bulk-action-selector-products', $html, 'No bulk menu without a bulk action.' );
-		$this->assertStringNotContainsString( 'type="checkbox"', $html, 'No row checkboxes without a bulk action.' );
+		$this->assertStringNotContainsString( 'cb-select-all-products', $html, 'No Select all without a bulk action.' );
+		$this->assertStringNotContainsString( 'name="bulk_product_ids[]"', $html, 'No row checkboxes without a bulk action.' );
+		$this->assertStringContainsString( 'storesuite-column-manager-toggle', $html, 'The Columns menu needs no more than view.' );
 		$this->assertStringNotContainsString( 'storesuite-item-inline-edit', $html, 'No Quick edit.' );
 		$this->assertStringNotContainsString( 'storesuite-delete-product', $html, 'No Delete.' );
 		$this->assertStringNotContainsString( 'storesuite-duplicate-item', $html, 'No Duplicate.' );
