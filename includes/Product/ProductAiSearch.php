@@ -78,7 +78,7 @@ class ProductAiSearch {
 		$choices = self::choices();
 		$answer  = ProductAI::generate_text( $sentence, self::instruction( $choices ), 'product_search' );
 
-		if ( ! is_string( $answer ) || '' === trim( $answer ) ) {
+		if ( ! is_string( $answer ) ) {
 			if ( is_wp_error( $answer ) ) {
 				storesuite_log( 'AI product search: ' . $answer->get_error_message(), 'error' );
 			}

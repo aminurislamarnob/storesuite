@@ -237,13 +237,14 @@ class ProductAiSearchTest extends StoreSuiteAjaxTestCase {
 			'no object'         => array( 'I do not understand the question.' ),
 			'a broken object'   => array( '{"stock_status":"instock",}' ),
 			'a list'            => array( '["instock"]' ),
+			'an empty answer'   => array( '' ),
+			'a blank answer'    => array( " \n" ),
 		);
 	}
 
 	public function test_a_provider_failure_asks_to_try_again() {
 		$failures = array(
 			new \WP_Error( 'prompt_network_error', 'cURL error 28: api.example.test' ),
-			'',
 			null,
 		);
 
