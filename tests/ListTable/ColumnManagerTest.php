@@ -1,6 +1,6 @@
 <?php
 /**
- * Column manager tests: each user shows and hides a list's columns (#379).
+ * Column manager tests: each user shows and hides a list's columns (#379, #380).
  *
  * @package StoreSuite
  */
@@ -11,8 +11,8 @@ use PluginizeLab\StoreSuite\Assets;
 use PluginizeLab\StoreSuite\Test\StoreSuiteAjaxTestCase;
 
 /**
- * Sends the "Columns" menu's save request and reads the Products list the
- * user then gets.
+ * Sends the "Columns" menu's save request and reads the list the user then
+ * gets.
  */
 class ColumnManagerTest extends StoreSuiteAjaxTestCase {
 
@@ -146,8 +146,9 @@ class ColumnManagerTest extends StoreSuiteAjaxTestCase {
 		);
 		pluginizelab_storesuite()->get_storesuite_query()->init_query_vars();
 
-		$this->assertTrue( $this->visit_loads_script( 'products' ) );
-		$this->assertTrue( $this->visit_loads_script( 'returns' ) );
+		foreach ( array( 'products', 'orders', 'coupons', 'categories', 'tags', 'brands', 'returns' ) as $list ) {
+			$this->assertTrue( $this->visit_loads_script( $list ), $list );
+		}
 		$this->assertFalse( $this->visit_loads_script( 'add-new-product' ) );
 	}
 
@@ -197,6 +198,228 @@ class ColumnManagerTest extends StoreSuiteAjaxTestCase {
 		$this->assertSame( array( 'SKU' ), $this->hidden_headers( $list ) );
 		$this->assertSame( array( 'SKU' ), $this->hidden_cells( $list ) );
 		$this->assertSame( array( 'SKU' ), $this->texts( $list, '//*[@data-list="products"]//label[.//input[not(@checked)]]' ) );
+	}
+
+	/**
+	 * The lists besides Products that have the menu: list key, template, the
+	 * menu's columns in table order (key => header) and the locked one.
+	 *
+	 * @return array
+	 */
+	public function provide_lists() {
+		return array(
+			'orders'     => array(
+				'orders',
+				'orders/orders',
+				array(
+					'order'    => 'Order',
+					'status'   => 'Status',
+					'total'    => 'Order Total',
+					'items'    => 'Total Items',
+					'customer' => 'Customer',
+					'phone'    => 'Billing Phone',
+					'date'     => 'Date',
+				),
+				'order',
+			),
+			'coupons'    => array(
+				'coupons',
+				'coupons/coupons',
+				array(
+					'code'        => 'Code',
+					'type'        => 'Type',
+					'amount'      => 'Amount',
+					'description' => 'Description',
+					'usage'       => 'Usage / Limit',
+					'expiry'      => 'Expiry Date',
+					'status'      => 'Status',
+				),
+				'code',
+			),
+			'categories' => array(
+				'categories',
+				'categories/categories',
+				array(
+					'image'       => 'Image',
+					'name'        => 'Name',
+					'description' => 'Description',
+					'parent'      => 'Parent',
+					'slug'        => 'Slug',
+					'count'       => 'Count',
+				),
+				'name',
+			),
+			'tags'       => array(
+				'tags',
+				'tags/tags',
+				array(
+					'name'        => 'Name',
+					'description' => 'Description',
+					'slug'        => 'Slug',
+					'count'       => 'Count',
+				),
+				'name',
+			),
+			'brands'     => array(
+				'brands',
+				'brands/brands',
+				array(
+					'image'       => 'Image',
+					'name'        => 'Name',
+					'description' => 'Description',
+					'parent'      => 'Parent',
+					'slug'        => 'Slug',
+					'count'       => 'Count',
+				),
+				'name',
+			),
+		);
+	}
+
+	/**
+	 * @dataProvider provide_lists
+	 *
+	 * @param string   $list     List key.
+	 * @param string   $template List template.
+	 * @param string[] $columns  Column key => header.
+	 * @param string   $locked   Key of the column that identifies a row.
+	 */
+	public function test_every_list_offers_its_own_columns_with_the_identifying_one_locked( $list, $template, array $columns, $locked ) {
+		$this->create_list_items();
+		$page = $this->page( $template );
+
+		$this->assertSame( array_values( $columns ), $this->texts( $page, '//*[@data-list="' . $list . '"]//label' ) );
+		$this->assertSame( array( $columns[ $locked ] ), $this->texts( $page, '//*[@data-list="' . $list . '"]//label[.//input[@disabled]]' ) );
+		$this->assertSame( array_values( $columns ), $this->texts( $page, '//*[@data-list="' . $list . '"]//label[.//input[@checked]]' ) );
+		$this->assertSame(
+			array_values( $columns ),
+			array_values( array_diff( $this->texts( $page, '//table/thead//th' ), array( '', 'Actions' ) ) ),
+			'The menu covers every column but the checkbox and Actions ones.'
+		);
+		$this->assertSame( array(), $this->hidden_headers( $page ) );
+	}
+
+	/**
+	 * @dataProvider provide_lists
+	 *
+	 * @param string   $list     List key.
+	 * @param string   $template List template.
+	 * @param string[] $columns  Column key => header.
+	 * @param string   $locked   Key of the column that identifies a row.
+	 */
+	public function test_each_column_of_every_list_is_hidden_on_its_own( $list, $template, array $columns, $locked ) {
+		$this->create_list_items();
+
+		foreach ( $columns as $key => $header ) {
+			$response = $this->save( $list, array( $key ) );
+			$page     = $this->page( $template );
+
+			if ( $key === $locked ) {
+				$this->assertSame( array(), $response['data']['hidden'] );
+				$this->assertSame( array(), $this->hidden_headers( $page ) );
+				$this->assertSame( array(), $this->hidden_positions( $page, '//table/tbody/tr[1]/td' ) );
+				continue;
+			}
+
+			$this->assertSame( array( $key ), $response['data']['hidden'] );
+			$this->assertSame( array( $header ), $this->hidden_headers( $page ) );
+			$this->assertSame(
+				$this->hidden_positions( $page, '//table/thead/tr/th' ),
+				$this->hidden_positions( $page, '//table/tbody/tr[1]/td' ),
+				$header . ' hides its own cell in a row.'
+			);
+		}
+	}
+
+	public function test_columns_an_extension_adds_to_the_orders_list_can_be_hidden() {
+		$this->create_list_items();
+		add_filter(
+			'storesuite_order_list_columns',
+			static function ( $columns ) {
+				return $columns + array(
+					'shipment_tracking' => 'Shipment Tracking',
+					// The same key as the list's own Date column.
+					'date'              => 'Delivery Date',
+					'giftWrap'          => 'Gift Wrap',
+				);
+			}
+		);
+
+		$page  = $this->page( 'orders/orders' );
+		$added = array( 'Shipment Tracking', 'Delivery Date', 'Gift Wrap' );
+		$this->assertSame( $added, array_slice( $this->texts( $page, '//*[@data-list="orders"]//label' ), -3 ), 'After the list\'s own columns, as in the table.' );
+		$this->assertSame( array( 'Order' ), $this->texts( $page, '//*[@data-list="orders"]//label[.//input[@disabled]]' ) );
+
+		foreach ( array_merge( array( 'Date' ), $added ) as $header ) {
+			$this->untick( $page, 'orders', $header );
+
+			$visit = $this->page( 'orders/orders' );
+			$this->assertSame( array( $header ), $this->hidden_headers( $visit ) );
+			$this->assertSame(
+				$this->hidden_positions( $visit, '//table/thead/tr/th' ),
+				$this->hidden_positions( $visit, '//table/tbody/tr[1]/td' ),
+				$header . ' hides its own cell in a row.'
+			);
+			$this->assertSame( array( $header ), $this->texts( $visit, '//*[@data-list="orders"]//label[.//input[not(@checked)]]' ) );
+		}
+	}
+
+	public function test_each_list_keeps_its_own_choice_per_user() {
+		$this->create_list_items();
+
+		// Orders and coupons both have a Status column; categories and tags a Slug one.
+		$this->save( 'orders', array( 'status', 'phone' ) );
+		$this->save( 'coupons', array( 'amount' ) );
+		$this->save( 'categories', array( 'slug' ) );
+
+		$choices = array(
+			'orders/orders'         => array( 'Status', 'Billing Phone' ),
+			'coupons/coupons'       => array( 'Amount' ),
+			'categories/categories' => array( 'Slug' ),
+			'tags/tags'             => array(),
+			'brands/brands'         => array(),
+			'products/products'     => array(),
+		);
+		foreach ( $choices as $template => $hidden ) {
+			$this->assertSame( $hidden, $this->hidden_headers( $this->page( $template ) ), $template );
+		}
+
+		// Showing one list's columns again leaves the others as they were.
+		$this->save( 'orders', array() );
+		$this->assertSame( array(), $this->hidden_headers( $this->page( 'orders/orders' ) ) );
+		$this->assertSame( array( 'Amount' ), $this->hidden_headers( $this->page( 'coupons/coupons' ) ) );
+
+		wp_set_current_user( $this->admin_id );
+		$this->assertSame( array(), $this->hidden_headers( $this->page( 'coupons/coupons' ) ) );
+	}
+
+	/**
+	 * @dataProvider provide_lists
+	 *
+	 * @param string   $list     List key, which is also its permission area.
+	 * @param string   $template List template.
+	 * @param string[] $columns  Column key => header.
+	 */
+	public function test_staff_save_a_lists_choice_with_view_on_its_area( $list, $template, array $columns ) {
+		$this->create_list_items();
+		$column = array_key_last( $columns );
+
+		$this->sign_in_as_staff( $list . '.view' );
+		$this->assertSame( array( $column ), $this->save( $list, array( $column ) )['data']['hidden'] );
+		$this->assertSame( array( $columns[ $column ] ), $this->hidden_headers( $this->page( $template ) ) );
+
+		$every_list = array( 'products.view', 'orders.view', 'coupons.view', 'categories.view', 'tags.view', 'brands.view', 'attributes.view' );
+		$this->sign_in_as_staff( ...array_diff( $every_list, array( $list . '.view' ) ) );
+		$this->assertSame( 'storesuite_forbidden', $this->save( $list, array( $column ) )['data']['code'] );
+	}
+
+	public function test_the_attribute_lists_have_no_menu() {
+		wc_create_attribute( array( 'name' => 'Colour' ) );
+
+		$this->assertFalse( $this->save( 'attributes', array( 'slug' ) )['success'] );
+		$this->assertStringNotContainsString( 'storesuite-column-manager', $this->markup( 'attributes/attributes' ) );
+		$this->assertFalse( $this->visit_loads_script( 'attributes' ) );
+		$this->assertFalse( $this->visit_loads_script( 'attribute-terms' ) );
 	}
 
 	/**
@@ -260,15 +483,63 @@ class ColumnManagerTest extends StoreSuiteAjaxTestCase {
 	}
 
 	/**
+	 * Save what the menu's script sends once only the named column is
+	 * unticked.
+	 *
+	 * @param \DOMXPath $page   Page with the menu.
+	 * @param string    $list   List key.
+	 * @param string    $column The column's name in the menu.
+	 */
+	private function untick( \DOMXPath $page, $list, $column ) {
+		$checkbox = $page->query( '//*[@data-list="' . $list . '"]//label[normalize-space()="' . $column . '"]//input' )->item( 0 );
+
+		$this->assertTrue( $this->save( $list, array( $checkbox->getAttribute( 'value' ) ) )['success'] );
+	}
+
+	/**
 	 * The Products list as the current user sees it.
 	 *
 	 * @return \DOMXPath
 	 */
 	private function products_list() {
-		ob_start();
-		storesuite_get_template_part( 'products/products' );
+		return $this->page( 'products/products' );
+	}
 
-		return $this->parse( ob_get_clean() );
+	/**
+	 * A list as the current user sees it.
+	 *
+	 * @param string $template List template.
+	 * @return \DOMXPath
+	 */
+	private function page( $template ) {
+		return $this->parse( $this->markup( $template ) );
+	}
+
+	/**
+	 * A list's markup as the current user gets it.
+	 *
+	 * @param string $template List template.
+	 * @return string
+	 */
+	private function markup( $template ) {
+		ob_start();
+		storesuite_get_template_part( $template );
+
+		return ob_get_clean();
+	}
+
+	/**
+	 * A row for each list the Products list's product does not fill.
+	 */
+	private function create_list_items() {
+		$coupon = new \WC_Coupon();
+		$coupon->set_code( 'spring10' );
+		$coupon->save();
+
+		wc_create_order();
+		foreach ( array( 'product_cat', 'product_tag', 'product_brand' ) as $taxonomy ) {
+			self::factory()->term->create( array( 'taxonomy' => $taxonomy ) );
+		}
 	}
 
 	/**
@@ -326,5 +597,23 @@ class ColumnManagerTest extends StoreSuiteAjaxTestCase {
 		}
 
 		return $titles;
+	}
+
+	/**
+	 * Which of the cells in a table row the server hid, counted from 0.
+	 *
+	 * @param \DOMXPath $page  Page.
+	 * @param string    $cells XPath query for the row's cells.
+	 * @return int[]
+	 */
+	private function hidden_positions( \DOMXPath $page, $cells ) {
+		$positions = array();
+		foreach ( $page->query( $cells ) as $position => $cell ) {
+			if ( $cell->hasAttribute( 'hidden' ) ) {
+				$positions[] = $position;
+			}
+		}
+
+		return $positions;
 	}
 }

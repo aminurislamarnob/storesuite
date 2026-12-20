@@ -27,7 +27,7 @@ $storesuite_can_delete = storesuite_current_user_can( 'brands', 'delete', $brand
 		);
 		?>
 	</td>
-	<td class="brand-image" data-title="<?php esc_attr_e( 'Image', 'storesuite' ); ?>">
+	<td class="brand-image" data-title="<?php esc_attr_e( 'Image', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'brands', 'image' ); ?>>
 		<?php
 		$thumbnail_id = absint( get_term_meta( $brand->term_id, 'thumbnail_id', true ) );
 		if ( $thumbnail_id ) {
@@ -48,7 +48,7 @@ $storesuite_can_delete = storesuite_current_user_can( 'brands', 'delete', $brand
 		}
 		?>
 	</td>
-	<td class="brand-name" data-title="<?php esc_attr_e( 'Name', 'storesuite' ); ?>">
+	<td class="brand-name" data-title="<?php esc_attr_e( 'Name', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'brands', 'name' ); ?>>
 		<?php echo wp_kses_post( $dash_prefix ); ?>
 		<?php if ( $storesuite_can_edit ) : ?>
 		<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-brand' ) . '%s', $brand->term_id ) ); ?>"><?php echo esc_html( $brand->name ); ?></a>
@@ -56,16 +56,16 @@ $storesuite_can_delete = storesuite_current_user_can( 'brands', 'delete', $brand
 			<?php echo esc_html( $brand->name ); ?>
 		<?php endif; ?>
 	</td>
-	<td class="brand-description" data-title="<?php esc_attr_e( 'Description', 'storesuite' ); ?>">
+	<td class="brand-description" data-title="<?php esc_attr_e( 'Description', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'brands', 'description' ); ?>>
 		<?php echo esc_html( wp_trim_words( $brand->description, 10, '...' ) ); ?>
 	</td>
-	<td class="brand-parent" data-title="<?php esc_attr_e( 'Parent', 'storesuite' ); ?>">
+	<td class="brand-parent" data-title="<?php esc_attr_e( 'Parent', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'brands', 'parent' ); ?>>
 		<?php echo esc_html( $parent ? $parent->name : '-' ); ?>
 	</td>
-	<td class="brand-slug" data-title="<?php esc_attr_e( 'Slug', 'storesuite' ); ?>">
+	<td class="brand-slug" data-title="<?php esc_attr_e( 'Slug', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'brands', 'slug' ); ?>>
 		<?php echo esc_html( $brand->slug ); ?>
 	</td>
-	<td class="brand-count" data-title="<?php esc_attr_e( 'Count', 'storesuite' ); ?>">
+	<td class="brand-count" data-title="<?php esc_attr_e( 'Count', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'brands', 'count' ); ?>>
 		<?php echo esc_html( $brand->count ); ?>
 	</td>
 	<td class="text-right" data-title="<?php esc_attr_e( 'Actions', 'storesuite' ); ?>">

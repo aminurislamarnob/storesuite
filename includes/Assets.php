@@ -95,6 +95,7 @@ class Assets {
 		$frontend_sweetalert2         = STORESUITE_PLUGIN_ASSET . '/frontend/library/sweetalert2.min.js';
 		$frontend_variation_script    = STORESUITE_PLUGIN_ASSET . '/frontend/product-variation.js';
 		$frontend_product_export      = STORESUITE_PLUGIN_ASSET . '/frontend/product-export.js';
+		$frontend_order_export        = STORESUITE_PLUGIN_ASSET . '/frontend/order-export.js';
 		$frontend_taxonomy_list       = STORESUITE_PLUGIN_ASSET . '/frontend/taxonomy-list.js';
 		$frontend_coupon_bulk         = STORESUITE_PLUGIN_ASSET . '/frontend/coupon-bulk.js';
 
@@ -119,6 +120,7 @@ class Assets {
 		wp_register_script( 'wc-accounting', WC()->plugin_url() . '/assets/js/accounting/accounting.min.js', array( 'jquery' ), '0.4.2', true );
 		wp_register_script( 'storesuite_variation_script', $frontend_variation_script, array( 'jquery', 'storesuite_selectWoo', 'storesuite_sweetalert2_script', 'jquery-ui-sortable', 'jquery-ui-datepicker' ), STORESUITE_PLUGIN_VERSION, true );
 		wp_register_script( 'storesuite_product_export_script', $frontend_product_export, array( 'jquery', 'storesuite_product_script', 'storesuite_selectWoo', 'storesuite_sweetalert2_script' ), STORESUITE_PLUGIN_VERSION, true );
+		wp_register_script( 'storesuite_order_export_script', $frontend_order_export, array( 'jquery', 'storesuite_script', 'storesuite_selectWoo', 'storesuite_sweetalert2_script' ), self::asset_version( STORESUITE_DIR . '/assets/frontend/order-export.js' ), true );
 		wp_register_script( 'storesuite_product_inline_edit_script', STORESUITE_PLUGIN_ASSET . '/frontend/product-inline-edit.js', array( 'jquery', 'storesuite_sweetalert2_script' ), self::asset_version( STORESUITE_DIR . '/assets/frontend/product-inline-edit.js' ), true );
 
 		// WooCommerce's product CSV import wizard JS (reused verbatim; drives the AJAX batch import).
@@ -750,6 +752,23 @@ class Assets {
 			);
 		}
 
+		if ( storesuite_is_endpoint_url( 'orders' ) && storesuite_current_user_can( 'orders', 'export' ) ) {
+			wp_enqueue_script( 'storesuite_order_export_script' );
+			wp_localize_script(
+				'storesuite_order_export_script',
+				'StoreSuite_OrderExport',
+				array(
+					'ajax_url'     => admin_url( 'admin-ajax.php' ),
+					'export_nonce' => wp_create_nonce( Order\OrderExportController::EXPORT_NONCE ),
+					'i18n'         => array(
+						'error_title'      => __( 'Error!', 'storesuite' ),
+						'ok_button'        => __( 'OK', 'storesuite' ),
+						'unexpected_error' => __( 'An unexpected error occurred. Please try again.', 'storesuite' ),
+					),
+				)
+			);
+		}
+
 		if ( $is_products ) {
 			wp_enqueue_script( 'storesuite_selectWoo' );
 			wp_enqueue_script( 'storesuite_product_script' );
@@ -862,9 +881,14 @@ class Assets {
 						'ajax_url' => admin_url( 'admin-ajax.php' ),
 						'nonce'    => wp_create_nonce( 'storesuite_product_inline_edit' ),
 						'statuses' => array_intersect_key( (array) storesuite_get_post_status(), array_flip( \PluginizeLab\StoreSuite\Product\ProductManager::ALLOWED_STATUSES ) ),
+						'stock_statuses' => wc_get_product_stock_status_options(),
 						'i18n'     => array(
 							'status'           => __( 'Status', 'storesuite' ),
 							'sku'              => __( 'SKU', 'storesuite' ),
+							'regular_price'    => __( 'Regular price', 'storesuite' ),
+							'sale_price'       => __( 'Sale price', 'storesuite' ),
+							'stock_quantity'   => __( 'Stock quantity', 'storesuite' ),
+							'stock_status'     => __( 'Stock status', 'storesuite' ),
 							'save'             => __( 'Save', 'storesuite' ),
 							'error_title'      => __( 'Error!', 'storesuite' ),
 							'ok_button'        => __( 'OK', 'storesuite' ),
