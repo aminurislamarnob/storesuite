@@ -1163,6 +1163,20 @@ td[aria-busy="true"] > .storesuite-inline-editor {
   color: var(--storesuite-primary-bg);
   text-decoration: none;
 }
+/* Column headings that sort the list */
+.my-storesuite-tbl a.storesuite-sort-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+}
+.storesuite-sort-link svg {
+  flex-shrink: 0;
+  opacity: 0.6;
+}
+.storesuite-sort-link.is-sorted svg {
+  opacity: 1;
+}
 table.my-storesuite-tbl .action-buttons a, table.my-storesuite-tbl .action-buttons button{
   margin: 2px 3px!important;
   font-weight: 400!important;
@@ -4752,7 +4766,8 @@ body:has(.storesuite-filter-offcanvas-overlay:not([hidden])) {
 }
 
 /* The browser's own date picker follows the dark theme. */
-[data-theme="dark"] .storesuite-filter-offcanvas input[type="date"] {
+[data-theme="dark"] .storesuite-filter-offcanvas input[type="date"],
+[data-theme="dark"] .storesuite-product-bulk-modal-dialog input[type="date"] {
   color-scheme: dark;
 }
 
@@ -6601,6 +6616,10 @@ body,
 }
 [data-theme="dark"] .storesuite-quick-edit-hr {
   border-top-color: var(--storesuite-border-color);
+}
+
+[data-theme="dark"] .storesuite-product-export-intro {
+  color: var(--storesuite-text-color-light);
 }
 
 /* Modal notices and warnings hardcode pale pastel fills. */
