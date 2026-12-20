@@ -8,6 +8,7 @@
 namespace PluginizeLab\StoreSuite\Tests\ListTable;
 
 use PluginizeLab\StoreSuite\Assets;
+use PluginizeLab\StoreSuite\Integration\ShipmentTrackingIntegration;
 use PluginizeLab\StoreSuite\Test\StoreSuiteAjaxTestCase;
 
 /**
@@ -46,9 +47,13 @@ class ColumnManagerTest extends StoreSuiteAjaxTestCase {
 	}
 
 	/**
-	 * Forget the page a test visited.
+	 * Forget the page a test visited, and the attribute it created.
 	 */
 	public function tear_down() {
+		// WooCommerce 11.4 registers a new attribute's taxonomy at once, and WordPress keeps it between tests.
+		if ( taxonomy_exists( 'pa_colour' ) ) {
+			unregister_taxonomy( 'pa_colour' );
+		}
 		$GLOBALS['wp_scripts']     = null; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Standard test-suite reset.
 		$GLOBALS['wp']->query_vars = array();
 
@@ -285,6 +290,8 @@ class ColumnManagerTest extends StoreSuiteAjaxTestCase {
 	 * @param string   $locked   Key of the column that identifies a row.
 	 */
 	public function test_every_list_offers_its_own_columns_with_the_identifying_one_locked( $list, $template, array $columns, $locked ) {
+		// The Shipment Tracking integration adds a column when its plugin is loaded.
+		remove_all_filters( 'storesuite_order_list_columns' );
 		$this->create_list_items();
 		$page = $this->page( $template );
 
@@ -362,6 +369,22 @@ class ColumnManagerTest extends StoreSuiteAjaxTestCase {
 			);
 			$this->assertSame( array( $header ), $this->texts( $visit, '//*[@data-list="orders"]//label[.//input[not(@checked)]]' ) );
 		}
+	}
+
+	public function test_the_shipment_tracking_column_can_be_hidden() {
+		if ( ! ShipmentTrackingIntegration::is_ast_active() ) {
+			$this->markTestSkipped( 'Advanced Shipment Tracking is not installed (set AST_DIR).' );
+		}
+		$this->create_list_items();
+
+		$this->untick( $this->page( 'orders/orders' ), 'orders', 'Shipment Tracking' );
+
+		$visit = $this->page( 'orders/orders' );
+		$this->assertSame( array( 'Shipment Tracking' ), $this->hidden_headers( $visit ) );
+		$this->assertSame(
+			$this->hidden_positions( $visit, '//table/thead/tr/th' ),
+			$this->hidden_positions( $visit, '//table/tbody/tr[1]/td' )
+		);
 	}
 
 	public function test_each_list_keeps_its_own_choice_per_user() {

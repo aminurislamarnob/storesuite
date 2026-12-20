@@ -7,6 +7,8 @@
 
 namespace PluginizeLab\StoreSuite\Modules\InventoryManager;
 
+use PluginizeLab\StoreSuite\Module\ScheduledActions;
+
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
@@ -457,6 +459,6 @@ class StockLog {
 	 * @return void
 	 */
 	public static function unschedule() {
-		Emails\Manager::unschedule_action( self::CRON_HOOK, Emails\Manager::AS_GROUP );
+		ScheduledActions::unschedule( self::CRON_HOOK, Emails\Manager::AS_GROUP );
 	}
 }

@@ -7,10 +7,10 @@ import { dashboardPath } from '../../../utils/testData';
 import { listRow } from '../../../utils/listRows';
 
 /**
- * The Edit History module: an edit made in place on the Products list is
- * listed on the History page with its old and new value, and can be undone
- * from its confirmation or from that page. Each test works on a product of
- * its own.
+ * The History page of the Edit History module, and its card on the product
+ * edit page: an edit made in place on the Products list is listed with its
+ * old and new value, and can be undone from its confirmation or from the
+ * History page. Each test works on a product of its own.
  */
 
 let productId: number;
@@ -127,6 +127,56 @@ test.describe( 'as a store owner', () => {
 
 		await entry.getByRole( 'link', { name } ).click();
 		await expect( page ).toHaveURL( new RegExp( `/edit-product/${ productId }` ) );
+	} );
+} );
+
+test.describe( 'the Edit History card on the product edit page', () => {
+	/** The card; its title is the only heading named so. */
+	const historyCard = ( page: Page ) =>
+		page
+			.getByRole( 'main' )
+			.locator( '.storesuite-card' )
+			.filter( { has: page.getByRole( 'heading', { name: 'Edit History', exact: true } ) } );
+
+	test.describe( 'as a store owner', () => {
+		test.use( { storageState: MANAGER_STATE } );
+
+		test( 'lists the inline edits of the product and links to the History page', async ( { page } ) => {
+			await page.goto( `${ dashboardPath }/edit-product/${ productId }/` );
+			const card = historyCard( page );
+			await expect( card.getByText( 'Lists inline edits and bulk edits only' ) ).toBeVisible();
+			await expect( card.getByText( 'No changes recorded yet.' ) ).toBeVisible();
+
+			await draftInline( page );
+
+			await page.goto( `${ dashboardPath }/edit-product/${ productId }/` );
+			const change = card.getByRole( 'listitem' );
+			await expect( change ).toHaveCount( 1 );
+			await expect( change ).toContainText( 'Status' );
+			await expect( change.locator( 'del' ) ).toHaveText( 'Online' );
+			await expect( change.locator( 'ins' ) ).toHaveText( 'Draft' );
+			await expect( change.locator( 'time' ) ).toBeVisible();
+
+			await card.getByRole( 'link', { name: 'View full history' } ).click();
+			await expect( page ).toHaveURL( new RegExp( `${ dashboardPath }/edit-history/?$` ) );
+			await expect( listRow( page, name ) ).toBeVisible();
+		} );
+
+		test( 'is not on the add form', async ( { page } ) => {
+			await page.goto( `${ dashboardPath }/add-new-product/` );
+			await expect( page.getByRole( 'main' ).getByRole( 'button', { name: 'Add Product' } ) ).toBeVisible();
+			await expect( historyCard( page ) ).toHaveCount( 0 );
+		} );
+	} );
+
+	test.describe( 'as Product Editor staff, without History view', () => {
+		test.use( { storageState: STAFF_STATES.productEditor } );
+
+		test( 'is not shown', async ( { page } ) => {
+			await page.goto( `${ dashboardPath }/edit-product/${ productId }/` );
+			await expect( page.getByRole( 'main' ).getByRole( 'button', { name: 'Update Product' } ) ).toBeVisible();
+			await expect( historyCard( page ) ).toHaveCount( 0 );
+		} );
 	} );
 } );
 

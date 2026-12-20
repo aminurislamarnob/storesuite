@@ -54,6 +54,7 @@ for ( const [ width, height ] of [ [ 320, 720 ], [ 390, 844 ], [ 834, 900 ], [ 1
 					const search = main.getByRole( 'search' );
 					await expect( search.getByRole( 'combobox', { name: 'Search By' } ) ).toBeInViewport( { ratio: 1 } );
 					await expect( search.getByRole( 'button', { name: 'Search', exact: true } ) ).toBeInViewport( { ratio: 1 } );
+					await expect( main.getByRole( 'button', { name: 'Saved filters', exact: true } ) ).toBeInViewport( { ratio: 1 } );
 					await expect( main.getByRole( 'button', { name: 'Filter', exact: true } ) ).toBeInViewport( { ratio: 1 } );
 				}
 			} );

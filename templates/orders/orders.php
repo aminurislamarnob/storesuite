@@ -136,6 +136,9 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 							</div>
 							<?php endif; ?>
 							<div class="col-auto">
+								<?php storesuite_get_template_part( 'shared/saved-filters', '', array( 'list' => 'orders' ) ); ?>
+							</div>
+							<div class="col-auto">
 								<?php storesuite_get_template_part( 'shared/column-manager', '', array( 'list' => 'orders' ) ); ?>
 							</div>
 							<div class="col-auto storesuite-toolbar-add">

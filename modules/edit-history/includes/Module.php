@@ -59,12 +59,57 @@ class Module extends BaseModule {
 	}
 
 	/**
-	 * One-shot setup: create the history tables.
+	 * {@inheritDoc}
+	 */
+	public function has_settings() {
+		return true;
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function get_settings_section() {
+		return array( 'description' => __( 'Choose how long recorded edits are kept.', 'storesuite' ) );
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function get_settings_schema() {
+		return Settings::get_schema();
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function get_settings() {
+		return Settings::get();
+	}
+
+	/**
+	 * {@inheritDoc}
+	 */
+	public function update_settings( array $data ) {
+		return Settings::update( $data );
+	}
+
+	/**
+	 * One-shot setup: create the history tables and schedule the clean-up.
 	 *
 	 * @return void
 	 */
 	public function activate() {
 		Installer::install();
+		Retention::schedule();
+	}
+
+	/**
+	 * Stop the daily clean-up. What was recorded is kept.
+	 *
+	 * @return void
+	 */
+	public function deactivate() {
+		Retention::unschedule();
 	}
 
 	/**
@@ -73,7 +118,9 @@ class Module extends BaseModule {
 	 * @return void
 	 */
 	public function uninstall() {
+		Retention::unschedule();
 		Installer::uninstall();
+		delete_option( Settings::OPTION_KEY );
 	}
 
 	/**
@@ -97,6 +144,8 @@ class Module extends BaseModule {
 
 		( new Recorder() )->register();
 		( new UndoController() )->register();
+		( new ProductCard() )->register();
+		Retention::register();
 	}
 
 	/**
@@ -225,15 +274,17 @@ class Module extends BaseModule {
 	}
 
 	/**
-	 * Load the module's styles and its Undo script on the pages that use
-	 * them: the History page, and the lists whose edits are recorded.
+	 * Load the module's styles on the History page, on the product edit page,
+	 * which holds the Edit History card, and on the lists whose edits are
+	 * recorded. The History page and those lists also get the Undo script.
 	 *
 	 * @return void
 	 */
 	public function enqueue_assets() {
-		$on_history  = storesuite_is_endpoint_url( self::ENDPOINT ) && storesuite_current_user_can( self::AREA );
-		$on_products = storesuite_is_endpoint_url( 'products' ) && storesuite_current_user_can( 'products', 'edit' );
-		if ( ! $on_history && ! $on_products ) {
+		$views_history = storesuite_current_user_can( self::AREA );
+		$offers_undo   = ( $views_history && storesuite_is_endpoint_url( self::ENDPOINT ) )
+			|| ( storesuite_is_endpoint_url( 'products' ) && storesuite_current_user_can( 'products', 'edit' ) );
+		if ( ! $offers_undo && ! ( $views_history && storesuite_is_endpoint_url( 'edit-product' ) ) ) {
 			return;
 		}
 
@@ -243,6 +294,10 @@ class Module extends BaseModule {
 			array( 'storesuite_style', 'storesuite_sweetalert2_style' ),
 			Assets::asset_version( $this->get_path() . '/assets/edit-history.css' )
 		);
+		if ( ! $offers_undo ) {
+			return;
+		}
+
 		wp_enqueue_script(
 			'storesuite-edit-history',
 			$this->get_url() . '/assets/edit-history.js',

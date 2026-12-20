@@ -27,6 +27,11 @@ class EntryRepository {
 	const INSERT_BATCH = 200;
 
 	/**
+	 * Entries deleted at a time.
+	 */
+	const DELETE_BATCH = 100;
+
+	/**
 	 * Store one edit with everything it changed, as made by the current user
 	 * now.
 	 *
@@ -123,6 +128,36 @@ class EntryRepository {
 	}
 
 	/**
+	 * Delete the entries recorded before a time, with their changes.
+	 *
+	 * Batch by batch, so a long history does not hold the tables, and the
+	 * changes of a batch before its entries: if it stops halfway, no change is
+	 * left without its entry, and the next run goes on from there. A failed
+	 * delete ends the run.
+	 *
+	 * @param string $time UTC time, `Y-m-d H:i:s`.
+	 * @return void
+	 */
+	public static function delete_before( $time ) {
+		global $wpdb;
+
+		$entries = Installer::entries_table();
+		$changes = Installer::changes_table();
+
+		do {
+			$ids = $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$entries} WHERE created_at < %s ORDER BY created_at LIMIT %d", $time, self::DELETE_BATCH ) );
+			if ( ! $ids ) {
+				return;
+			}
+
+			$placeholders = implode( ', ', array_fill( 0, count( $ids ), '%d' ) );
+
+			$deleted = false !== $wpdb->query( $wpdb->prepare( "DELETE FROM {$changes} WHERE entry_id IN ( {$placeholders} )", $ids ) )
+				&& $wpdb->query( $wpdb->prepare( "DELETE FROM {$entries} WHERE id IN ( {$placeholders} )", $ids ) );
+		} while ( $deleted );
+	}
+
+	/**
 	 * One page of the entries about some types of record, newest first.
 	 *
 	 * @param string[] $object_types Object types.
@@ -200,5 +235,34 @@ class EntryRepository {
 		}
 
 		return $changes;
+	}
+
+	/**
+	 * The latest changes of one record, newest first.
+	 *
+	 * @param string $object_type Type of the record.
+	 * @param int    $object_id   Record ID.
+	 * @param int    $limit       Changes to return at most.
+	 * @return object[] Change rows, each with the `user_id`, `created_at` and `undone_at` of its entry.
+	 */
+	public static function changes_to( $object_type, $object_id, $limit ) {
+		global $wpdb;
+
+		$entries = Installer::entries_table();
+		$changes = Installer::changes_table();
+
+		return $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT changes.*, entries.user_id, entries.created_at, entries.undone_at
+				FROM {$changes} AS changes
+				INNER JOIN {$entries} AS entries ON entries.id = changes.entry_id
+				WHERE changes.object_type = %s AND changes.object_id = %d
+				ORDER BY changes.entry_id DESC, changes.id ASC
+				LIMIT %d",
+				$object_type,
+				$object_id,
+				$limit
+			)
+		);
 	}
 }
