@@ -1,7 +1,7 @@
 <?php
 /**
  * Saved filters tests: each user keeps filters, search and sorting under a
- * name and applies them again (#381).
+ * name and applies them again (#381, #382).
  *
  * @package StoreSuite
  */
@@ -12,8 +12,8 @@ use PluginizeLab\StoreSuite\Assets;
 use PluginizeLab\StoreSuite\Test\StoreSuiteAjaxTestCase;
 
 /**
- * Sends the "Saved filters" menu's requests and reads the Products list the
- * user then gets.
+ * Sends the "Saved filters" menu's requests and reads the Products or Orders
+ * list the user then gets.
  */
 class SavedFiltersTest extends StoreSuiteAjaxTestCase {
 
@@ -178,12 +178,13 @@ class SavedFiltersTest extends StoreSuiteAjaxTestCase {
 	/**
 	 * The values the menu offers to save.
 	 *
-	 * @param array $query Query values of the list's address.
+	 * @param array  $query Query values of the list's address.
+	 * @param string $list  List key.
 	 * @return array|null Address key => value, or null when saving is not offered.
 	 */
-	private function save_form( array $query ) {
-		$page = $this->products_list( $query );
-		$form = $page->query( '//*[@data-list="products"]//form' )->item( 0 );
+	private function save_form( array $query, $list = 'products' ) {
+		$page = $this->list_page( $query, $list );
+		$form = $page->query( '//*[@data-list="' . $list . '"]//form' )->item( 0 );
 		if ( ! $form ) {
 			return null;
 		}
@@ -200,11 +201,12 @@ class SavedFiltersTest extends StoreSuiteAjaxTestCase {
 	/**
 	 * Names of the saved filters marked as active.
 	 *
-	 * @param array $query Query values of the list's address.
+	 * @param array  $query Query values of the list's address.
+	 * @param string $list  List key.
 	 * @return string[]
 	 */
-	private function marked( array $query ) {
-		return array_keys( wp_list_filter( $this->menu( $query ), array( 'active' => true ) ) );
+	private function marked( array $query, $list = 'products' ) {
+		return array_keys( wp_list_filter( $this->menu( $query, $list ), array( 'active' => true ) ) );
 	}
 
 	public function test_saving_answers_with_the_new_menu_item_marked() {
@@ -289,7 +291,7 @@ class SavedFiltersTest extends StoreSuiteAjaxTestCase {
 		wp_delete_term( $brand, 'product_brand' );
 
 		$address = $this->address_of( $this->menu( array() )['Branded drafts'] );
-		$this->assertSame( 1, $this->products_list( $address )->query( '//tr[@id="product-row-' . $mug->get_id() . '"]' )->length );
+		$this->assertSame( 1, $this->list_page( $address )->query( '//tr[@id="product-row-' . $mug->get_id() . '"]' )->length );
 		$this->assertSame( array( 'Branded drafts' ), $this->marked( $address ) );
 		$this->assertSame( array(), $this->marked( $this->address_of( $this->menu( array() )['Category'] ) ), 'The whole list is no saved filter.' );
 	}
@@ -306,7 +308,7 @@ class SavedFiltersTest extends StoreSuiteAjaxTestCase {
 		$this->save( 'Any price', array( 'orderby' => 'price' ) );
 		$this->do_ajax( 'storesuite_save_list_columns', array( 'list' => 'products' ) );
 
-		$list = $this->products_list( $this->address_of( $this->menu( array() )['Any price'] ) );
+		$list = $this->list_page( $this->address_of( $this->menu( array() )['Any price'] ) );
 		$this->assertSame( 1, $list->query( '//th[@data-list-column="products.sku"]' )->length );
 		$this->assertSame( 0, $list->query( '//th[@hidden]' )->length );
 	}
@@ -355,8 +357,152 @@ class SavedFiltersTest extends StoreSuiteAjaxTestCase {
 		return wp_script_is( 'storesuite_saved_filters_script', 'enqueued' );
 	}
 
+	public function test_an_orders_saved_filter_holds_every_order_filter() {
+		$customer_id = self::factory()->user->create( array( 'role' => 'customer' ) );
+		$values      = array(
+			'search_by'       => 'mug & "cup" \\ 5',
+			'search-filter'   => 'products',
+			'order_status'    => 'processing',
+			'_customer_user'  => (string) $customer_id,
+			'order_channel'   => 'checkout,store-api',
+			'date_from'       => '2026-01-01',
+			'date_to'         => '2026-01-31',
+			'payment_method'  => 'cod',
+			'shipping_method' => 'flat_rate',
+			'coupon_code'     => 'café 10%',
+		);
+
+		$this->assertSame( $values, $this->save_form( $values, 'orders' ) );
+		$this->assertTrue( $this->save( 'January', $values, 'orders' )['success'] );
+
+		$menu = $this->menu( array(), 'orders' );
+		$this->assertSame( array( 'January' ), array_keys( $menu ) );
+		$this->assertSame( strtok( storesuite_get_navigation_url( 'orders' ), '?' ), strtok( $menu['January']['url'], '?' ) );
+		$this->assertSame( $values, $this->address_of( $menu['January'] ) );
+		$this->assertSame( array( 'January' ), $this->marked( $values, 'orders' ) );
+		$this->assertSame( array(), $this->menu( array() ), 'The Products list has its own saved filters.' );
+	}
+
+	public function test_where_to_search_is_kept_with_a_search_only() {
+		$this->assertNull( $this->save_form( array( 'search-filter' => 'products' ), 'orders' ), 'The search form always sends it.' );
+		$this->assertSame(
+			'There is no filter, search or sorting to save.',
+			$this->save( 'Products', array( 'search-filter' => 'products' ), 'orders' )['data']['error']
+		);
+		$processing = array( 'order_status' => 'processing' );
+		$this->assertSame( $processing, $this->save_form( $processing + array( 'search-filter' => 'products' ), 'orders' ) );
+
+		$everywhere = array(
+			'search_by'     => 'mug',
+			'search-filter' => 'all',
+		);
+		$this->assertSame( $everywhere, $this->save_form( array( 'search_by' => 'mug' ), 'orders' ), 'An address without it searches everywhere.' );
+		$this->assertSame( $everywhere, $this->save_form( array( 'search-filter' => 'shoe_size' ) + $everywhere, 'orders' ) );
+	}
+
+	public function test_a_filter_saved_from_an_old_month_link_keeps_its_days() {
+		$february = array(
+			'date_from' => '2026-02-01',
+			'date_to'   => '2026-02-28',
+		);
+		$this->assertSame( $february, $this->save_form( array( 'm' => '202602' ), 'orders' ) );
+		$this->assertNull( $this->save_form( array( 'm' => '0' ), 'orders' ), 'Every month.' );
+		$until_march = array( 'date_to' => '2026-03-05' );
+		$this->assertSame( $until_march, $this->save_form( $until_march + array( 'm' => '202602' ), 'orders' ), 'A date range takes the place of the month.' );
+
+		$this->save( 'February', $this->save_form( array( 'm' => '202602' ), 'orders' ), 'orders' );
+		$this->assertSame( array( 'February' ), $this->marked( array( 'm' => '202602' ), 'orders' ) );
+		$this->assertSame( $february, $this->address_of( $this->menu( array(), 'orders' )['February'] ) );
+	}
+
+	public function test_staff_save_and_apply_a_customer_under_the_customer_filters_own_rule() {
+		$processing  = array( 'order_status' => 'processing' );
+		$by_owner    = array( '_customer_user' => (string) $this->shop_manager_id );
+		$by_customer = array( '_customer_user' => (string) $this->customer_id );
+		$owners      = $this->create_order( 'processing', $this->shop_manager_id );
+		$customers   = $this->create_order( 'processing', $this->customer_id );
+		$this->create_order( 'completed', $this->customer_id );
+
+		$this->assertTrue( $this->save( 'Owner', $by_owner, 'orders' )['success'], 'Store owners filter by any account.' );
+
+		$this->sign_in_as_staff( 'orders.view' );
+		$this->assertNull( $this->save_form( $by_owner, 'orders' ) );
+		$this->assertFalse( $this->save( 'Owner', $by_owner, 'orders' )['success'] );
+		$this->save( 'Processing', $processing + $by_owner, 'orders' );
+		$this->assertSame( $processing, $this->address_of( $this->menu( array(), 'orders' )['Processing'] ), 'Only a customer account is saved.' );
+
+		$this->save( 'Customer', $processing + $by_customer, 'orders' );
+		$address = $this->address_of( $this->menu( array(), 'orders' )['Customer'] );
+		$this->assertSame( array( $customers ), $this->listed_orders( $address ) );
+		$this->assertSame( array( 'Customer' ), $this->marked( $address, 'orders' ) );
+
+		get_userdata( $this->customer_id )->set_role( 'shop_manager' );
+		$this->assertSame( array( $owners, $customers ), $this->listed_orders( $address ), 'The account is not a customer any more.' );
+		$this->assertSame( array( 'Processing', 'Customer' ), $this->marked( $address, 'orders' ) );
+	}
+
+	public function test_an_orders_saved_filter_with_values_that_are_gone_opens_the_list_with_the_rest() {
+		$add_status = static function ( $statuses ) {
+			return $statuses + array( 'wc-packed' => 'Packed' );
+		};
+		add_filter( 'wc_order_statuses', $add_status );
+		$order = $this->create_order( 'processing' );
+		$this->save( 'Packed', array( 'order_status' => 'packed' ), 'orders' );
+		$this->assertSame( array( 'Packed' ), $this->marked( array( 'order_status' => 'packed' ), 'orders' ) );
+		$this->save(
+			'This year',
+			array(
+				'order_status'   => 'packed',
+				'_customer_user' => (string) $this->customer_id,
+				'date_from'      => '2020-01-01',
+			),
+			'orders'
+		);
+
+		remove_filter( 'wc_order_statuses', $add_status );
+		wp_delete_user( $this->customer_id );
+
+		$address = $this->address_of( $this->menu( array(), 'orders' )['This year'] );
+		$this->assertSame( array( $order ), $this->listed_orders( $address ) );
+		$this->assertSame( array( 'This year' ), $this->marked( $address, 'orders' ) );
+		$this->assertSame( array( 'date_from' => '2020-01-01' ), $this->save_form( $address, 'orders' ) );
+		$this->assertSame( array(), $this->marked( $this->address_of( $this->menu( array(), 'orders' )['Packed'] ), 'orders' ), 'The whole list is no saved filter.' );
+	}
+
 	/**
-	 * Save values of the Products list as the current user.
+	 * Create an order.
+	 *
+	 * @param string $status      Its status.
+	 * @param int    $customer_id The account it belongs to.
+	 * @return int Order ID.
+	 */
+	private function create_order( $status, $customer_id = 0 ) {
+		return wc_create_order(
+			array(
+				'status'      => $status,
+				'customer_id' => $customer_id,
+			)
+		)->get_id();
+	}
+
+	/**
+	 * The orders the Orders list shows.
+	 *
+	 * @param array $query Query values of its address.
+	 * @return int[] Order IDs, lowest first.
+	 */
+	private function listed_orders( array $query ) {
+		$orders = array();
+		foreach ( $this->list_page( $query, 'orders' )->query( '//a[@class="order-view"]' ) as $link ) {
+			$orders[] = (int) ltrim( $link->textContent, '#' ); // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM property.
+		}
+		sort( $orders );
+
+		return $orders;
+	}
+
+	/**
+	 * Save values of a list as the current user.
 	 *
 	 * @param string $name   Name for the saved filter.
 	 * @param array  $values Address key => value.
@@ -377,15 +523,16 @@ class SavedFiltersTest extends StoreSuiteAjaxTestCase {
 	}
 
 	/**
-	 * The saved filters in the Products list's menu.
+	 * The saved filters in a list's menu.
 	 *
-	 * @param array $query Query values of the list's address.
+	 * @param array  $query Query values of the list's address.
+	 * @param string $list  List key.
 	 * @return array<string,array{url:string,active:bool,id:string}> By name.
 	 */
-	private function menu( array $query ) {
-		$page = $this->products_list( $query );
+	private function menu( array $query, $list = 'products' ) {
+		$page = $this->list_page( $query, $list );
 		$menu = array();
-		foreach ( $page->query( '//*[@data-list="products"]//li[@data-saved-filter]' ) as $item ) {
+		foreach ( $page->query( '//*[@data-list="' . $list . '"]//li[@data-saved-filter]' ) as $item ) {
 			$link = $page->query( './/a', $item )->item( 0 );
 
 			$menu[ trim( $link->textContent ) ] = array( // phpcs:ignore WordPress.NamingConventions.ValidVariableName.UsedPropertyNotSnakeCase -- DOM property.
@@ -410,15 +557,16 @@ class SavedFiltersTest extends StoreSuiteAjaxTestCase {
 	}
 
 	/**
-	 * The Products list as the current user sees it.
+	 * A list as the current user sees it.
 	 *
-	 * @param array $query Query values of its address.
+	 * @param array  $query Query values of its address.
+	 * @param string $list  List key.
 	 * @return \DOMXPath
 	 */
-	private function products_list( array $query ) {
+	private function list_page( array $query, $list = 'products' ) {
 		$_GET = wp_slash( $query );
 		ob_start();
-		storesuite_get_template_part( 'products/products' );
+		storesuite_get_template_part( "$list/$list" );
 
 		return $this->parse( ob_get_clean() );
 	}
