@@ -452,6 +452,79 @@ class OrderExportTest extends StoreSuiteAjaxTestCase {
 		);
 	}
 
+	public function test_chosen_columns_are_the_whole_file_in_the_standard_order() {
+		$this->create_order(
+			array(
+				'billing_city' => 'Dallas',
+				'date_created' => '2026-01-02 10:00:00',
+			)
+		);
+		$this->create_order(
+			array(
+				'status'       => 'completed',
+				'billing_city' => 'Reno',
+				'date_created' => '2026-01-01 10:00:00',
+			)
+		);
+		$this->orders_per_step( 1 );
+
+		$this->assertSame(
+			array(
+				array(
+					'Status'       => 'processing',
+					'Billing city' => 'Dallas',
+					'Currency'     => 'USD',
+				),
+				array(
+					'Status'       => 'completed',
+					'Billing city' => 'Reno',
+					'Currency'     => 'USD',
+				),
+			),
+			$this->exported_rows( array( 'export_columns' => array( 'currency', 'status', 'billing_city' ) ) )
+		);
+	}
+
+	public function test_an_unknown_column_is_ignored() {
+		$this->create_order( array( 'billing_city' => 'Dallas' ) );
+
+		$this->assertSame(
+			array(
+				array(
+					'Status'       => 'processing',
+					'Billing city' => 'Dallas',
+				),
+			),
+			$this->exported_rows( array( 'export_columns' => array( 'nonsense', 'billing_city', 'Order ID', array( 'currency' ), 'status' ) ) )
+		);
+	}
+
+	/**
+	 * No choice means every column, so a choice with nothing usable in it must not become no choice.
+	 *
+	 * @dataProvider unusable_columns
+	 *
+	 * @param array $columns Column IDs in the request.
+	 */
+	public function test_a_choice_without_one_known_column_is_refused( array $columns ) {
+		$this->create_order();
+
+		$response = $this->export_step( array( 'export_columns' => $columns ) );
+
+		$this->assertFalse( $response['success'] );
+		$this->assertSame( 'A chosen column cannot be used. Reload the page and try again.', $response['data']['error'] );
+		$this->assertSame( array(), $this->export_files(), 'No file is started.' );
+	}
+
+	public static function unusable_columns() {
+		return array(
+			'only unknown columns'      => array( array( 'nonsense', 'more_nonsense' ) ),
+			'a header instead of an ID' => array( array( 'Order ID' ) ),
+			'an empty ID'               => array( array( '' ) ),
+			'not a list of columns'     => array( array( array( 'order_id' ) ) ),
+		);
+	}
+
 	public function test_an_export_in_steps_reports_its_progress() {
 		$this->orders_per_step( 1 );
 		$this->create_order();
@@ -537,6 +610,28 @@ class OrderExportTest extends StoreSuiteAjaxTestCase {
 			)
 		);
 		$this->assertSame( array( $order->get_id() ), $this->exported_ids( $ticked + array( 'date_from' => 'never' ) ), 'Not even one that cannot be used.' );
+	}
+
+	public function test_chosen_columns_apply_to_ticked_orders() {
+		$order = $this->create_order();
+		$this->create_order();
+
+		$rows = $this->exported_rows(
+			array(
+				'order_ids'      => (string) $order->get_id(),
+				'export_columns' => array( 'order_id', 'status' ),
+			)
+		);
+
+		$this->assertSame(
+			array(
+				array(
+					'Order ID' => (string) $order->get_id(),
+					'Status'   => 'processing',
+				),
+			),
+			$rows
+		);
 	}
 
 	/**
@@ -690,6 +785,29 @@ class OrderExportTest extends StoreSuiteAjaxTestCase {
 		$this->assertSame( 'Pigeon Post', $rows[0]['Courier'] );
 		$this->assertSame( 'DALLAS', $rows[0]['Billing city'] );
 		$this->assertSame( 'order ' . $mine->get_id() . ' is processing', $rows[0]['Status'] );
+	}
+
+	public function test_a_column_added_by_an_extension_can_be_chosen_or_left_out() {
+		$this->create_order();
+		// WooCommerce's exporters treat the part of an ID before a colon, and "meta", in their own way.
+		add_filter(
+			'storesuite_order_export_default_columns',
+			static function ( $columns ) {
+				return $columns + array(
+					'meta:_courier' => 'Courier',
+					'pos:till'      => 'Till',
+				);
+			}
+		);
+		add_filter(
+			'storesuite_order_export_column_pos:till',
+			static function () {
+				return 'Till 4';
+			}
+		);
+
+		$this->assertSame( array( array( 'Till' => 'Till 4' ) ), $this->exported_rows( array( 'export_columns' => array( 'pos:till' ) ) ) );
+		$this->assertSame( array( array( 'Status' => 'processing' ) ), $this->exported_rows( array( 'export_columns' => array( 'status' ) ) ) );
 	}
 
 	public function test_only_the_staff_member_who_started_an_export_can_download_it_and_only_once() {

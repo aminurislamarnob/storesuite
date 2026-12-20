@@ -21,6 +21,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  *    'shared/column-manager', '', array( 'list' => $list ) ).
  *
  * The checkbox and Actions columns always show, so they are not registered.
+ * Columns added to the Orders list through `storesuite_order_list_columns`
+ * are registered by themselves, under added_order_column_key().
  */
 class ColumnManager {
 
@@ -56,8 +58,20 @@ class ColumnManager {
 	 * @return array<string,array>
 	 */
 	private static function core_lists() {
+		$term_columns = array(
+			'image'       => array( 'label' => __( 'Image', 'storesuite' ) ),
+			'name'        => array(
+				'label'  => __( 'Name', 'storesuite' ),
+				'locked' => true,
+			),
+			'description' => array( 'label' => __( 'Description', 'storesuite' ) ),
+			'parent'      => array( 'label' => __( 'Parent', 'storesuite' ) ),
+			'slug'        => array( 'label' => __( 'Slug', 'storesuite' ) ),
+			'count'       => array( 'label' => __( 'Count', 'storesuite' ) ),
+		);
+
 		return array(
-			'products' => array(
+			'products'   => array(
 				'area'    => 'products',
 				'columns' => array(
 					'image'    => array( 'label' => __( 'Image', 'storesuite' ) ),
@@ -73,7 +87,78 @@ class ColumnManager {
 					'type'     => array( 'label' => __( 'Type', 'storesuite' ) ),
 				),
 			),
+			'orders'     => array(
+				'area'    => 'orders',
+				'columns' => array(
+					'order'    => array(
+						'label'  => __( 'Order', 'storesuite' ),
+						'locked' => true,
+					),
+					'status'   => array( 'label' => __( 'Status', 'storesuite' ) ),
+					'total'    => array( 'label' => __( 'Order Total', 'storesuite' ) ),
+					'items'    => array( 'label' => __( 'Total Items', 'storesuite' ) ),
+					'customer' => array( 'label' => __( 'Customer', 'storesuite' ) ),
+					'phone'    => array( 'label' => __( 'Billing Phone', 'storesuite' ) ),
+					'date'     => array( 'label' => __( 'Date', 'storesuite' ) ),
+				) + self::added_order_columns(),
+			),
+			'coupons'    => array(
+				'area'    => 'coupons',
+				'columns' => array(
+					'code'        => array(
+						'label'  => __( 'Code', 'storesuite' ),
+						'locked' => true,
+					),
+					'type'        => array( 'label' => __( 'Type', 'storesuite' ) ),
+					'amount'      => array( 'label' => __( 'Amount', 'storesuite' ) ),
+					'description' => array( 'label' => __( 'Description', 'storesuite' ) ),
+					'usage'       => array( 'label' => __( 'Usage / Limit', 'storesuite' ) ),
+					'expiry'      => array( 'label' => __( 'Expiry Date', 'storesuite' ) ),
+					'status'      => array( 'label' => __( 'Status', 'storesuite' ) ),
+				),
+			),
+			'categories' => array(
+				'area'    => 'categories',
+				'columns' => $term_columns,
+			),
+			'tags'       => array(
+				'area'    => 'tags',
+				'columns' => array_diff_key( $term_columns, array_flip( array( 'image', 'parent' ) ) ),
+			),
+			'brands'     => array(
+				'area'    => 'brands',
+				'columns' => $term_columns,
+			),
 		);
+	}
+
+	/**
+	 * The columns extensions add to the Orders list, such as shipment
+	 * tracking.
+	 *
+	 * @return array<string,array{label:string}>
+	 */
+	private static function added_order_columns() {
+		$columns = array();
+
+		/** This filter is documented in templates/orders/orders.php */
+		foreach ( (array) apply_filters( 'storesuite_order_list_columns', array() ) as $key => $label ) {
+			$columns[ self::added_order_column_key( $key ) ] = array( 'label' => (string) $label );
+		}
+
+		return $columns;
+	}
+
+	/**
+	 * The key here of a column an extension adds to the Orders list. The
+	 * prefix keeps it apart from a column of the list's own with that key,
+	 * and the `storesuite_order_list_columns` filter takes any key.
+	 *
+	 * @param string|int $key The column's key in that filter.
+	 * @return string
+	 */
+	public static function added_order_column_key( $key ) {
+		return 'added_' . sanitize_key( $key );
 	}
 
 	/**

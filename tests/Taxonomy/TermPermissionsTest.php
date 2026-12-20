@@ -330,7 +330,9 @@ class TermPermissionsTest extends StoreSuiteAjaxTestCase {
 		$this->assertStringNotContainsString( 'storesuite-item-quick-edit', $html );
 		$this->assertStringNotContainsString( $delete, $html );
 		$this->assertStringNotContainsString( 'storesuite-bulk-action-select', $html );
-		$this->assertStringNotContainsString( 'type="checkbox"', $html, 'Nothing to select rows for.' );
+		$this->assertStringNotContainsString( 'storesuite-bulk-select-all', $html, 'Nothing to select rows for.' );
+		$this->assertStringNotContainsString( 'storesuite-bulk-cb', $html, 'Nothing to select rows for.' );
+		$this->assertStringContainsString( 'storesuite-column-manager-toggle', $html, 'The Columns menu needs no more than view.' );
 		$this->assertStringNotContainsString( $add_url, $html );
 
 		$this->sign_in_as_staff( $area . '.view', $area . '.edit' );

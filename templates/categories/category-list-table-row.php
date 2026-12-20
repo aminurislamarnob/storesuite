@@ -26,7 +26,7 @@ $storesuite_can_delete = storesuite_current_user_can( 'categories', 'delete', $c
 		);
 		?>
 	</td>
-	<td data-title="<?php esc_attr_e( 'Image', 'storesuite' ); ?>">
+	<td data-title="<?php esc_attr_e( 'Image', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'categories', 'image' ); ?>>
 		<?php
 		$thumbnail_id = absint( get_term_meta( $category->term_id, 'thumbnail_id', true ) );
 		if ( $thumbnail_id ) {
@@ -47,7 +47,7 @@ $storesuite_can_delete = storesuite_current_user_can( 'categories', 'delete', $c
 		}
 		?>
 	</td>
-	<td data-title="<?php esc_attr_e( 'Name', 'storesuite' ); ?>">
+	<td data-title="<?php esc_attr_e( 'Name', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'categories', 'name' ); ?>>
 		<?php if ( $storesuite_can_edit ) : ?>
 		<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-category' ) . '%s', $category->term_id ) ); ?>">
 			<?php echo esc_html( $dash_prefix . $category->name ); ?>
@@ -56,10 +56,10 @@ $storesuite_can_delete = storesuite_current_user_can( 'categories', 'delete', $c
 			<?php echo esc_html( $dash_prefix . $category->name ); ?>
 		<?php endif; ?>
 	</td>
-	<td data-title="<?php esc_attr_e( 'Description', 'storesuite' ); ?>"><?php echo esc_html( wp_trim_words( $category->description, '9', '...' ) ); ?></td>
-	<td data-title="<?php esc_attr_e( 'Parent', 'storesuite' ); ?>"><?php echo esc_html( $parent ? $parent->name : '-' ); ?></td>
-	<td data-title="<?php esc_attr_e( 'Slug', 'storesuite' ); ?>"><?php echo esc_html( $category->slug ); ?></td>
-	<td data-title="<?php esc_attr_e( 'Count', 'storesuite' ); ?>"><?php echo esc_html( $category->count ); ?></td>
+	<td data-title="<?php esc_attr_e( 'Description', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'categories', 'description' ); ?>><?php echo esc_html( wp_trim_words( $category->description, '9', '...' ) ); ?></td>
+	<td data-title="<?php esc_attr_e( 'Parent', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'categories', 'parent' ); ?>><?php echo esc_html( $parent ? $parent->name : '-' ); ?></td>
+	<td data-title="<?php esc_attr_e( 'Slug', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'categories', 'slug' ); ?>><?php echo esc_html( $category->slug ); ?></td>
+	<td data-title="<?php esc_attr_e( 'Count', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'categories', 'count' ); ?>><?php echo esc_html( $category->count ); ?></td>
 	<td class="text-right" data-title="<?php esc_attr_e( 'Actions', 'storesuite' ); ?>">
 		<?php
 		$storesuite_render_actions = static function () use ( $category, $storesuite_can_edit, $storesuite_can_delete ) {

@@ -26,13 +26,16 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 					<div class="col-md-auto storesuite-toolbar-bulk">
 						<?php storesuite_get_template_part( 'shared/list-bulk-actions', '', array( 'object_type' => 'tag' ) ); ?>
 					</div>
-					<div class="col-md storesuite-toolbar-search">
+					<div class="col storesuite-toolbar-search">
 						<form action="" method="get" role="search">
 							<?php storesuite_get_template_part( 'shared/list-search-input', '', array( 'label' => __( 'Search Tag', 'storesuite' ) ) ); ?>
 						</form>
 					</div>
 					<div class="col-md-auto text-right storesuite-toolbar-add">
 						<?php do_action( 'storesuite_tags_toolbar_add_button' ); ?>
+					</div>
+					<div class="col-auto">
+						<?php storesuite_get_template_part( 'shared/column-manager', '', array( 'list' => 'tags' ) ); ?>
 					</div>
 				</div>
 			</div>
@@ -59,10 +62,10 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 								);
 								?>
 							</th>
-							<th width="210"><?php echo esc_html__( 'Name', 'storesuite' ); ?></th>
-							<th><?php echo esc_html__( 'Description', 'storesuite' ); ?></th>
-							<th width="210"><?php echo esc_html__( 'Slug', 'storesuite' ); ?></th>
-							<th width="70"><?php echo esc_html__( 'Count', 'storesuite' ); ?></th>
+							<th width="210"<?php storesuite_list_column_attrs( 'tags', 'name' ); ?>><?php echo esc_html__( 'Name', 'storesuite' ); ?></th>
+							<th<?php storesuite_list_column_attrs( 'tags', 'description' ); ?>><?php echo esc_html__( 'Description', 'storesuite' ); ?></th>
+							<th width="210"<?php storesuite_list_column_attrs( 'tags', 'slug' ); ?>><?php echo esc_html__( 'Slug', 'storesuite' ); ?></th>
+							<th width="70"<?php storesuite_list_column_attrs( 'tags', 'count' ); ?>><?php echo esc_html__( 'Count', 'storesuite' ); ?></th>
 							<th class="text-right"><?php echo esc_html__( 'Actions', 'storesuite' ); ?></th>
 						</tr>
 					</thead>
@@ -99,16 +102,16 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 								);
 								?>
 							</td>
-							<td data-title="<?php esc_attr_e( 'Name', 'storesuite' ); ?>">
+							<td data-title="<?php esc_attr_e( 'Name', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'tags', 'name' ); ?>>
 								<?php if ( $storesuite_can_edit ) : ?>
 								<a href="<?php echo esc_url( sprintf( storesuite_get_navigation_url( 'edit-tag' ) . '%s', $product_tag->term_id ) ); ?>"><?php echo esc_html( $product_tag->name ); ?></a>
 								<?php else : ?>
 									<?php echo esc_html( $product_tag->name ); ?>
 								<?php endif; ?>
 							</td>
-							<td data-title="<?php esc_attr_e( 'Description', 'storesuite' ); ?>"><?php echo esc_html( wp_trim_words( $product_tag->description, '9', '...' ) ); ?></td>
-							<td data-title="<?php esc_attr_e( 'Slug', 'storesuite' ); ?>"><?php echo esc_html( $product_tag->slug ); ?></td>
-							<td data-title="<?php esc_attr_e( 'Count', 'storesuite' ); ?>"><?php echo esc_html( $product_tag->count ); ?></td>
+							<td data-title="<?php esc_attr_e( 'Description', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'tags', 'description' ); ?>><?php echo esc_html( wp_trim_words( $product_tag->description, '9', '...' ) ); ?></td>
+							<td data-title="<?php esc_attr_e( 'Slug', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'tags', 'slug' ); ?>><?php echo esc_html( $product_tag->slug ); ?></td>
+							<td data-title="<?php esc_attr_e( 'Count', 'storesuite' ); ?>"<?php storesuite_list_column_attrs( 'tags', 'count' ); ?>><?php echo esc_html( $product_tag->count ); ?></td>
 							<td class="text-right" data-title="<?php esc_attr_e( 'Actions', 'storesuite' ); ?>">
 								<?php
 								$storesuite_render_actions = static function () use ( $product_tag, $storesuite_can_edit, $storesuite_can_delete ) {

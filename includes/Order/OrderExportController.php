@@ -73,6 +73,11 @@ class OrderExportController {
 			$this->send_export_error( __( 'A chosen order status or date cannot be used. Reload the page and try again.', 'storesuite' ) );
 		}
 
+		$columns = isset( $_POST['export_columns'] ) ? (array) wc_clean( wp_unslash( $_POST['export_columns'] ) ) : array();
+		if ( ! $exporter->set_columns_to_export( $columns ) ) {
+			$this->send_export_error( __( 'A chosen column cannot be used. Reload the page and try again.', 'storesuite' ) );
+		}
+
 		$user_id = get_current_user_id();
 		$step    = isset( $_POST['step'] ) ? max( 1, absint( wp_unslash( $_POST['step'] ) ) ) : 1;
 
