@@ -19,6 +19,7 @@ require_once __DIR__ . '/includes/ObjectTypes.php';
 require_once __DIR__ . '/includes/EntryRepository.php';
 require_once __DIR__ . '/includes/Recorder.php';
 require_once __DIR__ . '/includes/HistoryPage.php';
+require_once __DIR__ . '/includes/ProductCard.php';
 require_once __DIR__ . '/includes/Module.php';
 
 return new \PluginizeLab\StoreSuite\Modules\EditHistory\Module( __FILE__ );

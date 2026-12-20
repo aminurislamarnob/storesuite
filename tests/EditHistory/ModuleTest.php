@@ -90,6 +90,7 @@ class ModuleTest extends StoreSuiteAjaxTestCase {
 		$this->assertArrayNotHasKey( 'history', Registry::areas() );
 		$this->assertArrayNotHasKey( 'endpoint:edit-history', PermissionList::all() );
 		$this->assertStringNotContainsString( 'storesuite-history', $this->history_page() );
+		$this->assertStringNotContainsString( 'storesuite-history', $this->dashboard_page( 'edit-product', $product_id ) );
 
 		$this->switch_module_on();
 		$this->assertSame( array(), $this->history_entries(), 'The edit made before is not listed.' );

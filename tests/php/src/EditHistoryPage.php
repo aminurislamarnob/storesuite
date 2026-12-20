@@ -21,17 +21,19 @@ trait EditHistoryPage {
 	}
 
 	/**
-	 * Render the first page of the History page for the current user.
+	 * Render a page of the dashboard for the current user.
 	 *
+	 * @param string $endpoint Endpoint.
+	 * @param mixed  $value    Its value, e.g. a product ID.
 	 * @return string HTML.
 	 */
-	protected function history_page() {
+	protected function dashboard_page( $endpoint, $value = '' ) {
 		global $wp;
 
 		$kept_vars      = $wp->query_vars;
 		$wp->query_vars = array(
-			'pagename'     => 'storesuite-dashboard',
-			'edit-history' => '',
+			'pagename' => 'storesuite-dashboard',
+			$endpoint  => $value,
 		);
 
 		try {
@@ -39,6 +41,15 @@ trait EditHistoryPage {
 		} finally {
 			$wp->query_vars = $kept_vars;
 		}
+	}
+
+	/**
+	 * Render the first page of the History page for the current user.
+	 *
+	 * @return string HTML.
+	 */
+	protected function history_page() {
+		return $this->dashboard_page( 'edit-history' );
 	}
 
 	/**
