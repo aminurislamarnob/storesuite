@@ -318,8 +318,6 @@ class Module extends BaseModule {
 					'undo'             => __( 'Undo', 'storesuite' ),
 					'cancel'           => __( 'Cancel', 'storesuite' ),
 					'confirm_title'    => __( 'Undo this edit?', 'storesuite' ),
-					'confirm_text'     => __( 'Each field goes back to its old value, unless it was changed again since.', 'storesuite' ),
-					'confirm_order'    => __( 'Each order goes back to its old status, unless it was changed again since. This is a normal status change: the WooCommerce emails and stock changes for that status run again.', 'storesuite' ),
 					'result_title'     => __( 'Undo finished', 'storesuite' ),
 					'ok_button'        => __( 'OK', 'storesuite' ),
 					'error_title'      => __( 'Error!', 'storesuite' ),

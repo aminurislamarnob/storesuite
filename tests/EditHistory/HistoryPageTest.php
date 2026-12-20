@@ -127,6 +127,12 @@ class HistoryPageTest extends StoreSuiteTestCase {
 		$this->assertStringNotContainsString( 'No edits yet', $this->history_page() );
 	}
 
+	public function test_undo_says_what_it_does_to_a_product() {
+		$this->edited_product( 'Beanie' );
+
+		$this->assertStringContainsString( 'data-question="Each field goes back to its old value, unless it was changed again since."', $this->history_page() );
+	}
+
 	public function test_times_are_in_the_site_timezone() {
 		update_option( 'timezone_string', 'Asia/Dhaka' );
 		update_option( 'date_format', 'Y-m-d' );
@@ -260,7 +266,6 @@ class HistoryPageTest extends StoreSuiteTestCase {
 		$this->assertTrue( $this->visit_loads_undo( 'edit-history' ) );
 		$this->assertTrue( $this->visit_loads_undo( 'products' ) );
 		$this->assertTrue( $this->visit_loads_undo( 'orders' ) );
-		$this->assertStringContainsString( 'the WooCommerce emails and stock changes for that status run again.', wp_scripts()->get_data( 'storesuite-edit-history', 'data' ) );
 		$this->assertFalse( $this->visit_loads_undo( 'coupons' ) );
 
 		$this->sign_in_as_staff( 'products.view', 'products.edit', 'orders.view' );

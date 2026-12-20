@@ -25,7 +25,7 @@ class Recorder {
 	/**
 	 * Snapshots taken before the edits now being written.
 	 *
-	 * @var array<string,array<int,array<string,string>>> Edit key => record ID => field key => value.
+	 * @var array<string,array<string,array<int,array<string,string>>>> Kind of edit => object type => record ID => field key => value.
 	 */
 	private $before = array();
 
@@ -51,7 +51,7 @@ class Recorder {
 			return;
 		}
 
-		$this->before[ $action . ':' . $object_type ] = self::snapshots( $tracker, $object_ids );
+		$this->before[ $action ][ $object_type ] = self::snapshots( $tracker, $object_ids );
 	}
 
 	/**
@@ -64,13 +64,11 @@ class Recorder {
 	 */
 	public function after_edit( $action, $object_type ) {
 		$tracker = ObjectTypes::get( $object_type );
-		$key     = $action . ':' . $object_type;
-		if ( ! $tracker || ! isset( $this->before[ $key ] ) ) {
+		$before  = $this->before[ $action ][ $object_type ] ?? null;
+		unset( $this->before[ $action ][ $object_type ] );
+		if ( ! $tracker || null === $before ) {
 			return;
 		}
-
-		$before = $this->before[ $key ];
-		unset( $this->before[ $key ] );
 
 		$changes = self::differences( $tracker, $before, self::snapshots( $tracker, array_keys( $before ) ) );
 		if ( $changes ) {

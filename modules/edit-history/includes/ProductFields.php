@@ -191,8 +191,8 @@ class ProductFields implements TrackedObject {
 	/**
 	 * {@inheritDoc}
 	 */
-	public function undo_note( array $changes ) {
-		return '';
+	public function undo_question( array $changes ) {
+		return __( 'Each field goes back to its old value, unless it was changed again since.', 'storesuite' );
 	}
 
 	/**

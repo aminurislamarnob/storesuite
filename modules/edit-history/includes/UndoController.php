@@ -31,7 +31,7 @@ class UndoController {
 	/**
 	 * Entries recorded during this request and not offered yet.
 	 *
-	 * @var array<string,int> Edit key => entry ID.
+	 * @var array<string,array<string,int>> Kind of edit => object type => entry ID.
 	 */
 	private $recorded = array();
 
@@ -111,7 +111,7 @@ class UndoController {
 	 * @return void
 	 */
 	public function remember_entry( $entry_id, $action, $object_type ) {
-		$this->recorded[ $action . ':' . $object_type ] = $entry_id;
+		$this->recorded[ $action ][ $object_type ] = $entry_id;
 	}
 
 	/**
@@ -154,8 +154,8 @@ class UndoController {
 	 * @return object|null Entry row, null when there is none the user may undo.
 	 */
 	private function take_recorded( $action, $object_type ) {
-		$entry_id = $this->recorded[ $action . ':' . $object_type ] ?? 0;
-		unset( $this->recorded[ $action . ':' . $object_type ] );
+		$entry_id = $this->recorded[ $action ][ $object_type ] ?? 0;
+		unset( $this->recorded[ $action ][ $object_type ] );
 
 		return self::offered_entry( $entry_id );
 	}
@@ -200,10 +200,9 @@ class UndoController {
 		}
 
 		$storesuite_undo = array(
-			'id'          => $entry_id,
-			'object_type' => $entry->object_type,
-			'summary'     => $entry->summary,
-			'undo_note'   => ObjectTypes::get( $entry->object_type )->undo_note( EntryRepository::changes_of_entry( $entry_id ) ),
+			'id'            => $entry_id,
+			'summary'       => $entry->summary,
+			'undo_question' => ObjectTypes::get( $entry->object_type )->undo_question( EntryRepository::changes_of_entry( $entry_id ) ),
 		);
 		include dirname( __DIR__ ) . '/templates/undo-button.php';
 	}

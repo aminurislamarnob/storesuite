@@ -47,9 +47,9 @@ Tick the orders you want, pick an action from **Bulk actions**, and click **Appl
 
 When it's done, a message above the list tells you how many orders were updated. Orders that already had that status are counted as skipped. Your search and filters stay as they were, so you can carry on with the next batch.
 
-Changing a status in bulk is the same as changing it on each order, so WooCommerce sends the emails that go with it.
+Changing a status in bulk is the same as changing it on each order, so WooCommerce sends any emails that go with it.
 
-> **Tip:** Picked the wrong status? With the **Edit History** module on, the message has an **Undo** button that puts the old statuses back. That's a status change too, so WooCommerce sends its emails again. See [Edit History](../edit-history/edit-history.md).
+> **Tip:** Picked the wrong status? With the **Edit History** module on, the message has an **Undo** button that puts the old statuses back. That's a status change too, so WooCommerce sends any emails for the old status again. See [Edit History](../edit-history/edit-history.md).
 
 ---
 

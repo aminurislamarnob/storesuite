@@ -57,7 +57,7 @@ async function completeTogether( page: Page ) {
 async function confirmUndo( page: Page, message: string ) {
 	const dialog = page.getByRole( 'dialog' ).filter( { hasText: /Undo this edit|reverted/ } );
 	await expect( dialog ).toContainText( 'Each order goes back to its old status' );
-	await expect( dialog ).toContainText( 'emails and stock changes for that status run again' );
+	await expect( dialog ).toContainText( 'any WooCommerce emails and stock changes for that status run again' );
 	await dialog.getByRole( 'button', { name: 'Undo' } ).click();
 	await expect( dialog ).toContainText( message );
 	await Promise.all( [ page.waitForEvent( 'load' ), dialog.getByRole( 'button', { name: 'OK' } ).click() ] );

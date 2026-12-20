@@ -58,34 +58,33 @@ class OrderStatus implements TrackedObject {
 	 * {@inheritDoc}
 	 */
 	public function can_restore( array $changes ) {
-		return $this->may_set( wp_list_pluck( $changes, 'old_value' ) );
+		if ( ! storesuite_current_user_can( $this->area(), 'edit' ) ) {
+			return false;
+		}
+
+		foreach ( array_unique( wp_list_pluck( $changes, 'old_value' ) ) as $status ) {
+			if ( ! OrderPermissions::current_user_can_set_status( $status ) ) {
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	/**
 	 * {@inheritDoc}
 	 */
-	public function undo_note( array $changes ) {
+	public function undo_question( array $changes ) {
+		$question = __( 'Each order goes back to its old status, unless it was changed again since. This is a normal status change: any WooCommerce emails and stock changes for that status run again.', 'storesuite' );
+
 		foreach ( $changes as $change ) {
 			$order = 'refunded' === $change->new_value ? self::order( (int) $change->object_id ) : null;
 			if ( $order && $order->get_refunds() ) {
-				return __( 'Refund records that WooCommerce added when these orders were marked as refunded stay on them.', 'storesuite' );
+				return $question . ' ' . __( 'Refund records that WooCommerce added when these orders were marked as refunded stay on them.', 'storesuite' );
 			}
 		}
 
-		return '';
-	}
-
-	/**
-	 * Whether the current user may set an order to some statuses: that takes
-	 * Orders edit, and for Refunded also Orders refund.
-	 *
-	 * @param string[] $statuses Statuses.
-	 * @param int      $id       Order ID, 0 for orders in general.
-	 * @return bool
-	 */
-	private function may_set( array $statuses, $id = 0 ) {
-		return storesuite_current_user_can( $this->area(), 'edit', $id )
-			&& ( ! in_array( 'refunded', $statuses, true ) || storesuite_current_user_can( $this->area(), 'refund', $id ) );
+		return $question;
 	}
 
 	/**
@@ -95,7 +94,7 @@ class OrderStatus implements TrackedObject {
 		// WooCommerce would store Pending payment for a status that is no longer registered.
 		$status = OrderPermissions::normalize_order_status( $values['status'] ?? '' );
 		$order  = self::order( $id );
-		if ( ! $order || '' === $status || ! $this->may_set( array( $status ), $id ) ) {
+		if ( ! $order || ! storesuite_current_user_can( $this->area(), 'edit', $id ) || ! OrderPermissions::current_user_can_set_status( $status, $order ) ) {
 			return;
 		}
 

@@ -13,8 +13,6 @@ const CONFIG = {
 		undo: 'Undo',
 		cancel: 'Cancel',
 		confirm_title: 'Undo this edit?',
-		confirm_text: 'Each field goes back to its old value.',
-		confirm_order: 'WooCommerce sends its status emails again.',
 		result_title: 'Undo finished',
 		ok_button: 'OK',
 		error_title: 'Error!',
@@ -67,7 +65,7 @@ beforeEach( () => {
 		<table><tbody>
 			<tr id="product-row-7">
 				<td><input type="checkbox" checked /></td><td>Draft</td>
-				<td><button class="storesuite-history-undo" data-entry-id="12" data-object-type="product" aria-label="Undo the edit of Beanie">Undo</button></td>
+				<td><button class="storesuite-history-undo" data-entry-id="12" data-question="Each field goes back to its old value." aria-label="Undo the edit of Beanie">Undo</button></td>
 			</tr>
 		</tbody></table>`;
 } );
@@ -160,7 +158,9 @@ it( 'asks before undoing an entry of the History page, then reloads it', async (
 	);
 	const dialog = await screen.findByRole( 'dialog' );
 	expect( dialog ).toHaveTextContent( 'Undo this edit?' );
-	expect( dialog ).toHaveTextContent( CONFIG.i18n.confirm_text );
+	expect( dialog ).toHaveTextContent(
+		'Each field goes back to its old value.'
+	);
 	expect( window.fetch ).not.toHaveBeenCalled();
 	await user.click(
 		within( dialog ).getByRole( 'button', { name: 'Undo' } )
@@ -194,12 +194,12 @@ it( 'sends nothing when the user cancels', async () => {
 	expect( window.fetch ).not.toHaveBeenCalled();
 } );
 
-it( 'warns of emails and stock before undoing an entry about orders', async () => {
+it( 'undoes the entry of the Orders list’s result notice', async () => {
 	const user = userEvent.setup();
 	document.body.innerHTML = `
 		<div role="status">
 			<p>2 orders updated.</p>
-			<button class="storesuite-history-undo" data-entry-id="34" data-object-type="order" aria-label="Undo the edit of Order #7 and 1 more">Undo</button>
+			<button class="storesuite-history-undo" data-entry-id="34" data-question="Each order goes back to its old status." aria-label="Undo the edit of Order #7 and 1 more">Undo</button>
 		</div>`;
 	answer( {
 		success: true,
@@ -216,8 +216,9 @@ it( 'warns of emails and stock before undoing an entry about orders', async () =
 		} )
 	);
 	const dialog = await screen.findByRole( 'dialog' );
-	expect( dialog ).toHaveTextContent( CONFIG.i18n.confirm_order );
-	expect( dialog ).not.toHaveTextContent( CONFIG.i18n.confirm_text );
+	expect( dialog ).toHaveTextContent(
+		'Each order goes back to its old status.'
+	);
 	await user.click(
 		within( dialog ).getByRole( 'button', { name: 'Undo' } )
 	);
@@ -229,19 +230,6 @@ it( 'warns of emails and stock before undoing an entry about orders', async () =
 
 	await user.click( screen.getByRole( 'button', { name: 'OK' } ) );
 	await waitFor( () => expect( console ).toHaveErrored() );
-} );
-
-it( 'adds what stays as it is to the question', async () => {
-	const user = userEvent.setup();
-	const button = screen.getByRole( 'button', {
-		name: 'Undo the edit of Beanie',
-	} );
-	button.dataset.note = 'Refund records stay.';
-
-	await user.click( button );
-	expect( await screen.findByRole( 'dialog' ) ).toHaveTextContent(
-		`${ CONFIG.i18n.confirm_text } Refund records stay.`
-	);
 } );
 
 /**
