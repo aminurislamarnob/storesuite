@@ -112,6 +112,11 @@
 	grid-row: 1 / span 2;
 }
 
+/* The light button's grey text reads as disabled on the dark surface. */
+.my-storesuite-button.storesuite-history-undo:not(:hover) {
+	color: var(--storesuite-text-color);
+}
+
 /* Product edit page: the Edit History card. */
 .storesuite-history-scroll {
 	max-height: 420px;

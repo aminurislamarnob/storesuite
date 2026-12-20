@@ -25,8 +25,8 @@ async function expectNoSideScroll( page: Page ) {
 
 /**
  * Settings sections in sidebar order, with the heading each one renders.
- * The provisioner activates Customer CRM, Inventory Manager, Employee Manager
- * and Product Reviews (whose one setting sits under Pagination).
+ * The provisioner activates Customer CRM, Edit History, Inventory Manager,
+ * Employee Manager and Product Reviews (whose one setting sits under Pagination).
  */
 const SECTIONS = [
 	[ 'General', 'general', 'General Settings' ],
@@ -35,6 +35,7 @@ const SECTIONS = [
 	[ 'AI', 'ai', 'AI Settings' ],
 	[ 'Notifications', 'notifications', 'Notification Settings' ],
 	[ 'Customers', 'customers', 'Customer Settings' ],
+	[ 'Edit History', 'edit-history', 'Edit History Settings' ],
 	[ 'Inventory', 'inventory-manager', 'Inventory Settings' ],
 	[ 'Team', 'employee-manager', 'Team Settings' ],
 ];
@@ -154,6 +155,8 @@ test.describe( 'admin settings app', () => {
 					await expectReachable( main.getByRole( 'spinbutton', { name: 'Reviews per page' } ) );
 				} else if ( 'customers' === slug ) {
 					await expectReachable( main.getByRole( 'combobox', { name: 'Default sort' } ) );
+				} else if ( 'edit-history' === slug ) {
+					await expectReachable( main.getByRole( 'spinbutton', { name: 'Keep entries for (days)' } ) );
 				} else if ( 'inventory-manager' === slug ) {
 					await expectReachable( main.getByRole( 'spinbutton', { name: 'Stock log retention (days)' } ) );
 				}

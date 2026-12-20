@@ -137,6 +137,20 @@ class OrderHistoryTest extends StoreSuiteAjaxTestCase {
 	}
 
 	/**
+	 * What the first Undo button of a page adds to its confirmation.
+	 *
+	 * @param string $html Page HTML.
+	 * @return string|null Null without a button.
+	 */
+	private function undo_note( $html ) {
+		$document = new \DOMDocument();
+		$document->loadHTML( '<?xml encoding="utf-8"?>' . $html, LIBXML_NOERROR );
+		$button = ( new \DOMXPath( $document ) )->query( '//button[@data-entry-id]' )->item( 0 );
+
+		return $button ? $button->getAttribute( 'data-note' ) : null;
+	}
+
+	/**
 	 * The stored statuses of some orders.
 	 *
 	 * @param int ...$order_ids Order IDs.
@@ -204,7 +218,7 @@ class OrderHistoryTest extends StoreSuiteAjaxTestCase {
 		$response = $this->undo( $entry_id );
 
 		$this->assertTrue( $response['success'], wp_json_encode( $response ) );
-		$this->assertSame( '2 changes reverted, 0 skipped.', $response['data']['message'] );
+		$this->assertSame( '2 changes reverted.', $response['data']['message'] );
 		$this->assertSame( array( 'processing', 'on-hold' ), $this->statuses( $processing, $on_hold ) );
 
 		$note = wc_get_order_notes( array( 'order_id' => $on_hold ) )[0];
@@ -499,6 +513,29 @@ class OrderHistoryTest extends StoreSuiteAjaxTestCase {
 		$this->assertStringContainsString( 'href="' . esc_url( $details . $kept ) . '"', $html );
 		$this->assertStringNotContainsString( esc_url( $details . $trashed ), $html );
 		$this->assertStringNotContainsString( esc_url( $details . $deleted ), $html );
+	}
+
+	public function test_undoing_a_refund_says_that_the_refund_record_stays() {
+		$product = self::factory()->product->create( array( 'regular_price' => '20' ) );
+		$order   = self::factory()->order->create( array( 'product' => $product ) )->get_id();
+		$free    = $this->order();
+		$note    = 'Refund records that WooCommerce added when these orders were marked as refunded stay on them.';
+
+		$list = $this->open_list( $this->submit_bulk_action( 'mark_refunded', array( $free, $order ) ) );
+		$this->assertCount( 1, $this->refunds( $order ) );
+		$this->assertSame( $note, $this->undo_note( $list ) );
+		$this->assertSame( $note, $this->undo_note( $this->history_page() ) );
+
+		$this->assertSame( 2, $this->undo( $this->latest_entry() )['data']['reverted'] );
+		$this->assertCount( 1, $this->refunds( $order ), 'As the note says.' );
+		$this->assertSame( '', $this->undo_note( $this->history_page() ), 'The undo itself marked no order as refunded.' );
+	}
+
+	public function test_undoing_an_edit_that_left_no_refund_record_says_nothing_of_one() {
+		$this->assertSame( '', $this->undo_note( $this->open_list( $this->submit_bulk_action( 'mark_completed', array( $this->order() ) ) ) ) );
+
+		// WooCommerce makes no refund for an order without a total.
+		$this->assertSame( '', $this->undo_note( $this->open_list( $this->submit_bulk_action( 'mark_refunded', array( $this->order() ) ) ) ) );
 	}
 
 	/**

@@ -80,6 +80,47 @@ class FilteredListPagesTest extends WP_UnitTestCase {
 		return html_entity_decode( $match[1], ENT_QUOTES );
 	}
 
+	/**
+	 * The address a browser goes to when a form of a rendered list is submitted.
+	 *
+	 * @param string $html     Rendered list.
+	 * @param string $form     XPath of the form.
+	 * @param array  $typed    Field name => value the user enters before submitting.
+	 * @return string
+	 */
+	private function submit_form( $html, $form, array $typed = array() ) {
+		$document = new \DOMDocument();
+		$document->loadHTML( '<?xml encoding="utf-8"?>' . $html, LIBXML_NOERROR );
+		$xpath = new \DOMXPath( $document );
+		$form  = $xpath->query( $form )->item( 0 );
+		$this->assertNotNull( $form, 'The form is on the page.' );
+
+		$values = array();
+		foreach ( $xpath->query( './/input[@name]', $form ) as $input ) {
+			$values[ $input->getAttribute( 'name' ) ] = $input->getAttribute( 'value' );
+		}
+		foreach ( $xpath->query( './/select[@name]', $form ) as $select ) {
+			$chosen = $xpath->query( './/option[@selected]', $select )->item( 0 ) ?? $xpath->query( './/option', $select )->item( 0 );
+
+			$values[ $select->getAttribute( 'name' ) ] = $chosen->getAttribute( 'value' );
+		}
+
+		$action = $form->getAttribute( 'action' );
+
+		return strtok( '' === $action ? home_url( $_SERVER['REQUEST_URI'] ) : $action, '?' ) . '?' . http_build_query( array_merge( $values, $typed ) );
+	}
+
+	/**
+	 * Enter a text in the toolbar's search field and submit it.
+	 *
+	 * @param string $html Rendered list.
+	 * @param string $text Search text.
+	 * @return string The address the browser goes to.
+	 */
+	private function search( $html, $text ) {
+		return $this->submit_form( $html, '//form[contains(@class, "storesuite-search-form")]', array( 'search_by' => $text ) );
+	}
+
 	public function test_page_two_of_a_filtered_products_list_shows_only_matching_products() {
 		foreach ( array( 'Mug One', 'Mug Two', 'Mug Three' ) as $name ) {
 			self::factory()->product->create( array( 'name' => $name ) );
@@ -98,6 +139,66 @@ class FilteredListPagesTest extends WP_UnitTestCase {
 			array( 'Mug One', 'Mug Two', 'Mug Three' ),
 			array_merge( $this->row_names( $page_one ), $this->row_names( $page_two ) )
 		);
+	}
+
+	public function test_searching_the_products_list_keeps_its_filters_and_sorting() {
+		foreach ( array( 'Mug One', 'Mug Two', 'Cap One', 'Cap Two' ) as $name ) {
+			self::factory()->product->create( array( 'name' => $name ) );
+		}
+		$sold_out = self::factory()->product->create( array( 'name' => 'Mug Sold Out' ) );
+		$sold_out->set_stock_status( 'outofstock' );
+		$sold_out->save();
+
+		$page_two = $this->visit( storesuite_get_navigation_url( 'products' ) . 'page/2/?stock_status=instock&orderby=title&order=desc', 'products/products' );
+		$this->assertSame( array( 'Cap Two', 'Cap One' ), $this->row_names( $page_two ) );
+
+		$found = $this->visit( $this->search( $page_two, 'mug' ), 'products/products' );
+		$this->assertSame( array( 'Mug Two', 'Mug One' ), $this->row_names( $found ), 'The search starts at its first page, inside the filter and in the same order.' );
+
+		$cleared = $this->visit( $this->search( $found, '' ), 'products/products' );
+		$this->assertSame( array( 'Mug Two', 'Mug One' ), $this->row_names( $cleared ) );
+		$this->assertCount( 2, $this->row_names( $this->visit( $this->page_link( $cleared, 2 ), 'products/products' ) ), 'Without the search the filter still applies.' );
+	}
+
+	public function test_searching_the_orders_list_keeps_its_filters() {
+		$customer_id = self::factory()->user->create( array( 'role' => 'customer' ) );
+		$orders      = array();
+		foreach ( array( 'Jane', 'Jane', 'Omar', 'Omar' ) as $index => $name ) {
+			$order = self::factory()->order->create(
+				array(
+					'customer_id' => $customer_id,
+					'status'      => 1 === $index ? 'completed' : 'processing',
+				)
+			);
+			$order->set_billing_first_name( $name );
+			$order->save();
+			$orders[] = 'order #' . $order->get_order_number();
+		}
+		self::factory()->order->create();
+
+		$page_two = $this->visit( storesuite_get_navigation_url( 'orders' ) . 'page/2/?order_status=processing&_customer_user=' . $customer_id, 'orders/orders' );
+		$this->assertCount( 1, $this->row_names( $page_two ) );
+
+		$found = $this->visit( $this->search( $page_two, 'Jane' ), 'orders/orders' );
+		$this->assertSame( array( $orders[0] ), $this->row_names( $found ), 'The search starts at its first page, inside the filters.' );
+
+		$cleared = $this->visit( $this->search( $found, '' ), 'orders/orders' );
+		$listed  = array_merge( $this->row_names( $cleared ), $this->row_names( $this->visit( $this->page_link( $cleared, 2 ), 'orders/orders' ) ) );
+		$this->assertEqualsCanonicalizing( array( $orders[0], $orders[2], $orders[3] ), $listed, 'Without the search the filters still apply.' );
+	}
+
+	public function test_applying_the_filter_drawer_starts_at_the_first_page() {
+		foreach ( array( 'Mug One', 'Mug Two', 'Mug Three' ) as $name ) {
+			self::factory()->product->create( array( 'name' => $name ) );
+		}
+		$sold_out = self::factory()->product->create( array( 'name' => 'Mug Sold Out' ) );
+		$sold_out->set_stock_status( 'outofstock' );
+		$sold_out->save();
+
+		$page_two = $this->visit( storesuite_get_navigation_url( 'products' ) . 'page/2/?search_by=mug', 'products/products' );
+		$filtered = $this->visit( $this->submit_form( $page_two, '//*[@id="storesuite-filter-offcanvas"]//form', array( 'stock_status' => 'outofstock' ) ), 'products/products' );
+
+		$this->assertSame( array( 'Mug Sold Out' ), $this->row_names( $filtered ) );
 	}
 
 	public function test_page_two_of_a_filtered_orders_list_shows_only_matching_orders() {
@@ -164,8 +265,6 @@ class FilteredListPagesTest extends WP_UnitTestCase {
 				);
 			} elseif ( 'orders' === $endpoint ) {
 				$order = self::factory()->order->create( array( 'created_via' => 'checkout' ) );
-				// The search reads the note of an order stored as a post, the name of one in the order tables.
-				$order->set_customer_note( $name );
 				$order->set_billing_first_name( $name );
 				$order->save();
 			} elseif ( 'coupons' === $endpoint ) {

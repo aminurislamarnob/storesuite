@@ -49,7 +49,7 @@ export default defineConfig( {
 		},
 		{
 			name: 'e2e_tests',
-			testMatch: /e2e\/.*\.spec\.ts/,
+			testMatch: /tests\/e2e\/.*\.spec\.ts/,
 			dependencies: NO_SETUP ? [] : [ 'auth_setup' ],
 			use: { ...devices[ 'Desktop Chrome' ] },
 		},
@@ -57,7 +57,7 @@ export default defineConfig( {
 			// HTTP-level REST contract tests; authenticate with application
 			// passwords, no browser and no storage state involved.
 			name: 'api_tests',
-			testMatch: /api\/.*\.spec\.ts/,
+			testMatch: /tests\/api\/.*\.spec\.ts/,
 			expect: { timeout: 5_000 },
 		},
 	],

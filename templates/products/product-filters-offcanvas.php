@@ -25,7 +25,7 @@ storesuite_get_template_part(
 		'id_prefix'     => 'storesuite-filter',
 		'title'         => __( 'Filters', 'storesuite' ),
 		'apply_label'   => __( 'Filter Products', 'storesuite' ),
-		'reset_url'     => '?',
+		'reset_url'     => storesuite_get_navigation_url( 'products' ),
 		'render_fields' => static function () use ( $current_filters, $current_search ) {
 			?>
 			<?php if ( '' !== $current_search ) : ?>
@@ -38,24 +38,14 @@ storesuite_get_template_part(
 				<select name="product_cat" id="storesuite-filter-category" class="storesuite-form-control">
 					<option value=""><?php esc_html_e( 'All Categories', 'storesuite' ); ?></option>
 					<?php
-					$categories = get_terms(
-						array(
-							'taxonomy'   => 'product_cat',
-							'hide_empty' => true,
-							'orderby'    => 'name',
-							'order'      => 'ASC',
-						)
-					);
-					if ( ! empty( $categories ) && ! is_wp_error( $categories ) ) {
-						foreach ( $categories as $category ) {
-							printf(
-								'<option value="%s" %s>%s (%d)</option>',
-								esc_attr( $category->term_id ),
-								selected( $current_filters['category'], $category->term_id, false ),
-								esc_html( $category->name ),
-								absint( $category->count )
-							);
-						}
+					foreach ( Products::get_filter_terms( 'product_cat', $current_filters['category'] ) as $category ) {
+						printf(
+							'<option value="%s" %s>%s (%d)</option>',
+							esc_attr( $category->term_id ),
+							selected( $current_filters['category'], $category->term_id, false ),
+							esc_html( $category->name ),
+							absint( $category->count )
+						);
 					}
 					?>
 				</select>
@@ -105,24 +95,14 @@ storesuite_get_template_part(
 				<select name="product_brand" id="storesuite-filter-brand" class="storesuite-form-control">
 					<option value=""><?php esc_html_e( 'All Brands', 'storesuite' ); ?></option>
 					<?php
-					$brands = get_terms(
-						array(
-							'taxonomy'   => 'product_brand',
-							'hide_empty' => true,
-							'orderby'    => 'name',
-							'order'      => 'ASC',
-						)
-					);
-					if ( ! empty( $brands ) && ! is_wp_error( $brands ) ) {
-						foreach ( $brands as $brand ) {
-							printf(
-								'<option value="%s" %s>%s (%d)</option>',
-								esc_attr( $brand->term_id ),
-								selected( $current_filters['brand'], $brand->term_id, false ),
-								esc_html( $brand->name ),
-								absint( $brand->count )
-							);
-						}
+					foreach ( Products::get_filter_terms( 'product_brand', $current_filters['brand'] ) as $brand ) {
+						printf(
+							'<option value="%s" %s>%s (%d)</option>',
+							esc_attr( $brand->term_id ),
+							selected( $current_filters['brand'], $brand->term_id, false ),
+							esc_html( $brand->name ),
+							absint( $brand->count )
+						);
 					}
 					?>
 				</select>

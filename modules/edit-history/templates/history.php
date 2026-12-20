@@ -27,7 +27,7 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 		<?php do_action( 'storesuite_dashboard_content_before' ); ?>
 		<main class="my-storesuite-page-content">
 			<?php do_action( 'storesuite_dashboard_before_main_content' ); ?>
-			<p class="storesuite-history-note"><?php esc_html_e( 'This page lists inline edits and bulk edits only. Changes made on a product or order page, in WP Admin or by an import are not listed.', 'storesuite' ); ?></p>
+			<p class="storesuite-history-note"><?php esc_html_e( 'This page lists inline edits, bulk edits and undos of them only. Changes made on a product or order page, in WP Admin or by an import are not listed.', 'storesuite' ); ?></p>
 			<?php if ( $storesuite_history->entry_id ) : ?>
 			<p class="storesuite-history-back"><a class="storesuite-history-link" href="<?php echo esc_url( storesuite_get_navigation_url( Module::ENDPOINT ) ); ?>"><?php esc_html_e( 'View full history', 'storesuite' ); ?></a></p>
 			<?php endif; ?>

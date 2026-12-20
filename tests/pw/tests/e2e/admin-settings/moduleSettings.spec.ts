@@ -85,6 +85,7 @@ test.describe.serial( 'module settings in the Settings screen', () => {
 			'AI',
 			'Notifications',
 			'Customers',
+			'Edit History',
 			'Inventory',
 			'Team',
 		] );
@@ -147,6 +148,31 @@ test.describe.serial( 'module settings in the Settings screen', () => {
 				},
 			} );
 		}
+	} );
+
+	test( 'Edit History refuses to keep entries for less than 1 or more than 3650 days', async ( { page } ) => {
+		await page.goto( `${ SETTINGS_PAGE }#/settings/edit-history` );
+		const main = page.getByRole( 'main' );
+		const days = main.getByRole( 'spinbutton', { name: 'Keep entries for (days)' } );
+		const before = await days.inputValue();
+		let saves = 0;
+		page.on( 'request', ( request ) => {
+			saves += request.url().includes( '/storesuite/v1/settings' ) && 'POST' === request.method() ? 1 : 0;
+		} );
+
+		for ( const [ refused, message ] of [
+			[ '0', /greater than or equal to 1\b/ ],
+			[ '4000', /less than or equal to 3650\b/ ],
+		] as const ) {
+			await days.fill( refused );
+			await main.getByRole( 'button', { name: 'Save Changes' } ).click();
+			await expect( days, 'The browser points at the field with its message.' ).toBeFocused();
+			expect( await days.evaluate( ( field: HTMLInputElement ) => field.validationMessage ) ).toMatch( message );
+		}
+		expect( saves ).toBe( 0 );
+
+		await page.reload();
+		await expect( days ).toHaveValue( before );
 	} );
 
 	test( 'Customers and Reviews per page save with the core page sizes in one click', async ( { page } ) => {

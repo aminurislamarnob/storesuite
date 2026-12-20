@@ -203,6 +203,7 @@ class UndoController {
 			'id'          => $entry_id,
 			'object_type' => $entry->object_type,
 			'summary'     => $entry->summary,
+			'undo_note'   => ObjectTypes::get( $entry->object_type )->undo_note( EntryRepository::changes_of_entry( $entry_id ) ),
 		);
 		include dirname( __DIR__ ) . '/templates/undo-button.php';
 	}
@@ -265,17 +266,19 @@ class UndoController {
 	 * @return string
 	 */
 	private static function result_message( $reverted, $skipped ) {
-		$message = sprintf(
+		/* translators: %s: number of changes */
+		$reverted_text = sprintf( _n( '%s change reverted', '%s changes reverted', $reverted, 'storesuite' ), number_format_i18n( $reverted ) );
+		if ( ! $skipped ) {
+			/* translators: %s: "3 changes reverted" */
+			return sprintf( __( '%s.', 'storesuite' ), $reverted_text );
+		}
+
+		return sprintf(
 			/* translators: 1: "3 changes reverted", 2: "1 skipped" */
 			__( '%1$s, %2$s.', 'storesuite' ),
-			/* translators: %s: number of changes */
-			sprintf( _n( '%s change reverted', '%s changes reverted', $reverted, 'storesuite' ), number_format_i18n( $reverted ) ),
+			$reverted_text,
 			/* translators: %s: number of changes */
 			sprintf( _n( '%s skipped', '%s skipped', $skipped, 'storesuite' ), number_format_i18n( $skipped ) )
-		);
-
-		return $skipped
-			? $message . ' ' . __( 'A change is skipped when its value was changed again since, or can no longer be put back.', 'storesuite' )
-			: $message;
+		) . ' ' . __( 'A change is skipped when its value was changed again since, or can no longer be put back.', 'storesuite' );
 	}
 }

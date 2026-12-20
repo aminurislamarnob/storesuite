@@ -185,7 +185,7 @@ class ProductCardTest extends StoreSuiteAjaxTestCase {
 
 	public function test_the_card_says_what_it_lists_and_links_to_the_history_page() {
 		$product_id  = $this->product();
-		$note        = 'Lists inline edits and bulk edits only';
+		$note        = 'Lists inline edits, bulk edits and undos of them only';
 		$history_url = storesuite_get_navigation_url( 'edit-history' );
 
 		$card = $this->card( $product_id );

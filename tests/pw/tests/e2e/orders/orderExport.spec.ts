@@ -112,7 +112,7 @@ test.describe( 'the Export dialog', () => {
 		expect( content.replace( '\uFEFF', '' ).trim() ).toBe( '"Order ID","Billing city",Currency' );
 	} );
 
-	test( 'says why an export was refused and stays open', async ( { page } ) => {
+	test( 'says why an export was refused and stays open until Escape', async ( { page } ) => {
 		await page.route( '**/admin-ajax.php', ( route ) =>
 			( route.request().postData() ?? '' ).includes( 'action=storesuite_order_export' )
 				? route.fulfill( { status: 400, json: { success: false, data: { error: 'Refused for this test.' } } } )
@@ -127,6 +127,38 @@ test.describe( 'the Export dialog', () => {
 		await page.getByRole( 'button', { name: 'OK', exact: true } ).click();
 		await expect( dialog ).toBeVisible();
 		await expect( submit ).toBeEnabled();
+		await expect( submit ).toBeFocused();
+
+		await page.keyboard.press( 'Escape' );
+		await expect( dialog ).toBeHidden();
+	} );
+
+	test( 'sends one export at a time, and Escape gives it up', async ( { page } ) => {
+		let requests = 0;
+		// Never answered.
+		await page.route( '**/admin-ajax.php', ( route ) => {
+			if ( ! ( route.request().postData() ?? '' ).includes( 'action=storesuite_order_export' ) ) {
+				return route.continue();
+			}
+			requests++;
+		} );
+
+		const dialog = await openDialog( page );
+		const submit = dialog.getByRole( 'button', { name: 'Generate CSV' } );
+		const progress = dialog.getByRole( 'progressbar', { name: 'Export progress' } );
+		await expect( progress ).toBeHidden();
+		await submit.click();
+		await expect( submit ).toBeDisabled();
+		await expect( progress ).toBeVisible();
+		await page.keyboard.press( 'Enter' );
+		await dialog.getByLabel( 'Created from' ).press( 'Enter' );
+		expect( requests ).toBe( 1 );
+
+		await page.keyboard.press( 'Escape' );
+		await expect( dialog ).toBeHidden();
+		await page.getByRole( 'button', { name: 'Export', exact: true } ).click();
+		await expect( submit ).toBeEnabled();
+		await expect( progress ).toBeHidden();
 	} );
 
 	test( 'gives focus back to its button when dismissed', async ( { page } ) => {

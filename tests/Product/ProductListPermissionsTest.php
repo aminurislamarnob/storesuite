@@ -59,7 +59,7 @@ class ProductListPermissionsTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'storesuite-import-link', $html, 'No Import button.' );
 		$this->assertStringNotContainsString( 'storesuite-export-toggle', $html, 'No Export button without export.' );
 		$this->assertStringNotContainsString( 'id="storesuite-product-export-modal"', $html, 'No Export dialog without export.' );
-		$this->assertStringNotContainsString( '<option value="export">', $html, 'No bulk export without export.' );
+		$this->assertStringNotContainsString( '<option value="export"', $html, 'No bulk export without export.' );
 		$this->assertStringNotContainsString( 'bulk-action-selector-products', $html, 'No bulk menu without a bulk action.' );
 		$this->assertStringNotContainsString( 'cb-select-all-products', $html, 'No Select all without a bulk action.' );
 		$this->assertStringNotContainsString( 'name="bulk_product_ids[]"', $html, 'No row checkboxes without a bulk action.' );
@@ -104,7 +104,7 @@ class ProductListPermissionsTest extends WP_UnitTestCase {
 		$html = $this->render_list();
 		$this->assertStringContainsString( 'storesuite-export-toggle', $html );
 		$this->assertStringContainsString( 'id="storesuite-product-export-modal"', $html );
-		$this->assertStringContainsString( '<option value="export">', $html );
+		$this->assertStringContainsString( '<option value="export" data-allows-empty-selection>', $html );
 		$this->assertStringContainsString( 'cb-select-all-products', $html );
 		$this->assertStringContainsString( 'name="bulk_product_ids[]"', $html );
 	}

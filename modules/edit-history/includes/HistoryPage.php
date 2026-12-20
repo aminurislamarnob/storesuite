@@ -86,7 +86,7 @@ class HistoryPage {
 	 *
 	 * @return array[] Each with `id`, `object_type`, `action`, `summary`, `who`, `time` (ISO 8601), `when`, `fields`
 	 *                 (names of the changed fields), `change_count`, `undone` (whether it was undone), `can_undo`
-	 *                 (whether the user may undo it), `all_url` (address with all its changes, empty when they are all
+	 *                 (whether the user may undo it), `undo_note` (what to add to its confirmation), `all_url` (address with all its changes, empty when they are all
 	 *                 here), and `objects`: per changed record its `name`, `url` (empty for none) and `changes`
 	 *                 (`field`, `old`, `new`).
 	 */
@@ -151,8 +151,9 @@ class HistoryPage {
 	 * @return array See rows().
 	 */
 	private static function row( $entry, array $changes ) {
-		$tracker = ObjectTypes::get( $entry->object_type );
-		$fields  = array();
+		$tracker  = ObjectTypes::get( $entry->object_type );
+		$can_undo = Undo::is_offered( $entry, $changes );
+		$fields   = array();
 		foreach ( array_unique( wp_list_pluck( $changes, 'field' ) ) as $field ) {
 			// What follows a colon tells several fields of one kind apart.
 			$kind            = strtok( $field, ':' );
@@ -167,7 +168,8 @@ class HistoryPage {
 			'change_count' => (int) $entry->change_count,
 			'fields'       => array_values( $fields ),
 			'undone'       => null !== $entry->undone_at,
-			'can_undo'     => Undo::is_offered( $entry, $changes ),
+			'can_undo'     => $can_undo,
+			'undo_note'    => $can_undo ? $tracker->undo_note( $changes ) : '',
 		);
 	}
 

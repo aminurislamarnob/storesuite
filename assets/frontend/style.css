@@ -774,6 +774,19 @@ nav.my-storesuite-left-navigation ul li:last-child a:hover, nav.my-storesuite-le
   margin-bottom: 15px;
 }
 
+/* Products and Orders: its width decides which buttons show a label (responsive.css).
+   Some browsers make a container a stacking context, so it has to sit above the table
+   for its menus to cover it. */
+.storesuite-list-toolbar {
+  container: storesuite-list-toolbar / inline-size;
+  position: relative;
+  z-index: 1;
+}
+
+.storesuite-list-toolbar .storesuite-toolbar-actions {
+  margin-inline-start: auto;
+}
+
 .storesuite-toolbar-actions > .row {
   --bs-gutter-x: var(--storesuite-toolbar-gap);
   --bs-gutter-y: var(--storesuite-toolbar-gap);
@@ -892,6 +905,7 @@ form.storesuite-filters-form .row {
   gap: 8px;
   padding: 8px 15px;
   font-size: 14px;
+  line-height: inherit;
   text-align: left;
   white-space: nowrap;
   color: var(--storesuite-text-color);
@@ -1015,6 +1029,11 @@ form.storesuite-filters-form .row {
 .storesuite-badge.storesuite-badge-info{
   background-color: rgb(224 231 255);
   color: rgb(99 102 241);
+}
+
+/* Also while the editor of another cell takes the room. */
+.storesuite-list-table .storesuite-badge {
+  white-space: nowrap;
 }
 
 /* Products list: cells edited in place. */
@@ -1320,7 +1339,8 @@ span.order-failed {
   border: 1px solid var(--storesuite-primary-bg);
   justify-content: center;
 }
-.my-storesuite-button:disabled {
+.my-storesuite-button:disabled,
+.my-storesuite-button[aria-disabled="true"] {
   opacity: 0.55;
   cursor: not-allowed;
   pointer-events: none;
@@ -6144,6 +6164,10 @@ form.storesuite-dashboard-date-range-form button.my-storesuite-button.storesuite
   appearance: none;
 }
 
+.storesuite-export-progress[hidden] {
+  display: none;
+}
+
 .storesuite-export-progress::-webkit-progress-bar {
   background-color: var(--storesuite-border-color);
   border-radius: 999px;
@@ -6183,7 +6207,7 @@ form.storesuite-dashboard-date-range-form button.my-storesuite-button.storesuite
   margin: 1rem 0 0.5rem;
   font-size: 0.95rem;
   font-weight: 600;
-  color: #1f2937;
+  color: var(--storesuite-text-black);
 }
 
 .storesuite-product-bulk-edit-scroll .storesuite-product-bulk-edit-core .storesuite-form-group > .storesuite-form-label,
@@ -6191,7 +6215,7 @@ form.storesuite-dashboard-date-range-form button.my-storesuite-button.storesuite
   display: block;
   margin-bottom: 6px;
   font-weight: 500;
-  color: #495057;
+  color: var(--storesuite-text-color);
   font-size: 14px;
 }
 
@@ -6699,9 +6723,14 @@ body,
 [data-theme="dark"] .storesuite-dashboard-header,
 [data-theme="dark"] .storesuite-header-right,
 [data-theme="dark"] .storesuite-kpi-summary,
-[data-theme="dark"] .storesuite-modal-fade,
 [data-theme="dark"] table.storesuite-downloadable-files {
   background-color: var(--storesuite-surface-bg);
+}
+
+/* A row's menu opens over its table, which has the same surface. */
+[data-theme="dark"] .storesuite-row-actions .storesuite-dropdown-menu {
+  background-color: var(--storesuite-surface-elevated);
+  border-color: var(--storesuite-border-color) !important;
 }
 
 /*
@@ -7607,6 +7636,10 @@ body,
  */
 [data-theme="dark"] .swal2-popup {
   background: var(--storesuite-surface-bg);
+}
+/* A toast has no backdrop, so a border sets it apart from a card below it. */
+[data-theme="dark"] .swal2-popup.swal2-toast {
+  border: 1px solid var(--storesuite-border-color);
 }
 [data-theme="dark"] .swal2-styled.swal2-cancel {
   background: var(--storesuite-surface-elevated);

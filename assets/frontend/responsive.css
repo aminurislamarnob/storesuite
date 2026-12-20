@@ -18,6 +18,34 @@
 	gap: var(--storesuite-toolbar-gap);
 }
 
+/* Products and Orders toolbar, by its own width, as the sidebar takes a varying part
+   of the page: the buttons beside Add show only their icon until all labels fit. */
+@container storesuite-list-toolbar (width < 1350px) {
+	.storesuite-toolbar-actions .storesuite-button-label {
+		display: none;
+	}
+
+	.storesuite-toolbar-actions :is(.storesuite-import-link, .storesuite-export-toggle, .storesuite-toolbar-menu-toggle, .storesuite-filter-toggle) {
+		width: 45px;
+		height: 38px;
+		padding: 5px;
+	}
+
+	.storesuite-toolbar-actions :is(.storesuite-import-link, .storesuite-export-toggle, .storesuite-toolbar-menu-toggle, .storesuite-filter-toggle) svg {
+		margin-right: 0;
+	}
+
+	.storesuite-order-search-form .storesuite-table-search-input {
+		flex-basis: 9rem;
+		min-width: 0;
+	}
+
+	.storesuite-order-search-filters {
+		flex: 1 1 13rem;
+		max-width: 16rem;
+	}
+}
+
 @media ( max-width: 767px ) {
 	.storesuite-team-role-form .storesuite-team-permission-options {
 		grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -94,7 +122,6 @@
 	.storesuite-dashboard-braedcrumb,
 	.storesuite-table-header-part .storesuite-export-toggle .storesuite-button-label,
 	.storesuite-orders-title-actions .storesuite-export-toggle .storesuite-button-label,
-	.storesuite-table-header-part .storesuite-toolbar-menu-toggle .storesuite-button-label,
 	.storesuite-table-header-part .storesuite-filter-toggle .storesuite-button-label,
 	.storesuite-ai-bundle-prefix,
 	.storesuite-list-table thead,
@@ -110,7 +137,6 @@
 
 	.storesuite-table-header-part .storesuite-export-toggle svg,
 	.storesuite-orders-title-actions .storesuite-export-toggle svg,
-	.storesuite-table-header-part .storesuite-toolbar-menu-toggle svg,
 	.storesuite-filter-toggle svg {
 		margin-right: 0;
 	}
@@ -122,7 +148,6 @@
 	}
 
 	.storesuite-table-header-part .storesuite-export-toggle,
-	.storesuite-table-header-part .storesuite-toolbar-menu-toggle,
 	.storesuite-table-header-part .storesuite-filter-toggle,
 	.storesuite-orders-title-actions .storesuite-export-toggle,
 	.storesuite-orders-title-actions .storesuite-filter-toggle {
@@ -366,6 +391,7 @@
 		padding: 10px 0;
 		border-top: 1px solid var( --storesuite-border-color );
 		text-align: right;
+		overflow-wrap: anywhere;
 	}
 
 	.storesuite-list-table tr.storesuite-list-row td:first-child,
@@ -399,6 +425,10 @@
 	.storesuite-inline-edit-button {
 		position: static;
 		transform: none;
+	}
+
+	.storesuite-inline-editor:has( .storesuite-inline-editor-field ) {
+		min-width: 0;
 	}
 
 	.storesuite-list-table tr.storesuite-list-row td.check-column {
@@ -886,6 +916,11 @@
 }
 
 @media ( max-width: 575px ) {
+	.storesuite-orders-title-actions a.my-storesuite-button {
+		padding-inline: 10px;
+		white-space: nowrap;
+	}
+
 	.storesuite-team-role-form .storesuite-team-permission-options {
 		grid-template-columns: minmax(0, 1fr);
 	}
@@ -983,7 +1018,6 @@
 
 	.storesuite-table-header-part .storesuite-export-toggle .storesuite-button-label,
 	.storesuite-orders-title-actions .storesuite-export-toggle .storesuite-button-label,
-	.storesuite-table-header-part .storesuite-toolbar-menu-toggle .storesuite-button-label,
 	.storesuite-table-header-part .storesuite-filter-toggle .storesuite-button-label,
 	.storesuite-toolbar-add,
 	.storesuite-dashboard-title-wrapper:has( .storesuite-title-action ) .storesuite-dashboard-braedcrumb {
@@ -997,17 +1031,30 @@
 
 	.storesuite-table-header-part .storesuite-export-toggle svg,
 	.storesuite-orders-title-actions .storesuite-export-toggle svg,
-	.storesuite-table-header-part .storesuite-toolbar-menu-toggle svg,
+	.storesuite-orders-title-actions .storesuite-filter-toggle svg,
 	.storesuite-table-header-part .storesuite-filter-toggle svg {
 		margin-right: 0;
 	}
 
 	.storesuite-table-header-part .storesuite-export-toggle,
-	.storesuite-table-header-part .storesuite-toolbar-menu-toggle,
-	.storesuite-table-header-part .storesuite-filter-toggle {
+	.storesuite-table-header-part .storesuite-filter-toggle,
+	.storesuite-orders-title-actions .storesuite-export-toggle,
+	.storesuite-orders-title-actions .storesuite-filter-toggle {
 		width: 45px;
 		height: 38px;
 		padding: 5px;
+	}
+
+	/* No room beside the bulk menu and the buttons: search gets a row of its own */
+	@container storesuite-list-toolbar (width < 900px) {
+		.storesuite-list-toolbar .storesuite-toolbar-search {
+			flex: 0 0 100%;
+			order: 1;
+		}
+
+		.storesuite-table-search-input {
+			max-width: none;
+		}
 	}
 
 	.storesuite-table-responsive {

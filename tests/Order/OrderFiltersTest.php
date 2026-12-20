@@ -472,6 +472,37 @@ class OrderFiltersTest extends WP_UnitTestCase {
 		$this->assertSame( array( $match ), $this->listed_orders( $html ) );
 	}
 
+	/**
+	 * @dataProvider order_storages
+	 *
+	 * @param string $hpos 'yes' for high-performance order storage.
+	 */
+	public function test_a_search_looks_where_search_by_says( $hpos ) {
+		$this->use_order_storage( $hpos );
+		$named = $this->create_order( '2026-01-10 12:00:00', array( 'billing_first_name' => 'Marigold' ) );
+		$mail  = $this->create_order( '2026-01-11 12:00:00', array( 'billing_email' => 'marigold@example.com' ) );
+		$sold  = $this->create_order( '2026-01-12 12:00:00' );
+		wc_get_order( $sold )->add_product( self::factory()->product->create( array( 'name' => 'Marigold Seeds' ) ) );
+		$other = $this->create_order( '2026-01-13 12:00:00', array( 'customer_note' => 'Marigold' ) );
+
+		$found = function ( $text, $search_by ) {
+			return $this->listed_orders(
+				$this->open_orders(
+					array(
+						'search_by'     => $text,
+						'search-filter' => $search_by,
+					)
+				)
+			);
+		};
+
+		$this->assertSame( array( $sold, $mail, $named ), $found( 'marigold', 'all' ) );
+		$this->assertSame( array( $mail, $named ), $found( 'marigold', 'customers' ) );
+		$this->assertSame( array( $mail ), $found( 'marigold', 'customer_email' ) );
+		$this->assertSame( array( $sold ), $found( 'marigold', 'products' ) );
+		$this->assertSame( array( $other ), $found( (string) $other, 'order_id' ) );
+	}
+
 	public function test_the_drawer_keeps_the_search() {
 		$drawer = $this->drawer_values(
 			$this->open_orders(

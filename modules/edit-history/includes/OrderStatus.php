@@ -55,6 +55,20 @@ class OrderStatus implements TrackedObject {
 	}
 
 	/**
+	 * {@inheritDoc}
+	 */
+	public function undo_note( array $changes ) {
+		foreach ( $changes as $change ) {
+			$order = 'refunded' === $change->new_value ? self::order( (int) $change->object_id ) : null;
+			if ( $order && $order->get_refunds() ) {
+				return __( 'Refund records that WooCommerce added when these orders were marked as refunded stay on them.', 'storesuite' );
+			}
+		}
+
+		return '';
+	}
+
+	/**
 	 * Whether the current user may set an order to some statuses: that takes
 	 * Orders edit, and for Refunded also Orders refund.
 	 *

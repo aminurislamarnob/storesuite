@@ -45,6 +45,15 @@ interface TrackedObject {
 	public function can_restore( array $changes );
 
 	/**
+	 * What putting some changes back leaves as it is, for the user to know
+	 * before they confirm.
+	 *
+	 * @param object[] $changes Change rows (`object_id`, `field`, `old_value`, `new_value`).
+	 * @return string A sentence; empty when there is nothing to say.
+	 */
+	public function undo_note( array $changes );
+
+	/**
 	 * Put fields of one record back to an earlier value, the way the dashboard
 	 * would write them.
 	 *

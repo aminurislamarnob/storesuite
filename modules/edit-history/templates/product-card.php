@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 		<p class="storesuite-history-note">
 			<?php
 			/* translators: %s: number of changes the card lists at most */
-			printf( esc_html__( 'Lists inline edits and bulk edits only, up to the last %s changes. Changes made on this page, in WP Admin or by an import are not listed.', 'storesuite' ), esc_html( number_format_i18n( ProductCard::LIMIT ) ) );
+			printf( esc_html__( 'Lists inline edits, bulk edits and undos of them only, up to the last %s changes. Changes made on this page, in WP Admin or by an import are not listed.', 'storesuite' ), esc_html( number_format_i18n( ProductCard::LIMIT ) ) );
 			?>
 		</p>
 		<?php if ( $storesuite_changes ) : ?>

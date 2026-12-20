@@ -3,6 +3,13 @@
  * Shared list filter drawer.
  *
  * @package StoreSuite
+ *
+ * @var string   $id_prefix     Prefix of the element IDs.
+ * @var string   $title         Drawer title.
+ * @var string   $apply_label   Label of the submit button.
+ * @var callable $render_fields Prints the fields.
+ * @var string   $form_id       Optional form ID.
+ * @var string   $reset_url     Optional address of the unfiltered list: the filters apply from its first page, and Reset opens it.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -27,6 +34,9 @@ $form_id   = $form_id ?? '';
 			<form method="get" class="storesuite-filters-form-offcanvas"
 				<?php if ( '' !== $form_id ) : ?>
 					id="<?php echo esc_attr( $form_id ); ?>"
+				<?php endif; ?>
+				<?php if ( isset( $reset_url ) ) : ?>
+					action="<?php echo esc_url( $reset_url ); ?>"
 				<?php endif; ?>
 			>
 				<?php $render_fields(); ?>

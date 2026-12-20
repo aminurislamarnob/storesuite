@@ -77,7 +77,7 @@ test.describe( 'as a store owner', () => {
 
 		await expect( row.locator( 'td[data-title="Status"]' ) ).toHaveText( 'Online' );
 		await expect( row.getByRole( 'checkbox' ) ).toBeChecked();
-		await expect( toast( page, '1 change reverted, 0 skipped.' ) ).toBeVisible();
+		await expect( toast( page, '1 change reverted.' ) ).toBeVisible();
 		await expect( page.locator( 'body[data-same-page]' ) ).toHaveCount( 1 );
 		expect( await storedStatus() ).toBe( 'publish' );
 	} );
@@ -85,7 +85,7 @@ test.describe( 'as a store owner', () => {
 	test( 'undoes an entry from the History page once', async ( { page } ) => {
 		await draftInline( page );
 		await page.goto( `${ dashboardPath }/edit-history/` );
-		await undoFromHistory( page, listRow( page, name ), '1 change reverted, 0 skipped.' );
+		await undoFromHistory( page, listRow( page, name ), '1 change reverted.' );
 
 		const entries = listRow( page, name );
 		await expect( entries ).toHaveCount( 2 );
@@ -116,7 +116,7 @@ test.describe( 'as a store owner', () => {
 			.getByRole( 'link', { name: 'History', exact: true } )
 			.click();
 		await expect( page ).toHaveURL( new RegExp( `${ dashboardPath }/edit-history/?$` ) );
-		await expect( page.getByText( 'This page lists inline edits and bulk edits only.' ) ).toBeVisible();
+		await expect( page.getByText( 'This page lists inline edits, bulk edits and undos of them only.' ) ).toBeVisible();
 
 		const entry = listRow( page, name );
 		await expect( entry ).toHaveCount( 1 );
@@ -148,7 +148,7 @@ test.describe( 'the Edit History card on the product edit page', () => {
 		test( 'lists the inline edits of the product and links to the History page', async ( { page } ) => {
 			await page.goto( `${ dashboardPath }/edit-product/${ productId }/` );
 			const card = historyCard( page );
-			await expect( card.getByText( 'Lists inline edits and bulk edits only' ) ).toBeVisible();
+			await expect( card.getByText( 'Lists inline edits, bulk edits and undos of them only' ) ).toBeVisible();
 			await expect( card.getByText( 'No changes recorded yet.' ) ).toBeVisible();
 
 			await draftInline( page );
@@ -207,7 +207,7 @@ test.describe( 'as Product Editor staff', () => {
 	test( 'undoes their own edit without seeing the history', async ( { page } ) => {
 		await draftInline( page );
 		await toast( page, 'Product updated.' ).getByRole( 'button', { name: 'Undo' } ).click();
-		await expect( toast( page, '1 change reverted, 0 skipped.' ) ).toBeVisible();
+		await expect( toast( page, '1 change reverted.' ) ).toBeVisible();
 		expect( await storedStatus() ).toBe( 'publish' );
 
 		await page.goto( `${ dashboardPath }/edit-history/` );
@@ -259,7 +259,7 @@ test.describe( 'a bulk edit of two products', () => {
 			const result = await bulkEdit( page );
 
 			await result.getByRole( 'button', { name: 'Undo' } ).click();
-			await expect( result ).toContainText( '4 changes reverted, 0 skipped.' );
+			await expect( result ).toContainText( '4 changes reverted.' );
 			await expect( result ).toContainText( 'Fields that other plugins add to bulk edit are not covered.' );
 			await expect( result.getByRole( 'button', { name: 'Undo' } ) ).toHaveCount( 0 );
 			await Promise.all( [ page.waitForEvent( 'load' ), result.getByRole( 'button', { name: 'OK' } ).click() ] );
@@ -292,7 +292,7 @@ test.describe( 'a bulk edit of two products', () => {
 			const result = await bulkEdit( page );
 
 			await result.getByRole( 'button', { name: 'Undo' } ).click();
-			await expect( result ).toContainText( '4 changes reverted, 0 skipped.' );
+			await expect( result ).toContainText( '4 changes reverted.' );
 			expect( await storedStatus() ).toBe( 'publish' );
 		} );
 	} );
