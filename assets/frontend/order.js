@@ -114,9 +114,7 @@
 						)
 							? $( this ).data( 'minimum_input_length' )
 							: '1',
-						escapeMarkup: function ( m ) {
-							return m;
-						},
+						escapeMarkup: window.StoreSuiteSelectText.escapeMarkup,
 						ajax: {
 							url: StoreSuite_Order.ajax_url,
 							dataType: 'json',
@@ -932,9 +930,7 @@
 						)
 							? $( this ).data( 'minimum_input_length' )
 							: '3',
-						escapeMarkup: function ( m ) {
-							return m;
-						},
+						escapeMarkup: window.StoreSuiteSelectText.escapeMarkup,
 						ajax: {
 							url: StoreSuite_Order.ajax_url,
 							dataType: 'json',
@@ -998,15 +994,22 @@
 				var selectedText = $( this ).find( 'option:selected' ).text();
 
 				if ( selectedValue ) {
-					var row = `<td data-id="${ selectedValue }">${ selectedText }</td>
-					<td><input type="number" step="1" min="0" max="9999" autocomplete="off" name="item_qty" placeholder="1" size="4" class="storesuite-form-control quantity-input" /></td>
+					var row = `<td><input type="number" step="1" min="0" max="9999" autocomplete="off" name="item_qty" placeholder="1" size="4" class="storesuite-form-control quantity-input" /></td>
 					<td><button type="button" class="delete-btn delete-search-order-item"><span class="storesuite-delete-icon"></span></button></td>`;
 
 					var item_table = $(
 							'#search-order-items table.storesuite-table'
 						),
 						item_table_body = item_table.find( 'tbody' );
-					item_table_body.append( '<tr>' + row + '</tr>' );
+					$( '<tr>' )
+						.append(
+							window.StoreSuiteSelectText.createCell(
+								selectedValue,
+								selectedText
+							),
+							row
+						)
+						.appendTo( item_table_body );
 
 					// Show table
 					NewOrderProducts.toggleOrderItemsTable();

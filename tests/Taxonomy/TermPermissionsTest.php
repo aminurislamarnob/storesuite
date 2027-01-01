@@ -389,6 +389,18 @@ class TermPermissionsTest extends StoreSuiteAjaxTestCase {
 		unset( $_GET['taxonomy'], $_GET['term_id'] );
 	}
 
+	public function test_the_attribute_terms_screen_only_lists_attribute_terms() {
+		wp_insert_term( 'Hidden Category', 'product_cat' );
+		$this->sign_in_as_staff( 'attributes.view' );
+
+		$_GET['taxonomy'] = 'product_cat';
+		$screen           = $this->render( 'attributes/attribute-terms' );
+		unset( $_GET['taxonomy'] );
+
+		$this->assertStringContainsString( 'Invalid attribute.', $screen );
+		$this->assertStringNotContainsString( 'Hidden Category', $screen );
+	}
+
 	/**
 	 * A dashboard template as the current user sees it.
 	 *

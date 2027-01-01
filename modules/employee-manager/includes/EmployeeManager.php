@@ -102,7 +102,8 @@ class EmployeeManager {
 	private static function to_row( $user ) {
 		$record = self::get_record( $user->ID );
 		$roles  = Roles::all();
-		$role   = $record['role'] ?? (string) reset( $user->roles );
+		$held   = self::get_staff_roles( $user->ID );
+		$role   = $held ? reset( $held ) : (string) reset( $user->roles );
 
 		return array(
 			'user_id'    => $user->ID,
@@ -152,6 +153,33 @@ class EmployeeManager {
 		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE user_id = %d", $user_id ), ARRAY_A );
 
 		return is_array( $row ) ? $row : null;
+	}
+
+	/**
+	 * The staff roles an employee's account holds. The employees table names
+	 * the role given on the Team screen, which goes stale when someone changes
+	 * the account's role in wp-admin, so it is only the fallback for an
+	 * account left without a staff role.
+	 *
+	 * @param int $user_id User ID.
+	 * @return string[] Role slugs.
+	 */
+	public static function get_staff_roles( $user_id ) {
+		$user = get_userdata( (int) $user_id );
+		$held = array();
+
+		foreach ( $user ? $user->roles : array() as $role ) {
+			if ( 0 === strpos( $role, Roles::ROLE_PREFIX ) ) {
+				$held[] = $role;
+			}
+		}
+
+		if ( ! $held ) {
+			$record = self::get_record( (int) $user_id );
+			$held   = array_filter( array( $record['role'] ?? '' ) );
+		}
+
+		return $held;
 	}
 
 	/**
@@ -265,7 +293,7 @@ class EmployeeManager {
 		$before = array(
 			'first_name' => $user->first_name,
 			'last_name'  => $user->last_name,
-			'role'       => self::get_record( $user_id )['role'] ?? '',
+			'role'       => current( self::get_staff_roles( $user_id ) ),
 		);
 		$fields = array( 'ID' => $user_id );
 		if ( isset( $data['first_name'] ) ) {
@@ -362,21 +390,20 @@ class EmployeeManager {
 
 	/**
 	 * Remove an employee. Keeps the WP user (they may be a customer too) but
-	 * strips the staff role and deletes the employees-table row.
+	 * strips every staff role and deletes the employees-table row.
 	 *
 	 * @param int $user_id Target user.
 	 * @return true|\WP_Error
 	 */
 	public static function delete( $user_id ) {
 		$user_id = (int) $user_id;
-		$record  = self::get_record( $user_id );
-		if ( null === $record ) {
+		if ( ! self::is_employee( $user_id ) ) {
 			return new \WP_Error( 'storesuite_not_employee', __( 'That employee could not be found.', 'storesuite' ) );
 		}
 
 		$user = get_userdata( $user_id );
-		if ( $user && ! empty( $record['role'] ) ) {
-			$user->remove_role( $record['role'] );
+		if ( $user ) {
+			self::remove_staff_roles( $user );
 			// Ensure the account still has a role so it isn't orphaned.
 			if ( empty( $user->roles ) ) {
 				$user->add_role( 'customer' );
@@ -414,6 +441,20 @@ class EmployeeManager {
 	}
 
 	/**
+	 * Take every StoreSuite staff role from an account.
+	 *
+	 * @param \WP_User $user User object.
+	 * @return void
+	 */
+	private static function remove_staff_roles( $user ) {
+		foreach ( $user->roles as $role ) {
+			if ( 0 === strpos( $role, Roles::ROLE_PREFIX ) ) {
+				$user->remove_role( $role );
+			}
+		}
+	}
+
+	/**
 	 * Swap a user's StoreSuite staff role, removing any other staff role first.
 	 *
 	 * @param int    $user_id User ID.
@@ -426,11 +467,7 @@ class EmployeeManager {
 			return;
 		}
 
-		foreach ( $user->roles as $existing ) {
-			if ( 0 === strpos( $existing, Roles::ROLE_PREFIX ) ) {
-				$user->remove_role( $existing );
-			}
-		}
+		self::remove_staff_roles( $user );
 		$user->add_role( $role );
 
 		global $wpdb;

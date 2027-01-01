@@ -64,7 +64,7 @@ Click any customer's name in the directory to open their profile. At the top you
 
 - **Order history** — every order placed by this customer, including **Order** number (click to open the order), **Status**, **Order Total**, and **Date**.
 - **Billing address** and **Shipping address** — their latest saved addresses.
-- **Edit customer** — update the customer's name, phone, billing email, and addresses. Store owners can also update a registered customer's login email; staff accounts see the login email as read-only.
+- **Edit customer** — update the customer's name, phone, billing email, and addresses. Store owners can also update a registered customer's login email; staff accounts see the login email as read-only. On a multisite network, only network administrators can change a login email.
 
 ### Internal notes
 

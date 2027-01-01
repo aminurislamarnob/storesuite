@@ -302,6 +302,9 @@ class OrderPermissions {
 			if ( ! self::request_items_belong_to_order( $action, $id, $request ) ) {
 				storesuite_ajax_forbidden();
 			}
+			if ( 'woocommerce_add_coupon_discount' === $action && ! self::request_customer_allowed( $id ) ) {
+				storesuite_ajax_forbidden();
+			}
 			return;
 		}
 
@@ -324,6 +327,24 @@ class OrderPermissions {
 		if ( ! self::can_lookup_customer( $customer_id ) ) {
 			storesuite_ajax_forbidden();
 		}
+	}
+
+	/**
+	 * Check the customer a coupon request names: WooCommerce assigns them to
+	 * the order before it looks at the coupon. Staff may name the order's
+	 * current customer or one the customer picker would offer them.
+	 *
+	 * @param int $order_id Order ID named in the request.
+	 * @return bool
+	 */
+	private static function request_customer_allowed( $order_id ) {
+		// phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput -- Cast to an ID the way WooCommerce does; it checks its nonce next.
+		$customer_id = isset( $_POST['user_id'] ) ? absint( $_POST['user_id'] ) : 0;
+		$order       = $order_id ? wc_get_order( $order_id ) : false;
+
+		return ! $customer_id
+			|| ( $order instanceof WC_Order && $customer_id === $order->get_customer_id() )
+			|| self::can_lookup_customer( $customer_id );
 	}
 
 	/**

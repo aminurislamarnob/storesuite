@@ -13,7 +13,8 @@ do_action( 'storesuite_dashboard_wrapper_start' );
 
 $storesuite_taxonomy = isset( $_GET['taxonomy'] ) ? sanitize_text_field( wp_unslash( $_GET['taxonomy'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only.
 
-if ( empty( $storesuite_taxonomy ) || ! taxonomy_exists( $storesuite_taxonomy ) ) {
+// Other taxonomies, such as categories, have their own screens and permissions.
+if ( ! taxonomy_exists( $storesuite_taxonomy ) || ! in_array( $storesuite_taxonomy, wc_get_attribute_taxonomy_names(), true ) ) {
 	echo '<div class="my-storesuite-container"><div class="my-storesuite-wrapper"><main class="my-storesuite-page-content">';
 	wp_kses_post( esc_html_e( 'Invalid attribute.', 'storesuite' ) );
 	echo '</main></div></div>';

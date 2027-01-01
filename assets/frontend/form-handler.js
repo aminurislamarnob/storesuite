@@ -245,9 +245,7 @@
 						)
 							? $( this ).data( 'minimum_input_length' )
 							: '3',
-						escapeMarkup: function ( m ) {
-							return m;
-						},
+						escapeMarkup: window.StoreSuiteSelectText.escapeMarkup,
 						ajax: {
 							url: storeSuiteFormHandler.ajax_url,
 							dataType: 'json',

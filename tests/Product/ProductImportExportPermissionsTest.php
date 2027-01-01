@@ -273,6 +273,8 @@ class ProductImportExportPermissionsTest extends StoreSuiteAjaxTestCase {
 				'Type'                => 'type',
 				'SKU'                 => 'sku',
 				'Name'                => 'name',
+				'Short description'   => 'short_description',
+				'Description'         => 'description',
 				'Parent'              => 'parent_id',
 				'Regular price'       => 'regular_price',
 				'Categories'          => 'category_ids',
@@ -307,6 +309,30 @@ class ProductImportExportPermissionsTest extends StoreSuiteAjaxTestCase {
 			unset( $_REQUEST['action'] );
 			wp_delete_file( $file );
 		}
+	}
+
+	public function test_staff_import_cleans_names_and_descriptions_and_keeps_formatting() {
+		$this->sign_in_as_staff( 'products.create' );
+
+		$results = $this->staff_import(
+			"Type,SKU,Name,Short description,Description,Parent,Regular price\n"
+			. "variable,clean-tote,Canvas %3Cb%3ETote,<em>Short</em><script>1</script>,<strong>Long</strong><script>1</script>,,\n"
+			. 'variation,clean-tote-red,Red Tote,,"<strong>Red</strong> <a href=""https://example.test/"">cloth</a><img src=""x"" onerror=""1""><script>1</script>",clean-tote,12' . "\n"
+		);
+		$this->assertCount( 1, $results['imported'], wp_json_encode( $results ) );
+		$this->assertCount( 1, $results['imported_variations'], wp_json_encode( $results ) );
+
+		$product = wc_get_product( $results['imported'][0] );
+		$this->assertSame( 'Canvas bTote', $product->get_name(), 'Encoded characters are dropped, as on the product form.' );
+		$this->assertStringContainsString( '<em>Short</em>', $product->get_short_description() );
+		$this->assertStringNotContainsString( '<script', $product->get_short_description() );
+		$this->assertStringContainsString( '<strong>Long</strong>', $product->get_description() );
+		$this->assertStringNotContainsString( '<script', $product->get_description() );
+
+		$description = wc_get_product( $results['imported_variations'][0] )->get_description();
+		$this->assertStringContainsString( '<strong>Red</strong> <a href="https://example.test/">cloth</a>', $description );
+		$this->assertStringNotContainsString( 'onerror', $description );
+		$this->assertStringNotContainsString( '<script', $description );
 	}
 
 	/**

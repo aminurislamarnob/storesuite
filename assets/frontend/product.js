@@ -42,9 +42,7 @@
 							placeholder: $select.data( 'placeholder' ),
 							minimumInputLength:
 								$select.data( 'minimum_input_length' ) || 3,
-							escapeMarkup: function ( m ) {
-								return m;
-							},
+							escapeMarkup: window.StoreSuiteSelectText.escapeMarkup,
 							ajax: {
 								url: StoreSuite_Product.ajax_url,
 								dataType: 'json',
