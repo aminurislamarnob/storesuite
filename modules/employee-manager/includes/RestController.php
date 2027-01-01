@@ -224,7 +224,7 @@ class RestController extends WP_REST_Controller {
 	}
 
 	/**
-	 * Require the Team action and every permission held by the target role.
+	 * Require the Team action and every permission the target employee holds.
 	 *
 	 * @param string $action Team action.
 	 * @return callable
@@ -235,8 +235,8 @@ class RestController extends WP_REST_Controller {
 				return false;
 			}
 
-			$record = EmployeeManager::get_record( (int) $request->get_url_params()['id'] );
-			if ( $record && is_wp_error( $this->check_role_grant( $record['role'] ) ) ) {
+			$user_id = (int) $request->get_url_params()['id'];
+			if ( EmployeeManager::is_employee( $user_id ) && ! $this->holds_permissions_of( $user_id ) ) {
 				return new WP_Error( 'storesuite_forbidden', __( 'You can only manage employees whose permissions you hold.', 'storesuite' ), array( 'status' => 403 ) );
 			}
 
@@ -597,7 +597,7 @@ class RestController extends WP_REST_Controller {
 			'last_login'         => $last_login,
 			'last_login_display' => $last_login ? mysql2date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $last_login ) : '',
 			'is_current_user'    => get_current_user_id() === (int) $row['user_id'],
-			'can_manage'         => true === $this->check_role_grant( $row['role'] ),
+			'can_manage'         => $this->holds_permissions_of( (int) $row['user_id'] ),
 		);
 	}
 
@@ -668,6 +668,27 @@ class RestController extends WP_REST_Controller {
 		foreach ( Roles::held_permissions( $role ) as $permission ) {
 			if ( ! storesuite_current_user_can( $permission[0], $permission[1] ) ) {
 				return $this->cannot_grant();
+			}
+		}
+
+		return true;
+	}
+
+	/**
+	 * Whether the current user holds every permission an employee's account
+	 * has now, including store owner access given in wp-admin.
+	 *
+	 * @param int $user_id Employee user ID.
+	 * @return bool
+	 */
+	private function holds_permissions_of( $user_id ) {
+		if ( user_can( $user_id, 'manage_woocommerce' ) && ! current_user_can( 'manage_woocommerce' ) ) {
+			return false;
+		}
+
+		foreach ( EmployeeManager::get_staff_roles( $user_id ) as $role ) {
+			if ( true !== $this->check_role_grant( $role ) ) {
+				return false;
 			}
 		}
 

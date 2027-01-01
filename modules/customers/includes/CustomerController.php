@@ -259,14 +259,17 @@ class CustomerController extends WP_REST_Controller {
 		if ( ! storesuite_current_user_can( Module::AREA, 'edit' ) ) {
 			return false;
 		}
-		if ( ! $request->has_param( 'email' ) || current_user_can( 'manage_woocommerce' ) ) {
+		if ( ! $request->has_param( 'email' ) ) {
 			return true;
 		}
 
 		$record = $this->directory->find( $request->get_url_params()['id'] );
 		$customer = ! empty( $record['user_id'] ) ? get_userdata( $record['user_id'] ) : false;
-		if ( $customer && $request['email'] !== $customer->user_email ) {
-			return new WP_Error( 'storesuite_forbidden', __( 'Only the store owner can change a customer’s login email.', 'storesuite' ), array( 'status' => 403 ) );
+		if ( $customer && $request['email'] !== $customer->user_email && ! self::can_change_login_email( $customer->ID ) ) {
+			$message = current_user_can( 'manage_woocommerce' )
+				? __( 'Only a network administrator can change a customer’s login email.', 'storesuite' )
+				: __( 'Only the store owner can change a customer’s login email.', 'storesuite' );
+			return new WP_Error( 'storesuite_forbidden', $message, array( 'status' => 403 ) );
 		}
 
 		return true;
@@ -288,7 +291,7 @@ class CustomerController extends WP_REST_Controller {
 		}
 
 		$customer = new WC_Customer( $record['user_id'] );
-		$email    = current_user_can( 'manage_woocommerce' ) ? $request['email'] : null;
+		$email    = self::can_change_login_email( $record['user_id'] ) ? $request['email'] : null;
 		$owner    = $email ? (int) email_exists( $email ) : 0;
 		if ( $owner && $owner !== $customer->get_id() ) {
 			return self::duplicate_email();
@@ -416,7 +419,7 @@ class CustomerController extends WP_REST_Controller {
 		if ( $record['user_id'] ) {
 			$customer = new WC_Customer( $record['user_id'] );
 			$profile['can_edit']   = storesuite_current_user_can( Module::AREA, 'edit' ) && self::can_edit_account( $record['user_id'] );
-			$profile['can_edit_login_email'] = $profile['can_edit'] && current_user_can( 'manage_woocommerce' );
+			$profile['can_edit_login_email'] = $profile['can_edit'] && self::can_change_login_email( $record['user_id'] );
 			$profile['first_name'] = $customer->get_first_name();
 			$profile['last_name']  = $customer->get_last_name();
 			$profile['billing']    = $customer->get_billing( 'edit' );
@@ -432,16 +435,44 @@ class CustomerController extends WP_REST_Controller {
 	/**
 	 * Delegated CRM staff may edit standard customer accounts. Users with
 	 * additional roles or individual grants require WordPress account access.
+	 * So do network accounts: on multisite, roles are stored per site, and a
+	 * plain customer here can run the network or another of its sites.
 	 *
 	 * @param int $id WordPress user ID.
 	 * @return bool
 	 */
 	private static function can_edit_account( $id ) {
 		$user = get_userdata( $id );
+		if ( $user && is_multisite() && ! current_user_can( 'edit_user', $id ) && self::is_network_account( $id ) ) {
+			return false;
+		}
+
 		return $user && (
 			array( 'customer' ) === array_keys( array_filter( $user->caps ) )
 			|| ( current_user_can( 'manage_options' ) && current_user_can( 'edit_user', $id ) )
 		);
+	}
+
+	/**
+	 * Whether an account runs the network or belongs to another of its sites.
+	 *
+	 * @param int $id WordPress user ID.
+	 * @return bool
+	 */
+	private static function is_network_account( $id ) {
+		return is_super_admin( $id ) || array_diff( array_keys( get_blogs_of_user( $id, true ) ), array( get_current_blog_id() ) );
+	}
+
+	/**
+	 * Store owners may change a customer's login email. On multisite the login
+	 * belongs to the whole network, so it takes WordPress's own permission to
+	 * edit the account.
+	 *
+	 * @param int $id WordPress user ID.
+	 * @return bool
+	 */
+	private static function can_change_login_email( $id ) {
+		return current_user_can( 'manage_woocommerce' ) && ( ! is_multisite() || current_user_can( 'edit_user', $id ) );
 	}
 
 	/**

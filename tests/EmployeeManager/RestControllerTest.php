@@ -407,6 +407,47 @@ class RestControllerTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'customer' ), array_values( get_userdata( $user_id )->roles ) );
 	}
 
+	public function test_an_employee_whose_role_changed_in_wp_admin_is_managed_by_the_role_they_hold() {
+		$lead_role = Roles::save_custom_role(
+			'Order lead',
+			array(
+				'team'   => array( 'edit', 'delete' ),
+				'orders' => array( 'view', 'edit' ),
+			)
+		);
+		$lead     = $this->add_employee( 'lead@example.test', $lead_role );
+		$promoted = $this->add_employee( 'promoted@example.test' );
+		$demoted  = $this->add_employee( 'demoted@example.test', 'storesuite_shop_manager' );
+		$owner    = $this->add_employee( 'owner@example.test' );
+		get_userdata( $promoted )->set_role( 'storesuite_shop_manager' );
+		get_userdata( $demoted )->set_role( 'storesuite_order_fulfiller' );
+		get_userdata( $owner )->set_role( 'shop_manager' );
+
+		wp_set_current_user( $lead );
+		$list = array_column( $this->dispatch( 'GET', '/employees' )->get_data()['items'], null, 'id' );
+		$this->assertSame( 'storesuite_shop_manager', $list[ $promoted ]['role'] );
+		$this->assertFalse( $list[ $promoted ]['can_manage'] );
+		$this->assertTrue( $list[ $demoted ]['can_manage'] );
+		$this->assertFalse( $list[ $owner ]['can_manage'] );
+		$this->assertError( 403, 'storesuite_forbidden', $this->dispatch( 'DELETE', '/employees/' . $promoted ) );
+		$this->assertError( 403, 'storesuite_forbidden', $this->dispatch( 'PUT', '/employees/' . $owner, array( 'first_name' => 'X' ) ) );
+		$this->assertError(
+			403,
+			'storesuite_cannot_grant',
+			$this->dispatch( 'PUT', '/employees/' . $demoted, array( 'role' => 'storesuite_shop_manager' ) ),
+			'The role on record is not one they still hold.'
+		);
+		$this->assertSame( 200, $this->dispatch( 'PUT', '/employees/' . $demoted, array( 'first_name' => 'Dina' ) )->get_status() );
+
+		wp_set_current_user( self::$manager_id );
+		$this->assertSame( 200, $this->dispatch( 'DELETE', '/employees/' . $promoted )->get_status() );
+		$this->assertSame( array( 'customer' ), array_values( get_userdata( $promoted )->roles ) );
+		$this->assertFalse( user_can( $promoted, 'storesuite_access_dashboard' ) );
+
+		$this->assertSame( 200, $this->dispatch( 'DELETE', '/employees/' . $owner )->get_status() );
+		$this->assertSame( array( 'shop_manager' ), array_values( get_userdata( $owner )->roles ), 'Roles from outside StoreSuite stay.' );
+	}
+
 	public function test_an_unknown_employee_is_a_404() {
 		$customer = self::$customer_id;
 

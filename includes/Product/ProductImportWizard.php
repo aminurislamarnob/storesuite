@@ -88,7 +88,35 @@ class ProductImportWizard extends \WC_Product_CSV_Importer_Controller {
 	 */
 	public static function get_importer( $file, $args = array() ) {
 		self::ensure_brands_support();
+		add_filter( 'woocommerce_product_import_process_item_data', array( self::class, 'clean_row' ), PHP_INT_MAX );
 		return parent::get_importer( $file, $args );
+	}
+
+	/**
+	 * Clean a row's texts the way the product and variation forms do.
+	 *
+	 * WordPress filters a product's description when it is saved as a post,
+	 * but WooCommerce keeps a variation's as metadata, which nothing filters,
+	 * and its importer leaves both to that before WooCommerce 11.4.
+	 *
+	 * @param array $data Parsed row.
+	 * @return array
+	 */
+	public static function clean_row( $data ) {
+		if ( ! is_array( $data ) || current_user_can( 'unfiltered_html' ) ) {
+			return $data;
+		}
+
+		foreach ( array( 'description', 'short_description' ) as $field ) {
+			if ( isset( $data[ $field ] ) ) {
+				$data[ $field ] = wp_kses_post( $data[ $field ] );
+			}
+		}
+		if ( isset( $data['name'] ) ) {
+			$data['name'] = sanitize_text_field( $data['name'] );
+		}
+
+		return $data;
 	}
 
 	/**

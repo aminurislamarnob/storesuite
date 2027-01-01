@@ -201,6 +201,50 @@ class OrderPermissionsTest extends StoreSuiteAjaxTestCase {
 		$this->assertSame( $manager, wc_get_order( $order->get_id() )->get_customer_id() );
 	}
 
+	public function test_staff_coupon_requests_only_name_customers_they_may_pick() {
+		$manager  = self::factory()->user->create( array( 'role' => 'shop_manager' ) );
+		$customer = self::factory()->user->create( array( 'role' => 'customer' ) );
+		$coupon   = new \WC_Coupon();
+		$coupon->set_code( 'tenoff' );
+		$coupon->set_amount( 10 );
+		$coupon->save();
+		$order = wc_create_order();
+		$order->add_product( wc_get_product( $this->product_id() ) );
+		$order->set_status( 'pending' );
+		$order->save();
+		$apply = function ( $code, $user_id ) use ( $order ) {
+			$this->sign_in_as_staff( 'orders.view', 'orders.edit' );
+			return $this->do_ajax(
+				'woocommerce_add_coupon_discount',
+				array(
+					'order_id' => $order->get_id(),
+					'coupon'   => $code,
+					'user_id'  => $user_id,
+				),
+				'order-item'
+			);
+		};
+
+		$refused = $apply( 'no-such-coupon', $manager );
+		$this->assertSame( 'storesuite_forbidden', $refused['data']['code'] ?? '' );
+		$this->assertSame( 0, wc_get_order( $order->get_id() )->get_customer_id() );
+
+		// The order form sends its customer field along: a guest, then a picked customer.
+		$this->assertTrue( $apply( 'tenoff', '' )['success'] );
+		$this->assertSame( array( 'tenoff' ), wc_get_order( $order->get_id() )->get_coupon_codes() );
+		$saved = wc_get_order( $order->get_id() );
+		$saved->remove_coupon( 'tenoff' );
+		$this->assertTrue( $apply( 'tenoff', $customer )['success'] );
+		$this->assertSame( $customer, wc_get_order( $order->get_id() )->get_customer_id() );
+
+		// An account the store owner already gave the order to stays usable.
+		$saved = wc_get_order( $order->get_id() );
+		$saved->remove_coupon( 'tenoff' );
+		$saved->set_customer_id( $manager );
+		$saved->save();
+		$this->assertTrue( $apply( 'tenoff', $manager )['success'] );
+	}
+
 	public function test_the_customer_refusal_comes_before_the_nonce_check() {
 		$manager = self::factory()->user->create( array( 'role' => 'shop_manager' ) );
 		$order   = wc_create_order();
