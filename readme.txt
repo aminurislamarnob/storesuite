@@ -5,7 +5,7 @@ Tags: woocommerce frontend dashboard, woocommerce order management, woocommerce 
 Requires at least: 6.9
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 1.6.0
+Stable tag: 1.6.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -166,6 +166,15 @@ Integrating Appsero SDK **DOES NOT IMMEDIATELY** start gathering data, **without
 Learn more about how [Appsero collects and uses this data](https://appsero.com/privacy-policy/).
 
 == Changelog ==
+
+= 1.6.1 =
+* **Security release.** Updating is recommended for all stores.
+* Fix: the **Team** screen shows and checks the role an employee holds now, including a role changed in wp-admin. Staff who manage the team can't edit or remove an employee who has since been made a store owner.
+* Fix: product imports by staff clean names and descriptions the way the product form does.
+* Fix: product and customer search boxes, and the rows added to an order, show names as plain text.
+* Fix: applying a coupon to an order accepts only customers that the staff member can pick in the customer field.
+* Fix: the attribute terms page opens product attributes only. Categories and tags keep their own screens.
+* Fix: on multisite, only network administrators can change a customer's login email or edit an account shared with other sites of the network.
 
 = 1.6.0 =
 * Add **Modules**: optional features you switch on in **WooCommerce → StoreSuite → Modules**. Four ship with this release.
